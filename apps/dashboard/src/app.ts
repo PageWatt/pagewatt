@@ -320,7 +320,9 @@ function jobsTable(site: string, jobs: any[]): string {
     const progress = j.state === 'preparing'
       ? `${j.pages?.read ?? 0} of ${j.pages?.found ?? '?'} pages read · ${j.tasks} passages`
       : `${j.done} of ${j.tasks} passages · ${j.verified} double-checked`
-        + (j.exchange ? ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent` : '');
+        + (j.exchange ? (['done', 'cancelled'].includes(j.state)
+          ? ` · outside help: ${credits(j.exchange.spent)} credits spent`
+          : ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent`) : '');
     const actions = [
       j.state === 'active' ? `<button data-act="pause" data-job="${esc(j.id)}">Pause</button>` : '',
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
