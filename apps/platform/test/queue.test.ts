@@ -127,7 +127,7 @@ describe('fractional leases', () => {
     const r = q.submit({ site: 'demo', lease: l.lease, contributor: 'a', busySeconds: 1, results: [
       { id: l.tasks[0]!.id, error: 'out of memory' }, { id: 'made-up', output: [1] }
     ] });
-    expect(r).toEqual({ accepted: 0, rejected: 2 });
+    expect(r).toMatchObject({ accepted: 0, rejected: 2 });
     expect(q.status(id)).toMatchObject({ queued: 2, done: 0 });
   });
 

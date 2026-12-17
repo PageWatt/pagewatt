@@ -1,15 +1,20 @@
 // One Durable Object per site: its queue lives in the object's own SQLite database.
 // Every call for a site runs here, one at a time, so leases never hand out the same task twice.
-// Sitemap jobs are read in steps, one alarm at a time; webhooks go out when a job finishes.
+// It also settles credits in the ledger (D1), keeps the exchange directory current, reads sitemap
+// jobs in steps (alarms), and sends webhooks when a job finishes.
 
 import { DurableObject } from 'cloudflare:workers';
-import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, SubmitRequest } from '@pagewatt/spec';
-import { randomToken } from './db.ts';
-import { Queue } from './queue.ts';
+import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
+import { d1, randomToken } from './db.ts';
+import type { Directory } from './directory.ts';
+import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
+import { LEASE_TTL_SECONDS, Queue, type Settlement } from './queue.ts';
 import { sendWebhook } from './webhook.ts';
 
 const MAX_PAGE_BYTES = 2_000_000;
 const UA = 'PageWatt-Collector/0.1 (+https://pagewatt.com)';
+
+interface SiteEnv { DB?: D1Database; DIRECTORY?: DurableObjectNamespace<Directory> }
 
 /** Fetches a public page or sitemap of the site. Refuses redirects to another host, non-text and huge files. */
 async function fetchText(url: string): Promise<string | null> {
@@ -22,22 +27,37 @@ async function fetchText(url: string): Promise<string | null> {
   return text.length > MAX_PAGE_BYTES ? null : text;
 }
 
-export class SiteQueue extends DurableObject<Record<string, unknown>> {
+/** A ledger movement or capacity count, as kept for retry. */
+type LedgerItem =
+  | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
+  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated'; milli: number; tasks: number };
+
+export class SiteQueue extends DurableObject<SiteEnv> {
   private queue: Queue;
   private site = '';
+  private ledger: Ledger | null;
 
-  constructor(ctx: DurableObjectState, env: Record<string, unknown>) {
+  constructor(ctx: DurableObjectState, env: SiteEnv) {
     super(ctx, env);
     const sql = ctx.storage.sql;
     this.queue = new Queue({ exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] });
-    this.queue.onJobDone = status => this.ctx.waitUntil(this.notify({ event: 'job.done', site: this.siteId(), job: status }).catch(() => {}));
+    this.ledger = env.DB ? new Ledger(d1(env.DB)) : null;
+    this.queue.onJobDone = status => this.ctx.waitUntil(this.jobEnded(status));
   }
 
   private siteId() { return this.site || this.queue.getConfig('site_id') || ''; }
-  /** Remembers which site this object is (for webhook payloads). */
+  /** Remembers which site this object is (for webhooks, the ledger and the directory). */
   private seen(site: string) { if (site && !this.site) { this.site = site; if (!this.queue.getConfig('site_id')) this.queue.setConfig('site_id', site); } }
+  private get isCauseSite() { return this.siteId().startsWith('cause-'); }
 
-  createJob(site: string, req: CreateJobRequest) { this.seen(site); return this.queue.createJob(req); }
+  // ---- Jobs ----
+
+  async createJob(site: string, req: CreateJobRequest) {
+    this.seen(site);
+    const out = await this.queue.createJob(req);
+    if ('id' in out) await this.syncDirectory();
+    return out;
+  }
 
   async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string) {
     this.seen(site);
@@ -46,20 +66,105 @@ export class SiteQueue extends DurableObject<Record<string, unknown>> {
     return out;
   }
 
+  /** Crawl steps, leftover credits of ended jobs, and ledger writes to retry. */
   override async alarm() {
     const more = await this.queue.crawlStep(fetchText);
+    if (!more) await this.syncDirectory();
+    for (const job of this.queue.exchangeJobs()) await this.refund(job);
+    for (const u of this.queue.unsettled()) if (await this.apply(u.item, false)) this.queue.dropUnsettled(u.id);
     if (more) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    else if (this.queue.unsettled().length) await this.ctx.storage.setAlarm(Date.now() + 60_000);
   }
 
-  setJobState(id: string, state: 'active' | 'paused' | 'cancelled') { return this.queue.setJobState(id, state); }
+  async setJobState(id: string, state: 'active' | 'paused' | 'cancelled') {
+    const ok = this.queue.setJobState(id, state);
+    if (ok) {
+      if (state === 'cancelled') await this.endExchange(id);
+      await this.syncDirectory();
+    }
+    return ok;
+  }
+
   jobs() { return this.queue.jobs(); }
   spec(id: string) { return this.queue.spec(id); }
   status(id: string) { return this.queue.status(id); }
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
   info() { return this.queue.info(); }
-  lease(req: LeaseRequest) { this.seen(req.site); return this.queue.lease(req); }
-  submit(req: SubmitRequest) { return this.queue.submit(req); }
+
+  // ---- Work ----
+
+  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' }): LeaseResponse {
+    if (!outside) this.seen(req.site);
+    const out = this.queue.lease(req, outside);
+    return out.lease === null ? out : { ...out, site: this.siteId() };
+  }
+
+  async submit(req: SubmitRequest): Promise<SubmitResponse> {
+    const { settlement, ...result } = this.queue.submit(req);
+    if (settlement && settlement.tasks > 0) await this.settle(settlement);
+    if (settlement && settlement.mode !== 'own') await this.syncDirectory();
+    return result;
+  }
+
+  /** Records the work in the ledger: own traffic is counted, exchange work is paid, donations are counted. */
+  private async settle(s: Settlement) {
+    const site = this.siteId();
+    const items: LedgerItem[] = [];
+    if (s.mode === 'own' || !s.via) items.push({ op: 'record', site, kind: 'own', milli: s.milli, tasks: s.tasks });
+    else if (s.mode === 'exchange') {
+      if (s.milli > 0) items.push({ op: 'transfer', from: escrowAccount(site, s.job), to: siteAccount(s.via), milli: s.milli, kind: 'exchange', memo: `${s.tasks} tasks for ${site}` });
+      items.push({ op: 'record', site: s.via, kind: 'earned', milli: s.milli, tasks: s.tasks });
+      items.push({ op: 'record', site, kind: 'bought', milli: s.milli, tasks: s.tasks });
+    } else items.push({ op: 'record', site: s.via, kind: 'donated', milli: s.milli, tasks: s.tasks });
+    for (const item of items) await this.apply(item, true);
+  }
+
+  /** Applies one ledger item; on failure keeps it for the alarm to retry. Returns whether it was applied. */
+  private async apply(item: LedgerItem, keepOnFailure: boolean): Promise<boolean> {
+    if (!this.ledger) return true;
+    try {
+      if (item.op === 'record') await this.ledger.record(item.site, item.kind, item.milli, item.tasks);
+      else if (!(await this.ledger.transfer(item.from, item.to, item.milli, item.kind, item.memo))) throw new Error('not covered');
+      return true;
+    } catch {
+      if (keepOnFailure) { this.queue.keepUnsettled(item); await this.ctx.storage.setAlarm(Date.now() + 60_000); }
+      return false;
+    }
+  }
+
+  // ---- Exchange credits ----
+
+  /** Credits now in the job's escrow, added to what it may spend on outside capacity. */
+  async addBudget(job: string, milli: number) {
+    const ok = this.queue.addBudget(job, milli);
+    if (ok) await this.syncDirectory();
+    return ok;
+  }
+
+  /** Returns a finished job's unspent credits to the site; retries later for credits still reserved by open leases. */
+  private async endExchange(job: string) {
+    await this.refund(job);
+    if (this.queue.exchangeJobs().includes(job)) await this.ctx.storage.setAlarm(Date.now() + (LEASE_TTL_SECONDS + 5) * 1000);
+  }
+
+  private async refund(job: string) {
+    const milli = this.queue.takeRefund(job);
+    if (milli > 0) await this.apply({ op: 'transfer', from: escrowAccount(this.siteId(), job), to: siteAccount(this.siteId()), milli, kind: 'refund', memo: `unspent credits of job ${job.slice(0, 8)}` }, true);
+  }
+
+  private async jobEnded(status: JobStatus) {
+    await this.endExchange(status.id).catch(() => {});
+    await this.syncDirectory().catch(() => {});
+    await this.notify({ event: 'job.done', site: this.siteId(), job: status }).catch(() => {});
+  }
+
+  /** Publishes this site's open work (exchange credits left, cause jobs) to the directory. */
+  private async syncDirectory() {
+    if (!this.env.DIRECTORY || !this.siteId()) return;
+    const dir = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
+    await dir.sync(this.siteId(), this.queue.openWork(this.isCauseSite));
+  }
 
   // ---- Webhook ----
 

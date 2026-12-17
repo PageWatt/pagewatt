@@ -3,11 +3,11 @@
 // tests pass node:sqlite. Nothing here knows about HTTP.
 
 import {
-  PASSAGE_WORDS, chunkParagraphs,
+  PASSAGE_WORDS, chunkParagraphs, taskPrice,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, fitsDevice, leaseRateKey, leaseSize,
   sameResult, taskInfo, validateJob,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
-  type OutputKind, type SubmitRequest, type SubmitResponse
+  type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
 import { extractPage, onDomain, parseSitemap } from './extract.ts';
 
@@ -51,10 +51,27 @@ const SCHEMA = [
      strikes INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0)`,
   // Sitemap jobs: every URL to read. kind: sitemap | page. state: todo | done | skipped.
   `CREATE TABLE IF NOT EXISTS crawl (job TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (job, url))`,
-  `CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // Credits a job has set aside for outside capacity (mirrors its escrow account), in millicredits.
+  `CREATE TABLE IF NOT EXISTS exchange (job TEXT PRIMARY KEY, budget INTEGER NOT NULL DEFAULT 0, spent INTEGER NOT NULL DEFAULT 0)`,
+  // Ledger writes that failed (the account database was unreachable): retried until they succeed.
+  `CREATE TABLE IF NOT EXISTS unsettled (id INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT NOT NULL)`
 ];
 /** Columns added after the first deployment (existing site databases get them on start). */
-const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tasks ADD COLUMN meta TEXT'];
+const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tasks ADD COLUMN meta TEXT',
+  // Outside leases: which site's visitor (via), why (mode), and credits reserved for it (cost).
+  'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0'];
+
+/** What a submission settles: who did the work, for whom, and what it was worth. */
+export interface Settlement { mode: LeaseMode; via: string | null; job: string; milli: number; tasks: number }
+
+/** A job open to outside capacity, for the exchange directory. */
+export interface OpenWork {
+  job: string; kind: 'exchange' | 'cause'; task: string; preset?: string;
+  model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
+  /** Millicredits still available (exchange), or null (cause). */
+  available: number | null;
+}
 
 interface JobMeta { domain?: string; sitemap?: string; error?: string }
 
@@ -65,7 +82,7 @@ interface TaskRow {
   state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
 }
 interface JobRow { id: string; spec: string; state: JobStatus['state']; created?: number; meta?: string | null }
-interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number }
+interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number }
 
 export class Queue {
   constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random,
@@ -213,6 +230,8 @@ export class Queue {
       st.pages = { found: n('todo') + n('done') + n('skipped'), read: n('done'), skipped: n('skipped') };
     }
     if (meta.error) st.error = meta.error;
+    const ex = this.sql.exec<{ budget: number; spent: number }>('SELECT budget, spent FROM exchange WHERE job = ?', id)[0];
+    if (ex) st.exchange = { budget: ex.budget, spent: ex.spent };
     return st;
   }
 
@@ -238,7 +257,11 @@ export class Queue {
 
   // ---- Leases ----
 
-  lease(req: LeaseRequest): LeaseResponse {
+  /**
+   * Leases work. Without `outside`, any active job (the site's own visitors). With it, a visitor of
+   * another site: only jobs open to that mode, and for exchange only as much as the job's credits cover.
+   */
+  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' }): LeaseResponse {
     const who = this.contributor(req.contributor);
     if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
     this.expireLeases();
@@ -246,14 +269,30 @@ export class Queue {
     const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`);
     for (const row of jobs) {
       const spec = JSON.parse(row.spec) as JobSpec;
+      if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
+      let available = Infinity;
+      if (outside?.mode === 'exchange') {
+        available = this.available(row.id);
+        if (available <= 0) continue;
+      }
       for (const backend of req.device.backends) {
         if (!fitsDevice(spec, backend, req.device).ok) continue;
         const n = leaseSize(req.rates?.[leaseRateKey(spec.model.sha256, backend)]);
-        const work = this.sql.exec<{ id: string; input: string }>(
+        let work = this.sql.exec<{ id: string; input: string }>(
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
              AND (backend_lock IS NULL OR backend_lock = ?)
              AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
            ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, n);
+        let cost = 0;
+        if (outside?.mode === 'exchange') {
+          const fit: typeof work = [];
+          for (const t of work) {
+            const price = taskPrice(spec, t.input);
+            if (price === null || cost + price > available) break;
+            cost += price; fit.push(t);
+          }
+          work = fit;
+        }
         if (work.length === 0) continue;
 
         const tasks = [...work];
@@ -270,15 +309,15 @@ export class Queue {
         const lease = crypto.randomUUID();
         const expires = this.now() + LEASE_TTL_SECONDS * 1000;
         for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
-        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires) VALUES (?, ?, ?, ?, ?, ?)',
-          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires);
-        return { lease, expires, job: spec, backend, tasks };
+        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost);
+        return { lease, expires, job: spec, backend, tasks, mode: outside?.mode ?? 'own' };
       }
     }
     return { lease: null, retryAfter: 60, reason: 'No work that fits this device right now.' };
   }
 
-  submit(req: SubmitRequest): SubmitResponse {
+  submit(req: SubmitRequest): SubmitResponse & { settlement?: Settlement } {
     const lease = this.sql.exec<LeaseRow>('SELECT * FROM leases WHERE id = ?', req.lease)[0];
     const total = Array.isArray(req.results) ? req.results.length : 0;
     if (!lease || lease.contributor !== req.contributor || lease.closed || lease.expires < this.now())
@@ -291,7 +330,7 @@ export class Queue {
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
     const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
-    let accepted = 0, rejected = 0;
+    let accepted = 0, rejected = 0, worth = 0, workDone = 0;
 
     for (const r of req.results ?? []) {
       const task = inLease.has(r.id) ? this.task(r.id) : undefined;
@@ -319,13 +358,78 @@ export class Queue {
       if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
       this.settle(task, kind, tolerance, lease.backend, text);
       accepted++;
+      workDone++;
+      worth += taskPrice(spec, task.input) ?? 0;
     }
 
     // Tasks in the lease that came back without a result go back to the queue.
     for (const id of inLease) { const t = this.task(id); if (t?.kind === 'work' && t.lease === lease.id) this.requeue(id); }
     if (accepted) this.sql.exec('UPDATE contributors SET accepted = accepted + ? WHERE key = ?', accepted, req.contributor);
+    // Exchange work is paid from the job's credits; never more than it set aside (the reservation covers it).
+    if (lease.mode === 'exchange') {
+      worth = Math.min(worth, lease.cost);
+      this.sql.exec('UPDATE exchange SET spent = spent + ? WHERE job = ?', worth, lease.job);
+    }
     this.finishJobIfDone(lease.job);
-    return { accepted, rejected };
+    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone };
+    return { accepted, rejected, settlement };
+  }
+
+  // ---- Exchange ----
+
+  /** Millicredits a job can still pay outside capacity: set aside − spent − reserved by open leases. */
+  available(job: string): number {
+    const ex = this.sql.exec<{ budget: number; spent: number }>('SELECT budget, spent FROM exchange WHERE job = ?', job)[0];
+    if (!ex) return 0;
+    const reserved = this.sql.exec<{ r: number | null }>(
+      `SELECT SUM(cost) AS r FROM leases WHERE job = ? AND mode = 'exchange' AND closed = 0 AND expires >= ?`, job, this.now())[0]!.r ?? 0;
+    return ex.budget - ex.spent - reserved;
+  }
+
+  /** Adds credits set aside for a job (after the ledger moved them to the job's escrow). */
+  addBudget(job: string, milli: number): boolean {
+    const j = this.job(job);
+    if (!j || !['active', 'paused', 'preparing'].includes(j.state)) return false;
+    this.sql.exec('INSERT INTO exchange (job, budget) VALUES (?, ?) ON CONFLICT (job) DO UPDATE SET budget = budget + excluded.budget', job, milli);
+    return true;
+  }
+
+  /**
+   * Credits to return from a finished or cancelled job: what is neither spent nor still reserved by
+   * open leases. Marks them returned (the caller moves them back in the ledger).
+   */
+  takeRefund(job: string): number {
+    const j = this.job(job);
+    if (!j || ['active', 'paused', 'preparing'].includes(j.state)) return 0;
+    const left = this.available(job);
+    if (left <= 0) return 0;
+    this.sql.exec('UPDATE exchange SET budget = budget - ? WHERE job = ?', left, job);
+    return left;
+  }
+
+  /** Keeps a ledger write for a later retry. */
+  keepUnsettled(item: unknown) { this.sql.exec('INSERT INTO unsettled (item) VALUES (?)', JSON.stringify(item)); }
+  unsettled(): Array<{ id: number; item: any }> {
+    return this.sql.exec<{ id: number; item: string }>('SELECT id, item FROM unsettled ORDER BY id LIMIT 50').map(r => ({ id: r.id, item: JSON.parse(r.item) }));
+  }
+  dropUnsettled(id: number) { this.sql.exec('DELETE FROM unsettled WHERE id = ?', id); }
+
+  /** Jobs with exchange credits whose leftovers may need returning. */
+  exchangeJobs(): string[] { return this.sql.exec<{ job: string }>('SELECT job FROM exchange').map(r => r.job); }
+
+  /** Active jobs open to outside capacity, for the exchange directory. */
+  openWork(isCauseSite: boolean): OpenWork[] {
+    const out: OpenWork[] = [];
+    for (const row of this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active'`)) {
+      const spec = JSON.parse(row.spec) as JobSpec;
+      const base = { job: row.id, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
+      const queued = this.sql.exec(`SELECT 1 FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued' LIMIT 1`, row.id).length > 0;
+      if (!queued) continue;
+      if (isCauseSite && spec.modes?.includes('cause')) out.push({ ...base, kind: 'cause', available: null });
+      const available = this.available(row.id);
+      if (available > 0) out.push({ ...base, kind: 'exchange', available });
+    }
+    return out;
   }
 
   // ---- Verification ----

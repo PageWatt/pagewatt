@@ -12,21 +12,55 @@
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 
-import { isPublicUrl, taskInfo, type CreateJobRequest, type JobSpec, type LeaseRequest, type SubmitRequest } from '@pagewatt/spec';
+import {
+  fitsDevice, hasReferenceSpeed, isPublicUrl, MILLI, taskInfo, WELCOME_CREDITS,
+  type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
+} from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import { handleAuth, providers } from './auth.ts';
 import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
+import type { DirectoryEntry } from './directory.ts';
 import { onDomain } from './extract.ts';
+import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
+export { Directory } from './directory.ts';
 
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_INPUTS = 20_000;
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
+const directory = (env: Env) => env.DIRECTORY.get(env.DIRECTORY.idFromName('global'));
+
+// ---- Idle capacity (SPEC §3.3) ----
+
+const idleCache = new Map<string, { choice: IdleChoice; until: number }>();
+/**
+ * What a site's visitors do when the site has no work: its owner's choice. Sites run by the platform
+ * without an account (the demo) donate to causes; cause sites never send their visitors elsewhere.
+ */
+async function idleChoice(owners: Owners | null, site: string): Promise<IdleChoice> {
+  if (site.startsWith('cause-')) return 'off';
+  const hit = idleCache.get(site);
+  if (hit && hit.until > Date.now()) return hit.choice;
+  const row = owners ? await owners.verifiedSite(site) : null;
+  const choice = (row?.idle) ?? 'donate';
+  idleCache.set(site, { choice, until: Date.now() + 60_000 });
+  return choice;
+}
+const kindsFor = (choice: IdleChoice): Array<'exchange' | 'cause'> => (choice === 'bank' ? ['exchange', 'cause'] : choice === 'donate' ? ['cause'] : []);
+
+/** Open work elsewhere that this device can run, for the kinds the site allows and the visitor accepted. */
+async function elsewhere(env: Env, owners: Owners | null, site: string, accept: Array<'exchange' | 'cause'>, device?: LeaseRequest['device']): Promise<DirectoryEntry[]> {
+  const kinds = kindsFor(await idleChoice(owners, site)).filter(k => accept.includes(k));
+  if (!kinds.length) return [];
+  const list = await directory(env).candidates(kinds, site);
+  if (!device) return list;
+  return list.filter(c => device.backends.some(b => fitsDevice({ model: { dtype: c.model.dtype, bytes: c.model.bytes } } as JobSpec, b, device).ok));
+}
 
 // ---- Who is calling ----
 
@@ -131,10 +165,34 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
     const marked = await owners.markVerified(site);
     if ('error' in marked) return fail(409, marked.error);
     domains.delete(site.id);
+    // Welcome credits, once per site, so a new site can try the exchange before earning.
+    if (env.DB) {
+      const ledger = new Ledger(d1(env.DB));
+      if (!(await ledger.entries(siteAccount(site.id), 500)).some(e => e.kind === 'welcome'))
+        await ledger.transfer(ISSUANCE, siteAccount(site.id), WELCOME_CREDITS * MILLI, 'welcome', 'welcome credits', false);
+    }
     return json({ verified: true, detail: check.detail });
   }
 
   if (!site.verified) return fail(403, 'Verify the domain first.');
+
+  if (what === 'capacity' && req.method === 'GET') {
+    if (!env.DB) return fail(501, 'no ledger');
+    const ledger = new Ledger(d1(env.DB));
+    return json({
+      idle: site.idle ?? 'bank',
+      balance: await ledger.balance(siteAccount(site.id)),
+      days: await ledger.capacity(site.id, 14),
+      entries: await ledger.entries(siteAccount(site.id), 30)
+    });
+  }
+  if (what === 'idle' && req.method === 'PUT') {
+    const choice = (await body<{ choice?: string }>(req))?.choice;
+    if (choice !== 'bank' && choice !== 'donate' && choice !== 'off') return fail(400, 'choice: bank, donate or off');
+    await owners.setIdle(site.id, choice);
+    idleCache.delete(site.id);
+    return json({ ok: true, idle: choice });
+  }
 
   if (what === 'api-keys' && req.method === 'POST' && !extra) {
     const label = String((await body<{ label?: string }>(req))?.label ?? 'API key');
@@ -170,7 +228,15 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
       if (!(await originAllowed(req, owners, r.site))) return fail(403, 'This site id only works on its own domain.');
-      return json(await queue(env, r.site).lease(r));
+      const own = await queue(env, r.site).lease(r);
+      if (own.lease !== null || !Array.isArray(r.accept) || !r.accept.length) return json(own);
+      // The site has nothing to do: its visitor helps elsewhere, as its owner chose and the visitor agreed.
+      const accept = r.accept.filter((k): k is 'exchange' | 'cause' => k === 'exchange' || k === 'cause');
+      for (const c of (await elsewhere(env, owners, r.site, accept, r.device)).slice(0, 4)) {
+        const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: c.kind });
+        if (got.lease !== null) return json(got);
+      }
+      return json(own);
     }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {
       const r = await body<SubmitRequest>(req);
@@ -186,12 +252,26 @@ export default {
     }
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
+    if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
+      if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
+      if (!env.DB) return fail(501, 'no ledger');
+      const ledger = new Ledger(d1(env.DB));
+      const site = url.searchParams.get('site');
+      return json({ audit: await ledger.audit(), ...(site ? { balance: await ledger.balance(siteAccount(site)), entries: await ledger.entries(siteAccount(site), 100) } : {}) });
+    }
 
     // ---- Sites ----
     if (parts[1] !== 'sites' || !parts[2] || !SITE_ID.test(parts[2])) return fail(404, 'not found');
     const siteId = parts[2], s = queue(env, siteId);
 
-    if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') return json({ jobs: await s.info() });
+    if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') {
+      // What a visitor's consent covers: this site's jobs, and what its idle capacity may go to.
+      const seen = new Set<string>();
+      const other = (await elsewhere(env, owners, siteId, ['exchange', 'cause'])).filter(c => {
+        const k = `${c.kind}|${c.model.sha256}`; if (seen.has(k)) return false; seen.add(k); return true;
+      }).map(c => ({ kind: c.kind, task: c.task, preset: c.preset, model: c.model.id, dtype: c.model.dtype, bytes: c.model.bytes }));
+      return json({ jobs: await s.info(), elsewhere: other });
+    }
     if (parts[3] !== 'jobs') return fail(404, 'not found');
     const id = parts[4];
 
@@ -237,6 +317,24 @@ export default {
       spec.modes = ['own'];
       const out = await s.createSitemapJob(siteId, spec, sitemap, domain);
       return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
+
+    if (req.method === 'POST' && parts.length === 6 && id && parts[5] === 'exchange') {
+      if (who.kind !== 'owner' || !owners || !env.DB) return fail(403, 'Exchange credits belong to a verified site: use its owner account or API key.');
+      const credits = Number((await body<{ credits?: number }>(req))?.credits);
+      const milli = Math.round(credits * MILLI);
+      if (!Number.isFinite(credits) || milli < 1) return fail(400, 'credits: a positive number');
+      const spec = await s.spec(id);
+      if (!spec) return fail(404, 'job not found');
+      if (!hasReferenceSpeed(spec)) return fail(422, "This job's model has no measured reference speed yet, so it can't buy outside capacity.");
+      const ledger = new Ledger(d1(env.DB));
+      if (!(await ledger.transfer(siteAccount(siteId), escrowAccount(siteId, id), milli, 'set-aside', `for job ${id.slice(0, 8)}`)))
+        return fail(402, 'Not enough credits.');
+      if (!(await s.addBudget(id, milli))) {
+        await ledger.transfer(escrowAccount(siteId, id), siteAccount(siteId), milli, 'refund', 'job not open', false);
+        return fail(409, 'The job is finished or cancelled.');
+      }
+      return json({ ok: true, balance: await ledger.balance(siteAccount(siteId)) });
     }
 
     if (req.method === 'POST' && parts.length === 6 && id) {

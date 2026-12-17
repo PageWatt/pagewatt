@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { JobSpec } from '@pagewatt/spec';
-import type { Db } from '../src/db.ts';
+import { memoryDb } from './helpers.ts';
 import { checkDomain } from '../src/domain.ts';
 import { extractPage, onDomain, parseSitemap } from '../src/extract.ts';
 import { normalizeDomain, normalizeEmail, Owners } from '../src/owners.ts';
@@ -13,15 +13,6 @@ import { sign } from '../src/webhook.ts';
 const example = (name: string): JobSpec =>
   JSON.parse(readFileSync(join(import.meta.dirname, '../../../packages/spec/examples', name + '.job.json'), 'utf8'));
 
-function memoryDb(): Db {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', '0001_owners.sql'), 'utf8'));
-  return {
-    all: async (q, ...p) => db.prepare(q).all(...p) as any[],
-    first: async (q, ...p) => (db.prepare(q).get(...p) as any) ?? null,
-    run: async (q, ...p) => { db.prepare(q).run(...p); }
-  };
-}
 function memorySql(): Sql {
   const db = new DatabaseSync(':memory:');
   return { exec(q, ...p) { const st = db.prepare(q); return (/^\s*SELECT/i.test(q) ? st.all(...p) : (st.run(...p), [])) as any[]; } };

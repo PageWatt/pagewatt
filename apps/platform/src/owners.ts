@@ -8,7 +8,7 @@ export const LOGIN_LINK_MINUTES = 15;
 const LINK_GAP_MS = 60_000, LINKS_PER_HOUR = 5;
 
 export interface Owner { id: string; email: string }
-export interface Site { id: string; owner: string; domain: string; verify_token: string; verified: number; verified_at: number | null; created: number }
+export interface Site { id: string; owner: string; domain: string; verify_token: string; verified: number; verified_at: number | null; created: number; idle?: 'bank' | 'donate' | 'off' }
 export interface ApiKeyInfo { prefix: string; label: string; created: number; last_used: number | null }
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]{2,}$/;
@@ -102,6 +102,8 @@ export class Owners {
     await this.db.run('UPDATE sites SET verified = 1, verified_at = ? WHERE id = ?', this.now(), site.id);
     return { ok: true };
   }
+
+  async setIdle(site: string, choice: 'bank' | 'donate' | 'off') { await this.db.run('UPDATE sites SET idle = ? WHERE id = ?', choice, site); }
 
   async removeSite(site: Site) {
     await this.db.run('DELETE FROM api_keys WHERE site = ?', site.id);

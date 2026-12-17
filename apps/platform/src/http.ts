@@ -1,9 +1,12 @@
 // Shared HTTP helpers and the Worker's environment.
 
+import type { Directory } from './directory.ts';
 import type { SiteQueue } from './site.ts';
 
 export interface Env {
   SITES: DurableObjectNamespace<SiteQueue>;
+  /** Jobs open to outside capacity (exchange and causes). */
+  DIRECTORY: DurableObjectNamespace<Directory>;
   /** Owner accounts (D1). Absent in a single-site self-hosted setup: only the admin token works then. */
   DB?: D1Database;
   ADMIN_TOKEN?: string;

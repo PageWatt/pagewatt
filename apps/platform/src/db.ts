@@ -4,13 +4,16 @@ export interface Db {
   all<T>(sql: string, ...params: Array<string | number | null>): Promise<T[]>;
   first<T>(sql: string, ...params: Array<string | number | null>): Promise<T | null>;
   run(sql: string, ...params: Array<string | number | null>): Promise<void>;
+  /** Runs statements in one transaction: all or nothing. */
+  batch(statements: Array<[string, ...Array<string | number | null>]>): Promise<void>;
 }
 
 export function d1(db: D1Database): Db {
   return {
     all: async <T>(q: string, ...p: Array<string | number | null>) => (await db.prepare(q).bind(...p).all<T>()).results,
     first: <T>(q: string, ...p: Array<string | number | null>) => db.prepare(q).bind(...p).first<T>(),
-    run: async (q, ...p) => { await db.prepare(q).bind(...p).run(); }
+    run: async (q, ...p) => { await db.prepare(q).bind(...p).run(); },
+    batch: async stmts => { await db.batch(stmts.map(([q, ...p]) => db.prepare(q).bind(...p))); }
   };
 }
 

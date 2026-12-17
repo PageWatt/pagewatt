@@ -4,8 +4,8 @@
   "main": "src/index.ts",
   "routes": [{ "pattern": "api.pagewatt.com", "custom_domain": true }],
   "compatibility_date": "2026-11-01",
-  "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }],
+  "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue" }, { "name": "DIRECTORY", "class_name": "Directory" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }, { "tag": "v2", "new_sqlite_classes": ["Directory"] }],
   // Site-owner accounts. Leave out for a single-site self-hosted setup (admin token only).
   "d1_databases": [{ "binding": "DB", "database_name": "pagewatt", "database_id": "3ee61146-e268-48e7-8fd2-2a8e184117a6", "migrations_dir": "migrations" }],
   "vars": { "DASHBOARD_ORIGIN": "https://dashboard.pagewatt.com", "EMAIL_FROM": "PageWatt <login@pagewatt.com>" },
