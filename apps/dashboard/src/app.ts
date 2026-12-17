@@ -1,0 +1,297 @@
+// PageWatt dashboard: log in, add and verify a site, install the snippet, run jobs (Workload),
+// API keys and webhooks. Plain DOM, no framework.
+
+const $app = document.getElementById('app')!;
+const $who = document.getElementById('who')!;
+
+// ---- Helpers ----
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+
+async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(`/api${path}`, {
+    method, credentials: 'same-origin',
+    headers: { 'x-pagewatt': 'dashboard', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, (data as any).error ?? ((data as any).errors ?? []).join('; ') ?? `Error ${r.status}`);
+  return data as T;
+}
+
+function go(path: string) { history.pushState(null, '', path); void route(); }
+document.addEventListener('click', e => {
+  const a = (e.target as Element).closest('a[data-nav]') as HTMLAnchorElement | null;
+  if (a) { e.preventDefault(); go(a.getAttribute('href')!); }
+});
+window.addEventListener('popstate', () => void route());
+
+let poll: ReturnType<typeof setTimeout> | undefined;
+const when = (d: number | null | undefined) => (d ? new Date(d).toLocaleString() : '—');
+async function copy(text: string, btn: HTMLButtonElement) {
+  await navigator.clipboard.writeText(text);
+  const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = t), 1500);
+}
+
+// ---- Routes ----
+
+async function route() {
+  clearTimeout(poll);
+  const path = location.pathname;
+  try {
+    if (path === '/login') return await loginPage();
+    const me = await api('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
+    if (!me) return go('/login');
+    $who.innerHTML = `${esc(me.email)} <button id="logout">Log out</button>`;
+    document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
+    const m = path.match(/^\/sites\/([a-z0-9-]+)$/);
+    if (m) return await sitePage(m[1]!);
+    return homePage(me);
+  } catch (e) {
+    $app.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`;
+  }
+}
+
+async function loginPage() {
+  $who.textContent = '';
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('token')) {
+    $app.innerHTML = '<div class="card login"><p>Logging you in…</p></div>';
+    try {
+      await api('POST', '/auth/email/verify', { token: hash.get('token') });
+      history.replaceState(null, '', '/');
+      return void route();
+    } catch (e) {
+      history.replaceState(null, '', '/login#error=' + encodeURIComponent((e as Error).message));
+    }
+  }
+  const error = new URLSearchParams(location.hash.slice(1)).get('error');
+  const p = await api<{ email: boolean; github: boolean; google: boolean }>('GET', '/auth/providers');
+  $app.innerHTML = `
+    <div class="card login">
+      <h1>Log in to PageWatt</h1>
+      <p class="muted">For site owners: add your site, then let your readers build its search index instead of seeing ads.</p>
+      ${error ? `<div class="error">${esc(error)}</div>` : ''}
+      ${p.email ? `<form class="row" id="email-form"><input type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+        <button class="primary">Email me a login link</button></form><div id="email-msg"></div>` : ''}
+      ${p.email && (p.github || p.google) ? '<div class="or">or</div>' : ''}
+      <div class="providers">
+        ${p.github ? '<a class="button" href="/api/auth/github/start">Continue with GitHub</a>' : ''}
+        ${p.google ? '<a class="button" href="/api/auth/google/start">Continue with Google</a>' : ''}
+      </div>
+      ${!p.email && !p.github && !p.google ? '<div class="error">No login method is set up yet.</div>' : ''}
+      <p class="small muted">We keep only your email address, to recognize you. No password, no tracking.</p>
+    </div>`;
+  const form = document.getElementById('email-form') as HTMLFormElement | null;
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const msg = document.getElementById('email-msg')!;
+    const btn = form.querySelector('button')!;
+    btn.disabled = true;
+    try {
+      const r = await api<{ sent: boolean; devLink?: string }>('POST', '/auth/email', { email: (form.elements.namedItem('email') as HTMLInputElement).value });
+      msg.innerHTML = r.sent
+        ? '<div class="notice">Check your inbox: the link works once, for 15 minutes.</div>'
+        : `<div class="notice">Development mode, no email sent: <a href="${esc(r.devLink)}">open the login link</a>.</div>`;
+    } catch (err) {
+      msg.innerHTML = `<div class="error">${esc((err as Error).message)}</div>`;
+    } finally { btn.disabled = false; }
+  };
+}
+
+function homePage(me: { sites: any[] }) {
+  $app.innerHTML = `
+    <h1>Your sites</h1>
+    <div class="card">
+      ${me.sites.length ? `<table><tr><th>Site</th><th>Status</th><th></th></tr>
+        ${me.sites.map(s => `<tr><td><b>${esc(s.domain)}</b><div class="small muted">id ${esc(s.id)}</div></td>
+          <td>${s.verified ? '<span class="badge ok">verified</span>' : '<span class="badge warn">not verified yet</span>'}</td>
+          <td><a href="/sites/${esc(s.id)}" data-nav>Open</a></td></tr>`).join('')}</table>`
+        : '<p class="muted">No site yet. Add the first one below.</p>'}
+    </div>
+    <div class="card">
+      <h2>Add a site</h2>
+      <p class="muted small">The domain whose public pages your readers will process, e.g. <code>example.com</code> or <code>blog.example.com</code>.</p>
+      <form class="row" id="add"><input type="text" name="domain" placeholder="example.com" required><button class="primary">Add site</button></form>
+      <div id="add-msg"></div>
+    </div>`;
+  const form = document.getElementById('add') as HTMLFormElement;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const s = await api('POST', '/me/sites', { domain: (form.elements.namedItem('domain') as HTMLInputElement).value });
+      go(`/sites/${s.id}`);
+    } catch (err) { document.getElementById('add-msg')!.innerHTML = `<div class="error">${esc((err as Error).message)}</div>`; }
+  };
+}
+
+// ---- Site ----
+
+async function sitePage(id: string) {
+  const site = await api('GET', `/me/sites/${id}`);
+  const jobs = site.verified ? (await api<{ jobs: any[] }>('GET', `/sites/${id}/jobs`)).jobs : [];
+  const searchJob = jobs.find(j => j.name === 'search-index' && (j.state === 'done' || j.state === 'active'));
+
+  $app.innerHTML = `
+    <p class="small"><a href="/" data-nav>← Your sites</a></p>
+    <h1>${esc(site.domain)} ${site.verified ? '<span class="badge ok">verified</span>' : '<span class="badge warn">not verified yet</span>'}</h1>
+    ${site.verified ? '' : verifyCard(site)}
+    ${site.verified ? `
+    <div class="card">
+      <h2>1. Install</h2>
+      <p class="muted small">Add this line to every page, before <code>&lt;/head&gt;</code>. Visitors see a consent banner;
+      nothing runs unless they say yes. It shows only when there is work for your site.</p>
+      <pre id="snippet">${esc(site.snippet)}</pre><button id="copy-snippet">Copy</button>
+    </div>
+    <div class="card">
+      <h2>2. Workload</h2>
+      <div id="jobs">${jobsTable(id, jobs)}</div>
+      <form class="row" id="new-index" style="margin-top:14px">
+        <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
+        <button class="primary">Build a search index from this sitemap</button>
+      </form>
+      <p class="small muted">PageWatt reads your public pages from the sitemap (up to 1,000 pages, only on ${esc(site.domain)}),
+      cuts their text into passages, and your consenting readers turn them into a search index.</p>
+      <div id="job-msg"></div>
+    </div>
+    <div class="card">
+      <h2>3. Search box</h2>
+      ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
+        <pre id="widget">${esc(`<script src="https://cdn.pagewatt.com/search.js" defer></script>\n<pagewatt-search site="${id}" job="${searchJob.id}"></pagewatt-search>`)}</pre>
+        <button id="copy-widget">Copy</button>`
+        : '<p class="muted small">Available once a search index job has started.</p>'}
+    </div>
+    <div class="card">
+      <h2>API keys</h2>
+      <p class="muted small">For scripts and CI: <code>Authorization: Bearer pw_…</code> on <code>https://api.pagewatt.com/v1/sites/${esc(id)}/jobs</code>.</p>
+      ${site.apiKeys.length ? `<table><tr><th>Label</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr>
+        ${site.apiKeys.map((k: any) => `<tr><td>${esc(k.label)}</td><td><code>${esc(k.prefix)}…</code></td><td>${when(k.created)}</td><td>${when(k.last_used)}</td>
+        <td><button class="danger" data-revoke="${esc(k.prefix)}">Revoke</button></td></tr>`).join('')}</table>` : ''}
+      <form class="row" id="new-key"><input type="text" name="label" placeholder="Label, e.g. deploy script" maxlength="60"><button>Create API key</button></form>
+      <div id="key-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Webhook</h2>
+      <p class="muted small">We POST <code>{"event":"job.done", …}</code> when a job finishes, signed with
+      <code>PageWatt-Signature: t=…,v1=HMAC-SHA256(secret, "t.body")</code>.</p>
+      ${site.webhook.url ? `<p>Sending to <code>${esc(site.webhook.url)}</code> <button id="hook-test">Send a test</button> <button class="danger" id="hook-del">Remove</button></p>` : ''}
+      <form class="row" id="hook"><input type="url" name="url" placeholder="https://example.com/hooks/pagewatt" required><button>${site.webhook.url ? 'Replace' : 'Set webhook'}</button></form>
+      <div id="hook-msg"></div>
+    </div>` : ''}
+    <div class="card">
+      <h2>Remove this site</h2>
+      <p class="muted small">Deletes the site, its API keys and verification. Readers' browsers stop getting work for it.</p>
+      <button class="danger" id="remove">Remove ${esc(site.domain)}</button>
+    </div>`;
+
+  const on = (sel: string, ev: string, fn: (e: Event) => void) => { const el = document.querySelector(sel); if (el) el.addEventListener(ev, fn); };
+  const msg = (where: string, html: string) => { document.getElementById(where)!.innerHTML = html; };
+  const err = (where: string) => (e: unknown) => msg(where, `<div class="error">${esc((e as Error).message)}</div>`);
+
+  on('#verify', 'click', async e => {
+    const b = e.target as HTMLButtonElement; b.disabled = true;
+    try {
+      const r = await api('POST', `/me/sites/${id}/verify`);
+      if (r.verified) return void route();
+      msg('verify-msg', `<div class="notice">${esc(r.detail)}</div>`);
+    } catch (x) { err('verify-msg')(x); } finally { b.disabled = false; }
+  });
+  on('#copy-snippet', 'click', e => void copy(site.snippet, e.target as HTMLButtonElement));
+  on('#copy-widget', 'click', e => void copy(document.getElementById('widget')!.textContent!, e.target as HTMLButtonElement));
+  on('#new-index', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    try { await api('POST', `/sites/${id}/jobs/from-sitemap`, { sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value }); void route(); }
+    catch (x) { err('job-msg')(x); }
+  });
+  on('#jobs', 'click', async e => {
+    const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
+    if (!b) return;
+    if (b.dataset.act === 'cancel' && !confirm('Cancel this job? Results so far stay available.')) return;
+    try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/${b.dataset.act}`); void route(); } catch (x) { err('job-msg')(x); }
+  });
+  on('#new-key', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    try {
+      const k = await api('POST', `/me/sites/${id}/api-keys`, { label: (f.elements.namedItem('label') as HTMLInputElement).value || 'API key' });
+      msg('key-msg', `<div class="notice">Copy this key now: it won't be shown again.<pre>${esc(k.key)}</pre></div>`);
+    } catch (x) { err('key-msg')(x); }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach(b => b.onclick = async () => {
+    if (!confirm('Revoke this key? Scripts using it will stop working.')) return;
+    await api('DELETE', `/me/sites/${id}/api-keys/${b.dataset.revoke}`); void route();
+  });
+  on('#hook', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    try {
+      const r = await api('PUT', `/me/sites/${id}/webhook`, { url: (f.elements.namedItem('url') as HTMLInputElement).value });
+      await route();
+      msg('hook-msg', `<div class="notice">Signing secret (shown once): <pre>${esc(r.secret)}</pre></div>`);
+    } catch (x) { err('hook-msg')(x); }
+  });
+  on('#hook-test', 'click', async () => {
+    const r = await api('POST', `/me/sites/${id}/webhook/test`);
+    msg('hook-msg', 'status' in r ? `<div class="notice">Your endpoint answered HTTP ${esc(r.status)}.</div>` : `<div class="error">${esc(r.error)}</div>`);
+  });
+  on('#hook-del', 'click', async () => { await api('DELETE', `/me/sites/${id}/webhook`); void route(); });
+  on('#remove', 'click', async () => {
+    if (!confirm(`Remove ${site.domain} from PageWatt?`)) return;
+    await api('DELETE', `/me/sites/${id}`); go('/');
+  });
+
+  // Live progress while something is running.
+  if (jobs.some(j => j.state === 'preparing' || j.state === 'active')) {
+    const tick = async () => {
+      if (!location.pathname.endsWith(`/sites/${id}`)) return;
+      const fresh = (await api<{ jobs: any[] }>('GET', `/sites/${id}/jobs`).catch(() => ({ jobs }))).jobs;
+      const el = document.getElementById('jobs');
+      if (el) el.innerHTML = jobsTable(id, fresh);
+      if (fresh.some(j => j.state === 'preparing' || j.state === 'active')) poll = setTimeout(tick, 5000);
+      else void route();
+    };
+    poll = setTimeout(tick, 5000);
+  }
+}
+
+function verifyCard(site: any): string {
+  return `
+    <div class="card">
+      <h2>Verify that you own ${esc(site.domain)}</h2>
+      <p class="muted small">Either way works. Only one is needed.</p>
+      <ol class="steps">
+        <li><b>DNS record</b> (recommended): add a <code>TXT</code> record named <code>${esc(site.verify.dns.name)}</code> with the value
+          <pre>${esc(site.verify.dns.value)}</pre></li>
+        <li><b>Or a file</b>: publish <code>${esc(site.verify.file.url)}</code> containing
+          <pre>${esc(site.verify.file.content)}</pre></li>
+      </ol>
+      <button class="primary" id="verify">Check now</button>
+      <div id="verify-msg"></div>
+    </div>`;
+}
+
+function jobsTable(site: string, jobs: any[]): string {
+  if (!jobs.length) return '<p class="muted">No jobs yet.</p>';
+  const label: Record<string, string> = { preparing: 'reading your pages', active: 'running', paused: 'paused', done: 'done', cancelled: 'cancelled', failed: 'failed' };
+  return `<table><tr><th>Job</th><th>State</th><th>Progress</th><th></th></tr>${jobs.map(j => {
+    const pct = j.tasks ? j.done / j.tasks : 0;
+    const progress = j.state === 'preparing'
+      ? `${j.pages?.read ?? 0} of ${j.pages?.found ?? '?'} pages read · ${j.tasks} passages`
+      : `${j.done} of ${j.tasks} passages · ${j.verified} double-checked`;
+    const actions = [
+      j.state === 'active' ? `<button data-act="pause" data-job="${esc(j.id)}">Pause</button>` : '',
+      j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
+      ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results" target="_blank" rel="noopener">Results</a>` : ''
+    ].join(' ');
+    return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
+      <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>
+      <td><div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div><div class="small muted">${progress}</div></td>
+      <td>${actions}</td></tr>`;
+  }).join('')}</table>`;
+}
+
+void route();

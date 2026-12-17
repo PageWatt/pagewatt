@@ -1,0 +1,9 @@
+{
+  "name": "@pagewatt/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PageWatt site-owner dashboard (dashboard.pagewatt.com).",
+  "type": "module",
+  "scripts": { "build": "vite build", "typecheck": "tsc -p .", "deploy": "vite build && wrangler deploy" },
+  "devDependencies": { "vite": "^8.0.0", "@cloudflare/workers-types": "^5.20261210.1" }
+}

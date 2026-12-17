@@ -1,0 +1,10 @@
+// dashboard.pagewatt.com: static pages + /api/* forwarded to the platform Worker.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-dashboard",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "dashboard.pagewatt.com", "custom_domain": true }],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "services": [{ "binding": "PLATFORM", "service": "pagewatt-platform" }]
+}
