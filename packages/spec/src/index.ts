@@ -332,3 +332,4 @@ export { manifestText, sha256Hex } from './pin.ts';
 export * from './capacity.ts';
 export * from './verify.ts';
 export * from './api.ts';
+export * from './text.ts';

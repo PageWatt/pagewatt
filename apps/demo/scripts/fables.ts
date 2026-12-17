@@ -2,12 +2,12 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { chunkParagraphs, PASSAGE_WORDS } from '../../../packages/spec/src/text.ts';
 
 export interface Fable { slug: string; title: string; paragraphs: string[]; moral: string | null }
 export interface Passage { ref: string; slug: string; title: string; text: string }
 
-/** all-MiniLM-L6-v2 reads 256 tokens; ~170 words stays safely under that. */
-const MAX_WORDS = 170;
+const MAX_WORDS = PASSAGE_WORDS;
 
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
   .replace(/\b(And|The|Of|In|A|An|To|At|With|Who|That|His|Her|By|On|For)\b/g, (w, _a, i) => (i === 0 ? w : w.toLowerCase()));
@@ -53,16 +53,8 @@ export function readFables(): Fable[] {
   return fables;
 }
 
-/** One passage per fable, or several for long ones (split at paragraph, then sentence, boundaries). */
+/** One passage per fable, or several for long ones. */
 export function passages(f: Fable): Passage[] {
-  const units = [...f.paragraphs, ...(f.moral ? [f.moral] : [])].flatMap(p =>
-    p.split(/\s+/).length <= MAX_WORDS ? [p] : (p.match(/[^.!?]+[.!?]+["”’']*\s*/g) ?? [p]).map(s => s.trim()));
-  const out: string[] = [];
-  let buf = '';
-  for (const u of units) {
-    const next = buf ? buf + ' ' + u : u;
-    if (buf && next.split(/\s+/).length > MAX_WORDS) { out.push(buf); buf = u; } else buf = next;
-  }
-  if (buf) out.push(buf);
-  return out.map((text, k) => ({ ref: `${f.slug}#${k}`, slug: f.slug, title: f.title, text: k === 0 ? `${f.title}. ${text}` : text }));
+  return chunkParagraphs([...f.paragraphs, ...(f.moral ? [f.moral] : [])], MAX_WORDS)
+    .map((text, k) => ({ ref: `${f.slug}#${k}`, slug: f.slug, title: f.title, text: k === 0 ? `${f.title}. ${text}` : text }));
 }

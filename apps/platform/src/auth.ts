@@ -1,0 +1,133 @@
+// Site-owner login: email links (Resend), GitHub and Google. Each method is on when its secrets are set.
+// Identity is a verified email address; nothing else about the owner is kept.
+//
+//   GET  /v1/auth/providers              which methods are on
+//   POST /v1/auth/email      {email}      sends a login link to <dashboard>/login#token=…
+//   POST /v1/auth/email/verify {token}    the dashboard posts the link's token: sets the session
+//   GET  /v1/auth/github/start | /callback
+//   GET  /v1/auth/google/start | /callback
+//   POST /v1/auth/logout
+//
+// These routes are reached through the dashboard (/api/auth/… → /v1/auth/…), so the session cookie
+// belongs to the dashboard's origin only.
+
+import { randomToken } from './db.ts';
+import { cookie, fail, json, redirect, SESSION_COOKIE, sessionCookie, body, type Env } from './http.ts';
+import { normalizeEmail, Owners, SESSION_DAYS } from './owners.ts';
+
+const STATE_COOKIE = '__Host-pw_oauth';
+
+export function providers(env: Env) {
+  return {
+    email: !!env.RESEND_API_KEY || env.DEV_MODE === '1',
+    github: !!(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+    google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)
+  };
+}
+
+const dashboard = (env: Env) => (env.DASHBOARD_ORIGIN ?? 'https://dashboard.pagewatt.com').replace(/\/$/, '');
+
+async function signIn(owners: Owners, email: string, to: string): Promise<Response> {
+  const owner = await owners.ownerFor(email);
+  const token = await owners.createSession(owner.id);
+  return redirect(to, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+}
+
+export async function handleAuth(req: Request, env: Env, owners: Owners, path: string[]): Promise<Response> {
+  const [, , method, step] = path; // v1 auth <method> <step>
+  const home = dashboard(env);
+
+  if (method === 'providers' && req.method === 'GET') return json(providers(env));
+
+  if (method === 'logout' && req.method === 'POST') {
+    const t = cookie(req, SESSION_COOKIE);
+    if (t) await owners.endSession(t);
+    return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
+  }
+
+  if (method === 'email' && req.method === 'POST' && !step) {
+    if (!providers(env).email) return fail(503, 'Email login is not set up on this platform.');
+    const email = normalizeEmail((await body<{ email?: string }>(req))?.email);
+    if (!email) return fail(400, 'Give a valid email address.');
+    const link = await owners.createLoginLink(email);
+    if ('error' in link) return fail(429, link.error);
+    const url = `${home}/login#token=${link.token}`;
+    if (!env.RESEND_API_KEY) return json({ sent: false, devLink: url }); // local development only
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM ?? 'PageWatt <login@pagewatt.com>', to: [email], subject: 'Your PageWatt login link',
+        text: `Open this link to log in to PageWatt (valid ${15} minutes, once):\n\n${url}\n\nIf you didn't ask for it, ignore this email.`,
+        html: `<p>Open this link to log in to PageWatt (valid 15 minutes, once):</p><p><a href="${url}">Log in to PageWatt</a></p><p>If you didn't ask for it, ignore this email.</p>`
+      })
+    });
+    if (!r.ok) return fail(502, 'The login email could not be sent. Try again in a minute.');
+    return json({ sent: true });
+  }
+
+  if (method === 'email' && step === 'verify' && req.method === 'POST') {
+    const token = (await body<{ token?: string }>(req))?.token;
+    const email = typeof token === 'string' ? await owners.useLoginLink(token) : null;
+    if (!email) return fail(400, 'This login link has expired or was already used. Ask for a new one.');
+    const owner = await owners.ownerFor(email);
+    const session = await owners.createSession(owner.id);
+    return json({ ok: true, email }, 200, { 'set-cookie': sessionCookie(session, SESSION_DAYS * 86400) });
+  }
+
+  if ((method === 'github' || method === 'google') && req.method === 'GET') {
+    if (!providers(env)[method]) return fail(503, `${method} login is not set up on this platform.`);
+    const callback = `${home}/api/auth/${method}/callback`;
+
+    if (step === 'start') {
+      const state = randomToken(24);
+      const setState = `${STATE_COOKIE}=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
+      const url = method === 'github'
+        ? `https://github.com/login/oauth/authorize?${new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID!, redirect_uri: callback, scope: 'user:email', state, allow_signup: 'true' })}`
+        : `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID!, redirect_uri: callback, response_type: 'code', scope: 'openid email', state, prompt: 'select_account' })}`;
+      return redirect(url, { 'set-cookie': setState });
+    }
+
+    if (step === 'callback') {
+      const u = new URL(req.url);
+      const code = u.searchParams.get('code'), state = u.searchParams.get('state');
+      const clear = `${STATE_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+      const failTo = (why: string) => redirect(`${home}/login#error=${encodeURIComponent(why)}`, { 'set-cookie': clear });
+      if (!code || !state || state !== cookie(req, STATE_COOKIE)) return failTo('The login was interrupted. Please try again.');
+      try {
+        const email = method === 'github' ? await githubEmail(env, code, callback) : await googleEmail(env, code, callback);
+        if (!email) return failTo(`Your ${method === 'github' ? 'GitHub' : 'Google'} account has no verified email address.`);
+        const r = await signIn(owners, email, `${home}/`);
+        r.headers.append('set-cookie', clear);
+        return r;
+      } catch {
+        return failTo('The login provider did not answer. Please try again.');
+      }
+    }
+  }
+  return fail(404, 'not found');
+}
+
+async function githubEmail(env: Env, code: string, redirectUri: string): Promise<string | null> {
+  const t = await fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: redirectUri })
+  }).then(r => r.json()) as { access_token?: string };
+  if (!t.access_token) throw new Error('no token');
+  const emails = await fetch('https://api.github.com/user/emails', {
+    headers: { authorization: `Bearer ${t.access_token}`, accept: 'application/vnd.github+json', 'user-agent': 'PageWatt' }
+  }).then(r => r.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
+  const e = Array.isArray(emails) ? emails.find(x => x.primary && x.verified) : undefined;
+  return e ? normalizeEmail(e.email) : null;
+}
+
+async function googleEmail(env: Env, code: string, redirectUri: string): Promise<string | null> {
+  const t = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID!, client_secret: env.GOOGLE_CLIENT_SECRET!, code, redirect_uri: redirectUri, grant_type: 'authorization_code' })
+  }).then(r => r.json()) as { access_token?: string };
+  if (!t.access_token) throw new Error('no token');
+  const info = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${t.access_token}` } })
+    .then(r => r.json()) as { email?: string; email_verified?: boolean };
+  return info.email && info.email_verified ? normalizeEmail(info.email) : null;
+}

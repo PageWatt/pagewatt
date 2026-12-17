@@ -3,7 +3,7 @@
 //   <script src="https://cdn.pagewatt.com/search.js" defer></script>
 //   <pagewatt-search site="demo" job="<job id>" catalog="/catalog.json"></pagewatt-search>
 //
-// catalog: JSON array of { ref, title, url, text } — one entry per indexed passage, ref = the
+// catalog (optional; default: the job's own catalog on the platform): JSON array of { ref, title, url, text } — one entry per indexed passage, ref = the
 // task ref given when the job was created ("<article>#<n>"). Optional attribute: api.
 //
 // The query is embedded in the visitor's browser with the job's own pinned model (CPU build,
@@ -68,7 +68,7 @@ class PageWattSearch extends HTMLElement {
   private async start() {
     try {
       const [catalog, spec] = await Promise.all([
-        fetch(this.getAttribute('catalog') ?? '/catalog.json').then(r => r.json() as Promise<Passage[]>),
+        fetch(this.getAttribute('catalog') ?? `${this.base}/catalog`).then(r => r.json() as Promise<Passage[]>),
         fetch(`${this.base}/spec`).then(r => (r.ok ? (r.json() as Promise<JobSpec>) : null))
       ]);
       this.catalog = catalog;

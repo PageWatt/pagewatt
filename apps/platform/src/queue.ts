@@ -3,11 +3,13 @@
 // tests pass node:sqlite. Nothing here knows about HTTP.
 
 import {
+  PASSAGE_WORDS, chunkParagraphs,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, fitsDevice, leaseRateKey, leaseSize,
   sameResult, taskInfo, validateJob,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type OutputKind, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
+import { extractPage, onDomain, parseSitemap } from './extract.ts';
 
 export interface Sql {
   /** Runs one statement and returns its rows (empty for writes). */
@@ -23,6 +25,15 @@ export const BAN_AT_STRIKES = 2;
  * second, agreeing one, and its first lease carries a known answer: a fresh key buys nothing.
  */
 export const TRUST_AFTER = 20;
+/** Most pages read from one site's sitemap for one job. */
+export const MAX_PAGES = 1000;
+/** Pages fetched per crawl step (a Worker invocation may make 50 outgoing requests on the free plan). */
+export const PAGES_PER_STEP = 40;
+/** Known answers a job grows from results two independent contributors agreed on. */
+export const GROWN_KNOWN_ANSWERS = 10;
+
+/** Fetches a public URL's text, or null when it is missing, too big or not text. */
+export type FetchText = (url: string) => Promise<string | null>;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, spec TEXT NOT NULL, state TEXT NOT NULL, priority INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -37,8 +48,15 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS leases (id TEXT PRIMARY KEY, contributor TEXT NOT NULL, job TEXT NOT NULL, backend TEXT NOT NULL,
      tasks TEXT NOT NULL, expires INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS contributors (key TEXT PRIMARY KEY, accepted INTEGER NOT NULL DEFAULT 0,
-     strikes INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0)`
+     strikes INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0)`,
+  // Sitemap jobs: every URL to read. kind: sitemap | page. state: todo | done | skipped.
+  `CREATE TABLE IF NOT EXISTS crawl (job TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (job, url))`,
+  `CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
 ];
+/** Columns added after the first deployment (existing site databases get them on start). */
+const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tasks ADD COLUMN meta TEXT'];
+
+interface JobMeta { domain?: string; sitemap?: string; error?: string }
 
 const PRIORITY = { high: 0, normal: 1, low: 2 } as const;
 
@@ -46,14 +64,18 @@ interface TaskRow {
   id: string; job: string; ref: string | null; input: string; kind: 'work' | 'canary'; expected: string | null; dup: number;
   state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
 }
-interface JobRow { id: string; spec: string; state: JobStatus['state'] }
+interface JobRow { id: string; spec: string; state: JobStatus['state']; created?: number; meta?: string | null }
 interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number }
 
 export class Queue {
   constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random,
     private trustAfter = TRUST_AFTER) {
     for (const s of SCHEMA) this.sql.exec(s);
+    for (const s of ADDED_COLUMNS) { try { this.sql.exec(s); } catch { /* already there */ } }
   }
+
+  /** Called when a job finishes (for webhooks). */
+  onJobDone: (status: JobStatus) => void = () => {};
 
   // ---- Jobs ----
 
@@ -68,11 +90,7 @@ export class Queue {
     const spec = req.spec;
     this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created) VALUES (?, ?, ?, ?, ?)',
       id, JSON.stringify(spec), 'active', PRIORITY[spec.priority ?? 'normal'], this.now());
-    req.inputs.forEach((x, seq) => {
-      const dup = this.random() < spec.verification.duplicate_rate ? 1 : 0;
-      this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued')`,
-        crypto.randomUUID(), id, seq, String(x.ref ?? seq), x.input, dup);
-    });
+    req.inputs.forEach((x, seq) => this.addTask(id, spec, seq, String(x.ref ?? seq), x.input, x.title || x.url ? { title: x.title, url: x.url } : null));
     for (const k of req.knownAnswers ?? []) {
       this.sql.exec(`INSERT INTO tasks (id, job, seq, input, kind, expected, dup, state) VALUES (?, ?, -1, ?, 'canary', ?, 0, 'queued')`,
         crypto.randomUUID(), id, k.input, JSON.stringify(k.expected));
@@ -80,9 +98,99 @@ export class Queue {
     return { id };
   }
 
+  private addTask(job: string, spec: JobSpec, seq: number, ref: string, input: string, meta: { title?: string; url?: string } | null) {
+    const dup = this.random() < spec.verification.duplicate_rate ? 1 : 0;
+    this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state, meta) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued', ?)`,
+      crypto.randomUUID(), job, seq, ref, input, dup, meta ? JSON.stringify(meta) : null);
+  }
+
+  /**
+   * A job whose tasks come from the site's own public pages: the sitemap is read in steps
+   * (crawlStep), then the job becomes active. Only URLs on the verified domain are read.
+   */
+  async createSitemapJob(spec: JobSpec, sitemap: string, domain: string): Promise<{ id: string } | { errors: string[] }> {
+    const check = validateJob(spec);
+    if (!check.ok) return { errors: check.errors };
+    if (!(await checkModelHash(spec))) return { errors: ['model.sha256 does not match model.files'] };
+    if (taskInfo(spec).input !== 'text') return { errors: ['sitemap jobs read page text: pick a task with text input'] };
+    if (!onDomain(sitemap, domain)) return { errors: [`sitemap must be an https URL on ${domain}`] };
+    const id = crypto.randomUUID();
+    this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created, meta) VALUES (?, ?, ?, ?, ?, ?)',
+      id, JSON.stringify(spec), 'preparing', PRIORITY[spec.priority ?? 'normal'], this.now(), JSON.stringify({ domain, sitemap } satisfies JobMeta));
+    this.sql.exec(`INSERT INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, id, sitemap);
+    return { id };
+  }
+
+  /** Reads up to `budget` URLs of preparing jobs. Returns true while there is more to read. */
+  async crawlStep(fetchText: FetchText, budget = PAGES_PER_STEP): Promise<boolean> {
+    const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state, meta FROM jobs WHERE state = 'preparing' ORDER BY created`);
+    for (const row of jobs) {
+      if (budget <= 0) break;
+      const spec = JSON.parse(row.spec) as JobSpec;
+      const meta = JSON.parse(row.meta ?? '{}') as JobMeta;
+      const todo = this.sql.exec<{ url: string; kind: string }>(
+        `SELECT url, kind FROM crawl WHERE job = ? AND state = 'todo' ORDER BY kind DESC, rowid LIMIT ?`, row.id, budget);
+      for (const item of todo) {
+        budget--;
+        const text = await fetchText(item.url).catch(() => null);
+        if (this.job(row.id)?.state !== 'preparing') break; // cancelled meanwhile
+        if (text === null) { this.sql.exec(`UPDATE crawl SET state = 'skipped' WHERE job = ? AND url = ?`, row.id, item.url); continue; }
+        if (item.kind === 'sitemap') {
+          const { pages, sitemaps } = parseSitemap(text);
+          const pageCount = () => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page'`, row.id)[0]!.n;
+          for (const u of sitemaps.slice(0, 50)) if (onDomain(u, meta.domain!))
+            this.sql.exec(`INSERT OR IGNORE INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, row.id, u);
+          let room = MAX_PAGES - pageCount();
+          for (const u of pages) {
+            if (room <= 0) break;
+            if (!onDomain(u, meta.domain!)) continue;
+            this.sql.exec(`INSERT OR IGNORE INTO crawl (job, url, kind, state) VALUES (?, ?, 'page', 'todo')`, row.id, u.split('#')[0]!);
+            room--;
+          }
+        } else {
+          const page = extractPage(text);
+          const passages = chunkParagraphs(page.paragraphs, PASSAGE_WORDS);
+          let seq = this.sql.exec<{ n: number | null }>(`SELECT MAX(seq) AS n FROM tasks WHERE job = ?`, row.id)[0]!.n ?? -1;
+          passages.forEach((p, k) => this.addTask(row.id, spec, ++seq, `${item.url}#${k}`, k === 0 && page.title ? `${page.title}. ${p}` : p, { title: page.title || item.url, url: item.url }));
+        }
+        this.sql.exec(`UPDATE crawl SET state = 'done' WHERE job = ? AND url = ?`, row.id, item.url);
+      }
+      const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND state = 'todo'`, row.id)[0]!.n;
+      if (left === 0 && this.job(row.id)?.state === 'preparing') {
+        const tasks = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work'`, row.id)[0]!.n;
+        if (tasks > 0) this.sql.exec(`UPDATE jobs SET state = 'active' WHERE id = ?`, row.id);
+        else this.sql.exec(`UPDATE jobs SET state = 'failed', meta = ? WHERE id = ?`,
+          JSON.stringify({ ...meta, error: 'No readable pages found from the sitemap.' }), row.id);
+      }
+    }
+    return this.sql.exec(`SELECT 1 FROM jobs WHERE state = 'preparing' LIMIT 1`).length > 0;
+  }
+
+  /** All jobs, newest first. */
+  jobs(): JobStatus[] {
+    return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
+  }
+
+  /** Passages of a job for search widgets: ref, title, url and text. Public: it is the site's public text. */
+  catalog(id: string): Array<{ ref: string; title: string; url: string; text: string }> {
+    return this.sql.exec<{ ref: string; input: string; meta: string | null }>(
+      `SELECT ref, input, meta FROM tasks WHERE job = ? AND kind = 'work' ORDER BY seq`, id).map(r => {
+      const m = JSON.parse(r.meta ?? '{}') as { title?: string; url?: string };
+      const text = m.title && r.input.startsWith(m.title + '. ') ? r.input.slice(m.title.length + 2) : r.input;
+      return { ref: r.ref, title: m.title ?? r.ref, url: m.url ?? '', text };
+    });
+  }
+
+  getConfig(key: string): string | null { return this.sql.exec<{ value: string }>('SELECT value FROM config WHERE key = ?', key)[0]?.value ?? null; }
+  setConfig(key: string, value: string | null) {
+    if (value === null) this.sql.exec('DELETE FROM config WHERE key = ?', key);
+    else this.sql.exec('INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)', key, value);
+  }
+
   setJobState(id: string, state: 'active' | 'paused' | 'cancelled'): boolean {
     const job = this.job(id);
-    if (!job || job.state === 'done' || job.state === 'cancelled') return false;
+    if (!job || job.state === 'done' || job.state === 'cancelled' || job.state === 'failed') return false;
+    if (job.state === 'preparing' && state !== 'cancelled') return false;
     this.sql.exec('UPDATE jobs SET state = ? WHERE id = ?', state, id);
     return true;
   }
@@ -94,10 +202,18 @@ export class Queue {
       `SELECT state, COUNT(*) AS n, SUM(verified) AS v FROM tasks WHERE job = ? AND kind = 'work' GROUP BY state`, id);
     const count = (s: string) => c.find(r => r.state === s)?.n ?? 0;
     const tasks = c.reduce((s, r) => s + r.n, 0);
-    return {
-      id, name: (JSON.parse(job.spec) as JobSpec).name, state: job.state, tasks,
+    const meta = JSON.parse(job.meta ?? '{}') as JobMeta;
+    const st: JobStatus = {
+      id, name: (JSON.parse(job.spec) as JobSpec).name, state: job.state, created: job.created, tasks,
       done: count('done'), verified: c.find(r => r.state === 'done')?.v ?? 0, leased: count('leased'), queued: count('queued')
     };
+    if (meta.sitemap) {
+      const p = this.sql.exec<{ state: string; n: number }>(`SELECT state, COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page' GROUP BY state`, id);
+      const n = (s: string) => p.find(r => r.state === s)?.n ?? 0;
+      st.pages = { found: n('todo') + n('done') + n('skipped'), read: n('done'), skipped: n('skipped') };
+    }
+    if (meta.error) st.error = meta.error;
+    return st;
   }
 
   /** The job spec: public, since every contributor receives it. */
@@ -216,8 +332,8 @@ export class Queue {
 
   /** Decides a work task's state after a new result. */
   private settle(task: TaskRow, kind: OutputKind, tolerance: number, backend: Backend, text: string) {
-    const results = this.sql.exec<{ contributor: string; output: string }>(
-      'SELECT contributor, output FROM results WHERE task = ? ORDER BY at, contributor', task.id);
+    const results = this.sql.exec<{ contributor: string; output: string; backend: Backend }>(
+      'SELECT contributor, output, backend FROM results WHERE task = ? ORDER BY at, contributor', task.id);
     const lock = SAME_BACKEND_ONLY.has(kind) ? backend : null;
 
     if (!task.dup) {
@@ -234,6 +350,7 @@ export class Queue {
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
       if (!sameResult(kind, out[i], out[j], tolerance)) continue;
       this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 1 WHERE id = ?`, results[i]!.output, task.id);
+      this.growKnownAnswer(task, results[i]!, results[j]!);
       results.forEach((r, k) => { if (k !== i && k !== j && !sameResult(kind, out[k], out[i], tolerance)) this.strike(r.contributor, 1); });
       return;
     }
@@ -245,6 +362,19 @@ export class Queue {
     // Three results, no two agree: start the task over.
     this.sql.exec('DELETE FROM results WHERE task = ?', task.id);
     this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = NULL, disputes = disputes + 1 WHERE id = ?`, task.id);
+  }
+
+  /**
+   * Two independent contributors agreed: the result becomes a known answer for later contributors
+   * (per backend, since builds differ). Lets any job check new keys without a trusted reference run.
+   */
+  private growKnownAnswer(task: TaskRow, a: { output: string; backend: Backend }, b: { output: string; backend: Backend }) {
+    const have = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'canary'`, task.job)[0]!.n;
+    if (have >= GROWN_KNOWN_ANSWERS) return;
+    const expected: Partial<Record<Backend, unknown>> = { [a.backend]: JSON.parse(a.output) };
+    if (b.backend !== a.backend) expected[b.backend] = JSON.parse(b.output);
+    this.sql.exec(`INSERT INTO tasks (id, job, seq, input, kind, expected, dup, state) VALUES (?, ?, -1, ?, 'canary', ?, 0, 'queued')`,
+      crypto.randomUUID(), task.job, task.input, JSON.stringify(expected));
   }
 
   /** Adds strikes; at BAN_AT_STRIKES the contributor is banned and their unchecked work is thrown out. */
@@ -274,7 +404,7 @@ export class Queue {
     this.sql.exec('INSERT OR IGNORE INTO contributors (key) VALUES (?)', key);
     return this.sql.exec<{ key: string; accepted: number; strikes: number; banned: number }>('SELECT * FROM contributors WHERE key = ?', key)[0]!;
   }
-  private job(id: string) { return this.sql.exec<JobRow>('SELECT id, spec, state FROM jobs WHERE id = ?', id)[0]; }
+  private job(id: string) { return this.sql.exec<JobRow>('SELECT id, spec, state, created, meta FROM jobs WHERE id = ?', id)[0]; }
   private task(id: string) { return this.sql.exec<TaskRow>('SELECT * FROM tasks WHERE id = ?', id)[0]; }
   private requeue(id: string) { this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, id); }
   private expireLeases() {
@@ -282,7 +412,10 @@ export class Queue {
   }
   private finishJobIfDone(job: string) {
     const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work' AND state != 'done'`, job)[0]!.n;
-    if (left === 0) this.sql.exec(`UPDATE jobs SET state = 'done' WHERE id = ? AND state = 'active'`, job);
+    if (left === 0 && this.job(job)?.state === 'active') {
+      this.sql.exec(`UPDATE jobs SET state = 'done' WHERE id = ?`, job);
+      this.onJobDone(this.status(job)!);
+    }
   }
 }
 

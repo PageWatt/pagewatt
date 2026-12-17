@@ -1,12 +1,15 @@
 # @pagewatt/platform
 
 The PageWatt API on Cloudflare: one Worker for HTTP, one Durable Object per site that holds that
-site's queue (jobs, tasks, leases, results, contributor strikes) in its own SQLite database.
+site's queue (jobs, tasks, leases, results, contributor strikes, webhook) in its own SQLite database,
+and a D1 database for site owners (accounts, sessions, sites, API keys).
 
 - `src/queue.ts`: all the logic (leasing fractional work, verification, bans). No HTTP, no Cloudflare:
   tested in Node with `node:sqlite` (`test/queue.test.ts`).
 - `src/site.ts`: the Durable Object, a thin wrapper around `Queue`.
-- `src/index.ts`: routes and input checks (SPEC.md §4.4).
+- `src/index.ts`: routes and input checks (SPEC.md §4.4); `src/auth.ts`: login (email link, GitHub, Google);
+  `src/owners.ts`: accounts, sites, API keys; `src/domain.ts`: domain verification; `src/extract.ts`:
+  reading sitemaps and page text; `src/webhook.ts`: signed webhooks.
 
 ## Run locally
 
@@ -20,4 +23,19 @@ Create a job (needs the token): `POST /v1/sites/<site>/jobs` with
 Browsers call `POST /v1/lease` and `POST /v1/submit`. Progress and results are public:
 `GET /v1/sites/<site>/jobs/<id>` and `.../results`.
 
-Not deployed yet: it goes live with the runner and demo site (rest of M2).
+Live at https://api.pagewatt.com. Owners use it through https://dashboard.pagewatt.com (`apps/dashboard`).
+
+## Self-host (one site, no accounts)
+
+Run your own collector on your Cloudflare account: remove the `routes` and `d1_databases` entries from
+`wrangler.jsonc`, then `npx wrangler deploy` and `npx wrangler secret put ADMIN_TOKEN`. Without a
+database, accounts are off and the admin token manages jobs. Point the runner at it with
+`data-api="https://<your worker>.workers.dev"`.
+
+## Login methods (each on when its secrets are set)
+
+| Method | Secrets | Callback URL to register |
+|---|---|---|
+| Email link | `RESEND_API_KEY` (pagewatt.com verified in Resend) | — |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `https://dashboard.pagewatt.com/api/auth/github/callback` |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://dashboard.pagewatt.com/api/auth/google/callback` |

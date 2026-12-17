@@ -41,7 +41,7 @@ export interface SubmitResponse { accepted: number; rejected: number }
 export interface CreateJobRequest {
   spec: JobSpec;
   /** Task inputs, each already chunked (≤ the job's chunking.max). `ref` is the job owner's own id. */
-  inputs: Array<{ ref: string; input: WireInput }>;
+  inputs: Array<{ ref: string; input: WireInput; title?: string; url?: string }>;
   /**
    * Known-answer tasks: inputs with outputs computed by a trusted reference run, per backend
    * (different builds legitimately differ). Mixed unseen into leases (verification.known_answer_rate).
@@ -52,7 +52,12 @@ export interface CreateJobRequest {
 export interface JobStatus {
   id: string;
   name: string;
-  state: 'active' | 'paused' | 'done' | 'cancelled';
+  /** preparing: the platform is still reading the site's pages. failed: nothing to do (see error). */
+  state: 'preparing' | 'active' | 'paused' | 'done' | 'cancelled' | 'failed';
+  created?: number;
+  /** For jobs built from a sitemap. */
+  pages?: { found: number; read: number; skipped: number };
+  error?: string;
   tasks: number;
   done: number;
   verified: number;
