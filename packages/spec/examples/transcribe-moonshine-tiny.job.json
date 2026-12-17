@@ -1,0 +1,43 @@
+{
+  "spec": "pagewatt/job@0.1",
+  "name": "transcribe-moonshine-tiny",
+  "recipe": "transcribe",
+  "runtime": "transformers.js@3",
+  "model": {
+    "id": "onnx-community/moonshine-tiny-ONNX",
+    "source": "huggingface",
+    "revision": "a6da1241cd305dcd64eab1edbd615f2bb9aabb95",
+    "sha256": "0060782a6a0c8db7a855291602465bd85eea81ef210f58b9c02c3fd64eb82fb0",
+    "dtype": {
+      "webgpu": {
+        "encoder_model": "fp32",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/audio/episode-001.mp3"
+    ],
+    "extract": "audio"
+  },
+  "chunking": {
+    "unit": "seconds",
+    "max": 30
+  },
+  "output": {
+    "type": "transcript"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

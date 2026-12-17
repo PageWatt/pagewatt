@@ -1,0 +1,13 @@
+{
+  "name": "@pagewatt/spec",
+  "version": "0.1.0",
+  "description": "PageWatt job spec: JSON Schema, TypeScript types and validation.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pin": "./src/pin.ts",
+    "./schema": "./schema/job-0.1.schema.json",
+    "./examples/*": "./examples/*"
+  },
+  "scripts": { "typecheck": "tsc -p ." }
+}

@@ -1,0 +1,44 @@
+{
+  "spec": "pagewatt/job@0.1",
+  "name": "translate-nllb-en-fr",
+  "recipe": "translate",
+  "runtime": "transformers.js@3",
+  "model": {
+    "id": "Xenova/nllb-200-distilled-600M",
+    "source": "huggingface",
+    "revision": "261c31d1a5732c67cdd16d80e8d6088507c7ccea",
+    "sha256": "aedb19066d09bd9fad7a0c7ee60fac39cb717d55496a396274561468411ab095",
+    "dtype": {
+      "webgpu": "q4f16",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "sitemap",
+    "url": "https://example.org/sitemap.xml",
+    "extract": "main-text"
+  },
+  "chunking": {
+    "unit": "characters",
+    "max": 600
+  },
+  "params": {
+    "src_lang": "eng_Latn",
+    "tgt_lang": "fra_Latn",
+    "max_new_tokens": 200
+  },
+  "output": {
+    "type": "translation",
+    "target_lang": "fr"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

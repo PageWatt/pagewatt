@@ -1,0 +1,28 @@
+{
+  "name": "pagewatt",
+  "private": true,
+  "type": "module",
+  "description": "PageWatt: readerpower for your website.",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck",
+    "bench": "pnpm --filter @pagewatt/bench dev",
+    "pin-model": "node packages/spec/scripts/pin-model.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
+  }
+}

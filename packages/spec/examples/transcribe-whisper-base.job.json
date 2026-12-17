@@ -1,0 +1,48 @@
+{
+  "spec": "pagewatt/job@0.1",
+  "name": "transcribe-whisper-base",
+  "recipe": "transcribe",
+  "runtime": "transformers.js@3",
+  "model": {
+    "id": "onnx-community/whisper-base",
+    "source": "huggingface",
+    "revision": "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
+    "sha256": "c20d702583ec4abeba8e5e8ddd0c2d55ddaa48eddfe3e9bb84cf5dcd6c21cb61",
+    "dtype": {
+      "webgpu": {
+        "encoder_model": "fp32",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/audio/episode-001.mp3"
+    ],
+    "extract": "audio"
+  },
+  "chunking": {
+    "unit": "seconds",
+    "max": 30
+  },
+  "params": {
+    "chunk_length_s": 30,
+    "language": "english",
+    "task": "transcribe"
+  },
+  "output": {
+    "type": "transcript"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

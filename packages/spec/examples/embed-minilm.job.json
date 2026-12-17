@@ -1,0 +1,44 @@
+{
+  "spec": "pagewatt/job@0.1",
+  "name": "embed-minilm",
+  "recipe": "embed",
+  "runtime": "transformers.js@3",
+  "model": {
+    "id": "Xenova/all-MiniLM-L6-v2",
+    "source": "huggingface",
+    "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
+    "sha256": "e0525b332327fdb57949b68d7d157dbc544e2ec24698393bbc6b05ec2a7b389b",
+    "dtype": {
+      "webgpu": "fp32",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "sitemap",
+    "url": "https://example.org/sitemap.xml",
+    "extract": "main-text"
+  },
+  "chunking": {
+    "unit": "tokens",
+    "max": 256
+  },
+  "params": {
+    "pooling": "mean",
+    "normalize": true
+  },
+  "output": {
+    "type": "embedding",
+    "dims": 384
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02,
+    "tolerance": 0.001
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}
