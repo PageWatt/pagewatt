@@ -23,12 +23,14 @@ export interface RunnerOptions {
   siteName?: string;
   /** Usage cap in percent. CPU work is capped at 30 (SPEC §11). */
   cap?: number;
+  /** Contributor impact page, e.g. https://impact.pagewatt.com */
+  impact?: string;
 }
 
 interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
 interface OtherWork { kind: 'exchange' | 'cause'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
-type Scope = 'own' | 'exchange' | 'cause';
+type Scope = 'own' | 'exchange' | 'cause' | 'platform';
 
 /** Stored consent: "yes:own,exchange,cause" (what the visitor was told about), or legacy "yes" (own only). */
 const consentScope = (answer: string | null): Set<Scope> | null =>
@@ -100,7 +102,7 @@ export class Runner {
     const fitting = [...this.fitting(jobs), ...this.fitting(elsewhere.map(e => ({ ...e, id: '', name: e.kind, tasks: 1, done: 0 })))];
     if (fitting.length === 0) return; // nothing this device could do: don't ask
     // The visitor must have been told about every kind of work that may run.
-    const needed = new Set<Scope>(['own', ...elsewhere.filter(e => fitting.some(f => f.job.model === e.model)).map(e => e.kind)]);
+    const needed = new Set<Scope>(['own', 'platform', ...elsewhere.filter(e => fitting.some(f => f.job.model === e.model)).map(e => e.kind)]);
     const given = consentScope(answer);
     if (given && [...needed].every(k => given.has(k))) { this.scope = given; return this.start(); }
     const backend = fitting[0]!.backend;
@@ -114,6 +116,8 @@ export class Runner {
     if (yes) { this.scope = needed; this.start(); } else this.ui.hide();
   }
 
+  /** Whether this page view has been counted on the impact page yet. */
+  private visited = false;
   /** Kinds of work this visitor agreed to. */
   private scope = new Set<Scope>(['own']);
 
@@ -147,7 +151,7 @@ export class Runner {
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
       stop: () => this.stop()
-    });
+    }, this.opt.impact ? `${this.opt.impact}/#k=${encodeURIComponent(this.key)}` : undefined);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.wake.abort(); });
     void this.loop();
   }
@@ -206,7 +210,7 @@ export class Runner {
       site: this.opt.site, contributor: this.key,
       device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
       rates: JSON.parse(store.get('rates') ?? '{}'),
-      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' => k !== 'own')
+      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' => k !== 'own')
     };
   }
 
@@ -243,7 +247,8 @@ export class Runner {
       }
     }
     if (results.length === 0 && this.stopped) return;
-    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, results } satisfies SubmitRequest);
+    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited, results } satisfies SubmitRequest);
+    this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));
   }

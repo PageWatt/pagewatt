@@ -7,7 +7,7 @@ export interface ElsewhereSummary { exchange: boolean; cause: boolean; models: s
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-.card { position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: 380px; background: #fff; color: #1d2430;
+.card { position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: 420px; background: #fff; color: #1d2430;
   border: 1px solid #d5dae2; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 14px; line-height: 1.45; }
 .banner { padding: 16px 18px; }
 .banner h2 { font-size: 16px; margin: 0 0 6px; }
@@ -18,7 +18,7 @@ const CSS = `
 button { font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; cursor: pointer; border: 1px solid #c3cad6; background: #f4f6f9; color: #1d2430; }
 button.primary { background: #1f6f43; border-color: #1f6f43; color: #fff; font-weight: 600; }
 button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
-.meter { padding: 9px 12px; display: flex; gap: 10px; align-items: center; width: min(356px, calc(100vw - 56px)); box-sizing: border-box; }
+.meter { padding: 9px 12px; display: flex; gap: 10px; align-items: center; width: min(410px, calc(100vw - 56px)); box-sizing: border-box; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa3b0; flex: none; }
 .dot.on { background: #2e9b5b; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
@@ -32,6 +32,8 @@ button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
 .bar i { display: block; height: 100%; background: #2e9b5b; width: 0; }
 .meter button { padding: 4px 9px; font-size: 13px; flex: none; }
 .meter button[data-a=pause] { min-width: 68px; }
+.impact { flex: none; font-size: 13px; color: #2f6fd6; text-decoration: none; }
+.impact:hover { text-decoration: underline; }
 .fine { color: #5a6474; font-size: 12px; margin-top: 10px; }
 `;
 
@@ -70,6 +72,7 @@ export class UI {
           <li>Uses at most ${cap}% of your ${device}, only while this tab is open and in view.</li>
           <li>Downloads an AI model once (about ${mb} MB, from Hugging Face).</li>
           <li>Runs only approved, sandboxed AI models. No mining, no personal data.</li>
+          <li>1 task in 20 (5%) goes to PageWatt's own public-data jobs, which keep its servers running.</li>
           <li>You see a meter the whole time and can stop with one click.</li>
         </ul>
         <div class="row">
@@ -84,13 +87,14 @@ export class UI {
   }
 
   /** The meter: always visible while consent is on. */
-  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }) {
+  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
     this.mount();
     this.card.innerHTML = `
       <div class="meter">
         <span class="dot"></span>
         <div class="text" aria-live="polite"><div class="line"><b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
           <div class="bar off"><i></i></div></div>
+        ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="What your lent compute did (private page, no account)">Impact</a>` : ''}
         <button data-a="pause">Pause</button>
         <button data-a="stop" title="Stop and don't ask again on this site">Stop</button>
       </div>`;

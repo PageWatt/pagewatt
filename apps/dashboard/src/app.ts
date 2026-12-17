@@ -288,7 +288,7 @@ function verifyCard(site: any): string {
 const credits = (milli: number) => (milli / 1000).toLocaleString('en-US', { maximumFractionDigits: milli % 1000 ? 2 : 0 });
 
 function capacityCard(cap: any): string {
-  const kinds = ['own', 'earned', 'bought', 'donated'] as const;
+  const kinds = ['own', 'earned', 'bought', 'donated', 'platform'] as const;
   const days = [...new Set<string>(cap.days.map((d: any) => d.day))];
   const cell = (day: string, kind: string) => { const r = cap.days.find((d: any) => d.day === day && d.kind === kind); return r ? `${credits(r.milli)} <span class="muted small">(${r.tasks})</span>` : '—'; };
   const choice = (v: string, title: string, text: string) =>
@@ -302,8 +302,9 @@ function capacityCard(cap: any): string {
       ${choice('donate', 'Donate it', 'help open-data causes, such as a free search index of public-domain books.')}
       ${choice('off', 'Stop', 'readers only ever work for this site.')}
       <div id="idle-msg"></div>
-      <p class="muted small">Readers are told about this in the consent banner before anything runs.</p>
-      ${days.length ? `<table><tr><th>Day</th><th>Own work</th><th>Earned</th><th>Bought</th><th>Donated</th></tr>
+      <p class="muted small">Readers are told about this in the consent banner before anything runs. The banner also tells them that
+      1 task in 20 (5%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>
+      ${days.length ? `<table><tr><th>Day</th><th>Own work</th><th>Earned</th><th>Bought</th><th>Donated</th><th>PageWatt 5%</th></tr>
         ${days.map(d => `<tr><td>${d}</td>${kinds.map(k => `<td>${cell(d, k)}</td>`).join('')}</tr>`).join('')}</table>
         <p class="small muted">Credits of work (tasks).</p>` : ''}
       ${cap.entries.length ? `<h2 style="margin-top:14px">Ledger</h2><table><tr><th>When</th><th>What</th><th>Credits</th></tr>
