@@ -1,0 +1,8 @@
+{
+  "name": "@pagewatt/cdn",
+  "version": "0.1.0",
+  "private": true,
+  "description": "cdn.pagewatt.com: serves the built runner.js and search.js.",
+  "type": "module",
+  "scripts": { "build": "node build.ts", "deploy": "node build.ts && wrangler deploy" }
+}

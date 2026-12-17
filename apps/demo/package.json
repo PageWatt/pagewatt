@@ -1,0 +1,14 @@
+{
+  "name": "@pagewatt/demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PageWatt demo site: Aesop's Fables, searchable by meaning, indexed by its readers.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "known-answers": "node scripts/known-answers.ts",
+    "create-job": "node scripts/create-job.ts"
+  },
+  "dependencies": { "@pagewatt/spec": "workspace:*" },
+  "devDependencies": { "@huggingface/transformers": "3.8.1" }
+}

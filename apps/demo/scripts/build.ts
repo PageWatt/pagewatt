@@ -1,0 +1,108 @@
+// Builds the demo site into dist/ and the job request into job-request.json.
+// Usage: node scripts/build.ts <env>   (env/<env>.json: { url, api, cdn, site, job? })
+//
+// Local: cdn is the site itself (runner.js and search.js are copied in). Production: cdn.pagewatt.com.
+
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { passages, readFables, type Fable } from './fables.ts';
+
+const here = import.meta.dirname, app = join(here, '..'), root = join(app, '..', '..');
+const envName = process.argv[2] ?? 'local';
+const env = JSON.parse(readFileSync(join(app, 'env', `${envName}.json`), 'utf8')) as { url: string; api: string; cdn: string; site: string; job?: string };
+
+const fables = readFables();
+const all = fables.flatMap(passages);
+const dist = join(app, 'dist');
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(join(dist, 'fables'), { recursive: true });
+
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const cdn = env.cdn.replace(/\/$/, '');
+if (cdn === '') {
+  copyFileSync(join(root, 'packages', 'runner', 'dist', 'runner.js'), join(dist, 'runner.js'));
+  copyFileSync(join(root, 'packages', 'widgets', 'dist', 'search.js'), join(dist, 'search.js'));
+}
+
+const page = (title: string, body: string, description: string) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="stylesheet" href="/style.css">
+<script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" defer></script>
+<script src="${cdn}/search.js" defer></script>
+</head>
+<body>
+<header><a class="home" href="/">Aesop's Fables</a><span class="tag">a PageWatt demo</span></header>
+<main>
+${body}
+</main>
+<footer>
+<p>This site shows no ads. Readers can choose to lend a small slice of their computer to build its search
+index instead. <button type="button" onclick="window.PageWatt && PageWatt.start()">Lend compute</button>
+<button type="button" onclick="window.PageWatt && PageWatt.stop()">Stop lending</button></p>
+<p>Text: <i>Aesop's Fables</i>, a new translation by V. S. Vernon Jones (1912). Public domain.</p>
+</footer>
+</body>
+</html>
+`;
+
+const search = `<pagewatt-search site="${env.site}" job="${env.job ?? ''}" api="${env.api}" catalog="/catalog.json"></pagewatt-search>`;
+
+// Home
+const letters = new Map<string, Fable[]>();
+for (const f of [...fables].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))) {
+  const l = sortKey(f)[0]!.toUpperCase();
+  letters.set(l, [...(letters.get(l) ?? []), f]);
+}
+writeFileSync(join(dist, 'index.html'), page("Aesop's Fables, searchable by meaning", `
+<h1>Aesop's Fables</h1>
+<p class="lede">${fables.length} fables you can search by meaning, not just words. Try “a story about patience” or
+“being greedy backfires”. The search index is built in the browsers of readers who choose to lend compute
+instead of seeing ads: no server ran the AI.</p>
+${env.job ? search : '<p><i>Search index job not created yet.</i></p>'}
+<h2>All fables</h2>
+<div class="index">${[...letters].map(([l, fs]) => `<section><h3>${l}</h3><ul>${fs.map(f => `<li><a href="/fables/${f.slug}">${esc(f.title)}</a></li>`).join('')}</ul></section>`).join('')}</div>
+`, "Aesop's Fables, searchable by meaning. The search index is built by readers' browsers instead of ads."));
+
+// Fables
+fables.forEach((f, i) => {
+  const prev = fables[i - 1], next = fables[i + 1];
+  writeFileSync(join(dist, 'fables', `${f.slug}.html`), page(`${f.title} · Aesop's Fables`, `
+<article>
+<h1>${esc(f.title)}</h1>
+${f.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}
+${f.moral ? `<p class="moral">${esc(f.moral)}</p>` : ''}
+</article>
+<nav class="pager">${prev ? `<a href="/fables/${prev.slug}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="/fables/${next.slug}">${esc(next.title)} →</a>` : ''}</nav>
+${env.job ? `<h2 class="more">Search the fables</h2>${search}` : ''}
+`, `${f.title}, from Aesop's Fables (1912 translation).`));
+});
+
+// Catalog for the widget, sitemap, styles
+writeFileSync(join(dist, 'catalog.json'), JSON.stringify(all.map(p => ({ ref: p.ref, title: p.title, url: `/fables/${p.slug}`, text: p.text.replace(`${p.title}. `, '') }))));
+writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>${env.url}/</loc></url>
+${fables.map(f => `<url><loc>${env.url}/fables/${f.slug}</loc></url>`).join('\n')}
+</urlset>
+`);
+copyFileSync(join(app, 'site', 'style.css'), join(dist, 'style.css'));
+writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${env.url}/sitemap.xml\n`);
+
+// Job request: one task per passage, with the planted known answers.
+const spec = JSON.parse(readFileSync(join(root, 'packages', 'spec', 'examples', 'embed-minilm.job.json'), 'utf8'));
+const known = JSON.parse(readFileSync(join(app, 'source', 'known-answers.json'), 'utf8'));
+if (known.model !== spec.model.sha256) throw new Error('known answers were computed with another model: run pnpm known-answers');
+spec.name = 'demo-aesop-search';
+// The job always names the public site, also when testing locally (jobs only process public content).
+spec.source = { type: 'sitemap', url: 'https://demo.pagewatt.com/sitemap.xml', extract: 'main-text' };
+spec.modes = ['own'];
+writeFileSync(join(app, 'job-request.json'), JSON.stringify({ spec, inputs: all.map(p => ({ ref: p.ref, input: p.text })), knownAnswers: known.answers }));
+
+console.log(`${envName}: ${fables.length} fables, ${all.length} passages → dist/ ; job ${env.job ?? '(not created yet)'}`);
+
+function sortKey(f: Fable) { return f.title.replace(/^(The|A|An) /, ''); }

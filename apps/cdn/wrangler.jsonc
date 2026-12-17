@@ -1,0 +1,8 @@
+// cdn.pagewatt.com: static runner.js and search.js. Short cache while unversioned (M2).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-cdn",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "cdn.pagewatt.com", "custom_domain": true }],
+  "assets": { "directory": "./dist" }
+}
