@@ -59,3 +59,69 @@ Verdict: **draft at best.**
 
 Implications: translation must be a draft + human review flow; test a stronger model (NLLB-200)
 before choosing translation as the second recipe.
+
+---
+
+# M1 job bench — 17 December 2026
+
+Page: `bench/` (`pnpm bench`). Same laptop as above (Intel Gen12LP, shader-f16 available, 12 threads,
+16 GB, Chrome 159, plugged in). Every job runs its pinned model revision (`packages/spec/examples/`) in a
+Web Worker on transformers.js 3.8.1. All runs at the default **30% cap**, GPU (WebGPU).
+
+## Runs (GPU, 30% cap)
+
+| Job | Model | Download (GPU) | Load (s) | Batch p50 | Throughput |
+|---|---|---|---|---|---|
+| embed-minilm | all-MiniLM-L6-v2 | 90 MB | 1.3–9 | 264 ms | 2,153 tok/s (1,689 on a second run) |
+| translate-opus-en-fr | opus-mt-en-fr | 429 MB | 1.3–38 | 2,066 ms | 320 chars/s (180 on a first, cold run) |
+| transcribe-whisper-tiny-en | whisper-tiny.en | 122 MB | 10.8 | 3,692 ms (4 × 22 s) | 7.3 audio s/s |
+| transcribe-moonshine-tiny | moonshine-tiny | 79 MB | 6.4 | 3,568 ms (4 × 22 s) | 6.9 audio s/s |
+| transcribe-whisper-base | whisper-base (multilingual) | 209 MB | 19.9 | 10,077 ms (4 × 22 s) | 3.2 audio s/s |
+| translate-nllb-en-fr | nllb-200-distilled-600M | 1,271 MB | — | — | **failed** (see below) |
+
+**NLLB-200:** on the GPU (q4f16, 1.27 GB) the download completed, then ONNX Runtime aborted while
+creating the second session (`Aborted()`, almost certainly out of memory). On the CPU (q8, 912 MB) it
+loaded, but the first batch of 16 short sentences was still running after more than 4 minutes, so the
+run was stopped: under ~10 chars/s even before the cap. **Not viable on contributor hardware.**
+
+## Value per 3-minute visit (30% cap, $2 CPM → $0.002 per ad)
+
+| Job | Units per visit | Realistic price | vs ad | Other prices |
+|---|---|---|---|---|
+| embed-minilm | 388k tokens | $0.00039 (self-host $0.001/1M) | **19%** | 97% at $0.005/1M (cheap API) |
+| translate-opus-en-fr | 58k chars | $0.029 (self-host guess $0.50/1M, unsourced) | 14× | quality is draft-only, see below |
+| transcribe-whisper-tiny-en | 1,314 audio s (22 min) | $0.0037 (self-host $0.01/h) | **1.8×** | 3.6× hosted Whisper; 27× AssemblyAI |
+| transcribe-moonshine-tiny | 1,242 audio s (21 min) | $0.0034 | **1.7×** | 3.4× hosted Whisper; 26× AssemblyAI |
+| transcribe-whisper-base | 576 audio s (10 min) | $0.0016 | **80%** | 1.6× hosted Whisper; 12× AssemblyAI |
+
+Transcription prices (checked December 2026): self-hosted Whisper large-v3-turbo on rented GPUs
+$0.007–$0.02 per audio hour (Runpod benchmark, Spheron); hosted open Whisper ~$0.02/h (Groq, deAPI);
+AssemblyAI Universal-2 $0.15/h; OpenAI Whisper API $0.006/min.
+
+## Quality
+
+- **Transcription:** all three models: 0% word error rate on the 11 s JFK clip (only punctuation differs).
+  The clip is famous and probably in the training data, so this proves the pipeline, not accuracy.
+- **opus-mt (re-rated by the operator):** 6 OK, 1 minor, **3 serious**: cause/consequence reversed (#3),
+  idiom translated literally (#6), "retries" left in English (#10). Same output as the first bench, so
+  pinning reproduces results. Still draft-only.
+
+## Findings
+
+1. **Transcription is the second recipe** (recommended). On the GPU at the default cap it's worth about
+   **1.7–1.8× an ad at self-hosted prices**, with small models (79–122 MB). Tiny models are less
+   accurate than the large-v3-turbo the realistic price assumes, so treat 1.8× as an upper bound at
+   that price tier; hosted-API buyers would pay far more.
+2. **Translation is postponed.** opus-mt is fast but makes serious errors in 3 of 10 sentences; NLLB,
+   the quality fix, doesn't fit in a contributor's browser. Revisit with a smaller multilingual model
+   or once the browser extension holds one shared model cache.
+3. **Embedding is worth only ~19% of an ad at self-hosted prices** (97% at cheap-API prices). It stays
+   the v0 recipe because it powers `<pagewatt-search>` for the site itself, but on its own it doesn't pay
+   for an ad. Mixing in transcription work matters for the economics.
+4. **Audio is not data-light.** A visit transcribes ~22 min of audio, about 5 MB at 32 kbps Opus
+   (~10 MB as 64 kbps MP3) for the contributor to download. M2/M4 must fetch audio in small chunks,
+   prefer compact codecs, and count the bytes in the meter.
+5. **Whisper wastes work on short chunks:** it always processes 30 s windows, and the bench feeds 22 s
+   chunks. Real tasks should be cut at ~30 s, which would raise Whisper's throughput by up to ~35%.
+6. **Next quality check (M4):** word error rate on a non-famous public-domain recording (e.g. LibriVox),
+   in English and French, before transcription ships as a recipe.
