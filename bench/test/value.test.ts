@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { PRICES, formatMoney, formatVsAd, visitValue } from '../src/value.ts';
-import { audioChunks, TEXT_CORPUS } from '../src/samples.ts';
+import { audioChunks, benchTexts, IMAGE_SAMPLES, TEXT_CORPUS } from '../src/samples.ts';
 
 describe('visitValue', () => {
   it('reproduces the first bench: embedding GPU 30% at $0.005/1M tokens ≈ 100% of a $2 CPM ad', () => {
-    const v = visitValue({ recipe: 'embed', unitsPerSecond: 2269, price: 0.005, minutesPerVisit: 3, cpm: 2 });
+    const v = visitValue({ marketUnit: 1e6, unitsPerSecond: 2269, price: 0.005, minutesPerVisit: 3, cpm: 2 });
     expect(Math.round(v.unitsPerVisit)).toBe(408420);
     expect(v.valuePerVisit).toBeCloseTo(0.00204, 5);
     expect(v.vsAd).toBeCloseTo(1.02, 2);
   });
   it('counts transcription in audio hours', () => {
     // 10 s of audio per second for 3 min = 1800 s = 0.5 h; at $0.36/h = $0.18
-    const v = visitValue({ recipe: 'transcribe', unitsPerSecond: 10, price: 0.36, minutesPerVisit: 3, cpm: 2 });
+    const v = visitValue({ marketUnit: 3600, unitsPerSecond: 10, price: 0.36, minutesPerVisit: 3, cpm: 2 });
     expect(v.valuePerVisit).toBeCloseTo(0.18, 6);
     expect(v.vsAd).toBeCloseTo(90, 6);
   });
@@ -32,9 +32,17 @@ describe('formatting', () => {
 
 describe('samples', () => {
   it('text corpus is deterministic (same as the first bench)', () => {
-    expect(TEXT_CORPUS.embed).toHaveLength(256);
-    expect(TEXT_CORPUS.translate[0]).toBe(TEXT_CORPUS.translate[0]);
-    expect(TEXT_CORPUS.embed[0]!.length).toBeGreaterThan(300);
+    expect(TEXT_CORPUS.long).toHaveLength(256);
+    expect(TEXT_CORPUS.short).toEqual(TEXT_CORPUS.short);
+    expect(TEXT_CORPUS.long[0]!.length).toBeGreaterThan(300);
+  });
+  it('picks long passages for embeddings and short ones for generation', () => {
+    expect(benchTexts('feature-extraction')).toBe(TEXT_CORPUS.long);
+    expect(benchTexts('summarization')).toBe(TEXT_CORPUS.short);
+  });
+  it('image samples are public HTTPS images without identifiable people', () => {
+    expect(IMAGE_SAMPLES.length).toBeGreaterThanOrEqual(8);
+    for (const s of IMAGE_SAMPLES) expect(s.url).toMatch(/^https:\/\/huggingface\.co\/datasets\/Xenova\/transformers\.js-docs\/resolve\/main\/[a-z-]+\.jpg$/);
   });
   it('audio chunks repeat the clip', () => {
     const c = audioChunks(new Float32Array([1, 2]), 2, 3);

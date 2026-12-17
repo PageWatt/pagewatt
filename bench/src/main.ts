@@ -1,29 +1,40 @@
-import { RECIPES, validateJob, type Backend, type JobSpec, type RecipeName } from '@pagewatt/spec';
+import { PRESETS, taskInfo, validateJob, workUnit, type Backend, type InputKind, type JobSpec, type PresetName, type WorkUnit } from '@pagewatt/spec';
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { AUDIO_SAMPLE } from './samples.ts';
-import { PRICES, formatMoney, formatVsAd, visitValue } from './value.ts';
+import { PLAIN_PRICE_KINDS, PRICES, formatMoney, formatVsAd, visitValue } from './value.ts';
 import type { FromWorker, QualityRow, RunResult, ToWorker } from './protocol.ts';
 
-// ---- Jobs: the pinned example specs ----
+// ---- Jobs: the pinned example specs (any task; presets first) ----
 const modules = import.meta.glob('../../packages/spec/examples/*.job.json', { eager: true, import: 'default' });
 const JOBS: JobSpec[] = Object.values(modules) as JobSpec[];
-const ORDER: RecipeName[] = ['embed', 'translate', 'transcribe'];
-JOBS.sort((a, b) => ORDER.indexOf(a.recipe) - ORDER.indexOf(b.recipe) || a.name.localeCompare(b.name));
+const PRESET_ORDER = Object.keys(PRESETS) as PresetName[];
+const KIND_ORDER: InputKind[] = ['text', 'image', 'audio'];
+const groupOf = (j: JobSpec) => (j.preset ? `Preset: ${j.preset}` : `Plain task: ${taskInfo(j).input} in`);
+const rank = (j: JobSpec) => (j.preset ? PRESET_ORDER.indexOf(j.preset) : 10 + KIND_ORDER.indexOf(taskInfo(j).input));
+JOBS.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
 const NOTES: Record<string, string> = {
-  'embed-minilm': 'Turns text into embeddings for semantic search. About 23 MB on CPU, 90 MB on GPU. Proven in the first bench.',
-  'translate-opus-en-fr': 'Small English→French model. About 113 MB on CPU, 429 MB on GPU. First bench: draft quality only.',
-  'translate-nllb-en-fr': 'NLLB-200 (600M), 200 languages. Heavy: about 912 MB on CPU and 1.27 GB on GPU (needs shader-f16). Expect a long first download.',
+  'embed-minilm': 'Turns text into embeddings for semantic search. About 23 MB on CPU, 90 MB on GPU.',
+  'translate-opus-en-fr': 'Small English→French model. About 113 MB on CPU, 429 MB on GPU. Draft quality only (3/10 serious errors).',
+  'translate-nllb-en-fr': 'NLLB-200 (600M). Did not load on the GPU of a 16 GB Iris Xe laptop and was too slow on its CPU. Expect a 0.9–1.3 GB download.',
   'transcribe-whisper-tiny-en': 'Whisper tiny, English only. About 44 MB on CPU, 122 MB on GPU.',
   'transcribe-whisper-base': 'Whisper base, multilingual. About 80 MB on CPU, 209 MB on GPU.',
-  'transcribe-moonshine-tiny': 'Moonshine tiny, English, built for short audio on small devices. About 32 MB on CPU, 79 MB on GPU.'
+  'transcribe-moonshine-tiny': 'Moonshine tiny, English, built for short audio on small devices. About 32 MB on CPU, 79 MB on GPU.',
+  'sentiment-distilbert': 'Positive/negative sentiment of English text. About 68 MB on CPU, 268 MB on GPU.',
+  'classify-image-mobilevit': 'Labels a photo with ImageNet classes. 23 MB. Full precision on both backends: the 8-bit build labelled cats as "stove".',
+  'detect-objects-yolos': 'Finds and boxes objects in a photo (COCO classes). About 10 MB on CPU, 26 MB on GPU.',
+  'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.'
 };
-const UNIT_WORDS: Record<RecipeName, { per: string; short: string; verb: string }> = {
-  embed: { per: 'Tokens embedded per minute', short: 'tok', verb: 'tokens' },
-  translate: { per: 'Characters translated per minute', short: 'chars', verb: 'characters' },
-  transcribe: { per: 'Seconds of audio transcribed per minute', short: 'audio s', verb: 'audio seconds' }
+const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural: string }> = {
+  token: { per: 'Tokens per minute', short: 'tok', plural: 'tokens' },
+  character: { per: 'Characters per minute', short: 'chars', plural: 'characters' },
+  'audio second': { per: 'Seconds of audio per minute', short: 'audio s', plural: 'audio seconds' },
+  image: { per: 'Images per minute', short: 'images', plural: 'images' }
 };
-const DEFAULT_BATCH: Record<RecipeName, string> = { embed: '16', translate: '16', transcribe: '4' };
+const defaultBatch = (j: JobSpec) => {
+  const t = taskInfo(j);
+  return t.input === 'audio' || t.input === 'image' ? '4' : t.batch ? '16' : '8';
+};
 
 // ---- Helpers ----
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,6 +42,7 @@ const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 const fmt = (n: number, d = 0) => Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
 const td = (label: string, html: string, cls = '') => `<td data-l="${esc(label)}"${cls ? ` class="${cls}"` : ''}>${html}</td>`;
 const job = () => JOBS.find(j => j.name === $<HTMLSelectElement>('job').value)!;
+const jobByName = (name: string) => JOBS.find(j => j.name === name);
 const num = (id: string) => +$<HTMLInputElement>(id).value;
 
 // ---- Stored state ----
@@ -43,6 +55,8 @@ const save = () => {
   localStorage.setItem('pagewatt_bench_runs', JSON.stringify(runs));
   localStorage.setItem('pagewatt_bench_quality', JSON.stringify(quality));
 };
+/** The work unit of a stored run (runs saved before spec v0.2 have no unit: take it from the job). */
+const runUnit = (r: RunResult): WorkUnit['unit'] | undefined => r.unit ?? (jobByName(r.job) ? workUnit(jobByName(r.job)!).unit : undefined);
 
 // ---- Device ----
 const device: Record<string, unknown> = {};
@@ -141,7 +155,7 @@ function setIdle() {
   const gpuOk = !!device.webgpu && !!j.model.dtype.webgpu;
   $<HTMLButtonElement>('runGpu').disabled = running || !gpuOk;
   $<HTMLButtonElement>('runCpu').disabled = running || !j.model.dtype.wasm;
-  $<HTMLButtonElement>('qRun').disabled = running || j.recipe === 'embed';
+  $<HTMLButtonElement>('qRun').disabled = running || taskInfo(j).output === 'embedding';
 }
 const label = (b: Backend) => (b === 'webgpu' ? 'GPU (WebGPU)' : 'CPU (WASM)');
 
@@ -179,13 +193,13 @@ async function start(kind: 'bench' | 'quality', backend: Backend) {
   if (!check.ok) { setStatus('This job spec is invalid: ' + check.errors.join('; ')); return; }
   setBusy(true);
   try {
-    const a = j.recipe === 'transcribe' ? await getAudio() : undefined;
+    const a = taskInfo(j).input === 'audio' ? await getAudio() : undefined;
     pending = { kind, job: j, backend, started: performance.now(), ticked: false };
     statusBase = `${kind === 'bench' ? 'Running' : 'Checking quality of'} ${j.name} on ${label(backend)}…`;
     setStatus(statusBase);
     clock = setInterval(() => { if (pending && statusBase) setStatus(`${statusBase} ${elapsed(performance.now() - pending.started)}`); }, 1000);
     if (kind === 'bench') {
-      $('kLab').textContent = UNIT_WORDS[j.recipe].per; $('kBig').textContent = '—';
+      $('kLab').textContent = UNIT_WORDS[workUnit(j).unit].per; $('kBig').textContent = '—';
       $('kSub').textContent = `${j.name} · ${label(backend)}`;
       send({ type: 'bench', job: j, backend, batch: num('sBatch'), cap: num('sCap'), seconds: Math.max(5, num('sDur') || 30), audio: a });
     } else {
@@ -197,29 +211,42 @@ async function start(kind: 'bench' | 'quality', backend: Backend) {
   }
 }
 
-// ---- Prices ----
+// ---- Prices: per preset (with references) and per input kind for plain tasks ----
 function renderPriceFields() {
-  $('priceFields').innerHTML = ORDER.map(r => {
-    const p = PRICES[r];
-    const unit = RECIPES[r].marketUnitLabel;
-    return `<div class="group">${esc(r)}</div>
-      <label>Chosen price<select id="pp-${r}">${p.presets.map(x => `<option value="${x.id}"${x.id === p.realistic ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}<option value="custom">Custom</option></select></label>
-      <label>$ per ${esc(unit)}<input id="pv-${r}" type="number" step="any" value="${p.presets.find(x => x.id === p.realistic)!.price}"></label>`;
+  const presetFields = PRESET_ORDER.map(p => {
+    const pr = PRICES[p];
+    return `<div class="group">Preset: ${esc(p)}</div>
+      <label>Chosen price<select id="pp-${p}">${pr.presets.map(x => `<option value="${x.id}"${x.id === pr.realistic ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}<option value="custom">Custom</option></select></label>
+      <label>$ per ${esc(PRESETS[p].marketUnitLabel)}<input id="pv-${p}" type="number" step="any" value="${pr.presets.find(x => x.id === pr.realistic)!.price}"></label>`;
   }).join('');
-  for (const r of ORDER) {
-    const sel = $<HTMLSelectElement>(`pp-${r}`), val = $<HTMLInputElement>(`pv-${r}`);
-    sel.addEventListener('change', () => { const x = PRICES[r].presets.find(p => p.id === sel.value); if (x) val.value = String(x.price); render(); });
+  const plainFields = `<div class="group">Plain tasks (no reference price)</div>` + PLAIN_PRICE_KINDS.map(k => {
+    const u = { text: '1M characters', audio: '1 hour of audio', image: '1,000 images' }[k];
+    return `<label>${esc(k[0]!.toUpperCase() + k.slice(1))}, $ per ${u}<input id="pk-${k}" type="number" step="any" placeholder="not set"></label>`;
+  }).join('');
+  $('priceFields').innerHTML = presetFields + plainFields;
+  for (const p of PRESET_ORDER) {
+    const sel = $<HTMLSelectElement>(`pp-${p}`), val = $<HTMLInputElement>(`pv-${p}`);
+    sel.addEventListener('change', () => { const x = PRICES[p].presets.find(q => q.id === sel.value); if (x) val.value = String(x.price); render(); });
     val.addEventListener('input', () => { sel.value = 'custom'; render(); });
   }
+  for (const k of PLAIN_PRICE_KINDS) $(`pk-${k}`).addEventListener('input', renderGate);
 }
-const realisticPrice = (r: RecipeName) => PRICES[r].presets.find(p => p.id === PRICES[r].realistic)!.price;
+/** [realistic reference price or NaN, chosen price or NaN] for a job. */
+function pricesFor(j: JobSpec): [number, number] {
+  if (j.preset) {
+    const pr = PRICES[j.preset];
+    return [pr.presets.find(p => p.id === pr.realistic)!.price, num(`pv-${j.preset}`)];
+  }
+  const v = $<HTMLInputElement>(`pk-${taskInfo(j).input}`).value;
+  return [NaN, v === '' ? NaN : +v];
+}
 
 // ---- Rendering ----
 function qualitySummary(j: JobSpec): string {
   const q = quality[j.name];
-  if (j.recipe === 'embed') return 'proven (first bench)';
+  if (taskInfo(j).output === 'embedding') return j.preset === 'embed' ? 'proven (first bench)' : '<span class="mute">no sample check</span>';
   if (!q) return '<span class="mute">not checked</span>';
-  if (j.recipe === 'transcribe') return `WER ${fmt((q.rows[0]?.wer ?? NaN) * 100, 0)}%`;
+  if (q.rows[0]?.wer !== undefined) return `WER ${fmt(q.rows[0].wer * 100, 0)}%`;
   const c = { ok: 0, minor: 0, serious: 0 };
   for (const r of q.ratings) if (r) c[r]++;
   const rated = c.ok + c.minor + c.serious;
@@ -231,35 +258,46 @@ function renderGate() {
   const cpm = num('pCpm'), min = num('pMin');
   $('gateBody').innerHTML = JOBS.map(j => {
     const best = runs.filter(r => r.job === j.name && r.cap === 30).sort((a, b) => b.unitsPerSecond - a.unitsPerSecond)[0];
-    const w = UNIT_WORDS[j.recipe];
-    if (!best) return `<tr>${td('Job', esc(j.name))}${td('Best 30% run', '<span class="mute">no 30% run yet</span>')}${'<td></td>'.repeat(6)}${td('Quality', qualitySummary(j))}</tr>`;
-    const real = visitValue({ recipe: j.recipe, unitsPerSecond: best.unitsPerSecond, price: realisticPrice(j.recipe), minutesPerVisit: min, cpm });
-    const chosen = visitValue({ recipe: j.recipe, unitsPerSecond: best.unitsPerSecond, price: num(`pv-${j.recipe}`), minutesPerVisit: min, cpm });
-    return `<tr>${td('Job', esc(j.name))}${td('Best 30% run', esc(label(best.backend)))}${td('Throughput', `${fmt(best.unitsPerSecond, best.unitsPerSecond < 100 ? 1 : 0)} ${w.short}/s`)}${td('Per visit', `${fmt(real.unitsPerVisit)} ${w.verb}`)}${td('Realistic value', formatMoney(real.valuePerVisit))}${td('vs one ad', formatVsAd(real.vsAd))}${td('At chosen price', formatMoney(chosen.valuePerVisit))}${td('vs one ad', formatVsAd(chosen.vsAd))}${td('Quality', qualitySummary(j))}</tr>`;
+    const u = workUnit(j), w = UNIT_WORDS[u.unit];
+    const name = `${esc(j.name)}<br><span class="mute">${esc(j.task)}</span>`;
+    if (!best) return `<tr>${td('Job', name)}${td('Best 30% run', '<span class="mute">no 30% run yet</span>')}${'<td></td>'.repeat(6)}${td('Quality', qualitySummary(j))}</tr>`;
+    const [realPrice, chosenPrice] = pricesFor(j);
+    const value = (price: number) => visitValue({ unitsPerSecond: best.unitsPerSecond, marketUnit: u.marketUnit, price, minutesPerVisit: min, cpm });
+    const real = value(realPrice), chosen = value(chosenPrice);
+    const money = (n: number) => (Number.isFinite(n) ? formatMoney(n) : '<span class="mute">no price</span>');
+    return `<tr>${td('Job', name)}${td('Best 30% run', esc(label(best.backend)))}${td('Throughput', `${fmt(best.unitsPerSecond, best.unitsPerSecond < 100 ? 1 : 0)} ${w.short}/s`)}${td('Per visit', `${fmt(real.unitsPerVisit)} ${w.plural}`)}${td('Realistic value', money(real.valuePerVisit))}${td('vs one ad', formatVsAd(real.vsAd))}${td('At chosen price', money(chosen.valuePerVisit))}${td('vs one ad', formatVsAd(chosen.vsAd))}${td('Quality', qualitySummary(j))}</tr>`;
   }).join('');
 }
 
 function renderRuns() {
   if (!runs.length) { $('runsBody').innerHTML = '<tr><td colspan="9" class="mute">No runs yet.</td></tr>'; return; }
-  $('runsBody').innerHTML = runs.map(r => `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${UNIT_WORDS[r.recipe].short}/s`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`).join('');
+  $('runsBody').innerHTML = runs.map(r => {
+    const unit = runUnit(r);
+    return `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${unit ? UNIT_WORDS[unit].short : ''}/s`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`;
+  }).join('');
 }
 
 function renderQuality() {
-  const j = job(), q = quality[j.name];
-  $('qNote').textContent = j.recipe === 'translate'
-    ? 'Translates ten varied sentences (interface text, finance, an idiom, dates, a literary line). Rate each one: could it be published as is?'
-    : j.recipe === 'transcribe'
-      ? `Transcribes an 11-second clip (${AUDIO_SAMPLE.credit}) and measures the word error rate against the known text. Lower is better; under 10% is usable. This speech is famous and likely in the training data, so treat a perfect score as optimistic.`
-      : 'Embedding quality was checked in the first bench. Pick a translation or transcription job.';
-  if (!q || j.recipe === 'embed') { $('qOut').innerHTML = ''; return; }
-  if (j.recipe === 'transcribe') {
-    const r = q.rows[0]!;
+  const j = job(), q = quality[j.name], t = taskInfo(j);
+  $('qNote').textContent = t.output === 'embedding'
+    ? 'Embeddings are numbers, so there is nothing to read here; the embed preset was checked in the first bench.'
+    : t.input === 'text'
+      ? 'Runs ten varied English sentences (interface text, finance, an idiom, dates, a literary line). Rate each result: could it be used as is?'
+      : t.input === 'image'
+        ? 'Runs eight public sample photos (animals, objects, places). Rate each result: is it right?'
+        : j.task === 'automatic-speech-recognition'
+          ? `Transcribes an 11-second clip (${AUDIO_SAMPLE.credit}) and measures the word error rate against the known text. Under 10% is usable. The speech is famous and likely in the training data, so a perfect score is optimistic.`
+          : `Runs an 11-second clip (${AUDIO_SAMPLE.credit}). Rate the result.`;
+  if (!q || t.output === 'embedding') { $('qOut').innerHTML = ''; return; }
+  if (q.rows[0]?.wer !== undefined) {
+    const r = q.rows[0];
     $('qOut').innerHTML = `<table class="stack"><thead><tr><th>Reference</th><th class="wrap">Model output</th><th>Word error rate</th></tr></thead><tbody><tr>${td('Reference', esc(r.reference), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Word error rate', fmt((r.wer ?? NaN) * 100, 0) + '%')}</tr></tbody></table>`;
     return;
   }
   const opts: Array<[Rating, string]> = [['', 'Rate…'], ['ok', 'OK'], ['minor', 'Minor issue'], ['serious', 'Serious error']];
-  $('qOut').innerHTML = `<table class="stack"><thead><tr><th>#</th><th class="wrap">English</th><th class="wrap">Model output</th><th>Your verdict</th></tr></thead><tbody>${q.rows.map((r, i) =>
-    `<tr>${td('#', String(i + 1))}${td('English', esc(r.input), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sentence ${i + 1}">${opts.map(([v, t]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
+  const input = (r: QualityRow) => (r.image ? `<img src="${esc(r.image)}" alt="${esc(r.input)}" width="120" loading="lazy" style="border-radius:6px;display:block">` : esc(r.input));
+  $('qOut').innerHTML = `<table class="stack"><thead><tr><th>#</th><th class="wrap">Input</th><th class="wrap">Model output</th><th>Your verdict</th></tr></thead><tbody>${q.rows.map((r, i) =>
+    `<tr>${td('#', String(i + 1))}${td('Input', input(r), 'wrap')}${td('Model output', `<span class="out">${esc(r.output)}</span>`, 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sample ${i + 1}">${opts.map(([v, s]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
   for (const s of $('qOut').querySelectorAll('select')) s.addEventListener('change', () => {
     q.ratings[+s.dataset.i!] = s.value as Rating; save(); renderGate();
   });
@@ -268,23 +306,25 @@ function renderQuality() {
 function renderJob() {
   const j = job();
   const check = validateJob(j);
+  const t = taskInfo(j);
   const dt = (b: Backend) => { const d = j.model.dtype[b]; return d === undefined ? 'not supported' : typeof d === 'string' ? d : Object.values(d).join(' + '); };
-  $('jobNote').innerHTML = `${esc(NOTES[j.name] ?? '')}<br>${esc(j.model.id)} @ ${esc(j.model.revision.slice(0, 10))} · GPU ${esc(dt('webgpu'))} · CPU ${esc(dt('wasm'))} · ${check.ok ? 'spec valid, model pinned' : '<span class="bad">invalid spec</span>'}`;
+  $('jobNote').innerHTML = `${esc(NOTES[j.name] ?? '')}<br>Task <b>${esc(j.task)}</b> (${esc(t.input)} → ${esc(t.output)}) · ${esc(j.model.id)} @ ${esc(j.model.revision.slice(0, 10))} · GPU ${esc(dt('webgpu'))} · CPU ${esc(dt('wasm'))} · ${Object.keys(j.model.files).length} pinned files · ${check.ok ? 'spec valid' : '<span class="bad">invalid spec</span>'}`;
   $('specJson').textContent = JSON.stringify(j, null, 2);
-  $('kLab').textContent = UNIT_WORDS[j.recipe].per;
-  $<HTMLSelectElement>('sBatch').value = DEFAULT_BATCH[j.recipe];
+  $('kLab').textContent = UNIT_WORDS[workUnit(j).unit].per;
+  $<HTMLSelectElement>('sBatch').value = defaultBatch(j);
   setIdle();
 }
 
 function render() { renderGate(); renderRuns(); renderQuality(); }
 
 // ---- Events ----
-$<HTMLSelectElement>('job').innerHTML = ORDER.map(r => `<optgroup label="${r}">${JOBS.filter(j => j.recipe === r).map(j => `<option value="${j.name}">${esc(j.name)} (${esc(j.model.id.split('/')[1])})</option>`).join('')}</optgroup>`).join('');
+const groups = [...new Set(JOBS.map(groupOf))];
+$<HTMLSelectElement>('job').innerHTML = groups.map(g => `<optgroup label="${esc(g)}">${JOBS.filter(j => groupOf(j) === g).map(j => `<option value="${j.name}">${esc(j.name)} (${esc(j.model.id.split('/')[1])})</option>`).join('')}</optgroup>`).join('');
 $('job').addEventListener('change', () => { renderJob(); renderQuality(); });
 $('runGpu').addEventListener('click', () => start('bench', 'webgpu'));
 $('runCpu').addEventListener('click', () => start('bench', 'wasm'));
 $('qRun').addEventListener('click', () => {
-  // Use the backend that last ran this job successfully (NLLB may only fit on the CPU); else prefer the GPU.
+  // Use the backend that last ran this job successfully (some models only fit on the CPU); else prefer the GPU.
   const j = job(), lastOk = runs.find(r => r.job === j.name);
   start('quality', lastOk ? lastOk.backend : device.webgpu && j.model.dtype.webgpu ? 'webgpu' : 'wasm');
 });
@@ -299,7 +339,7 @@ $('stop').addEventListener('click', () => {
 for (const id of ['pCpm', 'pMin']) $(id).addEventListener('input', renderGate);
 $('clear').addEventListener('click', () => { if (confirm('Delete all runs and quality ratings stored on this device?')) { runs = []; quality = {}; save(); render(); } });
 $('copy').addEventListener('click', async () => {
-  const payload = { exported: new Date().toISOString(), device, jobs: JOBS.map(j => ({ name: j.name, model: j.model.id, revision: j.model.revision, sha256: j.model.sha256 })), runs, quality };
+  const payload = { exported: new Date().toISOString(), device, jobs: JOBS.map(j => ({ name: j.name, task: j.task, preset: j.preset, model: j.model.id, revision: j.model.revision, sha256: j.model.sha256 })), runs, quality };
   try { await navigator.clipboard.writeText(JSON.stringify(payload, null, 2)); $('copyMsg').textContent = 'Copied.'; }
   catch { $('copyMsg').textContent = 'Copy was blocked by the browser.'; }
 });

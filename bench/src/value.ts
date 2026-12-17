@@ -1,14 +1,14 @@
 // What one visit of compute is worth. Prices are per market work unit (SPEC.md §7.1).
 
-import { RECIPES, type RecipeName } from '@pagewatt/spec';
+import type { InputKind, PresetName } from '@pagewatt/spec';
 
 export interface PricePreset { id: string; label: string; price: number; note: string }
 
 /**
- * Reference prices, checked December 2026. "realistic" is what a buyer could pay instead
+ * Reference prices for presets, checked December 2026. "realistic" is what a buyer could pay instead
  * (self-hosting on a rented data-center GPU); the market will clear near it, not at API list prices.
  */
-export const PRICES: Record<RecipeName, { realistic: string; presets: PricePreset[] }> = {
+export const PRICES: Record<PresetName, { realistic: string; presets: PricePreset[] }> = {
   embed: {
     realistic: 'selfhost',
     presets: [
@@ -36,9 +36,13 @@ export const PRICES: Record<RecipeName, { realistic: string; presets: PricePrese
   }
 };
 
+/** Plain tasks have no reference price: the bench asks for one per input kind. */
+export const PLAIN_PRICE_KINDS: InputKind[] = ['text', 'audio', 'image'];
+
 export interface VisitInputs {
-  recipe: RecipeName;
   unitsPerSecond: number;
+  /** How many units make one market work unit (from workUnit(job)). */
+  marketUnit: number;
   /** USD per market work unit. */
   price: number;
   minutesPerVisit: number;
@@ -56,7 +60,7 @@ export interface VisitValue {
 
 export function visitValue(v: VisitInputs): VisitValue {
   const unitsPerVisit = v.unitsPerSecond * 60 * v.minutesPerVisit;
-  const valuePerVisit = unitsPerVisit / RECIPES[v.recipe].marketUnit * v.price;
+  const valuePerVisit = unitsPerVisit / v.marketUnit * v.price;
   const adValue = v.cpm / 1000;
   return { unitsPerVisit, valuePerVisit, adValue, vsAd: adValue > 0 ? valuePerVisit / adValue : NaN };
 }

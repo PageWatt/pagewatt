@@ -8,11 +8,13 @@ pnpm install
 pnpm bench          # opens http://localhost:5173
 ```
 
-- Jobs are the pinned specs in `packages/spec/examples/`. Add one there and run `pnpm pin-model <file>`.
+- Jobs are the pinned specs in `packages/spec/examples/` (presets and plain tasks). Add one there and run
+  `pnpm pin-model <file>`: it lists every model file with its sha256.
 - Each job runs in a Web Worker on the approved, version-pinned runtime from `@pagewatt/spec`,
   loading the exact model revision named in the spec.
 - Throughput counts the rests the usage cap enforces, so a 30% run is what a default contributor delivers.
-- Quality: translation jobs show ten sentences for you to rate; transcription jobs report word error rate
+- Any task the runtime supports can be benched: text, image and audio inputs have fixed public samples.
+- Quality: text and image tasks show samples for you to rate; speech recognition reports word error rate
   on a public-domain clip.
 - "Copy results as JSON" exports device info, runs and ratings, to paste into `RESULTS.md`.
 

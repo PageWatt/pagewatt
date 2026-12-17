@@ -1,49 +1,60 @@
-// Recipes: turn a validated job spec into "load the model, count work, run a batch".
+// Generic task executor: runs any task the job's approved runtime supports.
 // The runtime module (transformers.js) is passed in: the caller loads it from the approved,
-// pinned URL in RUNTIMES, so recipes never fetch code themselves.
+// pinned URL in RUNTIMES, so this package never fetches code itself.
+// Presets (embed, transcribe…) are just job specs with a known work unit: no special code here.
 
-import { RECIPES, dtypeFor, type Backend, type JobSpec } from '@pagewatt/spec';
+import {
+  DEFAULT_MAX_OUTPUT, dtypeFor, taskInfo, workUnit,
+  type Backend, type JobSpec, type TaskInfo, type WorkUnit
+} from '@pagewatt/spec';
+import { toJson, textOf } from './normalize.ts';
 
 export { wordErrorRate, normalizeWords } from './quality.ts';
+export { toJson, textOf, encodeWav } from './normalize.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
 export const AUDIO_RATE = 16000;
 
+/** Text, an image URL (https: or data:), or 16 kHz mono audio. */
 export type TaskInput = string | Float32Array;
-export type TaskOutput = number[] | string;
 
 /** The subset of the transformers.js module we use. */
 export interface TransformersModule {
   env: { allowLocalModels: boolean; useBrowserCache: boolean };
   pipeline: (task: string, model: string, options: Record<string, unknown>) => Promise<Pipe>;
 }
-type Pipe = ((input: unknown, options?: Record<string, unknown>) => Promise<any>) & {
+type Pipe = ((...args: unknown[]) => Promise<any>) & {
   tokenizer?: (texts: string[], options: Record<string, unknown>) => { attention_mask: { data: ArrayLike<number | bigint> } };
   dispose?: () => Promise<void>;
 };
 
 export interface LoadProgress { loadedBytes: number; totalBytes: number }
 
-export interface LoadedRecipe {
+export interface LoadedTask {
   job: JobSpec;
   backend: Backend;
-  /** Work units in a batch, in the recipe's unit (tokens, characters, audio seconds). */
+  task: TaskInfo;
+  unit: WorkUnit;
+  /** Work in a batch, in the job's work unit (tokens, characters, audio seconds, images). */
   units(inputs: TaskInput[]): number;
-  run(inputs: TaskInput[]): Promise<TaskOutput[]>;
+  /** One JSON-safe output per input, each within output.max_bytes. */
+  run(inputs: TaskInput[]): Promise<unknown[]>;
   dispose(): Promise<void>;
 }
 
-export async function loadRecipe(
+export async function loadTask(
   tf: TransformersModule,
   job: JobSpec,
   backend: Backend,
   onProgress?: (p: LoadProgress) => void
-): Promise<LoadedRecipe> {
+): Promise<LoadedTask> {
+  const task = taskInfo(job);
+  const unit = workUnit(job);
   const dtype = dtypeFor(job, backend);
   if (dtype === null) throw new Error(`Job "${job.name}" has no dtype for ${backend}.`);
-  const info = RECIPES[job.recipe];
+
   const files: Record<string, [number, number]> = {};
-  const pipe = await tf.pipeline(info.pipeline, job.model.id, {
+  const pipe = await tf.pipeline(job.task, job.model.id, {
     device: backend,
     dtype,
     revision: job.model.revision,
@@ -55,54 +66,66 @@ export async function loadRecipe(
       onProgress?.({ loadedBytes, totalBytes });
     }
   });
-  const params = job.params ?? {};
-  const dispose = async () => { await pipe.dispose?.(); };
-  const texts = (inputs: TaskInput[]) => inputs.map(x => {
-    if (typeof x !== 'string') throw new Error(`${job.recipe} takes text inputs.`);
-    return x;
-  });
 
-  switch (job.recipe) {
-    case 'embed':
-      return {
-        job, backend, dispose,
-        units(inputs) {
-          if (!pipe.tokenizer) throw new Error('Embedding model has no tokenizer.');
-          const enc = pipe.tokenizer(texts(inputs), { padding: true, truncation: true });
+  // Positional arguments come from the task's call shape; every other param is an option.
+  const params = job.params ?? {};
+  const call = task.call ?? ['$input'];
+  const options: Record<string, unknown> = Object.fromEntries(Object.entries(params).filter(([k]) => !call.includes(k)));
+  const args = (input: unknown) => [...call.map(a => (a === '$input' ? input : params[a])), options];
+  const maxBytes = job.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
+
+  function checkInputs(inputs: TaskInput[]) {
+    for (const x of inputs) {
+      const ok = task.input === 'audio' ? x instanceof Float32Array : typeof x === 'string';
+      if (!ok) throw new Error(`Task "${job.task}" takes ${task.input} inputs.`);
+    }
+  }
+
+  async function finish(raw: unknown): Promise<unknown> {
+    return checkSize(task.output === 'text' ? textOf(raw) : await toJson(raw));
+  }
+
+  return {
+    job, backend, task, unit,
+    dispose: async () => { await pipe.dispose?.(); },
+
+    units(inputs) {
+      checkInputs(inputs);
+      switch (unit.unit) {
+        case 'token': {
+          if (!pipe.tokenizer) throw new Error('This model has no tokenizer to count tokens.');
+          const enc = pipe.tokenizer(inputs as string[], { padding: true, truncation: true });
           let n = 0; for (const v of Array.from(enc.attention_mask.data)) n += Number(v);
           return n;
-        },
-        async run(inputs) {
-          const out = await pipe(texts(inputs), { pooling: params.pooling ?? 'mean', normalize: params.normalize ?? true });
-          const rows: number[][] = out.tolist();
-          out.dispose?.();
-          return rows;
         }
-      };
-    case 'translate':
-      return {
-        job, backend, dispose,
-        units: inputs => texts(inputs).reduce((s, t) => s + t.length, 0),
-        async run(inputs) {
-          const out: Array<{ translation_text: string }> = await pipe(texts(inputs), { ...params });
-          if (!Array.isArray(out) || out.length !== inputs.length) throw new Error('Translation returned the wrong number of results.');
-          return out.map(o => o.translation_text);
-        }
-      };
-    case 'transcribe':
-      return {
-        job, backend, dispose,
-        units: inputs => inputs.reduce((s, a) => s + (typeof a === 'string' ? 0 : a.length / AUDIO_RATE), 0),
-        async run(inputs) {
-          const audio = inputs.map(a => {
-            if (!(a instanceof Float32Array)) throw new Error('transcribe takes 16 kHz audio inputs.');
-            return a;
-          });
-          const raw = await pipe(audio.length === 1 ? audio[0] : audio, { ...params });
-          const out: Array<{ text: string }> = Array.isArray(raw) ? raw : [raw];
-          if (out.length !== inputs.length) throw new Error('Transcription returned the wrong number of results.');
-          return out.map(o => o.text.trim());
-        }
-      };
+        case 'character': return (inputs as string[]).reduce((s, t) => s + t.length, 0);
+        case 'audio second': return (inputs as Float32Array[]).reduce((s, a) => s + a.length / AUDIO_RATE, 0);
+        case 'image': return inputs.length;
+      }
+    },
+
+    async run(inputs) {
+      checkInputs(inputs);
+      if (inputs.length === 0) return [];
+      if (task.batch && inputs.length > 1) {
+        const raw = await pipe(...args(inputs));
+        // Embedding pipelines return one tensor for the whole batch: split it into rows.
+        const rows = task.output === 'embedding' ? await toJson(raw) : raw;
+        if (!Array.isArray(rows) || rows.length !== inputs.length) throw new Error('The model returned the wrong number of results.');
+        return Promise.all(rows.map(r => (task.output === 'embedding' ? checkSize(r) : finish(r))));
+      }
+      const outs: unknown[] = [];
+      for (const x of inputs) {
+        const raw = await pipe(...args(x));
+        outs.push(task.output === 'embedding' ? checkSize(((await toJson(raw)) as unknown[])[0]) : await finish(raw));
+      }
+      return outs;
+    }
+  };
+
+  function checkSize(out: unknown) {
+    const size = new TextEncoder().encode(JSON.stringify(out)).length;
+    if (size > maxBytes) throw new Error(`Output is ${size} bytes, over the job's limit of ${maxBytes}.`);
+    return out;
   }
 }

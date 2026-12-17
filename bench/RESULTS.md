@@ -125,3 +125,16 @@ AssemblyAI Universal-2 $0.15/h; OpenAI Whisper API $0.006/min.
    chunks. Real tasks should be cut at ~30 s, which would raise Whisper's throughput by up to ~35%.
 6. **Next quality check (M4):** word error rate on a non-famous public-domain recording (e.g. LibriVox),
    in English and French, before transcription ships as a recipe.
+
+## Plain tasks (spec v0.2, Node CPU smoke test, 17 December 2026)
+
+After the switch to task-agnostic jobs, four plain tasks ran through the generic executor with real models:
+sentiment (distilbert, correct on both samples), object detection (yolos-tiny: giraffes, cats' remotes),
+captioning (vit-gpt2: "a herd of giraffes and zebras grazing in a field") and image classification.
+
+**Finding: a valid, hash-pinned model can still return garbage.** MobileViT's 8-bit build (`q8`) labelled
+a photo of cats "stove" and a savanna "window shade"; the full-precision build of the same model said
+"tabby cat" and "cheetah / zebra". The example job now uses fp32 (23 MB). Consequence for the platform:
+plain tasks run without a bench measurement, so **known-answer tasks (§6) must be computed by a trusted
+reference run, not taken from the buyer**, and the first results of any new (task, model, dtype) should be
+spot-checked before a job's output is published or paid for.

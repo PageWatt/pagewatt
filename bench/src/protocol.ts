@@ -1,6 +1,6 @@
 // Messages between the bench page and its worker.
 
-import type { Backend, JobSpec } from '@pagewatt/spec';
+import type { Backend, JobSpec, WorkUnit } from '@pagewatt/spec';
 
 export interface BenchRequest {
   type: 'bench';
@@ -10,7 +10,7 @@ export interface BenchRequest {
   /** Usage cap, percent of time busy (rests between batches). */
   cap: number;
   seconds: number;
-  /** 16 kHz mono clip for transcribe jobs (decoded on the page: workers have no AudioContext). */
+  /** 16 kHz mono clip for audio tasks (decoded on the page: workers have no AudioContext). */
   audio?: Float32Array;
 }
 
@@ -26,7 +26,8 @@ export type ToWorker = BenchRequest | QualityRequest | { type: 'stop' };
 export interface RunResult {
   when: string;
   job: string;
-  recipe: JobSpec['recipe'];
+  task: string;
+  preset?: string;
   model: string;
   backend: Backend;
   cap: number;
@@ -35,11 +36,21 @@ export interface RunResult {
   seconds: number;
   inputsPerSecond: number;
   unitsPerSecond: number;
+  unit: WorkUnit['unit'];
   p50ms: number;
   stopped: boolean;
 }
 
-export interface QualityRow { input: string; output: string; reference?: string; wer?: number }
+export interface QualityRow {
+  /** What went in: the text, or a description of the image or clip. */
+  input: string;
+  /** Image URL to show next to the result, for image tasks. */
+  image?: string;
+  /** Text output, or JSON for structured outputs. */
+  output: string;
+  reference?: string;
+  wer?: number;
+}
 
 export type FromWorker =
   | { type: 'phase'; text: string; pct: number }

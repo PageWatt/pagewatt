@@ -42,6 +42,7 @@ th{color:var(--mute);font-weight:500}
 td.wrap,th.wrap{white-space:normal;text-align:left;vertical-align:top;line-height:1.45}
 td select{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 8px}
 .bad{color:var(--bad);font-weight:700}
+.out{display:block;max-height:12em;overflow:auto;overflow-wrap:anywhere;font-size:14px}
 pre{overflow-x:auto;background:var(--card);border-radius:12px;padding:16px;font-size:13px}
 summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

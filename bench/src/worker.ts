@@ -1,9 +1,9 @@
-// Bench worker: loads the approved runtime and the job's pinned model, then runs batches.
-// Only one model stays loaded at a time (NLLB alone is over 1 GB).
+// Bench worker: loads the approved runtime and the job's pinned model, then runs batches of any task.
+// Only one model stays loaded at a time (some are over 1 GB).
 
-import { RUNTIMES, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
-import { loadRecipe, wordErrorRate, type LoadedRecipe, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
-import { AUDIO_SAMPLE, TEXT_CORPUS, TRANSLATION_SAMPLES, audioChunks } from './samples.ts';
+import { RUNTIMES, checkModelHash, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { loadTask, wordErrorRate, type LoadedTask, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
+import { AUDIO_SAMPLE, IMAGE_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts } from './samples.ts';
 import type { FromWorker, QualityRow, ToWorker } from './protocol.ts';
 
 const post = (m: FromWorker) => postMessage(m);
@@ -26,7 +26,7 @@ for (const level of ['error', 'warn', 'log'] as const) {
 const LOAD_LIMIT_MS = 10 * 60 * 1000;
 
 let stopFlag = false;
-let loaded: LoadedRecipe | null = null;
+let loaded: LoadedTask | null = null;
 const runtimes: Record<string, TransformersModule> = {};
 
 async function runtime(job: JobSpec): Promise<TransformersModule> {
@@ -41,11 +41,12 @@ async function runtime(job: JobSpec): Promise<TransformersModule> {
   return runtimes[job.runtime]!;
 }
 
-async function getRecipe(job: JobSpec, backend: Backend): Promise<{ recipe: LoadedRecipe; loadSeconds: number }> {
+async function getTask(job: JobSpec, backend: Backend): Promise<{ task: LoadedTask; loadSeconds: number }> {
   const check = validateJob(job);
   if (!check.ok) throw new Error('Invalid job spec: ' + check.errors.join('; '));
+  if (!(await checkModelHash(job))) throw new Error('model.sha256 does not match model.files.');
   if (loaded && loaded.job.name === job.name && loaded.job.model.sha256 === job.model.sha256 && loaded.backend === backend)
-    return { recipe: loaded, loadSeconds: 0 };
+    return { task: loaded, loadSeconds: 0 };
   if (loaded) { await loaded.dispose(); loaded = null; }
   const tf = await runtime(job);
   const t0 = performance.now();
@@ -55,40 +56,56 @@ async function getRecipe(job: JobSpec, backend: Backend): Promise<{ recipe: Load
   const limit = new Promise<never>(() => {
     timer = setTimeout(() => post({ type: 'fatal', message: `the model was still not ready after ${LOAD_LIMIT_MS / 60000} minutes` }), LOAD_LIMIT_MS);
   });
-  loaded = await Promise.race([limit, loadRecipe(tf, job, backend, p => {
+  loaded = await Promise.race([limit, loadTask(tf, job, backend, p => {
     const mb = (n: number) => (n / 1048576).toFixed(0);
     if (p.loadedBytes >= p.totalBytes && p.totalBytes > 5e6)
       phase(`Model downloaded (${mb(p.totalBytes)} MB). Preparing it on the ${where}; large models can take a few minutes…`, 92);
     else phase(`Downloading model: ${mb(p.loadedBytes)} of ${mb(p.totalBytes)} MB`, 5 + 85 * p.loadedBytes / p.totalBytes);
   })]).finally(() => clearTimeout(timer));
-  return { recipe: loaded, loadSeconds: (performance.now() - t0) / 1000 };
+  return { task: loaded, loadSeconds: (performance.now() - t0) / 1000 };
 }
 
-function benchInputs(job: JobSpec, audio?: Float32Array): TaskInput[] {
-  if (job.recipe === 'transcribe') {
+// Sample images are downloaded once and handed to the model as local blob URLs,
+// so the benchmark measures the model, not the network.
+let images: string[] | null = null;
+async function localImages(): Promise<string[]> {
+  if (images) return images;
+  phase('Downloading sample images…', 3);
+  images = await Promise.all(IMAGE_SAMPLES.map(async s => {
+    const r = await fetch(s.url);
+    if (!r.ok) throw new Error(`Sample image download failed (${r.status}).`);
+    return URL.createObjectURL(await r.blob());
+  }));
+  return images;
+}
+
+async function benchInputs(job: JobSpec, audio?: Float32Array): Promise<TaskInput[]> {
+  const kind = taskInfo(job).input;
+  if (kind === 'audio') {
     if (!audio) throw new Error('No audio sample.');
     return audioChunks(audio);
   }
-  return TEXT_CORPUS[job.recipe];
+  if (kind === 'image') { const imgs = await localImages(); return [...imgs, ...imgs]; }
+  return benchTexts(job.task);
 }
 
 async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
-  const { recipe, loadSeconds } = await getRecipe(m.job, m.backend);
-  const inputs = benchInputs(m.job, m.audio);
+  const inputs = await benchInputs(m.job, m.audio);
+  const { task, loadSeconds } = await getTask(m.job, m.backend);
   const batches: TaskInput[][] = [];
   for (let i = 0; i + m.batch <= inputs.length; i += m.batch) batches.push(inputs.slice(i, i + m.batch));
   if (!batches.length) throw new Error('Batch is larger than the sample set.');
-  const units = batches.map(b => recipe.units(b));
+  const units = batches.map(b => task.units(b));
 
   phase('Warming up…', 0);
-  await recipe.run(batches[0]!);
+  await task.run(batches[0]!);
 
   let n = 0, done = 0, total = 0;
   const lat: number[] = [];
   const t0 = performance.now();
   while (!stopFlag && (performance.now() - t0) / 1000 < m.seconds) {
     const k = n % batches.length, s = performance.now();
-    await recipe.run(batches[k]!);
+    await task.run(batches[k]!);
     const L = performance.now() - s;
     lat.push(L); n++; done += batches[k]!.length; total += units[k]!;
     if (m.cap < 100) await sleep(L * (100 / m.cap - 1));
@@ -102,29 +119,42 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
   post({
     type: 'done',
     result: {
-      when: new Date().toISOString(), job: m.job.name, recipe: m.job.recipe, model: m.job.model.id, backend: m.backend,
-      cap: m.cap, batch: m.batch, loadSeconds: +loadSeconds.toFixed(1), seconds: +secs.toFixed(1),
-      inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(1),
+      when: new Date().toISOString(), job: m.job.name, task: m.job.task, preset: m.job.preset, model: m.job.model.id,
+      backend: m.backend, cap: m.cap, batch: m.batch, loadSeconds: +loadSeconds.toFixed(1), seconds: +secs.toFixed(1),
+      inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(1), unit: task.unit.unit,
       p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag
     }
   });
   phase(stopFlag ? 'Done (stopped early)' : 'Done', 100);
 }
 
+/** Text as is; anything else as compact JSON, shortened so ratings stay small in localStorage. */
+function display(out: unknown): string {
+  if (typeof out === 'string') return out;
+  const s = JSON.stringify(out, (_k, v) => (typeof v === 'string' && v.startsWith('data:') ? `[${v.slice(5, v.indexOf(';'))}, ${Math.round(v.length * 0.75 / 1024)} KB]` : v));
+  return s.length > 1500 ? s.slice(0, 1500) + '…' : s;
+}
+
 async function quality(m: Extract<ToWorker, { type: 'quality' }>) {
-  const { recipe } = await getRecipe(m.job, m.backend);
+  const kind = taskInfo(m.job).input;
+  const imgs = kind === 'image' ? await localImages() : [];
+  const { task } = await getTask(m.job, m.backend);
   phase('Running quality samples…', 50);
   const t0 = performance.now();
   let rows: QualityRow[];
-  if (m.job.recipe === 'translate') {
-    const out = await recipe.run(TRANSLATION_SAMPLES);
-    rows = TRANSLATION_SAMPLES.map((input, i) => ({ input, output: String(out[i] ?? '') }));
-  } else if (m.job.recipe === 'transcribe') {
+  if (kind === 'text') {
+    const out = await task.run(TEXT_SAMPLES);
+    rows = TEXT_SAMPLES.map((input, i) => ({ input, output: display(out[i]) }));
+  } else if (kind === 'image') {
+    const out = await task.run(imgs);
+    rows = IMAGE_SAMPLES.map((s, i) => ({ input: s.alt, image: s.url, output: display(out[i]) }));
+  } else {
     if (!m.audio) throw new Error('No audio sample.');
-    const [text] = await recipe.run([m.audio]);
-    const output = String(text ?? '');
-    rows = [{ input: AUDIO_SAMPLE.credit, output, reference: AUDIO_SAMPLE.reference, wer: wordErrorRate(AUDIO_SAMPLE.reference, output) }];
-  } else throw new Error('No quality samples for this recipe.');
+    const [out] = await task.run([m.audio]);
+    const output = display(out);
+    const asr = m.job.task === 'automatic-speech-recognition';
+    rows = [{ input: AUDIO_SAMPLE.credit, output, ...(asr ? { reference: AUDIO_SAMPLE.reference, wer: wordErrorRate(AUDIO_SAMPLE.reference, output) } : {}) }];
+  }
   post({ type: 'quality', job: m.job.name, backend: m.backend, rows, seconds: (performance.now() - t0) / 1000 });
   phase('Idle', 0);
 }

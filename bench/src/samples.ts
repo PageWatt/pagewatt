@@ -47,10 +47,27 @@ export function makeCorpus(n: number, minS: number, spanS: number): string[] {
   return out;
 }
 
-export const TEXT_CORPUS = { embed: makeCorpus(256, 6, 4), translate: makeCorpus(256, 1, 2) };
+/** Long passages (embeddings, classification) and short ones (generation tasks, which are slow per input). */
+export const TEXT_CORPUS = { long: makeCorpus(256, 6, 4), short: makeCorpus(256, 1, 2) };
 
-/** Ten varied sentences for the translation review (same as the first bench, so verdicts compare). */
-export const TRANSLATION_SAMPLES = [
+const LONG_TEXT_TASKS = new Set(['feature-extraction', 'text-classification', 'token-classification', 'zero-shot-classification', 'question-answering', 'fill-mask']);
+export const benchTexts = (task: string) => (LONG_TEXT_TASKS.has(task) ? TEXT_CORPUS.long : TEXT_CORPUS.short);
+
+const IMG = 'https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/';
+/** Public sample photos of animals, objects and places (no identifiable people). */
+export const IMAGE_SAMPLES = [
+  { url: IMG + 'cats.jpg', alt: 'Two cats on a pink blanket with remotes' },
+  { url: IMG + 'savanna.jpg', alt: 'Giraffes and zebras on a savanna' },
+  { url: IMG + 'tiger.jpg', alt: 'A tiger' },
+  { url: IMG + 'corgi.jpg', alt: 'A corgi' },
+  { url: IMG + 'butterfly.jpg', alt: 'A butterfly' },
+  { url: IMG + 'house.jpg', alt: 'A house' },
+  { url: IMG + 'airport.jpg', alt: 'Planes at an airport' },
+  { url: IMG + 'city-streets.jpg', alt: 'A city street' }
+];
+
+/** Ten varied sentences for text quality checks (same as the first bench, so translation verdicts compare). */
+export const TEXT_SAMPLES = [
   'The harbor opens before dawn, when the first boats return with nets heavy from the outer reef.',
   'Click "Save" before closing the window, or your changes will be lost.',
   'The central bank kept interest rates unchanged at 4.25%, citing persistent inflation in services.',

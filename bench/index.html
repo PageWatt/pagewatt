@@ -13,9 +13,9 @@
 
 <section class="hero">
   <div>
-    <p class="eyebrow">PageWatt · M1 job bench</p>
+    <p class="eyebrow">PageWatt · job bench</p>
     <h1>How much work can this browser do for a job?</h1>
-    <p>Pick a job spec, run it on the GPU and the CPU, then check quality. Every job runs the pinned model from its spec on fixed sample inputs, so results compare across devices.</p>
+    <p>Pick any job spec (a preset or a plain task), run it on the GPU and the CPU, then check quality. Every job runs its hash-pinned model on fixed sample inputs, so results compare across devices.</p>
     <label class="field">Job spec
       <select id="job"></select>
     </label>
@@ -62,8 +62,8 @@
 </section>
 
 <section class="block">
-  <h2>Gate: value per visit at a 30% cap</h2>
-  <p class="mute">M1 gate: pick the second recipe and confirm value per visit at realistic prices. Each row uses this device's best 30%-cap run for that job.</p>
+  <h2>Value per visit at a 30% cap</h2>
+  <p class="mute">Each row uses this device's best run at the default 30% cap. Presets have reference prices; for plain tasks, set a price per input kind under Prices.</p>
   <div class="scroll">
     <table class="stack">
       <thead><tr><th>Job</th><th>Best 30% run</th><th>Throughput</th><th>Per visit</th><th>Realistic value</th><th>vs one ad</th><th>At chosen price</th><th>vs one ad</th><th>Quality</th></tr></thead>
