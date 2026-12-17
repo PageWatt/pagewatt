@@ -1,0 +1,9 @@
+{
+  "name": "@pagewatt/recipes",
+  "version": "0.1.0",
+  "description": "PageWatt recipes: run a job spec's tasks on an approved runtime.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@pagewatt/spec": "workspace:*" },
+  "scripts": { "typecheck": "tsc -p ." }
+}
