@@ -46,4 +46,6 @@ export type FromWorker =
   | { type: 'tick'; unitsPerSecond: number; inputsPerSecond: number; elapsed: number; seconds: number }
   | { type: 'done'; result: RunResult }
   | { type: 'quality'; job: string; backend: Backend; rows: QualityRow[]; seconds: number }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  /** The worker is unusable (runtime aborted or hung): the page must replace it. */
+  | { type: 'fatal'; message: string };

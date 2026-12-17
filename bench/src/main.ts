@@ -167,6 +167,8 @@ function onWorkerMessage(e: MessageEvent<FromWorker>) {
     render();
   } else if (m.type === 'error') {
     finish('Could not run: ' + m.message);
+  } else if (m.type === 'fatal') {
+    workerDied(m.message);
   }
 }
 
@@ -281,7 +283,11 @@ $<HTMLSelectElement>('job').innerHTML = ORDER.map(r => `<optgroup label="${r}">$
 $('job').addEventListener('change', () => { renderJob(); renderQuality(); });
 $('runGpu').addEventListener('click', () => start('bench', 'webgpu'));
 $('runCpu').addEventListener('click', () => start('bench', 'wasm'));
-$('qRun').addEventListener('click', () => start('quality', device.webgpu && job().model.dtype.webgpu ? 'webgpu' : 'wasm'));
+$('qRun').addEventListener('click', () => {
+  // Use the backend that last ran this job successfully (NLLB may only fit on the CPU); else prefer the GPU.
+  const j = job(), lastOk = runs.find(r => r.job === j.name);
+  start('quality', lastOk ? lastOk.backend : device.webgpu && j.model.dtype.webgpu ? 'webgpu' : 'wasm');
+});
 $('stop').addEventListener('click', () => {
   if (pending && !pending.ticked) {
     // Still loading: the worker can't be interrupted mid-load, so replace it.

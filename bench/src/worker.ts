@@ -10,6 +10,21 @@ const post = (m: FromWorker) => postMessage(m);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const phase = (text: string, pct = 0) => post({ type: 'phase', text, pct });
 
+// ONNX Runtime (WebAssembly) can abort, usually when out of memory, without rejecting the pending
+// promise: the worker stays alive but stuck. It does log "Aborted(...)", so watch the console and
+// report a fatal error; the page then replaces this worker.
+for (const level of ['error', 'warn', 'log'] as const) {
+  const original = console[level].bind(console);
+  console[level] = (...args: unknown[]) => {
+    original(...args);
+    const text = args.map(String).join(' ');
+    if (/\bAborted\(/.test(text)) post({ type: 'fatal', message: `the model runtime aborted (${text.slice(0, 120)})` });
+  };
+}
+
+/** Backstop for a load that never settles. Generous: a big model on a slow CPU takes minutes. */
+const LOAD_LIMIT_MS = 10 * 60 * 1000;
+
 let stopFlag = false;
 let loaded: LoadedRecipe | null = null;
 const runtimes: Record<string, TransformersModule> = {};
@@ -36,12 +51,16 @@ async function getRecipe(job: JobSpec, backend: Backend): Promise<{ recipe: Load
   const t0 = performance.now();
   phase('Loading model…', 5);
   const where = backend === 'webgpu' ? 'GPU' : 'CPU';
-  loaded = await loadRecipe(tf, job, backend, p => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>(() => {
+    timer = setTimeout(() => post({ type: 'fatal', message: `the model was still not ready after ${LOAD_LIMIT_MS / 60000} minutes` }), LOAD_LIMIT_MS);
+  });
+  loaded = await Promise.race([limit, loadRecipe(tf, job, backend, p => {
     const mb = (n: number) => (n / 1048576).toFixed(0);
     if (p.loadedBytes >= p.totalBytes && p.totalBytes > 5e6)
       phase(`Model downloaded (${mb(p.totalBytes)} MB). Preparing it on the ${where}; large models can take a few minutes…`, 92);
     else phase(`Downloading model: ${mb(p.loadedBytes)} of ${mb(p.totalBytes)} MB`, 5 + 85 * p.loadedBytes / p.totalBytes);
-  });
+  })]).finally(() => clearTimeout(timer));
   return { recipe: loaded, loadSeconds: (performance.now() - t0) / 1000 };
 }
 
