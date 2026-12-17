@@ -63,7 +63,7 @@ export default {
       return json(await site(env, r.site).lease(r));
     }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {
-      const r = await body<SubmitRequest & { site: string }>(req);
+      const r = await body<SubmitRequest>(req);
       if (!r || typeof r.site !== 'string' || !SITE.test(r.site) || typeof r.lease !== 'string' || !Array.isArray(r.results)) return fail(400, 'site, lease and results are required');
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: invalid');
       return json(await site(env, r.site).submit(r));

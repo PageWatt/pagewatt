@@ -27,6 +27,8 @@ export type LeaseResponse =
   | { lease: null; retryAfter: number; reason: string };
 
 export interface SubmitRequest {
+  /** Same site id as the lease request. */
+  site: string;
   lease: string;
   contributor: string;
   /** Seconds the device spent working on this lease, rests excluded. */

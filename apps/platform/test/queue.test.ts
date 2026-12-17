@@ -39,7 +39,7 @@ const inputs = (n: number) => Array.from({ length: n }, (_, k) => ({ ref: `p${k}
 function work(q: Queue, who: string, answer: (input: string) => unknown, backends?: Backend[]) {
   const l = q.lease(laptop(who, backends));
   if (!l.lease) return 0;
-  q.submit({ lease: l.lease, contributor: who, busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: answer(t.input) })) });
+  q.submit({ site: 'demo', lease: l.lease, contributor: who, busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: answer(t.input) })) });
   return l.tasks.length;
 }
 function drain(q: Queue, workers: Array<[string, (s: string) => unknown]>, rounds = 500) {
@@ -114,7 +114,7 @@ describe('fractional leases', () => {
     clock.advance(LEASE_TTL_SECONDS + 1);
     const again = q.lease(laptop('other'));
     expect(again.lease).not.toBeNull();
-    if (l.lease) expect(q.submit({ lease: l.lease, contributor: 'slow', busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: vec(t.input) })) }))
+    if (l.lease) expect(q.submit({ site: 'demo', lease: l.lease, contributor: 'slow', busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: vec(t.input) })) }))
       .toEqual({ accepted: 0, rejected: 1 });
   });
 
@@ -123,8 +123,8 @@ describe('fractional leases', () => {
     const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(2) })) as { id: string };
     const l = q.lease({ ...laptop('a'), rates: { [`${example('embed-minilm').model.sha256}|webgpu`]: 1 } });
     if (!l.lease) throw new Error('no lease');
-    expect(q.submit({ lease: l.lease, contributor: 'mallory', busySeconds: 1, results: [] })).toEqual({ accepted: 0, rejected: 0 });
-    const r = q.submit({ lease: l.lease, contributor: 'a', busySeconds: 1, results: [
+    expect(q.submit({ site: 'demo', lease: l.lease, contributor: 'mallory', busySeconds: 1, results: [] })).toEqual({ accepted: 0, rejected: 0 });
+    const r = q.submit({ site: 'demo', lease: l.lease, contributor: 'a', busySeconds: 1, results: [
       { id: l.tasks[0]!.id, error: 'out of memory' }, { id: 'made-up', output: [1] }
     ] });
     expect(r).toEqual({ accepted: 0, rejected: 2 });
@@ -136,7 +136,7 @@ describe('fractional leases', () => {
     const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(1) })) as { id: string };
     const l = q.lease(laptop('a'));
     if (!l.lease) throw new Error('no lease');
-    expect(q.submit({ lease: l.lease, contributor: 'a', busySeconds: 1, results: [{ id: l.tasks[0]!.id, output: 'not a vector' }] }).rejected).toBe(1);
+    expect(q.submit({ site: 'demo', lease: l.lease, contributor: 'a', busySeconds: 1, results: [{ id: l.tasks[0]!.id, output: 'not a vector' }] }).rejected).toBe(1);
     expect(q.status(id)!.done).toBe(0);
   });
 });
@@ -187,7 +187,7 @@ describe('verification catches injected bad results (M2 gate)', () => {
     const answer = (req: LeaseRequest, text: string) => {
       const l = q.lease(req);
       if (!l.lease) return null;
-      q.submit({ lease: l.lease, contributor: req.contributor, busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: text })) });
+      q.submit({ site: 'demo', lease: l.lease, contributor: req.contributor, busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: text })) });
       return l.backend;
     };
     expect(answer(big('gpu1', ['webgpu']), 'Bonjour.')).toBe('webgpu');
