@@ -97,10 +97,36 @@ async function getAudio(): Promise<Float32Array> {
 }
 
 // ---- Worker ----
-const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+let worker = makeWorker();
 const send = (m: ToWorker) => worker.postMessage(m);
 let running = false;
-let pending: { kind: 'bench' | 'quality'; job: JobSpec; backend: Backend } | null = null;
+let pending: { kind: 'bench' | 'quality'; job: JobSpec; backend: Backend; started: number; ticked: boolean } | null = null;
+let clock: ReturnType<typeof setInterval> | undefined;
+let statusBase = '';
+
+function makeWorker(): Worker {
+  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  w.onmessage = onWorkerMessage;
+  // A worker that dies (usually out of memory while loading a big model) sends no message: catch it here.
+  w.onerror = e => { e.preventDefault(); workerDied(e.message || 'the worker stopped unexpectedly'); };
+  return w;
+}
+function restartWorker() { worker.terminate(); worker = makeWorker(); }
+function workerDied(reason: string) {
+  const what = pending ? `${pending.job.name} on ${label(pending.backend)}` : 'the job';
+  restartWorker();
+  setPhase('Error', 0);
+  finish(`Could not run ${what}: ${reason}. This usually means the device ran out of memory for this model. The download is cached, so a CPU run won't fetch it again.`);
+}
+/** Ends the current run: stops the clock and unlocks the page. */
+function finish(message: string) {
+  clearInterval(clock); clock = undefined;
+  statusBase = '';
+  setStatus(message);
+  $('qMsg').textContent = '';
+  pending = null; setBusy(false);
+}
+const elapsed = (ms: number) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 
 function setPhase(text: string, pct: number) { $('kPhase').textContent = text; $('kBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; }
 function setStatus(t: string) { $('status').textContent = t; }
@@ -119,30 +145,30 @@ function setIdle() {
 }
 const label = (b: Backend) => (b === 'webgpu' ? 'GPU (WebGPU)' : 'CPU (WASM)');
 
-worker.onmessage = (e: MessageEvent<FromWorker>) => {
+function onWorkerMessage(e: MessageEvent<FromWorker>) {
   const m = e.data;
   if (m.type === 'phase') setPhase(m.text, m.pct);
   else if (m.type === 'tick' && pending) {
+    pending.ticked = true;
     $('kBig').textContent = fmt(m.unitsPerSecond * 60);
     $('kSub').textContent = `${pending.job.name} · ${label(pending.backend)} · ${fmt(m.inputsPerSecond, 2)} inputs/s`;
   } else if (m.type === 'done') {
     runs.unshift(m.result); runs = runs.slice(0, 100); save();
     $('kBig').textContent = fmt(m.result.unitsPerSecond * 60);
-    setStatus(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.`);
-    pending = null; setBusy(false); render();
+    finish(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.`);
+    render();
   } else if (m.type === 'quality') {
     const prev = quality[m.job];
     const keep = prev && prev.rows.length === m.rows.length && prev.rows.every((r, i) => r.output === m.rows[i]!.output);
     quality[m.job] = { backend: m.backend, rows: m.rows, ratings: keep ? prev.ratings : m.rows.map(() => ''), when: new Date().toISOString() };
     save();
+    finish('');
     $('qMsg').textContent = `Done in ${fmt(m.seconds, 1)} s on ${label(m.backend)}.`;
-    pending = null; setBusy(false); render();
+    render();
   } else if (m.type === 'error') {
-    setStatus('Could not run: ' + m.message);
-    $('qMsg').textContent = '';
-    pending = null; setBusy(false);
+    finish('Could not run: ' + m.message);
   }
-};
+}
 
 async function start(kind: 'bench' | 'quality', backend: Backend) {
   if (running) return;
@@ -152,18 +178,20 @@ async function start(kind: 'bench' | 'quality', backend: Backend) {
   setBusy(true);
   try {
     const a = j.recipe === 'transcribe' ? await getAudio() : undefined;
-    pending = { kind, job: j, backend };
-    setStatus(`${kind === 'bench' ? 'Running' : 'Checking quality of'} ${j.name} on ${label(backend)}…`);
+    pending = { kind, job: j, backend, started: performance.now(), ticked: false };
+    statusBase = `${kind === 'bench' ? 'Running' : 'Checking quality of'} ${j.name} on ${label(backend)}…`;
+    setStatus(statusBase);
+    clock = setInterval(() => { if (pending && statusBase) setStatus(`${statusBase} ${elapsed(performance.now() - pending.started)}`); }, 1000);
     if (kind === 'bench') {
       $('kLab').textContent = UNIT_WORDS[j.recipe].per; $('kBig').textContent = '—';
+      $('kSub').textContent = `${j.name} · ${label(backend)}`;
       send({ type: 'bench', job: j, backend, batch: num('sBatch'), cap: num('sCap'), seconds: Math.max(5, num('sDur') || 30), audio: a });
     } else {
       $('qMsg').textContent = 'Running…';
       send({ type: 'quality', job: j, backend, audio: a });
     }
   } catch (err) {
-    setStatus('Could not start: ' + (err instanceof Error ? err.message : String(err)));
-    pending = null; setBusy(false);
+    finish('Could not start: ' + (err instanceof Error ? err.message : String(err)));
   }
 }
 
@@ -254,7 +282,14 @@ $('job').addEventListener('change', () => { renderJob(); renderQuality(); });
 $('runGpu').addEventListener('click', () => start('bench', 'webgpu'));
 $('runCpu').addEventListener('click', () => start('bench', 'wasm'));
 $('qRun').addEventListener('click', () => start('quality', device.webgpu && job().model.dtype.webgpu ? 'webgpu' : 'wasm'));
-$('stop').addEventListener('click', () => { send({ type: 'stop' }); setStatus('Stopping after the current batch…'); });
+$('stop').addEventListener('click', () => {
+  if (pending && !pending.ticked) {
+    // Still loading: the worker can't be interrupted mid-load, so replace it.
+    restartWorker(); setPhase('Stopped', 0); finish('Stopped while loading. Downloaded files stay cached.');
+    return;
+  }
+  send({ type: 'stop' }); statusBase = 'Stopping after the current batch…'; setStatus(statusBase);
+});
 for (const id of ['pCpm', 'pMin']) $(id).addEventListener('input', renderGate);
 $('clear').addEventListener('click', () => { if (confirm('Delete all runs and quality ratings stored on this device?')) { runs = []; quality = {}; save(); render(); } });
 $('copy').addEventListener('click', async () => {

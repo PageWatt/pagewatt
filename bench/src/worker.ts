@@ -35,9 +35,12 @@ async function getRecipe(job: JobSpec, backend: Backend): Promise<{ recipe: Load
   const tf = await runtime(job);
   const t0 = performance.now();
   phase('Loading model…', 5);
+  const where = backend === 'webgpu' ? 'GPU' : 'CPU';
   loaded = await loadRecipe(tf, job, backend, p => {
     const mb = (n: number) => (n / 1048576).toFixed(0);
-    phase(`Downloading model: ${mb(p.loadedBytes)} of ${mb(p.totalBytes)} MB`, 5 + 85 * p.loadedBytes / p.totalBytes);
+    if (p.loadedBytes >= p.totalBytes && p.totalBytes > 5e6)
+      phase(`Model downloaded (${mb(p.totalBytes)} MB). Preparing it on the ${where}; large models can take a few minutes…`, 92);
+    else phase(`Downloading model: ${mb(p.loadedBytes)} of ${mb(p.totalBytes)} MB`, 5 + 85 * p.loadedBytes / p.totalBytes);
   });
   return { recipe: loaded, loadSeconds: (performance.now() - t0) / 1000 };
 }
