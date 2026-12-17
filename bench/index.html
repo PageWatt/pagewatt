@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageWatt job bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main>
+
+<section class="hero">
+  <div>
+    <p class="eyebrow">PageWatt · M1 job bench</p>
+    <h1>How much work can this browser do for a job?</h1>
+    <p>Pick a job spec, run it on the GPU and the CPU, then check quality. Every job runs the pinned model from its spec on fixed sample inputs, so results compare across devices.</p>
+    <label class="field">Job spec
+      <select id="job"></select>
+    </label>
+    <p class="mute" id="jobNote"></p>
+    <div class="row">
+      <button id="runGpu">Run on GPU (WebGPU)</button>
+      <button id="runCpu" class="alt">Run on CPU (WASM)</button>
+      <button id="stop" class="alt" disabled>Stop</button>
+    </div>
+    <div id="status" class="mute" role="status"></div>
+  </div>
+  <div class="slab">
+    <div>
+      <div class="lab" id="kLab">Work per minute</div>
+      <div class="big" id="kBig">—</div>
+      <div class="sub" id="kSub">Press Run to start</div>
+    </div>
+    <div>
+      <div class="lab" id="kPhase">Idle</div>
+      <div class="bar"><i id="kBar"></i></div>
+    </div>
+  </div>
+</section>
+
+<section class="grid2">
+  <div class="card">
+    <h2>Test settings</h2>
+    <label>Run time (seconds)<input id="sDur" type="number" min="5" max="600" value="30"></label>
+    <label>Inputs per batch<select id="sBatch"><option>1</option><option>2</option><option>4</option><option>8</option><option selected>16</option></select></label>
+    <label>Usage cap<select id="sCap"><option value="100">100% (flat out)</option><option value="50">50%</option><option value="30" selected>30% (default)</option></select></label>
+    <p class="mute">The cap rests between batches so the device is busy only that share of the time. Throughput counts the rests, so it's what a capped contributor would deliver. 30% is the default contributor setting, and the gate below uses 30% runs.</p>
+  </div>
+  <div class="card">
+    <h2>Prices</h2>
+    <div id="priceFields"></div>
+    <label>Ad value, $ per 1,000 impressions<input id="pCpm" type="number" step="0.1" value="2"></label>
+    <label>Minutes per visit<input id="pMin" type="number" step="0.5" value="3"></label>
+    <p class="mute">"Realistic" is what a buyer would pay to do the same work on a rented data-center GPU; the market will clear near it, not near API list prices. Checked December 2026. The translation self-host figure is an unsourced estimate.</p>
+  </div>
+  <div class="card">
+    <h2>This device</h2>
+    <dl id="dev"><dt>Checking…</dt><dd></dd></dl>
+  </div>
+</section>
+
+<section class="block">
+  <h2>Gate: value per visit at a 30% cap</h2>
+  <p class="mute">M1 gate: pick the second recipe and confirm value per visit at realistic prices. Each row uses this device's best 30%-cap run for that job.</p>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Job</th><th>Best 30% run</th><th>Throughput</th><th>Per visit</th><th>Realistic value</th><th>vs one ad</th><th>At chosen price</th><th>vs one ad</th><th>Quality</th></tr></thead>
+      <tbody id="gateBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="block">
+  <h2>Quality check</h2>
+  <p class="mute" id="qNote"></p>
+  <div class="row"><button id="qRun" class="alt">Run quality samples</button><span id="qMsg" class="mute"></span></div>
+  <div class="scroll" id="qOut"></div>
+</section>
+
+<section class="block">
+  <h2>All runs on this device</h2>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>When</th><th>Job</th><th>Backend</th><th>Cap</th><th>Batch</th><th>Load (s)</th><th>Inputs/s</th><th>Throughput</th><th>Batch p50 (ms)</th></tr></thead>
+      <tbody id="runsBody"></tbody>
+    </table>
+  </div>
+  <div class="row">
+    <button id="copy" class="alt">Copy results as JSON</button>
+    <button id="clear" class="alt">Clear runs</button>
+    <span id="copyMsg" class="mute"></span>
+  </div>
+</section>
+
+<section class="block">
+  <details>
+    <summary>Job spec (as sent to contributors)</summary>
+    <pre id="specJson"></pre>
+  </details>
+</section>
+
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

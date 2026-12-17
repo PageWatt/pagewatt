@@ -1,0 +1,74 @@
+// What one visit of compute is worth. Prices are per market work unit (SPEC.md §7.1).
+
+import { RECIPES, type RecipeName } from '@pagewatt/spec';
+
+export interface PricePreset { id: string; label: string; price: number; note: string }
+
+/**
+ * Reference prices, checked December 2026. "realistic" is what a buyer could pay instead
+ * (self-hosting on a rented data-center GPU); the market will clear near it, not at API list prices.
+ */
+export const PRICES: Record<RecipeName, { realistic: string; presets: PricePreset[] }> = {
+  embed: {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted on a data-center GPU', price: 0.001, note: 'published A100 estimate' },
+      { id: 'cheapapi', label: 'Cheapest small open model API', price: 0.005, note: 'BGE base on OpenRouter' },
+      { id: 'premium', label: 'Premium API (OpenAI small)', price: 0.02, note: 'text-embedding-3-small list price' }
+    ]
+  },
+  translate: {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted open model (estimate)', price: 0.5, note: 'unsourced guess, midpoint of $0.05–$1' },
+      { id: 'google', label: 'Google Cloud Translation', price: 20, note: 'NMT list price, far better quality' },
+      { id: 'deepl', label: 'DeepL API Pro', price: 25, note: 'list price, far better quality' }
+    ]
+  },
+  transcribe: {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted Whisper on a rented GPU', price: 0.01, note: 'Runpod large-v3-turbo benchmark: $0.007–$0.02 per audio hour' },
+      { id: 'hostedopen', label: 'Hosted open Whisper (Groq, deAPI)', price: 0.02, note: 'about $0.02 per audio hour' },
+      { id: 'cheapapi', label: 'AssemblyAI Universal-2', price: 0.15, note: 'list price per audio hour' },
+      { id: 'premium', label: 'OpenAI Whisper API', price: 0.36, note: '$0.006 per minute' }
+    ]
+  }
+};
+
+export interface VisitInputs {
+  recipe: RecipeName;
+  unitsPerSecond: number;
+  /** USD per market work unit. */
+  price: number;
+  minutesPerVisit: number;
+  /** USD per 1,000 ad impressions. */
+  cpm: number;
+}
+
+export interface VisitValue {
+  unitsPerVisit: number;
+  valuePerVisit: number;
+  adValue: number;
+  /** valuePerVisit / adValue: 1 means one visit of compute is worth one ad impression. */
+  vsAd: number;
+}
+
+export function visitValue(v: VisitInputs): VisitValue {
+  const unitsPerVisit = v.unitsPerSecond * 60 * v.minutesPerVisit;
+  const valuePerVisit = unitsPerVisit / RECIPES[v.recipe].marketUnit * v.price;
+  const adValue = v.cpm / 1000;
+  return { unitsPerVisit, valuePerVisit, adValue, vsAd: adValue > 0 ? valuePerVisit / adValue : NaN };
+}
+
+/** "40%" under one ad, "3.2×" from one up. */
+export function formatVsAd(ratio: number): string {
+  if (!Number.isFinite(ratio)) return '—';
+  if (ratio < 1) return `${Math.round(ratio * 100)}%`;
+  return `${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)}×`;
+}
+
+export function formatMoney(n: number): string {
+  if (!Number.isFinite(n)) return '—';
+  return n >= 0.01 ? '$' + n.toFixed(3) : '$' + n.toPrecision(2);
+}
