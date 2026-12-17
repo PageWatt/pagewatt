@@ -22,11 +22,11 @@ export interface LeaseRequest {
    * Work beyond this site's own jobs that the visitor's consent covers: other sites' jobs (exchange)
    * and open-data causes. Absent: this site's own jobs only.
    */
-  accept?: Array<'exchange' | 'cause'>;
+  accept?: Array<'exchange' | 'cause' | 'platform'>;
 }
 
 /** Whose work a lease is: the site's own, another site's (paid in credits), or a cause (donated). */
-export type LeaseMode = 'own' | 'exchange' | 'cause';
+export type LeaseMode = 'own' | 'exchange' | 'cause' | 'platform';
 
 export interface LeasedTask { id: string; input: WireInput }
 
@@ -41,6 +41,8 @@ export interface SubmitRequest {
   contributor: string;
   /** Seconds the device spent working on this lease, rests excluded. */
   busySeconds: number;
+  /** First submission of this page view (counts pages read without ads on the impact page). */
+  visit?: boolean;
   results: Array<{ id: string; output: unknown } | { id: string; error: string }>;
 }
 

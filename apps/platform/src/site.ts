@@ -7,6 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
 import { d1, randomToken } from './db.ts';
 import type { Directory } from './directory.ts';
+import { Contributors, whoOf } from './impact.ts';
 import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
 import { LEASE_TTL_SECONDS, Queue, type Settlement } from './queue.ts';
 import { sendWebhook } from './webhook.ts';
@@ -30,18 +31,21 @@ async function fetchText(url: string): Promise<string | null> {
 /** A ledger movement or capacity count, as kept for retry. */
 type LedgerItem =
   | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
-  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated'; milli: number; tasks: number };
+  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform'; milli: number; tasks: number }
+  | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number };
 
 export class SiteQueue extends DurableObject<SiteEnv> {
   private queue: Queue;
   private site = '';
   private ledger: Ledger | null;
+  private contributors: Contributors | null;
 
   constructor(ctx: DurableObjectState, env: SiteEnv) {
     super(ctx, env);
     const sql = ctx.storage.sql;
     this.queue = new Queue({ exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] });
     this.ledger = env.DB ? new Ledger(d1(env.DB)) : null;
+    this.contributors = env.DB ? new Contributors(d1(env.DB)) : null;
     this.queue.onJobDone = status => this.ctx.waitUntil(this.jobEnded(status));
   }
 
@@ -94,7 +98,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   // ---- Work ----
 
-  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' }): LeaseResponse {
+  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' | 'platform' }): LeaseResponse {
     if (!outside) this.seen(req.site);
     const out = this.queue.lease(req, outside);
     return out.lease === null ? out : { ...out, site: this.siteId() };
@@ -102,7 +106,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   async submit(req: SubmitRequest): Promise<SubmitResponse> {
     const { settlement, ...result } = this.queue.submit(req);
-    if (settlement && settlement.tasks > 0) await this.settle(settlement);
+    if (settlement && (settlement.tasks > 0 || settlement.visit)) await this.settle(settlement);
     if (settlement && settlement.mode !== 'own') await this.syncDirectory();
     return result;
   }
@@ -111,12 +115,16 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   private async settle(s: Settlement) {
     const site = this.siteId();
     const items: LedgerItem[] = [];
-    if (s.mode === 'own' || !s.via) items.push({ op: 'record', site, kind: 'own', milli: s.milli, tasks: s.tasks });
+    // The contributor's impact: work for this site, whichever site they were reading.
+    items.push({ op: 'contribution', who: await whoOf(s.contributor), site, mode: s.mode, tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000), visits: s.visit ? 1 : 0 });
+    if (s.tasks === 0) { /* a visit with no accepted work: impact only */ }
+    else if (s.mode === 'own' || !s.via) items.push({ op: 'record', site, kind: 'own', milli: s.milli, tasks: s.tasks });
     else if (s.mode === 'exchange') {
       if (s.milli > 0) items.push({ op: 'transfer', from: escrowAccount(site, s.job), to: siteAccount(s.via), milli: s.milli, kind: 'exchange', memo: `${s.tasks} tasks for ${site}` });
       items.push({ op: 'record', site: s.via, kind: 'earned', milli: s.milli, tasks: s.tasks });
       items.push({ op: 'record', site, kind: 'bought', milli: s.milli, tasks: s.tasks });
-    } else items.push({ op: 'record', site: s.via, kind: 'donated', milli: s.milli, tasks: s.tasks });
+    } else if (s.mode === 'platform') items.push({ op: 'record', site: s.via, kind: 'platform', milli: s.milli, tasks: s.tasks });
+    else items.push({ op: 'record', site: s.via, kind: 'donated', milli: s.milli, tasks: s.tasks });
     for (const item of items) await this.apply(item, true);
   }
 
@@ -125,6 +133,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     if (!this.ledger) return true;
     try {
       if (item.op === 'record') await this.ledger.record(item.site, item.kind, item.milli, item.tasks);
+      else if (item.op === 'contribution') await this.contributors?.add(item);
       else if (!(await this.ledger.transfer(item.from, item.to, item.milli, item.kind, item.memo))) throw new Error('not covered');
       return true;
     } catch {

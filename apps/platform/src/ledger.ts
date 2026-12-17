@@ -3,7 +3,7 @@
 
 import type { Db } from './db.ts';
 
-export type CapacityKind = 'own' | 'earned' | 'bought' | 'donated';
+export type CapacityKind = 'own' | 'earned' | 'bought' | 'donated' | 'platform';
 export const siteAccount = (site: string) => `site:${site}`;
 export const escrowAccount = (site: string, job: string) => `escrow:${site}:${job}`;
 export const ISSUANCE = 'issuance';

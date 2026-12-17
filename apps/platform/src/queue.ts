@@ -63,7 +63,12 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0'];
 
 /** What a submission settles: who did the work, for whom, and what it was worth. */
-export interface Settlement { mode: LeaseMode; via: string | null; job: string; milli: number; tasks: number }
+export interface Settlement {
+  mode: LeaseMode; via: string | null; job: string; milli: number; tasks: number;
+  /** For the contributor's impact: their key, busy time on this lease (capped by its duration), first submission of a page view. */
+  contributor: string; busySeconds: number; visit: boolean;
+}
+type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -261,7 +266,7 @@ export class Queue {
    * Leases work. Without `outside`, any active job (the site's own visitors). With it, a visitor of
    * another site: only jobs open to that mode, and for exchange only as much as the job's credits cover.
    */
-  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' }): LeaseResponse {
+  lease(req: LeaseRequest, outside?: Outside): LeaseResponse {
     const who = this.contributor(req.contributor);
     if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
     this.expireLeases();
@@ -371,7 +376,8 @@ export class Queue {
       this.sql.exec('UPDATE exchange SET spent = spent + ? WHERE job = ?', worth, lease.job);
     }
     this.finishJobIfDone(lease.job);
-    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone };
+    const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
+    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true };
     return { accepted, rejected, settlement };
   }
 

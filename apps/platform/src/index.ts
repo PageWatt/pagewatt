@@ -13,7 +13,7 @@
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 
 import {
-  fitsDevice, hasReferenceSpeed, isPublicUrl, MILLI, taskInfo, WELCOME_CREDITS,
+  fitsDevice, hasReferenceSpeed, isPublicUrl, MILLI, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -23,6 +23,7 @@ import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from
 import type { DirectoryEntry } from './directory.ts';
 import { onDomain } from './extract.ts';
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
+import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
 import { validWebhookUrl } from './webhook.ts';
@@ -228,10 +229,16 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
       if (!(await originAllowed(req, owners, r.site))) return fail(403, 'This site id only works on its own domain.');
+      const agreed = Array.isArray(r.accept) ? r.accept : [];
+      // Platform share (§3.4): 1 task in 20 for PageWatt's own public-data jobs, when the visitor was told.
+      if (agreed.includes('platform') && r.site !== PLATFORM_SITE && Math.random() < PLATFORM_SHARE) {
+        const p: LeaseResponse = await queue(env, PLATFORM_SITE).lease(r, { via: r.site, mode: 'platform' });
+        if (p.lease !== null) return json(p);
+      }
       const own = await queue(env, r.site).lease(r);
-      if (own.lease !== null || !Array.isArray(r.accept) || !r.accept.length) return json(own);
+      if (own.lease !== null || !agreed.length) return json(own);
       // The site has nothing to do: its visitor helps elsewhere, as its owner chose and the visitor agreed.
-      const accept = r.accept.filter((k): k is 'exchange' | 'cause' => k === 'exchange' || k === 'cause');
+      const accept = agreed.filter((k): k is 'exchange' | 'cause' => k === 'exchange' || k === 'cause');
       for (const c of (await elsewhere(env, owners, r.site, accept, r.device)).slice(0, 4)) {
         const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: c.kind });
         if (got.lease !== null) return json(got);
@@ -252,6 +259,7 @@ export default {
     }
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
+    if (parts[1] === 'impact') return impactRoutes(req, env, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -345,3 +353,26 @@ export default {
     return fail(404, 'not found');
   }
 } satisfies ExportedHandler<Env>;
+
+// ---- Contributor impact (SPEC §3.1) ----
+//   POST   /v1/impact          {keys}  private totals for the keys a browser made on each site
+//   POST   /v1/impact/share    {keys}  makes a public page, returns its id
+//   DELETE /v1/impact/share    {keys}  removes it
+//   GET    /v1/impact/public/:id       totals of a public page
+async function impactRoutes(req: Request, env: Env, parts: string[]): Promise<Response> {
+  if (!env.DB) return fail(501, 'no database');
+  const c = new Contributors(d1(env.DB));
+  if (req.method === 'GET' && parts[2] === 'public' && parts[3]) {
+    const whos = await c.publicWhos(parts[3]);
+    if (!whos.length) return fail(404, 'No public impact page here.');
+    return json({ ...(await c.impact(whos)), public: parts[3] });
+  }
+  if (req.method !== 'POST' && req.method !== 'DELETE') return fail(405, 'method not allowed');
+  const keys = validKeys((await body<{ keys?: unknown }>(req))?.keys);
+  if (!keys) return fail(400, 'keys: 1 to 20 contributor keys');
+  const whos = await Promise.all(keys.map(whoOf));
+  if (parts.length === 2 && req.method === 'POST') return json({ ...(await c.impact(whos)), public: await c.profileOf(whos) });
+  if (parts[2] === 'share' && req.method === 'POST') return json({ public: await c.share(whos) });
+  if (parts[2] === 'share' && req.method === 'DELETE') { await c.unshare(whos); return json({ ok: true }); }
+  return fail(404, 'not found');
+}
