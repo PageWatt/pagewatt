@@ -1,0 +1,82 @@
+// Comparing two results for the same task (duplicates, known answers). SPEC.md §6.
+//
+// Tolerances, measured in Dec 2026 (MiniLM, 64 passages): the fp32 (GPU) and q8 (CPU) builds of the
+// same model agree at cosine ≥ 0.977; random vectors score ~0 and a vector copied from another
+// passage at most 0.76. Text from different builds can legitimately differ (opus-mt: 1 sentence in
+// 10), so text is only compared between results from the same backend.
+
+import type { OutputKind } from './index.ts';
+
+/** Default tolerance per output kind, used when the job's verification.tolerance is not set. */
+export const DEFAULT_TOLERANCE: Record<OutputKind, number> = {
+  embedding: 0.05, // 1 − cosine similarity
+  text: 0.1, // word error rate
+  json: 0.05, // absolute difference on every number; strings must match
+  image: 0, // size only (pixels differ between GPUs)
+  audio: 0 // sampling rate and length only
+};
+
+/** Kinds whose results only compare between the same backend (GPU vs GPU, CPU vs CPU). */
+export const SAME_BACKEND_ONLY = new Set<OutputKind>(['text', 'json', 'image', 'audio']);
+
+/** Lowercases, drops punctuation and splits into words. Keeps letters and digits in any script. */
+export function normalizeWords(s: string): string[] {
+  return s.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+}
+
+/** Word error rate: word-level edit distance divided by the reference length. 0 is perfect. */
+export function wordErrorRate(reference: string, hypothesis: string): number {
+  const r = normalizeWords(reference), h = normalizeWords(hypothesis);
+  if (r.length === 0) return h.length === 0 ? 0 : 1;
+  let prev = Array.from({ length: h.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= r.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= h.length; j++) {
+      const sub = prev[j - 1]! + (r[i - 1] === h[j - 1] ? 0 : 1);
+      cur.push(Math.min(sub, prev[j]! + 1, cur[j - 1]! + 1));
+    }
+    prev = cur;
+  }
+  return prev[h.length]! / r.length;
+}
+
+function flatten(x: unknown, out: number[] = []): number[] | null {
+  if (typeof x === 'number') { out.push(x); return out; }
+  if (!Array.isArray(x)) return null;
+  for (const y of x) if (flatten(y, out) === null) return null;
+  return out;
+}
+
+export function cosine(a: number[], b: number[]): number {
+  let d = 0, x = 0, y = 0;
+  for (let i = 0; i < a.length; i++) { d += a[i]! * b[i]!; x += a[i]! ** 2; y += b[i]! ** 2; }
+  return x === 0 || y === 0 ? 0 : d / Math.sqrt(x * y);
+}
+
+function deepClose(a: unknown, b: unknown, tol: number): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= tol;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return a === b;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === (b as unknown[]).length && a.every((v, i) => deepClose(v, (b as unknown[])[i], tol));
+  const ka = Object.keys(a).sort(), kb = Object.keys(b as object).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && deepClose((a as any)[k], (b as any)[k], tol));
+}
+
+/** Do two results for the same task agree? */
+export function sameResult(kind: OutputKind, a: unknown, b: unknown, tolerance = DEFAULT_TOLERANCE[kind]): boolean {
+  switch (kind) {
+    case 'embedding': {
+      const x = flatten(a), y = flatten(b);
+      return !!x && !!y && x.length === y.length && x.length > 0 && 1 - cosine(x, y) <= tolerance;
+    }
+    case 'text':
+      return typeof a === 'string' && typeof b === 'string' && wordErrorRate(a, b) <= tolerance;
+    case 'json':
+      return deepClose(a, b, tolerance);
+    case 'image':
+    case 'audio': {
+      const pick = (o: any) => (o && typeof o === 'object' ? [o.type, o.width, o.height, o.sampling_rate, typeof o.wav === 'string' ? Math.round(o.wav.length / 1000) : undefined] : null);
+      return JSON.stringify(pick(a)) === JSON.stringify(pick(b)) && pick(a) !== null;
+    }
+  }
+}

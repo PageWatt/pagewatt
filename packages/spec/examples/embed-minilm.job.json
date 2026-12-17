@@ -45,7 +45,7 @@
   "verification": {
     "duplicate_rate": 0.05,
     "known_answer_rate": 0.02,
-    "tolerance": 0.001
+    "tolerance": 0.05
   },
   "priority": "normal",
   "modes": [

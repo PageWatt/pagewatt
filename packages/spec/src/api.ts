@@ -1,0 +1,61 @@
+// Wire format between the runner (browser) and the platform. SPEC.md §4.3–4.4.
+
+import type { Backend, DeviceProfile, JobSpec } from './index.ts';
+
+/** A task input: text, or a public URL for an image or audio input. */
+export type WireInput = string;
+
+export interface LeaseRequest {
+  /** Public site id from the snippet (data-site). */
+  site: string;
+  /** Random key kept in the contributor's browser. Never personal data. */
+  contributor: string;
+  device: DeviceProfile & {
+    /** Backends this browser can use, best first. */
+    backends: Backend[];
+    /** Usage cap in percent (rests between tasks). */
+    cap: number;
+  };
+  /** Measured busy speed (tasks per second of work) per model sha256 and backend, e.g. { "<sha>|webgpu": 11.3 }. */
+  rates?: Record<string, number>;
+}
+
+export interface LeasedTask { id: string; input: WireInput }
+
+export type LeaseResponse =
+  | { lease: string; expires: number; job: JobSpec; backend: Backend; tasks: LeasedTask[] }
+  | { lease: null; retryAfter: number; reason: string };
+
+export interface SubmitRequest {
+  lease: string;
+  contributor: string;
+  /** Seconds the device spent working on this lease, rests excluded. */
+  busySeconds: number;
+  results: Array<{ id: string; output: unknown } | { id: string; error: string }>;
+}
+
+export interface SubmitResponse { accepted: number; rejected: number }
+
+export interface CreateJobRequest {
+  spec: JobSpec;
+  /** Task inputs, each already chunked (≤ the job's chunking.max). `ref` is the job owner's own id. */
+  inputs: Array<{ ref: string; input: WireInput }>;
+  /**
+   * Known-answer tasks: inputs with outputs computed by a trusted reference run, per backend
+   * (different builds legitimately differ). Mixed unseen into leases (verification.known_answer_rate).
+   */
+  knownAnswers?: Array<{ input: WireInput; expected: Partial<Record<Backend, unknown>> }>;
+}
+
+export interface JobStatus {
+  id: string;
+  name: string;
+  state: 'active' | 'paused' | 'done' | 'cancelled';
+  tasks: number;
+  done: number;
+  verified: number;
+  leased: number;
+  queued: number;
+}
+
+export const leaseRateKey = (sha256: string, backend: Backend) => `${sha256}|${backend}`;

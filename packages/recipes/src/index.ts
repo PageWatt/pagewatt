@@ -9,7 +9,7 @@ import {
 } from '@pagewatt/spec';
 import { toJson, textOf } from './normalize.ts';
 
-export { wordErrorRate, normalizeWords } from './quality.ts';
+export { wordErrorRate, normalizeWords } from '@pagewatt/spec';
 export { toJson, textOf, encodeWav } from './normalize.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
