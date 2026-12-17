@@ -1,0 +1,55 @@
+// Exchange credits (SPEC.md §3.2, §3.3). 1 credit = 1 second of busy work on the reference device:
+// the M1 bench laptop (Intel Iris Xe class GPU, Chrome, WebGPU). A task's price is its work in input
+// units divided by the reference speed of its model, so all tasks share one currency.
+// Credits are non-transferable between people and never cash (CLAUDE.md principle 4).
+
+import type { JobSpec } from './index.ts';
+import { taskInfo } from './index.ts';
+
+/** Amounts are stored in thousandths of a credit, so the ledger adds up exactly. */
+export const MILLI = 1000;
+
+export interface ReferenceSpeed {
+  model: string;
+  /** Input units per busy second on the reference device (GPU at 100%, rests excluded). */
+  perSecond: number;
+  unit: 'character' | 'audio-second' | 'image';
+  source: string;
+}
+
+/**
+ * Busy speeds from bench/RESULTS.md, keyed by model.sha256. Capped measurements are scaled to 100%
+ * (busy = capped / 0.3). Models without an entry can run on own traffic but cannot buy outside capacity.
+ */
+export const REFERENCE_SPEEDS: Record<string, ReferenceSpeed> = {
+  // 9,692 tokens/s at 100% GPU × 5.20 characters per token on the bench corpus.
+  b7265138b11ea94973b05d5ac5b655a6414c98e9ad84ad26c34a2c3296a03313: { model: 'Xenova/all-MiniLM-L6-v2', perSecond: 50_400, unit: 'character', source: 'M1 GPU 100%' },
+  ec70ce0115f0b947bcd91ef30320cc753cbb848c6209c7748ef23952af068754: { model: 'Xenova/opus-mt-en-fr', perSecond: 1_067, unit: 'character', source: 'M1 GPU 30%: 320 chars/s' },
+  '8981c19bc4ab965c77d683835b1cbc267bf923d4bfdd32ca0ef4c627dedce9b4': { model: 'distilbert sst-2', perSecond: 15_830, unit: 'character', source: 'M1 GPU 30%: 4,749 chars/s' },
+  f7e3b24b3baf7a5645cdcd3ed1391a91157de1715934469e37a58c91cc3c64a3: { model: 'Xenova/whisper-tiny.en', perSecond: 24.3, unit: 'audio-second', source: 'M1 GPU 30%: 7.3 audio s/s' },
+  a3c8b53ba4330d6df9af482cc537d9f75f967ccf917286243c5c09f4e141ce27: { model: 'onnx-community/moonshine-tiny-ONNX', perSecond: 23, unit: 'audio-second', source: 'M1 GPU 30%: 6.9 audio s/s' },
+  f0ffd08b27bf093235b8b61dbebbeaf873eb063e8abfe577d8e1464e322e4024: { model: 'Xenova/whisper-base', perSecond: 10.7, unit: 'audio-second', source: 'M1 GPU 30%: 3.2 audio s/s' },
+  '4616c9c6c2966a2cbff3a5c275aeb03f5d9320de1af36302710a5fd89129a8c6': { model: 'Xenova/mobilevit-small', perSecond: 11.3, unit: 'image', source: 'M1 GPU 30%: 3.4 images/s' },
+  f418d2ec17e681706ee7830133d2dbe6b43b3d5990757b47eaec74635a0c7d61: { model: 'Xenova/yolos-tiny', perSecond: 0.28, unit: 'image', source: 'M1 GPU 30%: 0.085 images/s' },
+  bf55bacaab72d8178032194cca088467e26634b56841419d789f606157b3f689: { model: 'Xenova/vit-gpt2-image-captioning', perSecond: 0.72, unit: 'image', source: 'M1 GPU 30%: 0.215 images/s' }
+};
+
+/** Credits a site gets when its domain is verified, so it can try the exchange before earning. */
+export const WELCOME_CREDITS = 3600;
+
+export const hasReferenceSpeed = (job: JobSpec) => job.model.sha256 in REFERENCE_SPEEDS;
+
+/** Price of one task in millicredits (at least 1), or null when the model has no reference speed. */
+export function taskPrice(job: JobSpec, input: string): number | null {
+  const ref = REFERENCE_SPEEDS[job.model.sha256];
+  if (!ref) return null;
+  const kind = taskInfo(job).input;
+  const units = kind === 'text' ? input.length : kind === 'audio' ? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30) : 1;
+  return Math.max(1, Math.round((units / ref.perSecond) * MILLI));
+}
+
+export const formatCredits = (milli: number) =>
+  (milli / MILLI).toLocaleString('en-US', { minimumFractionDigits: milli % MILLI ? 2 : 0, maximumFractionDigits: 3 });
+
+/** What a site does with its visitors' capacity when its own queue is empty. */
+export type IdleChoice = 'bank' | 'donate' | 'off';
