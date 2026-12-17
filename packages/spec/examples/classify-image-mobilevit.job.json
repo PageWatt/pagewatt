@@ -10,14 +10,13 @@
     "files": {
       "config.json": "8e9d1b6f98ec638b7e83746cfda453800cb90e87a5255bca3cfb509de1b2061a",
       "onnx/model.onnx": "f83b6a348e8d39c206faa14dfac6f0ba7c493585b01386757f2f04992642a4df",
-      "onnx/model_quantized.onnx": "a23d400ab0892bff1edf875b2ff40a99b6e83ee975c0339bbc9cc9cb437c3d8a",
       "preprocessor_config.json": "1b6e9d83ef7410bcbd1b41e7a14e7d1c8eaa36d4abbdb2bc03db5794576fb6ec",
       "quant_config.json": "865c1d42dbe3e4fe4f39880f2608865cd50e8d9340db7105193f7d6eab5b2e48"
     },
-    "sha256": "25afe5e4ad59a15e4787577a5577b10a9db0fc75633e2fe4c3c2c787893f25a8",
+    "sha256": "4616c9c6c2966a2cbff3a5c275aeb03f5d9320de1af36302710a5fd89129a8c6",
     "dtype": {
       "webgpu": "fp32",
-      "wasm": "q8"
+      "wasm": "fp32"
     }
   },
   "source": {
