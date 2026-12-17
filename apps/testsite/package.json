@@ -1,0 +1,8 @@
+{
+  "name": "@pagewatt/testsite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A plain site for the M3 gate (tales.pagewatt.com): set it up as a site owner would.",
+  "type": "module",
+  "scripts": { "build": "node scripts/build.ts", "deploy": "node scripts/build.ts && wrangler deploy" }
+}

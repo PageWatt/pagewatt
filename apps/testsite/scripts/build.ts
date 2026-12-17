@@ -1,0 +1,60 @@
+// Builds tales.pagewatt.com from Grimms' Fairy Tales (public domain). Whatever is in head.html goes
+// into every page's <head>, and search.html onto the home page: that is where an owner pastes PageWatt.
+
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const app = join(import.meta.dirname, '..'), dist = join(app, 'dist');
+const URL_BASE = 'https://tales.pagewatt.com';
+const raw = readFileSync(join(app, 'source', 'grimms-fairy-tales.txt'), 'utf8').replace(/\r/g, '');
+const lines = raw.split('\n');
+const start = lines.findIndex((l, i) => i > 100 && l === 'THE GOLDEN BIRD');
+const end = lines.findIndex(l => l.startsWith('*** END OF THE PROJECT'));
+const body = lines.slice(start, end);
+
+interface Tale { slug: string; title: string; paragraphs: string[] }
+const tales: Tale[] = [];
+const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()).replace(/\b(And|The|Of|In|A|To|Who|What|Was)\b/g, (w, _a, i) => (i === 0 ? w : w.toLowerCase()));
+let cur: { title: string; text: string[] } | null = null;
+const flush = () => {
+  if (!cur) return;
+  const paragraphs = cur.text.join('\n').split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (paragraphs.length) tales.push({ slug: '', title: titleCase(cur.title), paragraphs });
+};
+body.forEach((l, i) => {
+  if (/^[A-Z][A-Z ,'’\-]{3,}$/.test(l) && body[i + 1] === '' && (i === 0 || body[i - 1] === '')) { flush(); cur = { title: l, text: [] }; }
+  else cur?.text.push(l);
+});
+flush();
+const seen = new Set<string>();
+for (const t of tales) {
+  let s = t.title.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  while (seen.has(s)) s += '-2';
+  seen.add(s); t.slug = s;
+}
+
+const head = readFileSync(join(app, 'head.html'), 'utf8');
+const search = readFileSync(join(app, 'search.html'), 'utf8');
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const page = (title: string, main: string) => `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>body{margin:0 auto;max-width:720px;padding:0 18px 40px;font:18px/1.6 Georgia,serif;color:#222;background:#fffdf8}
+nav{padding:14px 0;border-bottom:1px solid #e5e0d5;font:15px system-ui,sans-serif}h1{font-size:32px;line-height:1.2}
+ul{columns:2 240px}li{font-size:16px}footer{margin-top:40px;font:13px system-ui,sans-serif;color:#777}</style>
+${head}
+</head><body><nav><a href="/">Grimms' Fairy Tales</a></nav>
+<main>${main}</main>
+<footer>Grimms' Fairy Tales, English translation (19th century). Public domain.</footer></body></html>
+`;
+
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(join(dist, 'tales'), { recursive: true });
+writeFileSync(join(dist, 'index.html'), page("Grimms' Fairy Tales", `<h1>Grimms' Fairy Tales</h1>
+<p>${tales.length} tales collected by the Brothers Grimm.</p>
+${search}
+<ul>${tales.map(t => `<li><a href="/tales/${t.slug}">${esc(t.title)}</a></li>`).join('')}</ul>`));
+for (const t of tales) writeFileSync(join(dist, 'tales', `${t.slug}.html`), page(`${t.title} · Grimms' Fairy Tales`, `<article><h1>${esc(t.title)}</h1>${t.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}</article>`));
+writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${tales.map(t => `<url><loc>${URL_BASE}/tales/${t.slug}</loc></url>`).join('\n')}\n</urlset>\n`);
+writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${URL_BASE}/sitemap.xml\n`);
+console.log(`${tales.length} tales → dist/ ${head.includes('runner.js') ? '(with PageWatt snippet)' : '(no PageWatt snippet yet)'}`);

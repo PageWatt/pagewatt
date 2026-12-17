@@ -1,0 +1,8 @@
+// tales.pagewatt.com: an ordinary static site with no PageWatt built in, for the M3 gate.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-testsite",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "tales.pagewatt.com", "custom_domain": true }],
+  "assets": { "directory": "./dist", "html_handling": "drop-trailing-slash" }
+}
