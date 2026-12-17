@@ -1,0 +1,10 @@
+{
+  "name": "@pagewatt/runner",
+  "version": "0.1.0",
+  "description": "PageWatt runner: consent banner, visible meter, and a sandboxed worker that runs leased tasks.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./sandbox": "./src/sandbox.ts", "./device": "./src/device.ts" },
+  "scripts": { "build": "vite build", "typecheck": "tsc -p ." },
+  "dependencies": { "@pagewatt/spec": "workspace:*", "@pagewatt/recipes": "workspace:*" },
+  "devDependencies": { "vite": "^8.0.0" }
+}

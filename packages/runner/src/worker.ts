@@ -1,0 +1,179 @@
+// The sandbox: a Web Worker that runs leased tasks with an approved runtime and a hash-pinned model.
+//
+// It has no network of its own. The first lines below replace fetch, XMLHttpRequest, WebSocket,
+// EventSource and importScripts before any other code runs. After that, the only things it loads are:
+//   - the runtime files listed in RUNTIMES, each checked against its sha256 before it runs;
+//   - the model files listed in job.model.files, each checked against its sha256 (cached or not);
+//   - public image URLs that are inputs of the batch being run.
+// It never talks to the job queue: the page leases and submits; the worker only computes.
+
+import { RUNTIMES, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { loadTask, type LoadedTask, type TransformersModule } from '@pagewatt/recipes';
+import type { FromSandbox, RunOutcome, ToSandbox } from './protocol.ts';
+
+// ---- Network lock ----
+const netFetch = self.fetch.bind(self);
+const allowedInputs = new Set<string>();
+self.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (url.startsWith('blob:') || url.startsWith('data:') || allowedInputs.has(url)) return netFetch(input, init);
+  // A 404, not an exception: the runtime treats optional files it may not fetch as missing.
+  return new Response('Blocked by the PageWatt sandbox', { status: 404 });
+}) as typeof fetch;
+for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts']) {
+  try { Object.defineProperty(self, name, { value: undefined, configurable: false, writable: false }); } catch { /* not present */ }
+}
+
+const post = (m: FromSandbox) => postMessage(m);
+
+// ONNX Runtime can abort (usually out of memory) without rejecting the pending promise.
+// It logs "Aborted(...)": report that as fatal so the page replaces this worker.
+for (const level of ['error', 'warn', 'log'] as const) {
+  const original = console[level].bind(console);
+  console[level] = (...args: unknown[]) => {
+    original(...args);
+    const text = args.map(String).join(' ');
+    if (/\bAborted\(/.test(text)) post({ type: 'fatal', message: `the model runtime aborted (${text.slice(0, 120)})` });
+  };
+}
+
+// ---- Verified downloads, cached ----
+const CACHE = 'pagewatt-files';
+let progress = { loaded: 0, total: 0 };
+
+/** Downloads (or reads from cache) one file and checks its sha256. Throws on mismatch: nothing unchecked runs. */
+async function verified(url: string, sha256: string, countProgress: boolean): Promise<ArrayBuffer> {
+  const cache = typeof caches !== 'undefined' ? await caches.open(CACHE).catch(() => null) : null;
+  const hit = await cache?.match(url);
+  if (hit) {
+    const buf = await hit.arrayBuffer();
+    if ((await sha256Hex(buf)) === sha256) {
+      if (countProgress) bump(buf.byteLength);
+      return buf;
+    }
+    await cache!.delete(url); // corrupted or stale: download again
+  }
+  const r = await netFetch(url, { credentials: 'omit', cache: 'no-store' });
+  if (!r.ok || !r.body) throw new Error(`download failed (${r.status}) for ${url}`);
+  const parts: Uint8Array[] = [];
+  const reader = r.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    if (countProgress) bump(value.byteLength);
+  }
+  const buf = await new Blob(parts as BlobPart[]).arrayBuffer();
+  if ((await sha256Hex(buf)) !== sha256) throw new Error(`hash mismatch for ${url}: refusing to run it`);
+  await cache?.put(url, new Response(buf)).catch(() => { /* quota: fine, just not cached */ });
+  return buf;
+}
+let lastPost = 0;
+function bump(n: number) {
+  progress.loaded += n;
+  const now = performance.now();
+  if (now - lastPost > 250 || progress.loaded >= progress.total) {
+    lastPost = now;
+    post({ type: 'progress', loadedBytes: progress.loaded, totalBytes: progress.total });
+  }
+}
+
+// ---- Runtime ----
+const runtimes: Record<string, TransformersModule> = {};
+let currentJob: JobSpec | null = null;
+
+async function runtime(name: string): Promise<TransformersModule> {
+  if (runtimes[name]) return runtimes[name]!;
+  const info = RUNTIMES[name];
+  if (!info) throw new Error(`runtime ${name} is not approved`);
+  const base = info.url.slice(0, info.url.lastIndexOf('/') + 1);
+  const blobOf = async (file: string, type: string) =>
+    URL.createObjectURL(new Blob([await verified(base + file, info.files.sha256[file]!, false)], { type }));
+  const [moduleUrl, loaderUrl, wasmUrl] = await Promise.all([
+    blobOf(info.files.module, 'text/javascript'),
+    blobOf(info.files.wasmLoader, 'text/javascript'),
+    blobOf(info.files.wasm, 'application/wasm')
+  ]);
+  const tf = (await import(/* @vite-ignore */ moduleUrl)) as TransformersModule & { env: any };
+  tf.env.allowLocalModels = false;
+  tf.env.useBrowserCache = false;
+  // ONNX Runtime loads its engine from these verified copies, not from the network.
+  tf.env.backends.onnx.wasm.wasmPaths = { mjs: loaderUrl, wasm: wasmUrl };
+  // Model files: served only through this cache, which checks every file against job.model.files.
+  tf.env.useCustomCache = true;
+  tf.env.customCache = {
+    async match(key: string) {
+      const job = currentJob;
+      if (!job) return undefined;
+      const prefix = `https://huggingface.co/${job.model.id}/resolve/${job.model.revision}/`;
+      if (typeof key !== 'string' || !key.startsWith(prefix)) return undefined;
+      const path = key.slice(prefix.length);
+      const sha = job.model.files[path];
+      if (!sha) return undefined; // not pinned: the runtime's own fetch is blocked, so it counts as missing
+      const buf = await verified(key, sha, true);
+      return new Response(buf, { headers: { 'content-length': String(buf.byteLength) } });
+    },
+    async put() { /* already cached, after verification */ }
+  };
+  runtimes[name] = tf;
+  return tf;
+}
+
+// ---- Tasks ----
+let loaded: LoadedTask | null = null;
+
+async function load(job: JobSpec, backend: Backend): Promise<number> {
+  const check = validateJob(job);
+  if (!check.ok) throw new Error('invalid job spec: ' + check.errors.join('; '));
+  if (job.model.source !== 'huggingface') throw new Error('unsupported model source');
+  if (!(await checkModelHash(job))) throw new Error('model.sha256 does not match model.files');
+  if (loaded && loaded.job.model.sha256 === job.model.sha256 && loaded.backend === backend && loaded.job.task === job.task
+    && JSON.stringify(loaded.job.params ?? {}) === JSON.stringify(job.params ?? {})) {
+    loaded = Object.assign(loaded, { job });
+    return 0;
+  }
+  if (loaded) { await loaded.dispose(); loaded = null; }
+  const t0 = performance.now();
+  const tf = await runtime(job.runtime);
+  currentJob = job;
+  progress = { loaded: 0, total: job.model.bytes[backend] ?? 0 };
+  loaded = await loadTask(tf, job, backend, () => { /* progress comes from the verified downloads */ });
+  return (performance.now() - t0) / 1000;
+}
+
+async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: RunOutcome[]; busySeconds: number }> {
+  if (!loaded) throw new Error('no model loaded');
+  const task = loaded.task;
+  allowedInputs.clear();
+  if (task.input === 'image') {
+    for (const x of inputs) {
+      if (typeof x !== 'string' || !isPublicUrl(x)) throw new Error('image inputs must be public https URLs');
+      allowedInputs.add(x);
+    }
+  }
+  const t0 = performance.now();
+  try {
+    const outputs = await loaded.run(inputs);
+    return { outcomes: outputs.map(output => ({ output })), busySeconds: (performance.now() - t0) / 1000 };
+  } catch {
+    // One bad input should not sink the batch: retry one by one and report each failure.
+    const outcomes: RunOutcome[] = [];
+    for (const x of inputs) {
+      try { outcomes.push({ output: (await loaded.run([x]))[0] }); }
+      catch (e) { outcomes.push({ error: String((e as Error)?.message ?? e).slice(0, 200) }); }
+    }
+    return { outcomes, busySeconds: (performance.now() - t0) / 1000 };
+  } finally {
+    allowedInputs.clear();
+  }
+}
+
+self.onmessage = async (e: MessageEvent<ToSandbox>) => {
+  const m = e.data;
+  try {
+    if (m.type === 'load') post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend) });
+    else if (m.type === 'run') post({ type: 'ran', id: m.id, ...(await run(m.inputs)) });
+  } catch (err) {
+    post({ type: 'failed', id: m.id, message: String((err as Error)?.message ?? err).slice(0, 300) });
+  }
+};

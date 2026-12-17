@@ -1,0 +1,110 @@
+// Consent banner and meter. Everything a visitor sees is plain and honest: what runs, how much,
+// how to stop. Shadow DOM keeps the site's styles out and ours in.
+
+export interface JobSummary { what: string; model: string; downloadMB: number }
+
+const CSS = `
+:host { all: initial; }
+* { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.card { position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: 380px; background: #fff; color: #1d2430;
+  border: 1px solid #d5dae2; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 14px; line-height: 1.45; }
+.banner { padding: 16px 18px; }
+.banner h2 { font-size: 16px; margin: 0 0 6px; }
+.banner p { margin: 0 0 8px; }
+.banner ul { margin: 0 0 12px; padding-left: 18px; }
+.banner li { margin: 2px 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; cursor: pointer; border: 1px solid #c3cad6; background: #f4f6f9; color: #1d2430; }
+button.primary { background: #1f6f43; border-color: #1f6f43; color: #fff; font-weight: 600; }
+button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
+.meter { padding: 9px 12px; display: flex; gap: 10px; align-items: center; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa3b0; flex: none; }
+.dot.on { background: #2e9b5b; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
+.text { flex: 1; min-width: 0; }
+.text b { font-weight: 600; }
+.text small { display: block; color: #5a6474; font-size: 12px; }
+.bar { height: 3px; background: #e6e9ee; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #2e9b5b; width: 0; }
+.meter button { padding: 4px 9px; font-size: 13px; }
+.fine { color: #5a6474; font-size: 12px; margin-top: 10px; }
+`;
+
+export class UI {
+  private host = document.createElement('pagewatt-ui');
+  private root = this.host.attachShadow({ mode: 'closed' });
+  private card = document.createElement('div');
+
+  constructor() {
+    const style = document.createElement('style');
+    style.textContent = CSS;
+    this.card.className = 'card';
+    this.card.setAttribute('role', 'region');
+    this.card.setAttribute('aria-label', 'PageWatt');
+    this.root.append(style, this.card);
+  }
+
+  private mount() { if (!this.host.isConnected) document.body.append(this.host); }
+  hide() { this.host.remove(); }
+
+  /** The opt-in. Nothing runs until the visitor presses "Lend compute". */
+  askConsent(site: string, device: string, cap: number, jobs: JobSummary[]): Promise<boolean> {
+    this.mount();
+    const mb = Math.max(...jobs.map(j => j.downloadMB));
+    const what = [...new Set(jobs.map(j => j.what))].join(', ');
+    this.card.innerHTML = `
+      <div class="banner">
+        <h2>Support ${esc(site)} without ads?</h2>
+        <p>Instead of showing you ads, this site can borrow a small slice of your computer's
+        ${device === 'GPU' ? 'graphics chip' : 'processor'} while you read. It builds <b>${esc(what)}</b> from this site's public pages.</p>
+        <ul>
+          <li>Uses at most ${cap}% of your ${device}, only while this tab is open and in view.</li>
+          <li>Downloads an AI model once (about ${mb} MB, from Hugging Face).</li>
+          <li>Runs only approved, sandboxed AI models. No mining, no personal data.</li>
+          <li>You see a meter the whole time and can stop with one click.</li>
+        </ul>
+        <div class="row">
+          <button class="primary" data-a="yes">Lend compute</button>
+          <button data-a="no">No thanks</button>
+        </div>
+        <div class="fine">Model: ${esc(jobs.map(j => j.model).join(', '))}. Powered by PageWatt.</div>
+      </div>`;
+    return new Promise(resolve => {
+      this.card.querySelectorAll('button').forEach(b => b.addEventListener('click', () => resolve(b.dataset.a === 'yes')));
+    });
+  }
+
+  /** The meter: always visible while consent is on. */
+  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }) {
+    this.mount();
+    this.card.innerHTML = `
+      <div class="meter">
+        <span class="dot"></span>
+        <div class="text" aria-live="polite"><b>PageWatt</b> <span class="status"></span><small class="detail"></small>
+          <div class="bar" hidden><i></i></div></div>
+        <button data-a="pause">Pause</button>
+        <button data-a="stop" title="Stop and don't ask again on this site">Stop</button>
+      </div>`;
+    const pause = this.card.querySelector<HTMLButtonElement>('[data-a=pause]')!;
+    pause.onclick = () => {
+      if (pause.textContent === 'Pause') { pause.textContent = 'Resume'; handlers.pause(); }
+      else { pause.textContent = 'Pause'; handlers.resume(); }
+    };
+    this.card.querySelector<HTMLButtonElement>('[data-a=stop]')!.onclick = handlers.stop;
+  }
+
+  /** active: compute is in use right now (the dot pulses). */
+  setStatus(status: string, detail: string, active: boolean, fraction?: number) {
+    const q = <T extends Element>(s: string) => this.card.querySelector<T>(s);
+    if (!q('.meter')) return;
+    q('.status')!.textContent = status;
+    q('.detail')!.textContent = detail;
+    q('.dot')!.classList.toggle('on', active);
+    const bar = q<HTMLElement>('.bar')!;
+    bar.hidden = fraction === undefined;
+    if (fraction !== undefined) q<HTMLElement>('.bar i')!.style.width = `${Math.round(fraction * 100)}%`;
+  }
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

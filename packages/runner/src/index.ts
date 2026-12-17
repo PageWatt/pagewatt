@@ -1,0 +1,253 @@
+// The runner: asks for consent, then leases small batches of work, runs them in the sandbox
+// within the cap, and returns the results. SPEC.md §4.3 and §11.
+//
+// Rules enforced here (CLAUDE.md): nothing runs without an explicit yes; the meter is visible
+// whenever work may run; work stops while the tab is hidden; off on mobile by default.
+
+import {
+  fitsDevice, leaseRateKey, taskInfo,
+  type Backend, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest, type SubmitResponse
+} from '@pagewatt/spec';
+import { AUDIO_RATE } from '@pagewatt/recipes';
+import { detectDevice, type Device } from './device.ts';
+import { Sandbox } from './sandbox.ts';
+import type { SandboxInput } from './protocol.ts';
+import { UI, type JobSummary } from './ui.ts';
+
+export interface RunnerOptions {
+  /** Public site id, from the snippet's data-site. */
+  site: string;
+  /** Platform API base, e.g. https://api.pagewatt.com */
+  api: string;
+  /** Name shown in the banner (defaults to the page's host name). */
+  siteName?: string;
+  /** Usage cap in percent. CPU work is capped at 30 (SPEC §11). */
+  cap?: number;
+}
+
+interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
+
+/**
+ * A lease is ~5 s of work; it runs in about 4 sandbox calls, so pause, hidden tab and the cap
+ * take effect within a second or two.
+ */
+const CALLS_PER_LEASE = 4;
+const MAX_CHUNK = 8;
+const STORE = 'pagewatt:';
+const DECLINE_DAYS = 30;
+
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(STORE + k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
+};
+
+const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+});
+
+/** A random local key: the only contributor identity. Not tied to any personal data. */
+function contributorKey(): string {
+  let k = store.get('key');
+  if (!k || !/^[A-Za-z0-9_-]{16,64}$/.test(k)) {
+    const b = crypto.getRandomValues(new Uint8Array(18));
+    k = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
+    store.set('key', k);
+  }
+  return k;
+}
+
+/** Words for the banner: what the site's jobs produce. */
+export function describeJob(j: { task: string; preset?: string }): string {
+  if (j.preset === 'embed') return 'a search index';
+  if (j.preset === 'transcribe') return 'transcripts of its audio';
+  if (j.preset === 'translate') return 'draft translations';
+  const words: Record<string, string> = {
+    'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
+    'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',
+    'feature-extraction': 'a search index', 'automatic-speech-recognition': 'transcripts of its audio', 'translation': 'draft translations'
+  };
+  return words[j.task] ?? j.task.replace(/-/g, ' ');
+}
+
+export class Runner {
+  private ui = new UI();
+  private sandbox: Sandbox | null = null;
+  private device!: Device;
+  private key = contributorKey();
+  private paused = false;
+  private stopped = false;
+  private wake = new AbortController();
+  private done = Number(store.get('done') ?? 0);
+  private cap: number;
+
+  constructor(private opt: RunnerOptions) { this.cap = Math.min(100, Math.max(5, opt.cap ?? 30)); }
+
+  /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
+  async init() {
+    this.device = await detectDevice();
+    if (this.device.mobile || this.device.backends.length === 0) return; // off on mobile by default
+    const answer = store.get('consent');
+    if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
+    const jobs = await this.siteJobs().catch(() => []);
+    const fitting = this.fitting(jobs);
+    if (fitting.length === 0) return; // nothing this device could do: don't ask
+    if (answer === 'yes') return this.start();
+    const backend = fitting[0]!.backend;
+    const summary: JobSummary[] = fitting.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: Math.round((f.job.bytes[f.backend] ?? 0) / 1e6) }));
+    const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary);
+    store.set('consent', yes ? 'yes' : `no:${Date.now()}`);
+    if (yes) this.start(); else this.ui.hide();
+  }
+
+  private capFor(b: Backend) { return b === 'wasm' ? Math.min(this.cap, 30) : this.cap; }
+
+  private async siteJobs(): Promise<SiteJob[]> {
+    const r = await fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(this.opt.site)}/info`, { credentials: 'omit' });
+    if (!r.ok) throw new Error(`info ${r.status}`);
+    return (await r.json()).jobs as SiteJob[];
+  }
+
+  private fitting(jobs: SiteJob[]) {
+    const out: Array<{ job: SiteJob; backend: Backend }> = [];
+    for (const job of jobs) {
+      if (job.done >= job.tasks) continue;
+      for (const backend of this.device.backends) {
+        const probe = { model: { dtype: job.dtype, bytes: job.bytes } } as JobSpec;
+        if (fitsDevice(probe, backend, this.device).ok) { out.push({ job, backend }); break; }
+      }
+    }
+    return out;
+  }
+
+  /** Starts working (after consent). Also callable from the page: PageWatt.start(). */
+  start() {
+    store.set('consent', 'yes');
+    this.stopped = false;
+    this.ui.showMeter({
+      pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
+      resume: () => { this.paused = false; this.wake.abort(); },
+      stop: () => this.stop()
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.wake.abort(); });
+    void this.loop();
+  }
+
+  /** Stops everything at once and remembers the choice. */
+  stop() {
+    this.stopped = true;
+    store.set('consent', `no:${Date.now()}`);
+    this.sandbox?.kill('stopped');
+    this.sandbox = null;
+    this.wake.abort();
+    this.ui.hide();
+  }
+
+  private state = '';
+  private status(state: string, text: string, detail: string, active: boolean, fraction?: number) {
+    this.state = state;
+    this.ui.setStatus(text, detail, active, fraction);
+  }
+  private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible'; }
+
+  private async idle(ms: number) {
+    this.wake = new AbortController();
+    await sleep(ms, this.wake.signal);
+  }
+
+  private async loop() {
+    let failures = 0;
+    while (!this.stopped) {
+      if (this.paused) { await this.idle(3600_000); continue; }
+      if (document.visibilityState !== 'visible') {
+        this.status('hidden', 'Paused while this tab is hidden', `${this.done} tasks done for this site`, false);
+        await this.idle(3600_000);
+        continue;
+      }
+      try {
+        const lease = await this.api<LeaseResponse>('/v1/lease', this.leaseRequest());
+        if (lease.lease === null) {
+          this.status('waiting', 'Nothing to do right now', `${this.done} tasks done for this site. Checking again soon.`, false);
+          await this.idle(Math.min(lease.retryAfter, 300) * 1000);
+          continue;
+        }
+        await this.work(lease);
+        failures = 0;
+      } catch (e) {
+        if (this.stopped || this.paused) continue;
+        failures++;
+        this.status('error', 'Having trouble', String((e as Error).message ?? e).slice(0, 120), false);
+        await this.idle(Math.min(300, 10 * 2 ** failures) * 1000);
+      }
+    }
+  }
+
+  private leaseRequest(): LeaseRequest {
+    return {
+      site: this.opt.site, contributor: this.key,
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
+      rates: JSON.parse(store.get('rates') ?? '{}')
+    };
+  }
+
+  private async work(lease: Extract<LeaseResponse, { lease: string }>) {
+    const { job, backend, tasks } = lease;
+    const where = backend === 'webgpu' ? 'GPU' : 'CPU';
+    const cap = this.capFor(backend);
+    if (!this.sandbox?.alive) this.sandbox = new Sandbox();
+    const sandbox = this.sandbox;
+    sandbox.onProgress = (loaded, total) =>
+      this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
+    this.status('loading', 'Preparing the AI model', job.model.id, true);
+    await sandbox.load(job, backend);
+
+    const results: SubmitRequest['results'] = [];
+    let busy = 0;
+    const rateKey = leaseRateKey(job.model.sha256, backend);
+    const size = Math.min(MAX_CHUNK, Math.ceil(tasks.length / CALLS_PER_LEASE));
+    for (let i = 0; i < tasks.length; i += size) {
+      if (!this.canWork || Date.now() > lease.expires - 15_000) break;
+      const chunk = tasks.slice(i, i + size);
+      this.status('working', `Working: ${describeJob(job)}`, `Up to ${cap}% of your ${where} · ${this.done} tasks done for this site`, true);
+      const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
+      const r = await sandbox.run(inputs);
+      busy += r.busySeconds;
+      r.outcomes.forEach((o, k) => results.push('output' in o ? { id: chunk[k]!.id, output: o.output } : { id: chunk[k]!.id, error: o.error }));
+      this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
+      // The cap: rest so that work is at most cap% of the time.
+      if (this.canWork) {
+        this.status('resting', `Resting (${cap}% cap)`, `${this.done + results.length} tasks done for this site`, false);
+        await sleep(r.busySeconds * 1000 * (100 - cap) / cap);
+      }
+    }
+    if (results.length === 0 && this.stopped) return;
+    const s = await this.api<SubmitResponse>('/v1/submit', { site: this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, results } satisfies SubmitRequest);
+    this.done += s.accepted;
+    store.set('done', String(this.done));
+  }
+
+  private learnRate(key: string, rate: number) {
+    const rates = JSON.parse(store.get('rates') ?? '{}') as Record<string, number>;
+    rates[key] = rates[key] ? rates[key]! * 0.7 + rate * 0.3 : rate;
+    store.set('rates', JSON.stringify(rates));
+  }
+
+  /** Audio inputs are public URLs, decoded here (workers have no audio decoder) to 16 kHz mono. */
+  private async prepare(job: JobSpec, input: string): Promise<SandboxInput> {
+    if (taskInfo(job).input !== 'audio') return input;
+    const r = await fetch(input, { credentials: 'omit' });
+    if (!r.ok) throw new Error(`audio download failed (${r.status})`);
+    const ctx = new OfflineAudioContext(1, 1, AUDIO_RATE);
+    const audio = await ctx.decodeAudioData(await r.arrayBuffer());
+    return audio.getChannelData(0);
+  }
+
+  private async api<T>(path: string, body: unknown): Promise<T> {
+    const r = await fetch(this.opt.api + path, {
+      method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error(`${path} ${r.status}`);
+    return r.json() as Promise<T>;
+  }
+}
+
