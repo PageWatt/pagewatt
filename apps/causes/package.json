@@ -1,0 +1,8 @@
+{
+  "name": "@pagewatt/causes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-data cause jobs that sites can donate idle capacity to.",
+  "type": "module",
+  "scripts": { "open-books": "node scripts/open-books.ts" }
+}
