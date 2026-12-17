@@ -71,6 +71,11 @@ export interface RuntimeInfo {
   /** Exact, pinned module URL. The only code allowed to execute jobs. */
   url: string;
   version: string;
+  /**
+   * Every file of the runtime the runner loads, by name in the url's folder, with its sha256.
+   * The runner checks each one before running it (the main module, and ONNX Runtime's loader and engine).
+   */
+  files: { module: string; wasmLoader: string; wasm: string; sha256: Record<string, string> };
   tasks: Record<string, TaskInfo>;
 }
 
@@ -81,6 +86,16 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
   'transformers.js@3': {
     version: '3.8.1',
     url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js',
+    files: {
+      module: 'transformers.min.js',
+      wasmLoader: 'ort-wasm-simd-threaded.jsep.mjs',
+      wasm: 'ort-wasm-simd-threaded.jsep.wasm',
+      sha256: {
+        'transformers.min.js': 'aa5002b70e789798da263f5f99c62bd3e8fcd0c119258a493c40c180648365fa',
+        'ort-wasm-simd-threaded.jsep.mjs': '08fb86ec433c78bfb032c5d84a68b8e8e5a8d81268fa39e24314179a5767a5b9',
+        'ort-wasm-simd-threaded.jsep.wasm': 'c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39'
+      }
+    },
     tasks: {
       // text in
       'feature-extraction': { input: 'text', output: 'embedding', batch: true },

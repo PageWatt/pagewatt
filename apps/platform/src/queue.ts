@@ -18,6 +18,11 @@ export interface Sql {
 export const LEASE_TTL_SECONDS = 180;
 /** Strikes before a contributor is refused work on this site. A failed known answer counts double. */
 export const BAN_AT_STRIKES = 2;
+/**
+ * Accepted results before a contributor key is trusted alone. Until then each of its results needs a
+ * second, agreeing one, and its first lease carries a known answer: a fresh key buys nothing.
+ */
+export const TRUST_AFTER = 20;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, spec TEXT NOT NULL, state TEXT NOT NULL, priority INTEGER NOT NULL, created INTEGER NOT NULL)`,
@@ -45,7 +50,8 @@ interface JobRow { id: string; spec: string; state: JobStatus['state'] }
 interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number }
 
 export class Queue {
-  constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random) {
+  constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random,
+    private trustAfter = TRUST_AFTER) {
     for (const s of SCHEMA) this.sql.exec(s);
   }
 
@@ -94,12 +100,24 @@ export class Queue {
     };
   }
 
+  /** The job spec: public, since every contributor receives it. */
+  spec(id: string): JobSpec | null { const j = this.job(id); return j ? JSON.parse(j.spec) as JobSpec : null; }
+
   /** Finished results in input order. */
   results(id: string, after = -1, limit = 500): Array<{ seq: number; ref: string; output: unknown; verified: boolean }> {
     return this.sql.exec<{ seq: number; ref: string; result: string; verified: number }>(
       `SELECT seq, ref, result, verified FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq > ? ORDER BY seq LIMIT ?`,
       id, after, Math.min(limit, 1000)
     ).map(r => ({ seq: r.seq, ref: r.ref, output: JSON.parse(r.result), verified: r.verified === 1 }));
+  }
+
+  /** What runs on this site now, for the consent banner. Public. */
+  info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }> {
+    return this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`).map(row => {
+      const spec = JSON.parse(row.spec) as JobSpec;
+      const st = this.status(row.id)!;
+      return { id: row.id, name: spec.name, task: spec.task, preset: spec.preset, model: spec.model.id, dtype: spec.model.dtype, bytes: spec.model.bytes, tasks: st.tasks, done: st.done };
+    });
   }
 
   // ---- Leases ----
@@ -124,7 +142,9 @@ export class Queue {
 
         const tasks = [...work];
         // Known-answer tasks, mixed in unseen. Not every lease: on average known_answer_rate per task.
-        if (this.random() < Math.min(1, work.length * spec.verification.known_answer_rate)) {
+        const firstCheck = who.accepted < this.trustAfter &&
+          this.sql.exec(`SELECT 1 FROM results r JOIN tasks t ON t.id = r.task WHERE r.contributor = ? AND t.job = ? AND t.kind = 'canary' LIMIT 1`, req.contributor, row.id).length === 0;
+        if (firstCheck || this.random() < Math.min(1, work.length * spec.verification.known_answer_rate)) {
           const [canary] = this.sql.exec<{ id: string; input: string }>(
             `SELECT id, input FROM tasks WHERE job = ? AND kind = 'canary'
                AND id NOT IN (SELECT task FROM results WHERE contributor = ?) ORDER BY RANDOM() LIMIT 1`, row.id, req.contributor);
@@ -154,6 +174,7 @@ export class Queue {
     const tolerance = spec.verification.tolerance ?? DEFAULT_TOLERANCE[kind];
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
+    const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
     let accepted = 0, rejected = 0;
 
     for (const r of req.results ?? []) {
@@ -179,6 +200,7 @@ export class Queue {
 
       this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
         task.id, req.contributor, lease.backend, text, this.now());
+      if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
       this.settle(task, kind, tolerance, lease.backend, text);
       accepted++;
     }

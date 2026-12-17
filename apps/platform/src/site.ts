@@ -16,8 +16,10 @@ export class SiteQueue extends DurableObject<Record<string, unknown>> {
 
   createJob(req: CreateJobRequest) { return this.queue.createJob(req); }
   setJobState(id: string, state: 'active' | 'paused' | 'cancelled') { return this.queue.setJobState(id, state); }
+  spec(id: string) { return this.queue.spec(id); }
   status(id: string) { return this.queue.status(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
+  info() { return this.queue.info(); }
   lease(req: LeaseRequest) { return this.queue.lease(req); }
   submit(req: SubmitRequest) { return this.queue.submit(req); }
 }

@@ -19,10 +19,10 @@ function memorySql(): Sql {
 }
 
 /** A queue with a controllable clock and a scripted random source (cycles through the given values). */
-function setup(randoms: number[] = [0.5]) {
+function setup(randoms: number[] = [0.5], trustAfter = 0) {
   let t = 1_000_000, i = 0;
   const clock = { advance: (s: number) => { t += s * 1000; } };
-  const q = new Queue(memorySql(), () => t, () => randoms[i++ % randoms.length]!);
+  const q = new Queue(memorySql(), () => t, () => randoms[i++ % randoms.length]!, trustAfter);
   return { q, clock };
 }
 
@@ -194,5 +194,34 @@ describe('verification catches injected bad results (M2 gate)', () => {
     expect(answer(big('cpu1', ['wasm']), 'Salut.')).toBeNull(); // CPU text is not compared with GPU text
     expect(answer(big('gpu2', ['webgpu']), 'Bonjour.')).toBe('webgpu');
     expect(q.status(id)).toMatchObject({ done: 1, verified: 1 });
+  });
+});
+
+describe('fresh keys buy a cheater nothing', () => {
+  const known = (t: string) => ({ input: t, expected: { webgpu: vec(t), wasm: vec(t) } });
+
+  it('a new key meets a known answer in its first lease', async () => {
+    const { q } = setup([0.99], 20); // random never draws a known answer on its own
+    await q.createJob({ spec: example('embed-minilm'), inputs: inputs(5), knownAnswers: [known('A heron waited by the reeds.')] });
+    work(q, 'fresh', junk);
+    expect(q.contributorInfo('fresh').banned).toBe(1);
+  });
+
+  it("a new key's results wait for an agreeing second result", async () => {
+    const { q } = setup([0.99], 20); // no planned duplicates
+    const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(3) })) as { id: string };
+    for (let k = 0; k < 3; k++) work(q, 'fresh1', junk);
+    for (let k = 0; k < 3; k++) work(q, 'fresh2', vec);
+    expect(q.status(id)!.done).toBe(0); // they disagree: nothing published
+    drain(q, [['alice', vec]]);
+    expect(q.status(id)).toMatchObject({ done: 3, verified: 3 });
+    for (const r of q.results(id)) expect(r.output).toEqual(vec(inputs(3)[Number(r.ref.slice(1))]!.input));
+  });
+
+  it('lists what runs on the site for the consent banner', async () => {
+    const { q } = setup();
+    await q.createJob({ spec: example('embed-minilm'), inputs: inputs(2) });
+    expect(q.info()).toEqual([expect.objectContaining({ name: 'embed-minilm', task: 'feature-extraction', preset: 'embed',
+      model: 'Xenova/all-MiniLM-L6-v2', tasks: 2, done: 0, dtype: { webgpu: 'fp32', wasm: 'q8' }, bytes: example('embed-minilm').model.bytes })]);
   });
 });

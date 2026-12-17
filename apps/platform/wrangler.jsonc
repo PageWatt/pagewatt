@@ -2,6 +2,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "pagewatt-platform",
   "main": "src/index.ts",
+  "routes": [{ "pattern": "api.pagewatt.com", "custom_domain": true }],
   "compatibility_date": "2026-11-01",
   "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }],

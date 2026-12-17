@@ -2,9 +2,11 @@
 //
 //   POST /v1/lease                                  runner asks for work        (public)
 //   POST /v1/submit                                 runner returns results      (public, lease-bound)
+//   GET  /v1/sites/:site/info                       what runs here now          (public, for the consent banner)
 //   POST /v1/sites/:site/jobs                       create a job                (owner token)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)                         (owner token)
 //   GET  /v1/sites/:site/jobs/:id                   progress                    (public)
+//   GET  /v1/sites/:site/jobs/:id/spec              the job spec                (public: every contributor gets it)
 //   GET  /v1/sites/:site/jobs/:id/results?after=&limit=   results in order      (public: derived from public content)
 //
 // M2: one admin token for job management. Site-owner accounts and keys come with the dashboard (M3).
@@ -69,6 +71,9 @@ export default {
       return json(await site(env, r.site).submit(r));
     }
 
+    if (req.method === 'GET' && parts[1] === 'sites' && parts.length === 4 && parts[3] === 'info' && parts[2] && SITE.test(parts[2]))
+      return json({ jobs: await site(env, parts[2]).info() });
+
     // ---- Jobs: /v1/sites/:site/jobs[/:id[/:action]] ----
     if (parts[1] === 'sites' && parts[3] === 'jobs' && parts[2] && SITE.test(parts[2])) {
       const s = site(env, parts[2]);
@@ -89,6 +94,10 @@ export default {
       if (req.method === 'GET' && parts.length === 5 && id) {
         const st = await s.status(id);
         return st ? json(st) : fail(404, 'job not found');
+      }
+      if (req.method === 'GET' && parts.length === 6 && id && parts[5] === 'spec') {
+        const sp = await s.spec(id);
+        return sp ? json(sp) : fail(404, 'job not found');
       }
       if (req.method === 'GET' && parts.length === 6 && id && parts[5] === 'results') {
         const after = Number(url.searchParams.get('after') ?? -1), limit = Number(url.searchParams.get('limit') ?? 500);
