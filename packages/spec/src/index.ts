@@ -1,90 +1,157 @@
-// PageWatt job spec v0.1 — types, registries and validation.
-// A job spec is declarative: it names an approved runtime and a pinned, hashed model.
-// It never carries code. See SPEC.md §5.
+// PageWatt job spec v0.2 — types, registries and validation.
+// A job is declarative: it names an approved runtime, any task that runtime supports, and a model
+// pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
-export const SPEC_VERSION = 'pagewatt/job@0.1';
+import { manifestText, sha256Hex } from './pin.ts';
 
-export type RecipeName = 'embed' | 'translate' | 'transcribe';
+export const SPEC_VERSION = 'pagewatt/job@0.2';
+
 export type Backend = 'webgpu' | 'wasm';
+export type InputKind = 'text' | 'audio' | 'image';
+export type OutputKind = 'embedding' | 'text' | 'json' | 'image' | 'audio';
 
 /** A model data type, or one per model part (e.g. { encoder_model: 'fp32', decoder_model_merged: 'q4' }). */
 export type DType = string | Record<string, string>;
+export type ParamValue = string | number | boolean | string[];
 
 export interface ModelRef {
   /** Hugging Face repo id, e.g. "Xenova/all-MiniLM-L6-v2". */
   id: string;
   source: 'huggingface';
-  /** Git commit of the model repo. Pins exactly which files are fetched. */
+  /** Git commit of the model repo. */
   revision: string;
-  /** sha256 of the file manifest (see manifestText in pin.ts). Checked by the runner before execution. */
+  /** Every file the runtime may fetch, with its sha256. The runner refuses anything else. */
+  files: Record<string, string>;
+  /** sha256 of the file manifest (see manifestText). Identifies the model. */
   sha256: string;
   dtype: Partial<Record<Backend, DType>>;
 }
 
 export type Source =
   | { type: 'sitemap'; url: string; extract: 'main-text' }
-  | { type: 'urls'; urls: string[]; extract?: 'main-text' | 'audio' }
+  | { type: 'urls'; urls: string[]; extract?: 'main-text' | 'audio' | 'image' }
   | { type: 'upload'; object: string };
-
-export type Output =
-  | { type: 'embedding'; dims: number }
-  | { type: 'translation'; target_lang: string }
-  | { type: 'transcript'; timestamps?: boolean };
-
-export interface Verification {
-  duplicate_rate: number;
-  known_answer_rate: number;
-  tolerance?: number;
-}
 
 export interface JobSpec {
   spec: typeof SPEC_VERSION;
   name: string;
-  recipe: RecipeName;
   runtime: string;
+  /** Any task the runtime supports (RUNTIMES[runtime].tasks). */
+  task: string;
+  /** Optional tested preset whose unit, prices and quality checks apply. */
+  preset?: PresetName;
   model: ModelRef;
   source: Source;
   chunking?: { unit: 'tokens' | 'characters' | 'seconds'; max: number };
-  params?: Record<string, string | number | boolean>;
-  output: Output;
-  verification: Verification;
+  params?: Record<string, ParamValue>;
+  output: { kind: OutputKind; max_bytes?: number };
+  verification: { duplicate_rate: number; known_answer_rate: number; tolerance?: number };
   priority?: 'low' | 'normal' | 'high';
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
   visibility: 'public-content-only';
 }
 
-// ---- Registries ----
+// ---- Runtime registry ----
 
-export interface RecipeInfo {
-  /** The unit work is counted in. */
-  unit: 'token' | 'character' | 'audio second';
-  /** How many units make one market work unit (SPEC.md §7.1). */
-  marketUnit: number;
-  marketUnitLabel: string;
-  output: Output['type'];
-  /** transformers.js pipeline task used by this recipe. */
-  pipeline: string;
+export interface TaskInfo {
+  input: InputKind;
+  output: OutputKind;
+  /**
+   * Positional arguments of the pipeline call. "$input" is the task input; other names are taken
+   * from params (and are required). Default: ["$input"]. Remaining params go in the options object.
+   */
+  call?: string[];
+  /** The pipeline accepts an array of inputs in one call. Otherwise inputs run one at a time. */
+  batch?: boolean;
 }
-
-export const RECIPES: Record<RecipeName, RecipeInfo> = {
-  embed: { unit: 'token', marketUnit: 1e6, marketUnitLabel: '1M tokens', output: 'embedding', pipeline: 'feature-extraction' },
-  translate: { unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters', output: 'translation', pipeline: 'translation' },
-  transcribe: { unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio', output: 'transcript', pipeline: 'automatic-speech-recognition' }
-};
 
 export interface RuntimeInfo {
   /** Exact, pinned module URL. The only code allowed to execute jobs. */
   url: string;
   version: string;
+  tasks: Record<string, TaskInfo>;
 }
+
+const LABELS = ['$input', 'candidate_labels'];
 
 /** Approved runtimes (SPEC.md §12). Versions are pinned so every contributor runs identical code. */
 export const RUNTIMES: Record<string, RuntimeInfo> = {
   'transformers.js@3': {
     version: '3.8.1',
-    url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'
+    url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js',
+    tasks: {
+      // text in
+      'feature-extraction': { input: 'text', output: 'embedding', batch: true },
+      'text-classification': { input: 'text', output: 'json', batch: true },
+      'token-classification': { input: 'text', output: 'json' },
+      'zero-shot-classification': { input: 'text', output: 'json', call: LABELS },
+      'question-answering': { input: 'text', output: 'json', call: ['question', '$input'] },
+      'fill-mask': { input: 'text', output: 'json' },
+      'summarization': { input: 'text', output: 'text', batch: true },
+      'translation': { input: 'text', output: 'text', batch: true },
+      'text2text-generation': { input: 'text', output: 'text', batch: true },
+      'text-generation': { input: 'text', output: 'text' },
+      'text-to-audio': { input: 'text', output: 'audio' },
+      // audio in
+      'automatic-speech-recognition': { input: 'audio', output: 'text', batch: true },
+      'audio-classification': { input: 'audio', output: 'json' },
+      'zero-shot-audio-classification': { input: 'audio', output: 'json', call: LABELS },
+      // image in
+      'image-feature-extraction': { input: 'image', output: 'embedding', batch: true },
+      'image-classification': { input: 'image', output: 'json' },
+      'zero-shot-image-classification': { input: 'image', output: 'json', call: LABELS },
+      'object-detection': { input: 'image', output: 'json' },
+      'zero-shot-object-detection': { input: 'image', output: 'json', call: LABELS },
+      'image-segmentation': { input: 'image', output: 'json' },
+      'image-to-text': { input: 'image', output: 'text' },
+      'document-question-answering': { input: 'image', output: 'json', call: ['$input', 'question'] },
+      'depth-estimation': { input: 'image', output: 'json' },
+      'image-to-image': { input: 'image', output: 'image' },
+      'background-removal': { input: 'image', output: 'image' }
+    }
   }
 };
+
+export function taskInfo(job: Pick<JobSpec, 'runtime' | 'task'>): TaskInfo {
+  const t = RUNTIMES[job.runtime]?.tasks[job.task];
+  if (!t) throw new Error(`Task "${job.task}" is not supported by runtime "${job.runtime}".`);
+  return t;
+}
+
+// ---- Presets and work units ----
+
+export interface WorkUnit {
+  /** What one unit of work is. */
+  unit: 'token' | 'character' | 'audio second' | 'image';
+  /** How many units make one market work unit (SPEC.md §7.1). */
+  marketUnit: number;
+  marketUnitLabel: string;
+}
+
+export type PresetName = 'embed' | 'translate' | 'transcribe';
+
+/** Tested presets (SPEC.md §10.2): a task plus its work unit. Not a limit on what can run. */
+export const PRESETS: Record<PresetName, { task: string } & WorkUnit> = {
+  embed: { task: 'feature-extraction', unit: 'token', marketUnit: 1e6, marketUnitLabel: '1M tokens' },
+  translate: { task: 'translation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
+  transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' }
+};
+
+/** Work unit of a plain task, by input kind. */
+export const INPUT_UNITS: Record<InputKind, WorkUnit> = {
+  text: { unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
+  audio: { unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' },
+  image: { unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' }
+};
+
+export function workUnit(job: Pick<JobSpec, 'runtime' | 'task' | 'preset'>): WorkUnit {
+  if (job.preset) { const { task: _t, ...u } = PRESETS[job.preset]; return u; }
+  return INPUT_UNITS[taskInfo(job).input];
+}
+
+/** Default and hard limit on one task's output, in bytes of JSON. */
+export const DEFAULT_MAX_OUTPUT = 1_000_000;
+export const MAX_OUTPUT_LIMIT = 10_000_000;
 
 // ---- Validation ----
 
@@ -97,7 +164,8 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const HEX40 = /^[0-9a-f]{40}$/;
 const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const MODEL_ID = /^[A-Za-z0-9][\w.-]*\/[\w.-]+$/;
-const DTYPES = new Set(['fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q4f16', 'bnb4']);
+const FILE_PATH = /^(?!\/)(?!.*\.\.)(?!.*:)[\w.\-/]+$/;
+export const DTYPES = new Set(['fp32', 'fp16', 'q8', 'int8', 'uint8', 'q4', 'q4f16', 'bnb4']);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isRate = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1;
@@ -118,28 +186,38 @@ export function isPublicUrl(s: unknown): boolean {
 function checkDType(d: unknown, path: string, errors: string[]) {
   if (typeof d === 'string') {
     if (!DTYPES.has(d)) errors.push(`${path}: unknown dtype "${d}"`);
-  } else if (isObj(d)) {
+  } else if (isObj(d) && Object.keys(d).length > 0) {
     for (const [k, v] of Object.entries(d)) {
       if (typeof v !== 'string' || !DTYPES.has(v)) errors.push(`${path}.${k}: unknown dtype "${String(v)}"`);
     }
   } else errors.push(`${path}: must be a dtype or an object of dtypes`);
 }
 
-/** Validates a job spec. Strict: unknown recipes, runtimes, output types and fields are rejected. */
+/**
+ * Validates a job spec's structure. Strict: unknown runtimes, tasks and fields are rejected.
+ * Use checkModelHash too: it confirms model.sha256 matches model.files (async).
+ */
 export function validateJob(input: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
 
-  const allowed = new Set(['spec', 'name', 'recipe', 'runtime', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);
   if (typeof j.name !== 'string' || !NAME.test(j.name)) errors.push('name: lowercase letters, digits and dashes, max 63');
 
-  const recipe = typeof j.recipe === 'string' && j.recipe in RECIPES ? (j.recipe as RecipeName) : null;
-  if (!recipe) errors.push(`recipe: must be one of ${Object.keys(RECIPES).join(', ')}`);
-  if (typeof j.runtime !== 'string' || !(j.runtime in RUNTIMES)) errors.push(`runtime: not on the approved list (${Object.keys(RUNTIMES).join(', ')})`);
+  const runtime = typeof j.runtime === 'string' ? RUNTIMES[j.runtime] : undefined;
+  if (!runtime) errors.push(`runtime: not on the approved list (${Object.keys(RUNTIMES).join(', ')})`);
+  const task = runtime && typeof j.task === 'string' ? runtime.tasks[j.task] : undefined;
+  if (runtime && !task) errors.push(`task: "${String(j.task)}" is not supported by ${String(j.runtime)}`);
+
+  if (j.preset !== undefined) {
+    const p = typeof j.preset === 'string' ? PRESETS[j.preset as PresetName] : undefined;
+    if (!p) errors.push(`preset: must be one of ${Object.keys(PRESETS).join(', ')}`);
+    else if (p.task !== j.task) errors.push(`preset: "${String(j.preset)}" runs task "${p.task}"`);
+  }
 
   const m = j.model;
   if (!isObj(m)) errors.push('model: required');
@@ -148,6 +226,11 @@ export function validateJob(input: unknown): ValidationResult {
     if (m.source !== 'huggingface') errors.push('model.source: must be "huggingface"');
     if (typeof m.revision !== 'string' || !HEX40.test(m.revision)) errors.push('model.revision: must be a 40-character commit hash');
     if (typeof m.sha256 !== 'string' || !HEX64.test(m.sha256)) errors.push('model.sha256: must be a 64-character lowercase hex hash');
+    if (!isObj(m.files) || Object.keys(m.files).length === 0) errors.push('model.files: list every file with its sha256');
+    else for (const [p, h] of Object.entries(m.files)) {
+      if (!FILE_PATH.test(p)) errors.push(`model.files: bad path "${p}"`);
+      if (typeof h !== 'string' || !HEX64.test(h)) errors.push(`model.files["${p}"]: must be a sha256`);
+    }
     if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push('model.dtype: give at least one backend (webgpu, wasm)');
     else for (const [b, d] of Object.entries(m.dtype)) {
       if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
@@ -173,18 +256,23 @@ export function validateJob(input: unknown): ValidationResult {
       errors.push('chunking: needs unit (tokens, characters, seconds) and a positive max');
   }
 
-  if (j.params !== undefined) {
-    if (!isObj(j.params)) errors.push('params: must be an object');
-    else for (const [k, v] of Object.entries(j.params))
-      if (!['string', 'number', 'boolean'].includes(typeof v)) errors.push(`params.${k}: only strings, numbers and booleans`);
+  const params = j.params === undefined ? {} : j.params;
+  if (!isObj(params)) errors.push('params: must be an object');
+  else {
+    for (const [k, v] of Object.entries(params)) {
+      const ok = ['string', 'number', 'boolean'].includes(typeof v) || (Array.isArray(v) && v.every(x => typeof x === 'string'));
+      if (!ok) errors.push(`params.${k}: only strings, numbers, booleans and lists of strings`);
+    }
+    for (const arg of task?.call ?? []) if (arg !== '$input' && !(arg in params)) errors.push(`params.${arg}: required by task "${String(j.task)}"`);
   }
 
   const o = j.output;
   if (!isObj(o)) errors.push('output: required');
   else {
-    if (recipe && o.type !== RECIPES[recipe].output) errors.push(`output.type: recipe "${recipe}" outputs "${RECIPES[recipe].output}"`);
-    if (o.type === 'embedding' && (!Number.isInteger(o.dims) || (o.dims as number) <= 0)) errors.push('output.dims: positive integer');
-    if (o.type === 'translation' && (typeof o.target_lang !== 'string' || !o.target_lang)) errors.push('output.target_lang: required');
+    for (const k of Object.keys(o)) if (k !== 'kind' && k !== 'max_bytes') errors.push(`output: unknown field "${k}"`);
+    if (task && o.kind !== task.output) errors.push(`output.kind: task "${String(j.task)}" outputs "${task.output}"`);
+    if (o.max_bytes !== undefined && (!Number.isInteger(o.max_bytes) || (o.max_bytes as number) < 1 || (o.max_bytes as number) > MAX_OUTPUT_LIMIT))
+      errors.push(`output.max_bytes: integer from 1 to ${MAX_OUTPUT_LIMIT}`);
   }
 
   const v = j.verification;
@@ -205,7 +293,15 @@ export function validateJob(input: unknown): ValidationResult {
   return { ok: errors.length === 0, errors };
 }
 
+/** True when model.sha256 is the hash of model.files' manifest. */
+export async function checkModelHash(job: JobSpec): Promise<boolean> {
+  const entries = Object.entries(job.model.files).map(([path, sha256]) => ({ path, sha256 }));
+  return (await sha256Hex(manifestText(entries))) === job.model.sha256;
+}
+
 /** Picks the dtype for a backend, or null if the spec does not support that backend. */
 export function dtypeFor(job: JobSpec, backend: Backend): DType | null {
   return job.model.dtype[backend] ?? null;
 }
+
+export { manifestText, sha256Hex } from './pin.ts';

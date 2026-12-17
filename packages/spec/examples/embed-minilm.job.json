@@ -1,13 +1,22 @@
 {
-  "spec": "pagewatt/job@0.1",
+  "spec": "pagewatt/job@0.2",
   "name": "embed-minilm",
-  "recipe": "embed",
   "runtime": "transformers.js@3",
+  "task": "feature-extraction",
+  "preset": "embed",
   "model": {
     "id": "Xenova/all-MiniLM-L6-v2",
     "source": "huggingface",
     "revision": "751bff37182d3f1213fa05d7196b954e230abad9",
-    "sha256": "e0525b332327fdb57949b68d7d157dbc544e2ec24698393bbc6b05ec2a7b389b",
+    "files": {
+      "config.json": "7135149f7cffa1a573466c6e4d8423ed73b62fd2332c575bf738a0d033f70df7",
+      "onnx/model.onnx": "759c3cd2b7fe7e93933ad23c4c9181b7396442a2ed746ec7c1d46192c469c46e",
+      "onnx/model_quantized.onnx": "afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "tokenizer.json": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0",
+      "tokenizer_config.json": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3"
+    },
+    "sha256": "b7265138b11ea94973b05d5ac5b655a6414c98e9ad84ad26c34a2c3296a03313",
     "dtype": {
       "webgpu": "fp32",
       "wasm": "q8"
@@ -27,8 +36,7 @@
     "normalize": true
   },
   "output": {
-    "type": "embedding",
-    "dims": 384
+    "kind": "embedding"
   },
   "verification": {
     "duplicate_rate": 0.05,

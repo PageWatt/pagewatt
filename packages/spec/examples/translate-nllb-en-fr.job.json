@@ -1,13 +1,30 @@
 {
-  "spec": "pagewatt/job@0.1",
+  "spec": "pagewatt/job@0.2",
   "name": "translate-nllb-en-fr",
-  "recipe": "translate",
   "runtime": "transformers.js@3",
+  "task": "translation",
+  "preset": "translate",
   "model": {
     "id": "Xenova/nllb-200-distilled-600M",
     "source": "huggingface",
     "revision": "261c31d1a5732c67cdd16d80e8d6088507c7ccea",
-    "sha256": "aedb19066d09bd9fad7a0c7ee60fac39cb717d55496a396274561468411ab095",
+    "files": {
+      "config.json": "52f035acb54ac80e5ef7fe78d6967f8ddf8e8799f078d1a92a2c8168d8ff4a20",
+      "generation_config.json": "1ce846259ae04c572ae1863e358534bbc376ff3d3f100b1494feda6200b51de8",
+      "onnx/decoder_model_merged_q4f16.onnx": "edd56698a6779a0b66564db3375c6b7cd3fd584cfda4f54177bb2a8bc46fee19",
+      "onnx/decoder_model_merged_quantized.onnx": "dd66608c2a4194e78f95548fa0e64f24302303698c5b09fa8e1f9e16ec00676b",
+      "onnx/decoder_model_q4f16.onnx": "2c7c33071a9f719248cd1cb799d3b8d5e07b9c30e84a73e3ab38be53265154a1",
+      "onnx/decoder_model_quantized.onnx": "ddea619b640379609719becf91a488c5e6ce4c4b2052efbb5388edaed465a552",
+      "onnx/decoder_with_past_model_q4f16.onnx": "722f62f1dbb071a4a18540ef2eeb1de174a4b9a43f437e99ec4bfdd54fe7f89f",
+      "onnx/decoder_with_past_model_quantized.onnx": "374293cb4bb59cd29810851a7cfbc568accb8efdc1a953ac04722e30adaf2d0b",
+      "onnx/encoder_model_q4f16.onnx": "46952b3df2924d4db8204a179f183c0c3836cf8af54a224b7b1daa60374e6f57",
+      "onnx/encoder_model_quantized.onnx": "5cde664eacba07a62f198857ec6c06e09572b1ebb77c8137f1fa99ac604a3a28",
+      "quantize_config.json": "8f282a0d6c7bcc2d3755c67d26627c871bd55f83b2e8949495587cf6365b96c5",
+      "special_tokens_map.json": "992bd4ed610d644d6823081937bcc91bb8878dd556cea4ae5327f2480361330e",
+      "tokenizer.json": "8ac789ad7dabea44d41537822d48c516ba358374c51813e2cba78c006e150c94",
+      "tokenizer_config.json": "ddf411c9f790d081e72de76bb8e8b714d74e160e61bc10c9bd8f56022dcd7fd7"
+    },
+    "sha256": "6b9d33008578c24841159198b9964cfa4e5f364e45588f866d3bb8aa2f2e5695",
     "dtype": {
       "webgpu": "q4f16",
       "wasm": "q8"
@@ -28,8 +45,7 @@
     "max_new_tokens": 200
   },
   "output": {
-    "type": "translation",
-    "target_lang": "fr"
+    "kind": "text"
   },
   "verification": {
     "duplicate_rate": 0.05,

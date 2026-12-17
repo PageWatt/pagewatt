@@ -1,0 +1,47 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "sentiment-distilbert",
+  "runtime": "transformers.js@3",
+  "task": "text-classification",
+  "model": {
+    "id": "Xenova/distilbert-base-uncased-finetuned-sst-2-english",
+    "source": "huggingface",
+    "revision": "0b6928efcb76139cae2c6881d49cda67fe119f42",
+    "files": {
+      "config.json": "b0e9ec981125ef799f31847b1410053069e7708078bb2236ae05239efdd4d428",
+      "onnx/model.onnx": "252cf7048af94a1599019fef35961b2bd3d6db13df0b0a4b032b92baeae31939",
+      "onnx/model_quantized.onnx": "79b45c7fd8c2673aa53615aba07caeb2de798f63a95a2393a365982429c94f7f",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "tokenizer.json": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "tokenizer_config.json": "2bbf2ea55c232406706144b907ca020cd7528a78e3e4741115be3b3566542b0b"
+    },
+    "sha256": "8981c19bc4ab965c77d683835b1cbc267bf923d4bfdd32ca0ef4c627dedce9b4",
+    "dtype": {
+      "webgpu": "fp32",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "sitemap",
+    "url": "https://example.org/sitemap.xml",
+    "extract": "main-text"
+  },
+  "params": {
+    "top_k": 2
+  },
+  "output": {
+    "kind": "json",
+    "max_bytes": 65536
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02,
+    "tolerance": 0.01
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

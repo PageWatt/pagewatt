@@ -1,0 +1,58 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "alt-text-vit-gpt2",
+  "runtime": "transformers.js@3",
+  "task": "image-to-text",
+  "model": {
+    "id": "Xenova/vit-gpt2-image-captioning",
+    "source": "huggingface",
+    "revision": "077550ae0729f9af280c9d885ea9b0380fc8e815",
+    "files": {
+      "config.json": "f65c81039a672962d686f71ee0242f0c89dc020a0e3f193a989a696bf3f9515e",
+      "generation_config.json": "997e1f943576edcc46e1b93078ec0e72054a62b4c7f521da42a1eab43c4c1d0c",
+      "onnx/decoder_model.onnx": "14c3b794c998e17cad6f5e510504a6ce4e9607fb82e130907d39c9a6deb8f310",
+      "onnx/decoder_model_merged.onnx": "df4abab679e8fa8d5c2140dd1ce83d136e7d47bc08008c9d8b3860643c502776",
+      "onnx/decoder_model_merged_quantized.onnx": "1f3ec53b5fc3614c0b54ee786755a7ec3007841f57543f8e241499edfadfa98f",
+      "onnx/decoder_model_quantized.onnx": "4cd3a527b1acd9893dec2ef8f02b5e759c0365e365976a2f44313c6095a8a256",
+      "onnx/decoder_with_past_model.onnx": "926a856e44e926f6a865e8225009752615e7903a4a0b5641ff5ee9fe65cb9f14",
+      "onnx/decoder_with_past_model_quantized.onnx": "a72d2c3557b4b5728e67eca3124682e0f3f1ed8aba1ae194556d03eaf3ccc693",
+      "onnx/encoder_model.onnx": "1e624fcd6a4a6a702dd1b60244adc6b6cbd169dcf3fbf9643be21a9bcf090b29",
+      "onnx/encoder_model_quantized.onnx": "6f6e2e27c11303cf533682184543333e7ecb930a734197a0272a1e408aba2766",
+      "preprocessor_config.json": "76304e9a1deb0d5f78349a57ad9d8057f36476c29bd292e907e2e8c451c93e9d",
+      "quantize_config.json": "aa1d37086e6950a9858efa5b01bc6aaa9e1c2a9f064fdca9e3d906e338ed4f18",
+      "special_tokens_map.json": "8bcf4e58d0970bbcb3b111a4c1e297c082fbf61253b14b3c0c8f2972ccb61ba4",
+      "tokenizer.json": "6e785cd4f004c9291dadeba7d8d1c2871318d368a1cfcd416c0571dcd8f11413",
+      "tokenizer_config.json": "5b477c376e81670409e943fc7c8233a0356c8488e05a8aa246082a1d29e8d609",
+      "vocab.json": "3ba3c3109ff33976c4bd966589c11ee14fcaa1f4c9e5e154c2ed7f99d80709e7"
+    },
+    "sha256": "bf55bacaab72d8178032194cca088467e26634b56841419d789f606157b3f689",
+    "dtype": {
+      "webgpu": "fp32",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/images/photo-001.jpg"
+    ],
+    "extract": "image"
+  },
+  "params": {
+    "max_new_tokens": 30
+  },
+  "output": {
+    "kind": "text",
+    "max_bytes": 65536
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

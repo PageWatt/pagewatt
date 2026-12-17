@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./pin": "./src/pin.ts",
-    "./schema": "./schema/job-0.1.schema.json",
+    "./schema": "./schema/job-0.2.schema.json",
     "./examples/*": "./examples/*"
   },
   "scripts": { "typecheck": "tsc -p ." }

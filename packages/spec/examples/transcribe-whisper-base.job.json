@@ -1,13 +1,38 @@
 {
-  "spec": "pagewatt/job@0.1",
+  "spec": "pagewatt/job@0.2",
   "name": "transcribe-whisper-base",
-  "recipe": "transcribe",
   "runtime": "transformers.js@3",
+  "task": "automatic-speech-recognition",
+  "preset": "transcribe",
   "model": {
     "id": "onnx-community/whisper-base",
     "source": "huggingface",
     "revision": "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
-    "sha256": "c20d702583ec4abeba8e5e8ddd0c2d55ddaa48eddfe3e9bb84cf5dcd6c21cb61",
+    "files": {
+      "added_tokens.json": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "config.json": "f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b",
+      "generation_config.json": "61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0",
+      "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "onnx/decoder_model.onnx": "70d26763610c0d6bb407373b7f30d415252ee470e62a0f816c8a46b2caca7326",
+      "onnx/decoder_model_merged.onnx": "514903744bb1b45803ec571af99b31110491c6f77b0a154825866995fb124b73",
+      "onnx/decoder_model_merged_q4.onnx": "09f83b71ceedc97dab1d90b914715dc532a646a147abda11d83c64867b7c319c",
+      "onnx/decoder_model_merged_quantized.onnx": "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b",
+      "onnx/decoder_model_q4.onnx": "97f93efe026e2bb174aa418d0b0c8650d4d09865da83d613c63ef1a73d89ac9f",
+      "onnx/decoder_model_quantized.onnx": "c859636f4463dd5a9ea752546c6c7badeb48ab3e22b340cafef08a15552fcb2e",
+      "onnx/decoder_with_past_model.onnx": "d777189c817e42824edb6a97bc613b37d824e0b2cfce06a41374a03cc54498c5",
+      "onnx/decoder_with_past_model_q4.onnx": "7388e6102d651274656b05f0d094233e300db742b3cc22da83432fd4fee755a1",
+      "onnx/decoder_with_past_model_quantized.onnx": "dd0d9ff1c066992aa8db6ff1944b5fd5660e95ecbbc86e0da158300c23e52232",
+      "onnx/encoder_model.onnx": "a9f3b752833b49e880dec91ee5b6d936112be7c3ea07c221024ba493439f46fe",
+      "onnx/encoder_model_q4.onnx": "9d4e9c31e8559e71de3e0e49d60b830951484699ef53747a4a06261bbbc8cb88",
+      "onnx/encoder_model_quantized.onnx": "5862993336bf33acd23736071aae2b32261d3b1b2f37780194460d4ef974dd46",
+      "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+      "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+      "special_tokens_map.json": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+      "tokenizer.json": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566",
+      "tokenizer_config.json": "2e036e4dbacfdeb7242c7d4ec4149f4a16e86026048f94d1637e3a8ee9c6a573",
+      "vocab.json": "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a"
+    },
+    "sha256": "f0ffd08b27bf093235b8b61dbebbeaf873eb063e8abfe577d8e1464e322e4024",
     "dtype": {
       "webgpu": {
         "encoder_model": "fp32",
@@ -33,7 +58,7 @@
     "task": "transcribe"
   },
   "output": {
-    "type": "transcript"
+    "kind": "text"
   },
   "verification": {
     "duplicate_rate": 0.05,

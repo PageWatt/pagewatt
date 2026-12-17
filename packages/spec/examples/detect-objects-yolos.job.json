@@ -1,0 +1,48 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "detect-objects-yolos",
+  "runtime": "transformers.js@3",
+  "task": "object-detection",
+  "model": {
+    "id": "Xenova/yolos-tiny",
+    "source": "huggingface",
+    "revision": "4c9a10a995f309a4183e74e0f5e9963418e7462d",
+    "files": {
+      "config.json": "ce8640ba6bd97a7b36ccf2d0dba9a6ac233211e2dc0c5dc4c63d922e80338c08",
+      "onnx/model.onnx": "0dbdd37573fb6b6ed836aa980ab729c81b659deec900799f37b6a09a57762e88",
+      "onnx/model_quantized.onnx": "82b5c1de8aaaffd763c67d67b09b742a1c53628acfee3077af3fa59233e86b6b",
+      "preprocessor_config.json": "b010730968cdbccf8767b61b0a8e903396d831fd97f3c44cc9f0c0437deb7b7f",
+      "quantize_config.json": "9dff8d9efa62970edf89d578298c89a8fed4ce3e3861b8273e90a0652b63d792"
+    },
+    "sha256": "f418d2ec17e681706ee7830133d2dbe6b43b3d5990757b47eaec74635a0c7d61",
+    "dtype": {
+      "webgpu": "fp32",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/images/photo-001.jpg"
+    ],
+    "extract": "image"
+  },
+  "params": {
+    "threshold": 0.9
+  },
+  "output": {
+    "kind": "json",
+    "max_bytes": 65536
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02,
+    "tolerance": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

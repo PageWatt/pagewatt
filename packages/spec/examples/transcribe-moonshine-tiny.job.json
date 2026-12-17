@@ -1,13 +1,34 @@
 {
-  "spec": "pagewatt/job@0.1",
+  "spec": "pagewatt/job@0.2",
   "name": "transcribe-moonshine-tiny",
-  "recipe": "transcribe",
   "runtime": "transformers.js@3",
+  "task": "automatic-speech-recognition",
+  "preset": "transcribe",
   "model": {
     "id": "onnx-community/moonshine-tiny-ONNX",
     "source": "huggingface",
     "revision": "a6da1241cd305dcd64eab1edbd615f2bb9aabb95",
-    "sha256": "0060782a6a0c8db7a855291602465bd85eea81ef210f58b9c02c3fd64eb82fb0",
+    "files": {
+      "config.json": "558e1e02069137c796ace1e50c48d8fe451f04a295929138e6bea885517f0edb",
+      "generation_config.json": "f9b3f711b57be7def2e50a8942f64f36ee0a55fad5b84ff93a687b6c5bcc1d44",
+      "onnx/decoder_model.onnx": "19dfea5cba225eb38c0dc7b6e6b9464da6cb46266eab7dbcc8f3d5f9a5f5d79e",
+      "onnx/decoder_model_merged.onnx": "4131cef00b62942e9cdef691101f2cc7dbbcd828d71eee8c6c46c28fd051d6cb",
+      "onnx/decoder_model_merged_q4.onnx": "451510e9bc0d4d829e50f4feffda384a38fd0a7cc8aee72667b8fdb1fb4c7e08",
+      "onnx/decoder_model_merged_quantized.onnx": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+      "onnx/decoder_model_q4.onnx": "f0ebbd7d9905ada21c31dc34a87f191247645b5c91d9c2301ae51300e541c962",
+      "onnx/decoder_model_quantized.onnx": "2e7db65f157a0c1b7a2ca2e9bf682766de9304664df8e74605838ea75751affa",
+      "onnx/decoder_with_past_model.onnx": "ebbdfd5dacc138a78ca3904d2305335687dd5dbc4daae09b2a7affaac8149789",
+      "onnx/decoder_with_past_model_q4.onnx": "db3d7654ab28c30d4818d6ae2d8758ad2c04b4016e55c32bf59c276a83e27d96",
+      "onnx/decoder_with_past_model_quantized.onnx": "0f060c0b4895116d5a0c45a63ad6028ca94a2a8cd169e606a70c6859d0b52c46",
+      "onnx/encoder_model.onnx": "cbbf580f703b2af2137e0f6d14cd87f31cc67bd858bfd8715403a9489982d1a5",
+      "onnx/encoder_model_q4.onnx": "5f4c63779321f20e880148d677a7aeccaa8ac572ec5c8de1e53337915b26f26a",
+      "onnx/encoder_model_quantized.onnx": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+      "preprocessor_config.json": "fa43a7017ef85cd1d0fba0d9aae77c8adb16990ae6f11115631f41ec5d8aa679",
+      "special_tokens_map.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "tokenizer.json": "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f",
+      "tokenizer_config.json": "edaee394565d428ea98a663ae7209cdcfeefc5585c42d7a570ff7c986df2cd15"
+    },
+    "sha256": "a3c8b53ba4330d6df9af482cc537d9f75f967ccf917286243c5c09f4e141ce27",
     "dtype": {
       "webgpu": {
         "encoder_model": "fp32",
@@ -28,7 +49,7 @@
     "max": 30
   },
   "output": {
-    "type": "transcript"
+    "kind": "text"
   },
   "verification": {
     "duplicate_rate": 0.05,

@@ -1,0 +1,48 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "classify-image-mobilevit",
+  "runtime": "transformers.js@3",
+  "task": "image-classification",
+  "model": {
+    "id": "Xenova/mobilevit-small",
+    "source": "huggingface",
+    "revision": "a0e5dde3e1b3d9e49894dcaeeb1e046ed01edfc8",
+    "files": {
+      "config.json": "8e9d1b6f98ec638b7e83746cfda453800cb90e87a5255bca3cfb509de1b2061a",
+      "onnx/model.onnx": "f83b6a348e8d39c206faa14dfac6f0ba7c493585b01386757f2f04992642a4df",
+      "onnx/model_quantized.onnx": "a23d400ab0892bff1edf875b2ff40a99b6e83ee975c0339bbc9cc9cb437c3d8a",
+      "preprocessor_config.json": "1b6e9d83ef7410bcbd1b41e7a14e7d1c8eaa36d4abbdb2bc03db5794576fb6ec",
+      "quant_config.json": "865c1d42dbe3e4fe4f39880f2608865cd50e8d9340db7105193f7d6eab5b2e48"
+    },
+    "sha256": "25afe5e4ad59a15e4787577a5577b10a9db0fc75633e2fe4c3c2c787893f25a8",
+    "dtype": {
+      "webgpu": "fp32",
+      "wasm": "q8"
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/images/photo-001.jpg"
+    ],
+    "extract": "image"
+  },
+  "params": {
+    "top_k": 3
+  },
+  "output": {
+    "kind": "json",
+    "max_bytes": 65536
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02,
+    "tolerance": 0.01
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}
