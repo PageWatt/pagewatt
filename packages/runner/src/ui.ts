@@ -2,6 +2,7 @@
 // how to stop. Shadow DOM keeps the site's styles out and ours in.
 
 export interface JobSummary { what: string; model: string; downloadMB: number }
+export interface ElsewhereSummary { exchange: boolean; cause: boolean; models: string[]; downloadMB: number }
 
 const CSS = `
 :host { all: initial; }
@@ -49,15 +50,19 @@ export class UI {
   hide() { this.host.remove(); }
 
   /** The opt-in. Nothing runs until the visitor presses "Lend compute". */
-  askConsent(site: string, device: string, cap: number, jobs: JobSummary[]): Promise<boolean> {
+  askConsent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
     this.mount();
-    const mb = Math.max(...jobs.map(j => j.downloadMB));
+    const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
+    const where = [extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
+    const chip = device === 'GPU' ? 'graphics chip' : 'processor';
+    const intro = what
+      ? `It builds <b>${esc(what)}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${esc(where)}.` : ''}`
+      : `This site gives that slice to ${esc(where)}.`;
     this.card.innerHTML = `
       <div class="banner">
         <h2>Support ${esc(site)} without ads?</h2>
-        <p>Instead of showing you ads, this site can borrow a small slice of your computer's
-        ${device === 'GPU' ? 'graphics chip' : 'processor'} while you read. It builds <b>${esc(what)}</b> from this site's public pages.</p>
+        <p>Instead of showing you ads, this site can borrow a small slice of your computer's ${chip} while you read. ${intro}</p>
         <ul>
           <li>Uses at most ${cap}% of your ${device}, only while this tab is open and in view.</li>
           <li>Downloads an AI model once (about ${mb} MB, from Hugging Face).</li>
@@ -68,7 +73,7 @@ export class UI {
           <button class="primary" data-a="yes">Lend compute</button>
           <button data-a="no">No thanks</button>
         </div>
-        <div class="fine">Model: ${esc(jobs.map(j => j.model).join(', '))}. Powered by PageWatt.</div>
+        <div class="fine">Model: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. Only public content is processed. Powered by PageWatt.</div>
       </div>`;
     return new Promise(resolve => {
       this.card.querySelectorAll('button').forEach(b => b.addEventListener('click', () => resolve(b.dataset.a === 'yes')));

@@ -26,6 +26,13 @@ export interface RunnerOptions {
 }
 
 interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
+/** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
+interface OtherWork { kind: 'exchange' | 'cause'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
+type Scope = 'own' | 'exchange' | 'cause';
+
+/** Stored consent: "yes:own,exchange,cause" (what the visitor was told about), or legacy "yes" (own only). */
+const consentScope = (answer: string | null): Set<Scope> | null =>
+  answer === 'yes' ? new Set(['own']) : answer?.startsWith('yes:') ? new Set(answer.slice(4).split(',') as Scope[]) : null;
 
 /**
  * A lease is ~5 s of work; it runs in about 4 sandbox calls, so pause, hidden tab and the cap
@@ -89,23 +96,34 @@ export class Runner {
     if (this.device.mobile || this.device.backends.length === 0) return; // off on mobile by default
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
-    const jobs = await this.siteJobs().catch(() => []);
-    const fitting = this.fitting(jobs);
+    const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
+    const fitting = [...this.fitting(jobs), ...this.fitting(elsewhere.map(e => ({ ...e, id: '', name: e.kind, tasks: 1, done: 0 })))];
     if (fitting.length === 0) return; // nothing this device could do: don't ask
-    if (answer === 'yes') return this.start();
+    // The visitor must have been told about every kind of work that may run.
+    const needed = new Set<Scope>(['own', ...elsewhere.filter(e => fitting.some(f => f.job.model === e.model)).map(e => e.kind)]);
+    const given = consentScope(answer);
+    if (given && [...needed].every(k => given.has(k))) { this.scope = given; return this.start(); }
     const backend = fitting[0]!.backend;
-    const summary: JobSummary[] = fitting.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: Math.round((f.job.bytes[f.backend] ?? 0) / 1e6) }));
-    const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary);
-    store.set('consent', yes ? 'yes' : `no:${Date.now()}`);
-    if (yes) this.start(); else this.ui.hide();
+    const mb = (f: { job: { bytes: JobSpec['model']['bytes'] }; backend: Backend }) => Math.round((f.job.bytes[f.backend] ?? 0) / 1e6);
+    const own = this.fitting(jobs);
+    const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f) }));
+    const other = fitting.slice(own.length);
+    const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
+    const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
+    store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
+    if (yes) { this.scope = needed; this.start(); } else this.ui.hide();
   }
+
+  /** Kinds of work this visitor agreed to. */
+  private scope = new Set<Scope>(['own']);
 
   private capFor(b: Backend) { return b === 'wasm' ? Math.min(this.cap, 30) : this.cap; }
 
-  private async siteJobs(): Promise<SiteJob[]> {
+  private async siteJobs(): Promise<{ jobs: SiteJob[]; elsewhere: OtherWork[] }> {
     const r = await fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(this.opt.site)}/info`, { credentials: 'omit' });
     if (!r.ok) throw new Error(`info ${r.status}`);
-    return (await r.json()).jobs as SiteJob[];
+    const data = await r.json() as { jobs: SiteJob[]; elsewhere?: OtherWork[] };
+    return { jobs: data.jobs, elsewhere: data.elsewhere ?? [] };
   }
 
   private fitting(jobs: SiteJob[]) {
@@ -122,7 +140,8 @@ export class Runner {
 
   /** Starts working (after consent). Also callable from the page: PageWatt.start(). */
   start() {
-    store.set('consent', 'yes');
+    const given = consentScope(store.get('consent'));
+    if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
     this.ui.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
@@ -186,7 +205,8 @@ export class Runner {
     return {
       site: this.opt.site, contributor: this.key,
       device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
-      rates: JSON.parse(store.get('rates') ?? '{}')
+      rates: JSON.parse(store.get('rates') ?? '{}'),
+      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' => k !== 'own')
     };
   }
 
@@ -208,7 +228,9 @@ export class Runner {
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
-      this.status('working', `Working: ${describeJob(job)}`, `Up to ${cap}% of your ${where} · ${this.done} tasks done for this site`, true);
+      const doing = lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
+      const note = lease.mode === 'exchange' ? ' · earns this site credits' : '';
+      this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
       const r = await sandbox.run(inputs);
       busy += r.busySeconds;
@@ -221,7 +243,7 @@ export class Runner {
       }
     }
     if (results.length === 0 && this.stopped) return;
-    const s = await this.api<SubmitResponse>('/v1/submit', { site: this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, results } satisfies SubmitRequest);
+    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, results } satisfies SubmitRequest);
     this.done += s.accepted;
     store.set('done', String(this.done));
   }

@@ -132,6 +132,7 @@ function homePage(me: { sites: any[] }) {
 async function sitePage(id: string) {
   const site = await api('GET', `/me/sites/${id}`);
   const jobs = site.verified ? (await api<{ jobs: any[] }>('GET', `/sites/${id}/jobs`)).jobs : [];
+  const cap = site.verified ? await api('GET', `/me/sites/${id}/capacity`).catch(() => null) : null;
   const searchJob = jobs.find(j => j.name === 'search-index' && (j.state === 'done' || j.state === 'active'));
 
   $app.innerHTML = `
@@ -156,6 +157,7 @@ async function sitePage(id: string) {
       cuts their text into passages, and your consenting readers turn them into a search index.</p>
       <div id="job-msg"></div>
     </div>
+    ${cap ? capacityCard(cap) : ''}
     <div class="card">
       <h2>3. Search box</h2>
       ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
@@ -209,8 +211,18 @@ async function sitePage(id: string) {
   on('#jobs', 'click', async e => {
     const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
     if (!b) return;
-    if (b.dataset.act === 'cancel' && !confirm('Cancel this job? Results so far stay available.')) return;
+    if (b.dataset.act === 'cancel' && !confirm('Cancel this job? Results so far stay available; unspent credits come back.')) return;
+    if (b.dataset.act === 'fund') {
+      const n = prompt(`How many credits should this job spend on other sites' visitors?\nYour balance: ${credits(cap?.balance ?? 0)} credits (1 credit = 1 second of work).`, '60');
+      if (!n) return;
+      try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/exchange`, { credits: Number(n) }); void route(); } catch (x) { err('job-msg')(x); }
+      return;
+    }
     try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/${b.dataset.act}`); void route(); } catch (x) { err('job-msg')(x); }
+  });
+  document.querySelectorAll<HTMLInputElement>('input[name=idle]').forEach(r => r.onchange = async () => {
+    try { await api('PUT', `/me/sites/${id}/idle`, { choice: r.value }); msg('idle-msg', '<div class="notice">Saved.</div>'); }
+    catch (x) { err('idle-msg')(x); }
   });
   on('#new-key', 'submit', async e => {
     e.preventDefault();
@@ -273,6 +285,33 @@ function verifyCard(site: any): string {
     </div>`;
 }
 
+const credits = (milli: number) => (milli / 1000).toLocaleString('en-US', { maximumFractionDigits: milli % 1000 ? 2 : 0 });
+
+function capacityCard(cap: any): string {
+  const kinds = ['own', 'earned', 'bought', 'donated'] as const;
+  const days = [...new Set<string>(cap.days.map((d: any) => d.day))];
+  const cell = (day: string, kind: string) => { const r = cap.days.find((d: any) => d.day === day && d.kind === kind); return r ? `${credits(r.milli)} <span class="muted small">(${r.tasks})</span>` : '—'; };
+  const choice = (v: string, title: string, text: string) =>
+    `<label style="display:block;margin:6px 0"><input type="radio" name="idle" value="${v}" ${cap.idle === v ? 'checked' : ''}> <b>${title}</b> <span class="muted small">${text}</span></label>`;
+  return `
+    <div class="card">
+      <h2>Capacity and credits</h2>
+      <p>Balance: <b>${credits(cap.balance)} credits</b> <span class="muted small">(1 credit = 1 second of work on a reference laptop GPU; credits are not money and can't be transferred)</span></p>
+      <p class="muted small">When your own jobs are done, your readers' lent compute can:</p>
+      ${choice('bank', 'Bank it', "help other sites' jobs; you earn their credits, to spend on outside help for your own jobs.")}
+      ${choice('donate', 'Donate it', 'help open-data causes, such as a free search index of public-domain books.')}
+      ${choice('off', 'Stop', 'readers only ever work for this site.')}
+      <div id="idle-msg"></div>
+      <p class="muted small">Readers are told about this in the consent banner before anything runs.</p>
+      ${days.length ? `<table><tr><th>Day</th><th>Own work</th><th>Earned</th><th>Bought</th><th>Donated</th></tr>
+        ${days.map(d => `<tr><td>${d}</td>${kinds.map(k => `<td>${cell(d, k)}</td>`).join('')}</tr>`).join('')}</table>
+        <p class="small muted">Credits of work (tasks).</p>` : ''}
+      ${cap.entries.length ? `<h2 style="margin-top:14px">Ledger</h2><table><tr><th>When</th><th>What</th><th>Credits</th></tr>
+        ${cap.entries.map((e: any) => `<tr><td>${when(e.at)}</td><td>${esc(e.kind)}${e.memo ? ` <span class="muted small">${esc(e.memo)}</span>` : ''}</td>
+        <td style="color:${e.amount < 0 ? 'var(--red)' : 'var(--green)'}">${e.amount > 0 ? '+' : ''}${credits(e.amount)}</td></tr>`).join('')}</table>` : ''}
+    </div>`;
+}
+
 function jobsTable(site: string, jobs: any[]): string {
   if (!jobs.length) return '<p class="muted">No jobs yet.</p>';
   const label: Record<string, string> = { preparing: 'reading your pages', active: 'running', paused: 'paused', done: 'done', cancelled: 'cancelled', failed: 'failed' };
@@ -280,9 +319,11 @@ function jobsTable(site: string, jobs: any[]): string {
     const pct = j.tasks ? j.done / j.tasks : 0;
     const progress = j.state === 'preparing'
       ? `${j.pages?.read ?? 0} of ${j.pages?.found ?? '?'} pages read · ${j.tasks} passages`
-      : `${j.done} of ${j.tasks} passages · ${j.verified} double-checked`;
+      : `${j.done} of ${j.tasks} passages · ${j.verified} double-checked`
+        + (j.exchange ? ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent` : '');
     const actions = [
       j.state === 'active' ? `<button data-act="pause" data-job="${esc(j.id)}">Pause</button>` : '',
+      ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
       j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results" target="_blank" rel="noopener">Results</a>` : ''
