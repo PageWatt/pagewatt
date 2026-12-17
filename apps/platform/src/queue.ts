@@ -1,0 +1,275 @@
+// One site's work queue: jobs, tasks, leases and verification. SPEC.md §4.3 and §6.
+// Plain logic over a tiny SQL interface: the Durable Object passes its SQLite storage,
+// tests pass node:sqlite. Nothing here knows about HTTP.
+
+import {
+  DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, fitsDevice, leaseRateKey, leaseSize,
+  sameResult, taskInfo, validateJob,
+  type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
+  type OutputKind, type SubmitRequest, type SubmitResponse
+} from '@pagewatt/spec';
+
+export interface Sql {
+  /** Runs one statement and returns its rows (empty for writes). */
+  exec<T = Record<string, unknown>>(query: string, ...params: Array<string | number | null>): T[];
+}
+
+/** Seconds a lease stays valid. Leases are ~5 s of work; the rest covers model loading and slow networks. */
+export const LEASE_TTL_SECONDS = 180;
+/** Strikes before a contributor is refused work on this site. A failed known answer counts double. */
+export const BAN_AT_STRIKES = 2;
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, spec TEXT NOT NULL, state TEXT NOT NULL, priority INTEGER NOT NULL, created INTEGER NOT NULL)`,
+  // kind: work | canary. state: queued (needs a result) | leased | done. dup: needs two agreeing results.
+  // backend_lock: for kinds compared only within one backend, the backend of the first result.
+  `CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, job TEXT NOT NULL, seq INTEGER NOT NULL, ref TEXT, input TEXT NOT NULL,
+     kind TEXT NOT NULL, expected TEXT, dup INTEGER NOT NULL, state TEXT NOT NULL, lease TEXT, lease_expires INTEGER,
+     backend_lock TEXT, result TEXT, verified INTEGER NOT NULL DEFAULT 0, disputes INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS tasks_pick ON tasks (job, kind, state, seq)`,
+  `CREATE TABLE IF NOT EXISTS results (task TEXT NOT NULL, contributor TEXT NOT NULL, backend TEXT NOT NULL, output TEXT NOT NULL,
+     at INTEGER NOT NULL, PRIMARY KEY (task, contributor))`,
+  `CREATE TABLE IF NOT EXISTS leases (id TEXT PRIMARY KEY, contributor TEXT NOT NULL, job TEXT NOT NULL, backend TEXT NOT NULL,
+     tasks TEXT NOT NULL, expires INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS contributors (key TEXT PRIMARY KEY, accepted INTEGER NOT NULL DEFAULT 0,
+     strikes INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0)`
+];
+
+const PRIORITY = { high: 0, normal: 1, low: 2 } as const;
+
+interface TaskRow {
+  id: string; job: string; ref: string | null; input: string; kind: 'work' | 'canary'; expected: string | null; dup: number;
+  state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
+}
+interface JobRow { id: string; spec: string; state: JobStatus['state'] }
+interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number }
+
+export class Queue {
+  constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random) {
+    for (const s of SCHEMA) this.sql.exec(s);
+  }
+
+  // ---- Jobs ----
+
+  async createJob(req: CreateJobRequest): Promise<{ id: string } | { errors: string[] }> {
+    const check = validateJob(req.spec);
+    if (!check.ok) return { errors: check.errors };
+    if (!(await checkModelHash(req.spec))) return { errors: ['model.sha256 does not match model.files'] };
+    if (!Array.isArray(req.inputs) || req.inputs.length === 0) return { errors: ['inputs: give at least one task input'] };
+    if (req.inputs.some(x => typeof x?.input !== 'string' || x.input.length === 0)) return { errors: ['inputs: every input must be a non-empty string'] };
+
+    const id = crypto.randomUUID();
+    const spec = req.spec;
+    this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created) VALUES (?, ?, ?, ?, ?)',
+      id, JSON.stringify(spec), 'active', PRIORITY[spec.priority ?? 'normal'], this.now());
+    req.inputs.forEach((x, seq) => {
+      const dup = this.random() < spec.verification.duplicate_rate ? 1 : 0;
+      this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued')`,
+        crypto.randomUUID(), id, seq, String(x.ref ?? seq), x.input, dup);
+    });
+    for (const k of req.knownAnswers ?? []) {
+      this.sql.exec(`INSERT INTO tasks (id, job, seq, input, kind, expected, dup, state) VALUES (?, ?, -1, ?, 'canary', ?, 0, 'queued')`,
+        crypto.randomUUID(), id, k.input, JSON.stringify(k.expected));
+    }
+    return { id };
+  }
+
+  setJobState(id: string, state: 'active' | 'paused' | 'cancelled'): boolean {
+    const job = this.job(id);
+    if (!job || job.state === 'done' || job.state === 'cancelled') return false;
+    this.sql.exec('UPDATE jobs SET state = ? WHERE id = ?', state, id);
+    return true;
+  }
+
+  status(id: string): JobStatus | null {
+    const job = this.job(id);
+    if (!job) return null;
+    const c = this.sql.exec<{ state: string; n: number; v: number }>(
+      `SELECT state, COUNT(*) AS n, SUM(verified) AS v FROM tasks WHERE job = ? AND kind = 'work' GROUP BY state`, id);
+    const count = (s: string) => c.find(r => r.state === s)?.n ?? 0;
+    const tasks = c.reduce((s, r) => s + r.n, 0);
+    return {
+      id, name: (JSON.parse(job.spec) as JobSpec).name, state: job.state, tasks,
+      done: count('done'), verified: c.find(r => r.state === 'done')?.v ?? 0, leased: count('leased'), queued: count('queued')
+    };
+  }
+
+  /** Finished results in input order. */
+  results(id: string, after = -1, limit = 500): Array<{ seq: number; ref: string; output: unknown; verified: boolean }> {
+    return this.sql.exec<{ seq: number; ref: string; result: string; verified: number }>(
+      `SELECT seq, ref, result, verified FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq > ? ORDER BY seq LIMIT ?`,
+      id, after, Math.min(limit, 1000)
+    ).map(r => ({ seq: r.seq, ref: r.ref, output: JSON.parse(r.result), verified: r.verified === 1 }));
+  }
+
+  // ---- Leases ----
+
+  lease(req: LeaseRequest): LeaseResponse {
+    const who = this.contributor(req.contributor);
+    if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
+    this.expireLeases();
+
+    const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`);
+    for (const row of jobs) {
+      const spec = JSON.parse(row.spec) as JobSpec;
+      for (const backend of req.device.backends) {
+        if (!fitsDevice(spec, backend, req.device).ok) continue;
+        const n = leaseSize(req.rates?.[leaseRateKey(spec.model.sha256, backend)]);
+        const work = this.sql.exec<{ id: string; input: string }>(
+          `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
+             AND (backend_lock IS NULL OR backend_lock = ?)
+             AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
+           ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, n);
+        if (work.length === 0) continue;
+
+        const tasks = [...work];
+        // Known-answer tasks, mixed in unseen. Not every lease: on average known_answer_rate per task.
+        if (this.random() < Math.min(1, work.length * spec.verification.known_answer_rate)) {
+          const [canary] = this.sql.exec<{ id: string; input: string }>(
+            `SELECT id, input FROM tasks WHERE job = ? AND kind = 'canary'
+               AND id NOT IN (SELECT task FROM results WHERE contributor = ?) ORDER BY RANDOM() LIMIT 1`, row.id, req.contributor);
+          if (canary) tasks.splice(Math.floor(this.random() * (tasks.length + 1)), 0, canary);
+        }
+
+        const lease = crypto.randomUUID();
+        const expires = this.now() + LEASE_TTL_SECONDS * 1000;
+        for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
+        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires) VALUES (?, ?, ?, ?, ?, ?)',
+          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires);
+        return { lease, expires, job: spec, backend, tasks };
+      }
+    }
+    return { lease: null, retryAfter: 60, reason: 'No work that fits this device right now.' };
+  }
+
+  submit(req: SubmitRequest): SubmitResponse {
+    const lease = this.sql.exec<LeaseRow>('SELECT * FROM leases WHERE id = ?', req.lease)[0];
+    const total = Array.isArray(req.results) ? req.results.length : 0;
+    if (!lease || lease.contributor !== req.contributor || lease.closed || lease.expires < this.now())
+      return { accepted: 0, rejected: total };
+    this.sql.exec('UPDATE leases SET closed = 1 WHERE id = ?', lease.id);
+
+    const spec = JSON.parse(this.job(lease.job)!.spec) as JobSpec;
+    const kind = taskInfo(spec).output;
+    const tolerance = spec.verification.tolerance ?? DEFAULT_TOLERANCE[kind];
+    const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
+    const inLease = new Set<string>(JSON.parse(lease.tasks));
+    let accepted = 0, rejected = 0;
+
+    for (const r of req.results ?? []) {
+      const task = inLease.has(r.id) ? this.task(r.id) : undefined;
+      inLease.delete(r.id);
+      if (!task || (task.kind === 'work' && task.lease !== lease.id)) { rejected++; continue; }
+      if ('error' in r) { if (task.kind === 'work') this.requeue(task.id); rejected++; continue; }
+
+      const text = JSON.stringify(r.output);
+      if (text === undefined || text.length > maxBytes || !wellFormed(kind, r.output)) {
+        if (task.kind === 'work') this.requeue(task.id);
+        rejected++; continue;
+      }
+
+      if (task.kind === 'canary') {
+        const expected = (JSON.parse(task.expected!) as Partial<Record<Backend, unknown>>)[lease.backend];
+        this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
+          task.id, req.contributor, lease.backend, text, this.now());
+        if (expected !== undefined && !sameResult(kind, r.output, expected, tolerance)) { this.strike(req.contributor, 2); rejected++; }
+        else accepted++;
+        continue;
+      }
+
+      this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
+        task.id, req.contributor, lease.backend, text, this.now());
+      this.settle(task, kind, tolerance, lease.backend, text);
+      accepted++;
+    }
+
+    // Tasks in the lease that came back without a result go back to the queue.
+    for (const id of inLease) { const t = this.task(id); if (t?.kind === 'work' && t.lease === lease.id) this.requeue(id); }
+    if (accepted) this.sql.exec('UPDATE contributors SET accepted = accepted + ? WHERE key = ?', accepted, req.contributor);
+    this.finishJobIfDone(lease.job);
+    return { accepted, rejected };
+  }
+
+  // ---- Verification ----
+
+  /** Decides a work task's state after a new result. */
+  private settle(task: TaskRow, kind: OutputKind, tolerance: number, backend: Backend, text: string) {
+    const results = this.sql.exec<{ contributor: string; output: string }>(
+      'SELECT contributor, output FROM results WHERE task = ? ORDER BY at, contributor', task.id);
+    const lock = SAME_BACKEND_ONLY.has(kind) ? backend : null;
+
+    if (!task.dup) {
+      this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 0 WHERE id = ?`, text, task.id);
+      return;
+    }
+    if (results.length === 1) {
+      // Needs a second, independent result (from the same backend when outputs only compare that way).
+      this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = ? WHERE id = ?`, lock, task.id);
+      return;
+    }
+    const out = results.map(r => JSON.parse(r.output));
+    // Find a pair that agrees; anyone outside the agreeing pair gets a strike.
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      if (!sameResult(kind, out[i], out[j], tolerance)) continue;
+      this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 1 WHERE id = ?`, results[i]!.output, task.id);
+      results.forEach((r, k) => { if (k !== i && k !== j && !sameResult(kind, out[k], out[i], tolerance)) this.strike(r.contributor, 1); });
+      return;
+    }
+    if (results.length < 3) {
+      // Two results disagree: ask a third contributor to break the tie.
+      this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, task.id);
+      return;
+    }
+    // Three results, no two agree: start the task over.
+    this.sql.exec('DELETE FROM results WHERE task = ?', task.id);
+    this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = NULL, disputes = disputes + 1 WHERE id = ?`, task.id);
+  }
+
+  /** Adds strikes; at BAN_AT_STRIKES the contributor is banned and their unchecked work is thrown out. */
+  private strike(key: string, n: number) {
+    this.contributor(key);
+    this.sql.exec('UPDATE contributors SET strikes = strikes + ? WHERE key = ?', n, key);
+    const c = this.sql.exec<{ strikes: number; banned: number }>('SELECT strikes, banned FROM contributors WHERE key = ?', key)[0]!;
+    if (c.banned || c.strikes < BAN_AT_STRIKES) return;
+    this.sql.exec('UPDATE contributors SET banned = 1 WHERE key = ?', key);
+    // Single (unchecked) results from this contributor go back to the queue.
+    const own = this.sql.exec<{ id: string }>(
+      `SELECT t.id FROM tasks t JOIN results r ON r.task = t.id
+        WHERE r.contributor = ? AND t.kind = 'work' AND t.state = 'done' AND t.verified = 0`, key);
+    for (const t of own) this.sql.exec(`UPDATE tasks SET state = 'queued', result = NULL, lease = NULL WHERE id = ?`, t.id);
+    // Their results on every unfinished task (just re-queued, or awaiting a second opinion) are dropped.
+    this.sql.exec(`DELETE FROM results WHERE contributor = ? AND task IN (SELECT id FROM tasks WHERE kind = 'work' AND state != 'done')`, key);
+    this.sql.exec(`UPDATE tasks SET backend_lock = NULL WHERE kind = 'work' AND state = 'queued' AND id NOT IN (SELECT task FROM results)`);
+    // Jobs that looked finished may have work again.
+    this.sql.exec(`UPDATE jobs SET state = 'active' WHERE state = 'done' AND id IN (SELECT job FROM tasks WHERE kind = 'work' AND state = 'queued')`);
+  }
+
+  contributorInfo(key: string) { return this.contributor(key); }
+
+  // ---- Helpers ----
+
+  private contributor(key: string): { key: string; accepted: number; strikes: number; banned: number } {
+    this.sql.exec('INSERT OR IGNORE INTO contributors (key) VALUES (?)', key);
+    return this.sql.exec<{ key: string; accepted: number; strikes: number; banned: number }>('SELECT * FROM contributors WHERE key = ?', key)[0]!;
+  }
+  private job(id: string) { return this.sql.exec<JobRow>('SELECT id, spec, state FROM jobs WHERE id = ?', id)[0]; }
+  private task(id: string) { return this.sql.exec<TaskRow>('SELECT * FROM tasks WHERE id = ?', id)[0]; }
+  private requeue(id: string) { this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, id); }
+  private expireLeases() {
+    this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE state = 'leased' AND lease_expires < ?`, this.now());
+  }
+  private finishJobIfDone(job: string) {
+    const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work' AND state != 'done'`, job)[0]!.n;
+    if (left === 0) this.sql.exec(`UPDATE jobs SET state = 'done' WHERE id = ? AND state = 'active'`, job);
+  }
+}
+
+/** Cheap shape check before anything is stored. */
+function wellFormed(kind: OutputKind, out: unknown): boolean {
+  if (kind === 'text') return typeof out === 'string';
+  if (kind === 'embedding') {
+    const ok = (x: unknown): boolean => (typeof x === 'number' && Number.isFinite(x)) || (Array.isArray(x) && x.length > 0 && x.every(ok));
+    return Array.isArray(out) && ok(out);
+  }
+  return out !== undefined;
+}
