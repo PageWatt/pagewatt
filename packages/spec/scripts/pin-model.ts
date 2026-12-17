@@ -3,7 +3,8 @@
 // Large files are not downloaded: Hugging Face reports their sha256 (Git LFS). Small files are hashed here.
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { dtypeOfFile, filesToPin, manifestText, sha256Hex } from '../src/pin.ts';
+import { filesToPin, manifestText, sha256Hex } from '../src/pin.ts';
+import { loadedFiles } from '../src/capacity.ts';
 import type { DType } from '../src/index.ts';
 
 const HF = 'https://huggingface.co';
@@ -44,19 +45,18 @@ async function pin(file: string) {
   job.model.revision = revision;
   job.model.files = Object.fromEntries(entries.map(e => [e.path, e.sha256]));
   job.model.sha256 = await sha256Hex(manifestText(entries));
-  // Keep a stable key order: files before sha256 and dtype.
+  const size = new Map(entries.map(e => [e.path, e.size]));
+  const bytes: Record<string, number> = {};
+  for (const [backend, d] of Object.entries(job.model.dtype))
+    bytes[backend] = loadedFiles(d as DType, paths).reduce((s, p) => s + size.get(p)!, 0);
+  // Keep a stable key order.
   const { id: mid, source, revision: rev, files, sha256, dtype } = job.model;
-  job.model = { id: mid, source, revision: rev, files, sha256, dtype };
+  job.model = { id: mid, source, revision: rev, files, sha256, dtype, bytes };
   await writeFile(file, JSON.stringify(job, null, 2) + '\n');
 
   const mb = (n: number) => (n / 1e6).toFixed(1) + ' MB';
   console.log(`${file}\n  ${id} @ ${revision.slice(0, 10)}  sha256 ${job.model.sha256.slice(0, 16)}…  ${entries.length} files`);
-  for (const [backend, d] of Object.entries(job.model.dtype)) {
-    // Upper bound: every graph of that precision (the runtime may load only some of them).
-    const names = new Set(typeof d === 'string' ? [d] : Object.values(d as Record<string, string>));
-    const total = entries.filter(e => { const t = dtypeOfFile(e.path); return t === null || names.has(t); }).reduce((s, e) => s + e.size, 0);
-    console.log(`  ${backend}: up to ${mb(total)}`);
-  }
+  for (const [backend, n] of Object.entries(bytes)) console.log(`  ${backend}: ${mb(n)} to download`);
 }
 
 const files = process.argv.slice(2);

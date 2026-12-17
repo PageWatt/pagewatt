@@ -138,3 +138,22 @@ a photo of cats "stove" and a savanna "window shade"; the full-precision build o
 plain tasks run without a bench measurement, so **known-answer tasks (§6) must be computed by a trusted
 reference run, not taken from the buyer**, and the first results of any new (task, model, dtype) should be
 spot-checked before a job's output is published or paid for.
+
+## Plain tasks in the browser (GPU, 30% cap, 17 December 2026)
+
+| Job | Download (GPU) | Load | Speed | Per 3-min visit | Quality (the operator) |
+|---|---|---|---|---|---|
+| sentiment-distilbert | 269 MB | 22.5 s | 7.2 texts/s (4,749 chars/s) | ~1,300 texts | 9 OK, 1 minor |
+| classify-image-mobilevit (fp32) | 23 MB | 2.7 s | 3.4 images/s | ~610 images | 7 OK, 1 minor |
+| alt-text-vit-gpt2 | 961 MB | 83.7 s | 0.2 images/s | ~39 images | 4 OK, 2 minor, 2 serious |
+| detect-objects-yolos | 26 MB | 3.4 s | 0.08 images/s (14 s per 4 images) | ~15 images | 5 OK, 1 minor, 2 serious* |
+
+*No detections for a butterfly and a house: neither is a class this model knows (COCO).
+
+**What this means: work must be fractional and matched to each browser.** On one laptop, throughput
+spans 40× between image tasks, and some models don't fit at all (NLLB) or eat most of a visit loading
+(captions: 84 s). So the platform cuts every job into small tasks and leases each browser only as many
+as it does in ~5 s, only for models within its download budget and memory class (`fitsDevice`,
+`leaseSize` in `@pagewatt/spec`, SPEC §4.3). With this laptop's numbers: 32 images per lease for
+MobileViT, 5 audio chunks for Whisper tiny, 1 image for YOLOS; NLLB and the 961 MB captioning build
+are never sent to it (the 249 MB CPU captioning build is).

@@ -25,6 +25,8 @@ export interface ModelRef {
   /** sha256 of the file manifest (see manifestText). Identifies the model. */
   sha256: string;
   dtype: Partial<Record<Backend, DType>>;
+  /** Download size per backend in bytes (files the runtime actually loads), so work goes only to devices that fit. */
+  bytes: Partial<Record<Backend, number>>;
 }
 
 export type Source =
@@ -236,6 +238,13 @@ export function validateJob(input: unknown): ValidationResult {
       if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
       else checkDType(d, `model.dtype.${b}`, errors);
     }
+    if (!isObj(m.bytes)) errors.push('model.bytes: download size per backend (run pin-model)');
+    else {
+      for (const [b, n] of Object.entries(m.bytes))
+        if (!isObj(m.dtype) || !(b in m.dtype) || !Number.isInteger(n) || (n as number) <= 0) errors.push(`model.bytes.${b}: positive integer for a backend in model.dtype`);
+      if (isObj(m.dtype)) for (const b of Object.keys(m.dtype)) if (!(b in m.bytes)) errors.push(`model.bytes.${b}: missing`);
+    }
+    for (const k of Object.keys(m)) if (!['id', 'source', 'revision', 'files', 'sha256', 'dtype', 'bytes'].includes(k)) errors.push(`model: unknown field "${k}"`);
   }
 
   const s = j.source;
@@ -305,3 +314,4 @@ export function dtypeFor(job: JobSpec, backend: Backend): DType | null {
 }
 
 export { manifestText, sha256Hex } from './pin.ts';
+export * from './capacity.ts';

@@ -39,6 +39,10 @@
         "decoder_model_merged": "q4"
       },
       "wasm": "q8"
+    },
+    "bytes": {
+      "webgpu": 123408436,
+      "wasm": 44635129
     }
   },
   "source": {

@@ -74,7 +74,8 @@
         "revision",
         "files",
         "sha256",
-        "dtype"
+        "dtype",
+        "bytes"
       ],
       "properties": {
         "id": {
@@ -113,6 +114,21 @@
             },
             "wasm": {
               "$ref": "#/$defs/dtype"
+            }
+          }
+        },
+        "bytes": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "webgpu": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "wasm": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         }

@@ -18,6 +18,10 @@
     "dtype": {
       "webgpu": "fp32",
       "wasm": "q8"
+    },
+    "bytes": {
+      "webgpu": 26233482,
+      "wasm": 9666637
     }
   },
   "source": {

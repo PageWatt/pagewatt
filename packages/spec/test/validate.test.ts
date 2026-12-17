@@ -53,6 +53,9 @@ describe('validateJob rejects', () => {
   it('a model without its file list', () => bad(j => { j.model.files = {}; }, /model.files/));
   it('path tricks in the file list', () => bad(j => { j.model.files['../../etc/passwd'] = 'a'.repeat(64); }, /bad path/));
   it('URLs in the file list', () => bad(j => { j.model.files['https://evil.example/x.onnx'] = 'a'.repeat(64); }, /bad path/));
+  it('a model without download sizes', () => bad(j => { delete j.model.bytes; }, /model.bytes/));
+  it('sizes for a backend the model lacks', () => bad(j => { j.model.bytes.cuda = 5; }, /model.bytes.cuda/));
+  it('unknown model fields', () => bad(j => { j.model.loader = 'x.js'; }, /model: unknown field "loader"/));
   it('a missing revision', () => bad(j => { j.model.revision = 'main'; }, /model.revision/));
   it('an unknown dtype', () => bad(j => { j.model.dtype.webgpu = 'fp8'; }, /dtype/));
   it('private sources', () => bad(j => { j.source.url = 'http://localhost:8080/sitemap.xml'; }, /source.url/));

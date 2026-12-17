@@ -1,4 +1,4 @@
-import { PRESETS, taskInfo, validateJob, workUnit, type Backend, type InputKind, type JobSpec, type PresetName, type WorkUnit } from '@pagewatt/spec';
+import { PRESETS, fitsDevice, taskInfo, validateJob, workUnit, type Backend, type InputKind, type JobSpec, type PresetName, type WorkUnit } from '@pagewatt/spec';
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { AUDIO_SAMPLE } from './samples.ts';
 import { PLAIN_PRICE_KINDS, PRICES, formatMoney, formatVsAd, visitValue } from './value.ts';
@@ -90,7 +90,22 @@ async function readDevice() {
     ['Power', device.charging === undefined ? 'Unknown in this browser' : (device.charging ? 'Plugged in' : 'On battery') + ` (${device.battery}%)`]
   ];
   $('dev').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-  setIdle();
+  deviceRead = true;
+  renderJob();
+}
+let deviceRead = false;
+
+/** Would the platform send this job to this device? (The bench runs it either way: measuring is its purpose.) */
+function fitNote(j: JobSpec): string {
+  if (!deviceRead) return '';
+  const profile = { memoryGB: device.memoryGB as number | null, shaderF16: !!device.shaderF16 };
+  const parts = (['webgpu', 'wasm'] as Backend[]).filter(b => j.model.dtype[b]).map(b => {
+    if (b === 'webgpu' && !device.webgpu) return 'GPU: no WebGPU here';
+    const f = fitsDevice(j, b, profile);
+    const name = b === 'webgpu' ? 'GPU' : 'CPU';
+    return f.ok ? `${name}: would get work (${Math.round(f.mb!)} MB)` : `<span class="bad">${name}: wouldn't get work</span> (${esc(f.reason)})`;
+  });
+  return `<br>On this device: ${parts.join(' · ')}`;
 }
 
 // ---- Audio (decoded here: workers have no AudioContext) ----
@@ -308,7 +323,7 @@ function renderJob() {
   const check = validateJob(j);
   const t = taskInfo(j);
   const dt = (b: Backend) => { const d = j.model.dtype[b]; return d === undefined ? 'not supported' : typeof d === 'string' ? d : Object.values(d).join(' + '); };
-  $('jobNote').innerHTML = `${esc(NOTES[j.name] ?? '')}<br>Task <b>${esc(j.task)}</b> (${esc(t.input)} → ${esc(t.output)}) · ${esc(j.model.id)} @ ${esc(j.model.revision.slice(0, 10))} · GPU ${esc(dt('webgpu'))} · CPU ${esc(dt('wasm'))} · ${Object.keys(j.model.files).length} pinned files · ${check.ok ? 'spec valid' : '<span class="bad">invalid spec</span>'}`;
+  $('jobNote').innerHTML = `${esc(NOTES[j.name] ?? '')}<br>Task <b>${esc(j.task)}</b> (${esc(t.input)} → ${esc(t.output)}) · ${esc(j.model.id)} @ ${esc(j.model.revision.slice(0, 10))} · GPU ${esc(dt('webgpu'))} · CPU ${esc(dt('wasm'))} · ${Object.keys(j.model.files).length} pinned files · ${check.ok ? 'spec valid' : '<span class="bad">invalid spec</span>'}${fitNote(j)}`;
   $('specJson').textContent = JSON.stringify(j, null, 2);
   $('kLab').textContent = UNIT_WORDS[workUnit(j).unit].per;
   $<HTMLSelectElement>('sBatch').value = defaultBatch(j);
