@@ -25,6 +25,11 @@ button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
 .text { flex: 1; min-width: 0; }
 .line, .text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.text { cursor: pointer; border-radius: 6px; }
+.text:hover .more { color: #1d2430; }
+.more { float: right; margin-left: 6px; color: #5a6474; font-size: 11px; line-height: 20px; }
+.meter.open { align-items: flex-start; }
+.meter.open .line, .meter.open .text small { white-space: normal; overflow: visible; }
 .text b { font-weight: 600; }
 .text small { display: block; color: #5a6474; font-size: 12px; }
 .bar { height: 3px; background: #e6e9ee; border-radius: 2px; margin-top: 4px; overflow: hidden; }
@@ -92,12 +97,22 @@ export class UI {
     this.card.innerHTML = `
       <div class="meter">
         <span class="dot"></span>
-        <div class="text" aria-live="polite"><div class="line"><b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
+        <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line"><b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
           <div class="bar off"><i></i></div></div>
         ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="What your lent compute did (private page, no account)">Impact</a>` : ''}
         <button data-a="pause">Pause</button>
         <button data-a="stop" title="Stop and don't ask again on this site">Stop</button>
       </div>`;
+    // A click on the text opens the full status (closed, the meter keeps one fixed size).
+    const text = this.card.querySelector<HTMLElement>('.text')!, meter = this.card.querySelector<HTMLElement>('.meter')!;
+    const toggle = () => {
+      const open = meter.classList.toggle('open');
+      text.setAttribute('aria-expanded', String(open));
+      text.title = open ? 'Show less' : 'Show all';
+      text.querySelector('.more')!.textContent = open ? '▲' : '▼';
+    };
+    text.onclick = toggle;
+    text.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     const pause = this.card.querySelector<HTMLButtonElement>('[data-a=pause]')!;
     pause.onclick = () => {
       if (pause.textContent === 'Pause') { pause.textContent = 'Resume'; handlers.pause(); }
@@ -112,8 +127,6 @@ export class UI {
     if (!q('.meter')) return;
     q('.status')!.textContent = status;
     q('.detail')!.textContent = detail;
-    q<HTMLElement>('.line')!.title = status; // full text on hover when cut short
-    q<HTMLElement>('.detail')!.title = detail;
     q('.dot')!.classList.toggle('on', active);
     const bar = q<HTMLElement>('.bar')!;
     bar.classList.toggle('off', fraction === undefined); // keeps its space: the meter never changes size
