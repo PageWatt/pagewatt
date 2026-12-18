@@ -54,6 +54,9 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS tasks_pick ON tasks (job, kind, state, seq)`,
   `CREATE TABLE IF NOT EXISTS results (task TEXT NOT NULL, contributor TEXT NOT NULL, backend TEXT NOT NULL, output TEXT NOT NULL,
      at INTEGER NOT NULL, PRIMARY KEY (task, contributor))`,
+  // Row reads are billed: "has this contributor done it?" and "results this hour" must not scan the table.
+  `CREATE INDEX IF NOT EXISTS results_by_contributor ON results (contributor, task)`,
+  `CREATE INDEX IF NOT EXISTS results_at ON results (at)`,
   `CREATE TABLE IF NOT EXISTS leases (id TEXT PRIMARY KEY, contributor TEXT NOT NULL, job TEXT NOT NULL, backend TEXT NOT NULL,
      tasks TEXT NOT NULL, expires INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS contributors (key TEXT PRIMARY KEY, accepted INTEGER NOT NULL DEFAULT 0,
@@ -554,7 +557,7 @@ export class Queue {
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
              AND (backend_lock IS NULL OR backend_lock = ?)
              AND (variant_lock IS NULL OR variant_lock = ?)
-             AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
+             AND NOT EXISTS (SELECT 1 FROM results rc WHERE rc.task = tasks.id AND rc.contributor = ?)
              ${fresh ? 'AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?)' : 'AND ? IS NOT NULL'}
            ORDER BY seq LIMIT ?`, row.id, backend, variant, req.contributor, variant, n);
         // Crowd jobs: votes should come from different models. The device takes the best model it
@@ -593,7 +596,7 @@ export class Queue {
         if (firstCheck || (pick.index === 0 && this.random() < Math.min(1, work.length * spec.verification.known_answer_rate))) {
           const [canary] = this.sql.exec<{ id: string; input: string }>(
             `SELECT id, input FROM tasks WHERE job = ? AND kind = 'canary'
-               AND id NOT IN (SELECT task FROM results WHERE contributor = ?) ORDER BY RANDOM() LIMIT 1`, row.id, req.contributor);
+               AND NOT EXISTS (SELECT 1 FROM results rc WHERE rc.task = tasks.id AND rc.contributor = ?) ORDER BY RANDOM() LIMIT 1`, row.id, req.contributor);
           if (canary) tasks.splice(Math.floor(this.random() * (tasks.length + 1)), 0, canary);
         }
 
