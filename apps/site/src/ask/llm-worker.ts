@@ -47,6 +47,12 @@ if (typeof Cache !== 'undefined') {
   };
   Cache.prototype.addAll = async function (this: Cache, reqs: Iterable<RequestInfo | URL>) { for (const r of reqs) await this.add(r); };
 }
+// WebLLM stores each model file with IDBObjectStore.add(); when two loads of the same shard race (parallel
+// fetches, a retry), the second add fails with ConstraintError and the whole load stops. The files are keyed by
+// URL and hash-checked, so writing the same key again is harmless: make add() behave like put().
+if (typeof IDBObjectStore !== 'undefined') {
+  IDBObjectStore.prototype.add = IDBObjectStore.prototype.put;
+}
 for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts']) {
   try { Object.defineProperty(self, name, { value: undefined, configurable: false, writable: false }); } catch { /* not present */ }
 }
