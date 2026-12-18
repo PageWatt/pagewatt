@@ -87,6 +87,30 @@ describe('private fleet, mode 1 (hosted, end-to-end encrypted)', () => {
     const read = await Promise.all(out.map(r => decryptResult(orgKey, r.output as { enc: string })));
     expect(read).toEqual(secrets.map(s => `SUMMARY OF ${s}`));
   });
+
+  it('opt-in duplicate check: doubled tasks run on two devices, both ciphertexts kept for the organization to compare', async () => {
+    const { sql } = memory();
+    const q = new Queue(sql, () => 1e6, () => 0.05, 0); // random 0.05 < duplicate_check 0.1: every task doubled
+    q.setFleetOrg('org-a');
+    const orgKey = await newDataKey();
+    const spec = { ...fleetSpec('e2e'), fleet: { data: 'e2e' as const, duplicate_check: 0.1 } };
+    const inputs = await Promise.all(['alpha', 'beta'].map(async (s, i) => ({ ref: `doc${i}`, input: await encryptText(orgKey, 1, s) })));
+    const r = await q.createJob({ spec, inputs });
+    if (!('id' in r)) throw new Error(r.errors.join());
+    const run = (tag: string) => async (input: string) => encryptResult(orgKey, 1, `${tag}${(await decryptText(orgKey, input)).toUpperCase()}`);
+    await drain(q, 'member-device-key-1', 'org-a', run(''));
+    expect(q.status(r.id)!.done).toBe(0);              // one device alone: doubled tasks wait for a second one
+    expect(q.fleetDuplicates(r.id)).toEqual([]);
+    await drain(q, 'member-device-key-2', 'org-a', run('x')); // a second device that answers differently
+    expect(q.status(r.id)!.done).toBe(2);
+    const dups = q.fleetDuplicates(r.id);
+    expect(dups).toHaveLength(2);
+    const opened = await Promise.all(dups.map(d => Promise.all(d.outputs.map(o => decryptResult(orgKey, o as { enc: string })))));
+    expect(opened).toEqual([['ALPHA', 'xALPHA'], ['BETA', 'xBETA']]); // the dashboard sees the disagreement
+    // Only e2e jobs, and a share from 0 to 0.5.
+    expect(await q.createJob({ spec: { ...fleetSpec('hybrid'), fleet: { data: 'hybrid', results_url: 'https://intranet.example/r', duplicate_check: 0.1 } }, inputs: [{ ref: 'u', input: 'https://intranet.example/a' }] })).toHaveProperty('errors');
+    expect(await q.createJob({ spec: { ...spec, fleet: { data: 'e2e', duplicate_check: 0.9 } }, inputs })).toHaveProperty('errors');
+  });
 });
 
 describe('private fleet, mode 2 (hybrid)', () => {

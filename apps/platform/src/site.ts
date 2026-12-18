@@ -122,6 +122,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   fleetOrg() { return this.queue.fleetOrg(); }
   /** Devices seen in the last 10 minutes (by contributor key hash) and tasks done in the last hour. Reads, no writes. */
   fleetStats() { return this.queue.fleetStats(Date.now()); }
+  fleetDuplicates(job: string) { return this.queue.fleetDuplicates(job); }
 
   // ---- Work ----
 

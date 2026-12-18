@@ -3,11 +3,9 @@
 //   /sell-capacity  the same devices, offered on the market only (capacity providers: no site, no own jobs)
 // Keys are made and wrapped in this browser (@pagewatt/fleet); PageWatt stores only public and wrapped keys.
 
-import { PRIVACY_INFO, VISIBILITY, type JobSpec, type PrivacyLevel } from '@pagewatt/spec';
-import {
-  decryptResult, deviceId, encryptText, generateDeviceKeys, newDataKey, unwrap, wrapFor,
-  type DeviceKeys, type WrappedKey
-} from '@pagewatt/fleet/crypto';
+import { PRIVACY_INFO, VISIBILITY, sameResult, type JobSpec, type OutputKind, type PrivacyLevel } from '@pagewatt/spec';
+import { decryptResult, deviceId, encryptText, newDataKey, unwrap, wrapFor, type DeviceKeys, type WrappedKey } from '@pagewatt/fleet/crypto';
+import { contributorKey, deviceKeys, unwrapAll } from '@pagewatt/fleet/device';
 import { fragmentDocs, type FragmentKey } from '@pagewatt/fragment';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import sentimentJob from '../../../packages/spec/examples/sentiment-distilbert.job.json';
@@ -21,47 +19,25 @@ const TASKS: Record<string, { label: string; spec: JobSpec }> = {
   translate: { label: 'Draft translation, English → French', spec: translateJob as unknown as JobSpec }
 };
 
-// ---- This device's keys (IndexedDB: a CryptoKey private key is stored, never exported) ----
-
-function idb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const r = indexedDB.open('pagewatt-fleet', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('keys');
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-}
-async function stored<T>(key: string, value?: T): Promise<T | undefined> {
-  const db = await idb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('keys', value === undefined ? 'readonly' : 'readwrite');
-    const st = tx.objectStore('keys');
-    const r = value === undefined ? st.get(key) : st.put(value, key);
-    r.onsuccess = () => resolve(value ?? r.result as T);
-    r.onerror = () => reject(r.error);
-  });
-}
-async function deviceKeys(): Promise<DeviceKeys> {
-  let k = await stored<DeviceKeys>('device');
-  if (!k) { k = await generateDeviceKeys(); await stored('device', k); }
-  return k;
-}
-/** The runner's local contributor key (the same one runner.js keeps). Fleet tokens are bound to it. */
-function contributorKey(): string {
-  let k = localStorage.getItem('pagewatt:key');
-  if (!k || !/^[A-Za-z0-9_-]{16,64}$/.test(k)) {
-    k = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
-    localStorage.setItem('pagewatt:key', k);
-  }
-  return k;
-}
+// This device's keys and contributor key: @pagewatt/fleet/device (shared with the overnight app).
 
 /** The organization's data keys this device can open, by version. */
 async function orgKeys(ui: Ui, dev: string, keys: DeviceKeys): Promise<Map<number, CryptoKey>> {
   const r = await ui.api<{ keyVersion: number; wraps: WrappedKey[] }>('GET', `/me/fleet/devices/${dev}/keys`);
-  const out = new Map<number, CryptoKey>();
-  for (const w of r.wraps) out.set(w.version, await unwrap(w, keys.privateKey));
-  return out;
+  return unwrapAll(r.wraps, keys);
+}
+
+// ---- Overnight app pairing request: /fleet?pair=<base64url JSON {publicKey, contributor, label}> ----
+const OVERNIGHT = (import.meta.env.VITE_OVERNIGHT_URL as string | undefined) ?? 'https://overnight.pagewatt.com';
+const b64url = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function pairRequest(): { publicKey: JsonWebKey; contributor: string; label: string } | null {
+  const raw = new URLSearchParams(location.search).get('pair');
+  if (!raw) return null;
+  try {
+    const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    if (typeof p?.contributor !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(p.contributor) || p.publicKey?.kty !== 'EC') return null;
+    return { publicKey: p.publicKey, contributor: p.contributor, label: String(p.label ?? 'Overnight device').slice(0, 60) };
+  } catch { return null; }
 }
 
 const LEVELS: PrivacyLevel[] = ['open', 'private-fleet', 'fragmented', 'encrypted'];
@@ -82,6 +58,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
   const myId = await deviceId(keys.publicJwk);
   const mine = f.devices.find((d: any) => d.id === myId);
   const provider = mode === 'provider';
+  const pair = pairRequest();
 
   app.innerHTML = `
     <h1>${provider ? 'Sell capacity' : 'Private fleet'}</h1>
@@ -89,6 +66,10 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     <p class="muted">${provider
       ? 'Offer your own devices on the market, with no website and no jobs of your own. They run open-level jobs only (public content), at your reserve price. Earnings go to your organization through Stripe payouts (see Billing).'
       : "Your organization's members lend their own devices to its private jobs. Nothing leaves for anonymous visitors or other organizations. Free: it is your own traffic."}</p>
+    ${pair ? `<div class="card notice"><h2>Sign in the overnight app</h2>
+      <p>The overnight app on <b>${esc(pair.label)}</b> asks to join ${esc(me.org.name)}'s private fleet as your device.
+      It made its own key pair; only its public key comes here. An admin approves it like any other device.</p>
+      <p><button class="primary" id="pair-yes">Enroll and sign it in</button> <button id="pair-no">Cancel</button></p><div id="pair-msg"></div></div>` : ''}
     ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key so it can't read new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
     <div class="card">
       <h2>This device</h2>
@@ -136,17 +117,31 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         <p class="small muted" id="level-help"></p>
         <textarea name="inputs" rows="6" style="width:100%" placeholder="One document per paragraph (blank line between). Hybrid: one URL per line."></textarea>
         <p><input type="file" name="files" multiple accept=".txt,.md"> <span class="small muted">text files, read and encrypted in this browser</span></p>
+        <p class="e2e-only"><label class="small"><input type="checkbox" name="dupcheck"> Duplicate check: run 1 task in 10 on two different devices, and compare the results here after decrypting (needs at least two active devices)</label></p>
         <p class="hybrid-only" hidden><input name="results" placeholder="https://intranet.example/pagewatt/results" style="width:60%"> <span class="small muted">your endpoint where devices post results</span></p>
         <p class="frag-only" hidden><select name="site">${me.sites.filter((s: any) => s.verified && !s.shared).map((s: any) => `<option value="${esc(s.id)}">${esc(s.domain)}</option>`).join('')}</select>
           <input name="entities" placeholder="Names to hide, comma-separated (clients, people, projects)" style="width:50%"></p>
         <button class="primary">Create job</button></form><div id="job-msg"></div>` : ''}
       <table><tr><th>Job</th><th>State</th><th>Done</th><th></th></tr>
-        ${f.jobs.map((j: any) => `<tr><td>${esc(j.name)}</td><td>${esc(j.state)}</td><td>${j.done} / ${j.tasks}</td><td><button data-results="${esc(j.id)}">Results</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No private jobs yet.</td></tr>'}
+        ${f.jobs.map((j: any) => `<tr><td>${esc(j.name)}</td><td>${esc(j.state)}</td><td>${j.done} / ${j.tasks}</td><td><button data-results="${esc(j.id)}">Results</button> <button data-dups="${esc(j.id)}">Check duplicates</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No private jobs yet.</td></tr>'}
       </table><pre id="results" class="small" hidden></pre>
     </div>
     ${levelsCard(esc)}`}`;
 
   const msg = (id: string) => (e: unknown) => { const el = document.getElementById(id); if (el) el.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`; };
+
+  // ---- Pairing the overnight app (its own origin, its own keys): enroll its public key, hand it a refresh secret ----
+  document.getElementById('pair-no')?.addEventListener('click', () => ui.go(location.pathname));
+  document.getElementById('pair-yes')?.addEventListener('click', async () => {
+    if (!pair) return;
+    try {
+      const id = await deviceId(pair.publicKey);
+      if (!f.devices.some((d: any) => d.id === id)) await api('POST', '/me/fleet/devices', { label: pair.label, publicKey: pair.publicKey, contributor: pair.contributor });
+      const s = await api<{ secret: string; device: string; org: string }>('POST', `/me/fleet/devices/${id}/secret`);
+      const back = b64url(JSON.stringify({ device: s.device, secret: s.secret, org: me.org.name }));
+      location.href = `${OVERNIGHT}/#paired=${back}`;
+    } catch (e) { msg('pair-msg')(e); }
+  });
 
   document.getElementById('enroll')?.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -229,6 +224,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     document.getElementById('level-help')!.textContent = help[level()] ?? '';
     form.querySelectorAll<HTMLElement>('.hybrid-only').forEach(e => (e.hidden = level() !== 'hybrid'));
     form.querySelectorAll<HTMLElement>('.frag-only').forEach(e => (e.hidden = level() !== 'fragmented'));
+    form.querySelectorAll<HTMLElement>('.e2e-only').forEach(e => (e.hidden = level() !== 'e2e'));
   };
   (form?.elements.namedItem('level') as HTMLSelectElement | null)?.addEventListener('change', sync);
   sync();
@@ -253,7 +249,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         return;
       }
       const spec = { ...base, name, privacy: 'private-fleet', visibility: VISIBILITY['private-fleet'], modes: ['own'], source: { type: 'upload', object: 'private' },
-        fleet: level() === 'hybrid' ? { data: 'hybrid', results_url: String(fd.get('results')) } : { data: 'e2e' } };
+        fleet: level() === 'hybrid' ? { data: 'hybrid', results_url: String(fd.get('results')) } : { data: 'e2e', ...(fd.get('dupcheck') ? { duplicate_check: 0.1 } : {}) } };
       let inputs: Array<{ ref: string; input: string }>;
       if (level() === 'hybrid') inputs = text.split(/\s+/).filter(Boolean).map((u, i) => ({ ref: `u${i}`, input: u }));
       else {
@@ -263,6 +259,19 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       }
       await api('POST', '/me/fleet/jobs', { spec, inputs });
       ui.go(location.pathname);
+    } catch (e) { msg('job-msg')(e); }
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-dups]').forEach(b => b.onclick = async () => {
+    const pre = document.getElementById('results')!;
+    try {
+      const r = await api<{ duplicates: Array<{ ref: string | null; outputs: Array<{ enc?: string }> }> }>('GET', `/me/fleet/jobs/${b.dataset.dups}/duplicates`);
+      if (!r.duplicates.length) { pre.hidden = false; pre.textContent = 'No doubled tasks finished yet (the job needs fleet.duplicate_check and two devices).'; return; }
+      const k = mine?.approved ? await orgKeys(ui, myId, keys) : new Map();
+      const open = await Promise.all(r.duplicates.map(async d => ({ ref: d.ref, outputs: await Promise.all(d.outputs.map(o => o?.enc ? decryptResult(k, o as Parameters<typeof decryptResult>[1]) : Promise.resolve(o))) })));
+      const c = compareDuplicates(open);
+      pre.hidden = false;
+      pre.textContent = `Duplicate check, decrypted in this browser: ${c.agree} of ${c.checked} doubled tasks agree.` +
+        (c.differ.length ? `\nDisagreeing tasks (look at the devices that ran them): ${c.differ.slice(0, 50).join(', ')}` : '');
     } catch (e) { msg('job-msg')(e); }
   });
   app.querySelectorAll<HTMLButtonElement>('[data-results]').forEach(b => b.onclick = async () => {
@@ -275,6 +284,18 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       pre.textContent = JSON.stringify(read, null, 1).slice(0, 20000);
     } catch (e) { msg('job-msg')(e); }
   });
+}
+
+/** Duplicate check: decrypt both results of each doubled task here, compare them, show agreement. */
+function compareDuplicates(pairs: Array<{ ref: string | null; outputs: unknown[] }>): { checked: number; agree: number; differ: string[] } {
+  const kindOf = (x: unknown): OutputKind => typeof x === 'string' ? 'text' : Array.isArray(x) && x.flat(3).every(n => typeof n === 'number') ? 'embedding' : 'json';
+  let agree = 0;
+  const differ: string[] = [];
+  const both = pairs.filter(p => p.outputs.length === 2);
+  for (const p of both) {
+    if (sameResult(kindOf(p.outputs[0]), p.outputs[0], p.outputs[1])) agree++; else differ.push(p.ref ?? '?');
+  }
+  return { checked: both.length, agree, differ };
 }
 
 function saveFragmentKey(job: string, key: FragmentKey) { try { localStorage.setItem(`pagewatt:restore:${job}`, JSON.stringify(key)); } catch { /* full: the download is the copy */ } }

@@ -15,10 +15,13 @@
 //   DELETE /v1/me/fleet/devices/:id              remove (own device, or any as admin); key rotation becomes due
 //   POST   /v1/me/fleet/rotate                   {version, wraps: [{device, epk, wrapped}]} for every active device fleet.admin
 //   POST   /v1/me/fleet/token                    {device, contributor} → {token, expires}                     fleet.enroll
+//   POST   /v1/me/fleet/devices/:id/secret       pair a device enrolled for another app (overnight) → {secret}  own device
 //   PUT    /v1/me/fleet/settings                 {idle: idle|sell|donate, usdPerHour?}                          fleet.admin
-//   GET    /v1/me/fleet/jobs[/:id[/results]]     fleet.view;  POST /v1/me/fleet/jobs {spec, inputs}           fleet.jobs
+//   GET    /v1/me/fleet/jobs[/:id[/results|/duplicates]] fleet.view;  POST /v1/me/fleet/jobs {spec, inputs}           fleet.jobs
 //   POST   /v1/me/fleet/jobs/:id/(pause|resume|cancel)                                                       fleet.jobs
-// Device routes (Authorization: Fleet <token>): POST /v1/fleet/lease, POST /v1/fleet/submit.
+// Device routes (Authorization: Fleet <token>): POST /v1/fleet/lease, POST /v1/fleet/submit, POST /v1/fleet/keys
+// (this device's wrapped keys + the idle choice). POST /v1/fleet/token {device, contributor, secret}: a paired
+// device (overnight app, no dashboard session) trades its refresh secret for a fleet token.
 
 import type { CreateJobRequest, LeaseRequest, LeaseResponse, SubmitRequest } from '@pagewatt/spec';
 import { deviceId, isPublicDeviceKey, isWrappedKey, type WrappedKey } from '@pagewatt/fleet/crypto';
@@ -66,7 +69,7 @@ export async function fleetSite(org: string) { return `fleet-${(await sha256(`fl
 
 // ---- Storage ----
 
-export interface DeviceRow { id: string; org: string; owner: string; label: string; public_key: string; contributor: string; created: number; revoked: number | null }
+export interface DeviceRow { id: string; org: string; owner: string; label: string; public_key: string; contributor: string; created: number; revoked: number | null; secret?: string | null }
 export interface Settings { org: string; site: string; idle: 'idle' | 'sell' | 'donate'; key_version: number; rotate: number }
 
 export class Fleet {
@@ -88,6 +91,8 @@ export class Fleet {
 
   devices(org: string) { return this.db.all<DeviceRow>('SELECT * FROM fleet_devices WHERE org = ? AND revoked IS NULL ORDER BY created', org); }
   device(id: string) { return this.db.first<DeviceRow>('SELECT * FROM fleet_devices WHERE id = ?', id); }
+  /** Stores the sha256 of a paired device's refresh secret (replacing any earlier one). */
+  async setSecret(id: string, hash: string) { await this.db.run('UPDATE fleet_devices SET secret = ? WHERE id = ?', hash, id); }
 
   /**
    * Enrolls a device. The first device of an organization, enrolled by an admin, may bring the first
@@ -190,8 +195,17 @@ export interface IdleWork {
 /** POST /v1/fleet/lease and /v1/fleet/submit. */
 export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, parts: string[], idle: IdleWork): Promise<Response> {
   if (!env.FLEET_SECRET || !db) return fail(501, 'The private fleet is not enabled on this platform.');
-  const r = await body<LeaseRequest & SubmitRequest>(req);
+  const r = await body<LeaseRequest & SubmitRequest & { device: unknown; secret?: string }>(req);
   if (!r || typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: invalid');
+  if (parts[2] === 'token') {
+    // A paired device (overnight app): its refresh secret, its contributor key and an active enrollment.
+    const fleet = new Fleet(db);
+    const d = typeof r.device === 'string' && DEVICE_ID.test(r.device) ? await fleet.device(r.device) : null;
+    const ok = !!d && !d.revoked && !!d.secret && typeof r.secret === 'string' && r.secret.length >= 32
+      && await sha256(r.secret) === d.secret /* hashes of a 256-bit random secret */ && d.contributor === await sha256(r.contributor);
+    if (!ok) return fail(403, 'This device is not paired (or was removed). Sign in with your organization again.');
+    return json(await issueFleetToken(env.FLEET_SECRET, { org: d!.org, owner: d!.owner, device: d!.id, ck: d!.contributor }));
+  }
   const token = (req.headers.get('authorization') ?? '').replace(/^Fleet /, '');
   const claims = await verifyFleetToken(env.FLEET_SECRET, token, r.contributor);
   if (!claims) return fail(401, 'Fleet token missing, expired or not for this device. Reopen the dashboard to refresh it.');
@@ -212,6 +226,11 @@ export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, p
       : s.idle === 'donate' && accept.includes('cause') ? await idle.cause(lr).catch(() => null) : null;
     if (other && other.lease !== null) return json({ ...other, context: 'open' });
     return json({ lease: null, retryAfter: s.idle === 'idle' ? 120 : 60, reason: s.idle === 'idle' ? 'No private work right now. Your organization keeps idle devices idle.' : own.reason });
+  }
+  if (parts[2] === 'keys') {
+    // What a paired device needs before it works: its wrapped data keys and the organization's idle choice.
+    const s = await fleet.settings(claims.org);
+    return json({ keyVersion: s.key_version, idle: s.idle, wraps: await fleet.wrapped(claims.org, claims.device) });
   }
   if (parts[2] === 'submit') {
     if (typeof r.lease !== 'string' || !Array.isArray(r.results)) return fail(400, 'lease and results are required');
@@ -265,6 +284,14 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
       const err = await fleet.addWraps(me.org, id, b.wraps as WrappedKey[], me.id);
       return err ? fail(409, err) : json({ ok: true });
     }
+    if (what === 'secret' && req.method === 'POST') {
+      // Pairing: only the member who enrolled the device, for an active device. The secret is shown once.
+      if (d.owner !== me.id || d.revoked) return fail(403, 'Only the member who enrolled a device pairs it.');
+      const secret = b64url(crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer);
+      await fleet.setSecret(id, await sha256(secret));
+      activeCache.delete(id);
+      return json({ secret, device: id, org: me.org });
+    }
     if (!what && req.method === 'DELETE') {
       if (d.owner !== me.id) { const no = need('fleet.admin'); if (no) return no; }
       await fleet.revoke(me.org, id);
@@ -313,6 +340,11 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
       return 'errors' in out ? json(out, 400) : json(out, 201);
     }
     if (id && !what && req.method === 'GET') { const no = need('fleet.view'); if (no) return no; const st = await q.status(id); return st ? json(st) : fail(404, 'job not found'); }
+    if (id && what === 'duplicates' && req.method === 'GET') {
+      // Opt-in duplicate check (fleet.duplicate_check): both encrypted results; the dashboard decrypts and compares.
+      const no = need('fleet.view'); if (no) return no;
+      return json({ duplicates: await q.fleetDuplicates(id) });
+    }
     if (id && what === 'results' && req.method === 'GET') {
       const no = need('fleet.view'); if (no) return no;
       const u = new URL(req.url);

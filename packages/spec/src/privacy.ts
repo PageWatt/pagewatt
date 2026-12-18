@@ -91,7 +91,9 @@ export const LEVEL_RULES: Record<PrivacyLevel, Rule> = {
     else {
       if (f.data === 'hybrid' && !isFetchableUrl(f.results_url)) errors.push('fleet.results_url: your own endpoint (http(s) URL) where devices post results');
       if (f.data === 'e2e' && f.results_url !== undefined) errors.push('fleet.results_url: only for hybrid jobs');
-      for (const k of Object.keys(f)) if (k !== 'data' && k !== 'results_url') errors.push(`fleet: unknown field "${k}"`);
+      if (f.duplicate_check !== undefined && (f.data !== 'e2e' || typeof f.duplicate_check !== 'number' || !(f.duplicate_check >= 0 && f.duplicate_check <= 0.5)))
+        errors.push('fleet.duplicate_check: e2e jobs only, a share of tasks from 0 to 0.5 run twice and compared in your dashboard');
+      for (const k of Object.keys(f)) if (k !== 'data' && k !== 'results_url' && k !== 'duplicate_check') errors.push(`fleet: unknown field "${k}"`);
     }
     const s = j.source as Record<string, unknown> | undefined;
     if (s?.type === 'sitemap') errors.push('source: private-fleet jobs use uploaded files or URLs (the platform never crawls private sites)');
@@ -148,6 +150,12 @@ export interface FleetData {
   /** e2e: inputs and results go through PageWatt encrypted with the organization's key. hybrid: tasks carry only URLs; results go to results_url. */
   data: 'e2e' | 'hybrid';
   results_url?: string;
+  /**
+   * e2e only, opt-in: share of tasks (0–0.5) run on two different devices. PageWatt can't compare ciphertexts,
+   * so both encrypted results are kept and the organization compares them after decrypting, in its dashboard.
+   * Needs at least two active devices, or those tasks wait.
+   */
+  duplicate_check?: number;
 }
 
 export const ENC_INPUT = /^pwenc:v1:\d{1,6}:[A-Za-z0-9+/]+=*$/;

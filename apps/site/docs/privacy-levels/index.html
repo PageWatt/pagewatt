@@ -34,14 +34,14 @@
 <h3>Who contributes</h3>
 <ul>
 <li>Members of the organization, logged into the dashboard, who open <b>Private fleet</b> and choose "Enroll this device", then tick the consent box and start. The meter is visible, work stops when the tab is hidden, the usage cap and battery rules are the same as everywhere.</li>
-<li>Overnight: the same page has an overnight option (only while charging, screen kept on).</li>
+<li>Overnight: the same page has an overnight option (only while charging, screen kept on). Or use the <a href="https://overnight.pagewatt.com">overnight app</a> on a device you leave charging: choose <b>Sign in with your organization</b>, confirm in the dashboard, and that device then works only for your organization. An admin approves it like any other device; removing it in the dashboard signs it out.</li>
 <li>Anonymous visitors and other organizations' members never get private tasks. The platform checks a <b>fleet token</b> on every lease: short-lived (15 minutes), signed by the platform, issued from the member's dashboard session to one enrolled device, and bound to that device's local key.</li>
 </ul>
 <h3>Three ways your data can travel</h3>
 <p>The control plane (who works on what) always runs on PageWatt. The data plane is your choice:</p>
 <ol>
 <li><b>Hosted, end-to-end encrypted</b> (<code>"fleet": {"data": "e2e"}</code>, the default). Your organization has one data key (AES-GCM 256), made in an admin's browser. Each enrolled device has its own key pair made in the member's browser; the data key is wrapped for each device there (ECDH P-256 + HKDF + AES-KW). Inputs are encrypted before they leave your side, decrypted only in an enrolled member's browser, and results are encrypted back. PageWatt stores and relays ciphertext and task ids only, and refuses plaintext inputs and results. Removing a device makes a key rotation due: a new key version is wrapped for the remaining devices only.</li>
-<li><b>Hybrid</b> (<code>"fleet": {"data": "hybrid", "results_url": "…"}</code>). Tasks carry only URLs: intranet pages, or pre-signed links to your storage. Devices fetch them with their own credentials (your network, your login) and post results to your own endpoint. PageWatt only sees task ids and an acknowledgment. Your endpoints must allow requests from <code>dashboard.pagewatt.com</code> (CORS with credentials).</li>
+<li><b>Hybrid</b> (<code>"fleet": {"data": "hybrid", "results_url": "…"}</code>). Tasks carry only URLs: intranet pages, or pre-signed links to your storage. Devices fetch them with their own credentials (your network, your login) and post results to your own endpoint. PageWatt only sees task ids and an acknowledgment. Your endpoints must allow requests from the page the device works in (CORS with credentials), see below.</li>
 <li><b>Self-hosted</b>: run the platform inside your network (see <a href="/docs/self-hosting/">Self-hosting</a>) and point devices at it. For air-gapped sites, mirror the models and the runtime internally: <code>data-model-mirror</code> and <code>data-runtime-mirror</code> on the runner script. Every file is still checked against its pinned sha256, so a mirror can't change what runs.</li>
 </ol>
 <h3>What it protects, and what it doesn't</h3>
@@ -56,6 +56,18 @@
 <p>Results are not cross-checked by duplicates (the platform can't compare ciphertext). Your members are trusted; spot-check results on your side if needed.</p>
 <h3>When there is no private work</h3>
 <p>By default fleet devices stay idle. An admin may choose to <b>sell</b> idle time on the market (open-level public jobs only, earnings to the organization through Stripe payouts) or <b>donate</b> it to open-data causes. A device never mixes contexts: the runner drops private inputs and restarts its sandbox before it runs open work.</p>
+
+<h3 id="cors">Hybrid mode: CORS on your endpoints</h3>
+<p>Devices fetch inputs and post results from the browser page they work in, so your intranet answers a cross-origin request with the member's own login (cookies or single sign-on). Allow exactly these origins, never <code>*</code>:</p>
+<div class="code"><div class="code__head"><span>http</span></div><pre><code>Access-Control-Allow-Origin: https://dashboard.pagewatt.com
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: content-type
+Vary: Origin</code></pre></div>
+<p>Echo the request's <code>Origin</code> when it is <code>https://dashboard.pagewatt.com</code> or <code>https://overnight.pagewatt.com</code> (paired overnight devices), and answer the <code>OPTIONS</code> preflight of the results endpoint the same way. Your session cookie needs <code>SameSite=None; Secure</code> to travel on these requests. Self-hosting? Use your own dashboard's origin instead.</p>
+
+<h3 id="duplicate-check">Optional duplicate check</h3>
+<p>PageWatt can't compare encrypted results, so private-fleet work is not double-checked by default: your members are trusted. To check anyway, tick <b>Duplicate check</b> when you create an end-to-end job (or set <code>"fleet": {"data": "e2e", "duplicate_check": 0.1}</code>): 1 task in 10 runs on two different devices, and <b>Check duplicates</b> on the Private fleet page decrypts both results in your browser and shows how many agree. It needs at least two active devices; with one, the doubled tasks wait.</p>
 
 <h2 id="fragmented">Fragmented</h2>
 <p>For text that is not secret but should not travel in one piece with names attached: support tickets to label, old newsletters to index. The customer-side library <code>@pagewatt/fragment</code> (Node and browsers; the dashboard uses it when you upload) does four things, all on your machine:</p>

@@ -5,7 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { JobSpec, LeaseRequest, Receipt } from '@pagewatt/spec';
 import { generateDeviceKeys, deviceId, newDataKey, wrapFor, unwrap, encryptText, decryptText } from '@pagewatt/fleet/crypto';
-import { Fleet, FLEET_TOKEN_TTL_MS, fleetSite, issueFleetToken, verifyFleetToken } from '../src/fleet.ts';
+import { Fleet, FLEET_TOKEN_TTL_MS, fleetDeviceRoutes, fleetSite, issueFleetToken, verifyFleetToken } from '../src/fleet.ts';
+import type { Env } from '../src/http.ts';
 import { Money } from '../src/money.ts';
 import type { Me } from '../src/owners.ts';
 import { Queue, type Sql } from '../src/queue.ts';
@@ -69,6 +70,35 @@ describe('enrollment and keys', () => {
     const id = await deviceId(a.publicJwk);
     await fleet.enroll(me('org-a', 'viewer'), { id, label: 'x', publicKey: a.publicJwk, contributor: 'contributor-key-aaaa' });
     expect(await fleet.enroll(me('org-b', 'admin'), { id, label: 'x', publicKey: a.publicJwk, contributor: 'contributor-key-aaaa' })).toHaveProperty('error');
+  });
+});
+
+describe('overnight app pairing (refresh secret → fleet tokens)', () => {
+  const post = (path: string, body: unknown) => new Request(`https://api.test${path}`, { method: 'POST', body: JSON.stringify(body) });
+  const env = { FLEET_SECRET: SECRET } as unknown as Env;
+  const idle = { market: async () => null, cause: async () => null };
+  it('a paired device gets tokens with its secret and contributor key, until it is removed', async () => {
+    const db = memoryDb();
+    const fleet = new Fleet(db);
+    const member = me('org-a', 'developer');
+    const k = await generateDeviceKeys();
+    const id = await deviceId(k.publicJwk);
+    await fleet.enroll(member, { id, label: 'Overnight tablet', publicKey: k.publicJwk, contributor: 'overnight-contrib-key-1' });
+    const ask = (secret: string, contributor = 'overnight-contrib-key-1') =>
+      fleetDeviceRoutes(post('/v1/fleet/token', { device: id, contributor, secret }), env, db, ['v1', 'fleet', 'token'], idle);
+    // Not paired yet: no secret stored.
+    expect((await ask('x'.repeat(43))).status).toBe(403);
+    const secret = 'S'.repeat(43);
+    await fleet.setSecret(id, await sha256(secret));
+    const ok = await ask(secret);
+    expect(ok.status).toBe(200);
+    const { token } = await ok.json() as { token: string };
+    expect((await verifyFleetToken(SECRET, token, 'overnight-contrib-key-1'))?.org).toBe('org-a');
+    expect((await ask('T'.repeat(43))).status).toBe(403);                         // wrong secret
+    expect((await ask(secret, 'another-contrib-key-02')).status).toBe(403);        // secret copied to another browser
+    expect((await (await fleetDeviceRoutes(post('/v1/fleet/token', { device: id, contributor: 'overnight-contrib-key-1' }), env, db, ['v1', 'fleet', 'token'], idle)).status)).toBe(403);
+    await fleet.revoke('org-a', id);
+    expect((await ask(secret)).status).toBe(403);                                  // removed
   });
 });
 

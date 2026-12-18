@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pagewatt.com/schema/job-0.2.json",
   "title": "PageWatt job spec v0.2",
-  "description": "Declarative job: an approved runtime, any task it supports, and a model pinned file by file. No code. The TypeScript validator in src/index.ts is authoritative and adds checks this schema cannot express (public URLs only, output kind must match the task, positional params, model.sha256 = hash of model.files).",
+  "description": "Declarative job: an approved runtime, any task it supports, and a model pinned file by file. No code. The TypeScript validator in src/index.ts is authoritative and adds checks this schema cannot express (public URLs only, output kind must match the task, positional params, model.sha256 = hash of model.files). Encrypted jobs (privacy \"encrypted\", runtime \"fhe\") have their own shape, checked by validateFheJob in @pagewatt/fhe (SPEC.md §6.6).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -335,7 +335,8 @@
       "required": ["data"],
       "properties": {
         "data": { "enum": ["e2e", "hybrid"] },
-        "results_url": { "type": "string", "format": "uri" }
+        "results_url": { "type": "string", "format": "uri" },
+        "duplicate_check": { "type": "number", "minimum": 0, "maximum": 0.5, "description": "e2e only, opt-in: share of tasks run on two devices; the organization compares the decrypted results in its dashboard." }
       }
     },
     "fragment": {

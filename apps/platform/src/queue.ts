@@ -197,6 +197,15 @@ export class Queue {
     return Math.floor(this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM fhe_keys WHERE sha = ?', sha)[0]!.n * 3 / 4);
   }
 
+  /** Private-fleet duplicate check: tasks run on two devices, with both encrypted results, for the dashboard to compare. */
+  fleetDuplicates(job: string, limit = 500): Array<{ seq: number; ref: string | null; outputs: unknown[] }> {
+    if (!this.fleetOrg()) return [];
+    const rows = this.sql.exec<{ id: string; seq: number; ref: string | null }>(
+      `SELECT id, seq, ref FROM tasks WHERE job = ? AND kind = 'work' AND dup = 1 AND state = 'done' ORDER BY seq LIMIT ?`, job, Math.min(limit, 2000));
+    return rows.map(t => ({ seq: t.seq, ref: t.ref,
+      outputs: this.sql.exec<{ output: string }>('SELECT output FROM results WHERE task = ? ORDER BY at LIMIT 2', t.id).map(r => JSON.parse(r.output)) }));
+  }
+
   /** The organization whose private fleet this queue is, or null for a site's queue. */
   fleetOrg(): string | null { return this.fleetOrgCache === undefined ? (this.fleetOrgCache = this.getConfig('fleet-org')) : this.fleetOrgCache; }
   private fleetOrgCache: string | null | undefined;
@@ -213,8 +222,10 @@ export class Queue {
   private addTask(job: string, spec: JobSpec, seq: number, ref: string, input: string, meta: TaskMeta | null) {
     // Prompt templates may use the page's {title} and {url}: generate tasks carry them in their input.
     if (spec.preset === 'generate' && meta && !input.startsWith('{"text":')) input = encodeGenerateInput({ text: input, title: meta.title, url: meta.url });
-    // Private-fleet results are ciphertext or bare acks: the platform cannot compare them, so no duplicates.
-    const dup = levelOf(spec) !== 'private-fleet' && this.random() < spec.verification.duplicate_rate ? 1 : 0;
+    // Private-fleet results are ciphertext or bare acks: the platform cannot compare them. Duplicates only on the
+    // organization's opt-in (fleet.duplicate_check), compared after decryption in its dashboard.
+    const rate = levelOf(spec) === 'private-fleet' ? spec.fleet?.duplicate_check ?? 0 : spec.verification.duplicate_rate;
+    const dup = this.random() < rate ? 1 : 0;
     this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state, meta) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued', ?)`,
       crypto.randomUUID(), job, seq, ref, input, dup, meta ? JSON.stringify(meta) : null);
   }
@@ -552,7 +563,10 @@ export class Queue {
       }
       if (fleet) {
         this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)', task.id, req.contributor, lease.backend, text, this.now());
-        this.settle(task, kind, () => false, lease.backend, text); // no duplicates on private-fleet work (dup = 0)
+        // Opt-in duplicate check: keep both ciphertexts (a second device runs the task), never compare here.
+        const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM results WHERE task = ?', task.id)[0]!.n;
+        if (task.dup && n < 2) this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, task.id);
+        else this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = COALESCE(result, ?), verified = 0 WHERE id = ?`, text, task.id);
         accepted++; workDone++;
         continue;
       }
