@@ -6,6 +6,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "routes": [{ "pattern": "admin.pagewatt.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
   // run_worker_first: the Worker checks Access before any file is served.
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
   "services": [{ "binding": "PLATFORM", "service": "pagewatt-platform" }]
