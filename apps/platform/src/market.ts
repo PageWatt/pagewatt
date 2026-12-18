@@ -38,7 +38,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS open_claims_bid ON open_claims (bid)`,
   // Sales per hour, bid and seller: running totals, then the signed receipt once the hour is closed.
   `CREATE TABLE IF NOT EXISTS sales (hour INTEGER NOT NULL, bid TEXT NOT NULL, seller TEXT NOT NULL, work INTEGER NOT NULL, amount INTEGER NOT NULL,
-     fee INTEGER NOT NULL, body TEXT, sig TEXT, PRIMARY KEY (hour, bid, seller))`
+     fee INTEGER NOT NULL, body TEXT, sig TEXT, PRIMARY KEY (hour, bid, seller))`,
+  // A site's own bids (speedrun) and a seller's sales, read from the dashboard without scanning the tables.
+  `CREATE INDEX IF NOT EXISTS bids_owner ON bids (owner)`,
+  `CREATE INDEX IF NOT EXISTS sales_seller ON sales (seller, hour)`
 ];
 
 export interface BidRow { id: string; owner: string; site: string; job: string; market: string; price: number; budget: number; spent: number; deadline: number | null; state: string; created: number; info: string | null }
@@ -92,6 +95,25 @@ export class Market {
     return true;
   }
   bid(id: string): BidRow | undefined { return this.sql.exec<BidRow>('SELECT * FROM bids WHERE id = ?', id)[0]; }
+  /** One owner's bids, newest first (indexed: reads only that owner's rows). */
+  bidsOf(owner: string, limit = 50): BidRow[] { return this.sql.exec<BidRow>('SELECT * FROM bids WHERE owner = ? ORDER BY created DESC LIMIT ?', owner, limit); }
+
+  /**
+   * Places a bid for an owner who may have at most one open bid per job and `maxOpen` nano-dollars of
+   * open budget in total (sites' speedrun bids while money is in test mode).
+   */
+  placeOwnBid(b: NewBid, maxOpen: number): { id: string } | { error: string } {
+    const open = this.bidsOf(b.owner, 500).filter(x => x.state === 'open');
+    if (open.some(x => x.job === b.job)) return { error: 'This job already has an open bid: cancel it first.' };
+    const committed = open.reduce((s, x) => s + Math.max(0, x.budget - x.spent), 0);
+    if (committed + b.budget > maxOpen) return { error: `Open budgets may total at most $${maxOpen / 1e9} (now $${(committed / 1e9).toFixed(2)} open).` };
+    return { id: this.placeBid(b) };
+  }
+  /** Cancels an owner's open bid on a job. */
+  cancelOwnBid(owner: string, job: string): boolean {
+    const b = this.bidsOf(owner, 500).find(x => x.state === 'open' && x.job === job);
+    return b ? this.cancelBid(b.id) : false;
+  }
   openBids(): BidRow[] { return this.sql.exec<BidRow>(`SELECT * FROM bids WHERE state = 'open' ORDER BY created`); }
 
   /** A site sells its idle visitors' capacity at `reserve` µUSD per reference hour, or stops (null). */
@@ -175,7 +197,7 @@ export class Market {
     const open = [...this.alloc.bids].filter(([id, a]) => a.qty > a.used && !skip.includes(id)).sort((x, y) => (y[1].qty - y[1].used) - (x[1].qty - x[1].used));
     for (const [bidId, a] of open) {
       const bid = this.bid(bidId);
-      if (!bid || bid.state !== 'open') continue;
+      if (!bid || bid.state !== 'open' || bid.site === seller) continue; // a site never sells to its own bid
       const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM);
       const id = crypto.randomUUID();
       ask.used += limit; a.used += limit;
@@ -261,6 +283,26 @@ export class Market {
     for (const o of owners) for (const b of this.sql.exec<{ id: string }>(`SELECT id FROM bids WHERE owner = ? AND state = 'open'`, o)) { if (this.cancelBid(b.id)) n++; }
     return n;
   }
+
+  /**
+   * A seller's sales: today (UTC), the last 7 days and all time, work in millicredits and money in
+   * nano-dollars, and the part whose hourly receipt isn't written yet (the current hour, about an hour late).
+   */
+  sellerTotals(seller: string) {
+    const now = this.now() / 1000, day = Math.floor(now / 86400) * 86400, week = this.hour() - 7 * 86400 + 3600;
+    const zero = () => ({ work: 0, amount: 0, fee: 0 });
+    const out = { today: zero(), week: zero(), all: zero(), pending: zero() };
+    const rows = this.sql.exec<{ hour: number; work: number; amount: number; fee: number; pending: number }>(
+      'SELECT hour, work, amount, fee, body IS NULL AS pending FROM sales WHERE seller = ?', seller);
+    for (const r of rows) {
+      const into = [out.all, ...(r.hour >= day ? [out.today] : []), ...(r.hour >= week ? [out.week] : []), ...(r.pending ? [out.pending] : [])];
+      for (const t of into) { t.work += r.work; t.amount += r.amount; t.fee += r.fee; }
+    }
+    return out;
+  }
+
+  /** The last clearing price (µUSD per reference hour) since the object started, or null. */
+  lastPrice(): number | null { return this.recent.find(r => r.price !== null)?.price ?? null; }
 
   // ---- Public views ----
 

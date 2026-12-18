@@ -3,6 +3,7 @@
 
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
+import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
@@ -142,7 +143,11 @@ function homePage(me: { sites: any[] }) {
 async function sitePage(id: string) {
   const site = await api('GET', `/me/sites/${id}`);
   const jobs = site.verified ? (await api<{ jobs: any[] }>('GET', `/sites/${id}/jobs`)).jobs : [];
-  const cap = site.verified ? await api('GET', `/me/sites/${id}/capacity`).catch(() => null) : null;
+  const [cap, mk] = site.verified ? await Promise.all([
+    api('GET', `/me/sites/${id}/capacity`).catch(() => null),
+    api<SiteMarket>('GET', `/me/sites/${id}/market`).catch(() => null)
+  ]) : [null, null];
+  const runs = new Map<string, Speedrun>((mk?.speedruns ?? []).map(s => [s.job, s]));
   const searchJob = jobs.find(j => j.name === 'search-index' && (j.state === 'done' || j.state === 'active'));
 
   $app.innerHTML = `
@@ -158,7 +163,8 @@ async function sitePage(id: string) {
     </div>
     <div class="card">
       <h2>2. Workload</h2>
-      <div id="jobs">${jobsTable(id, jobs)}</div>
+      <div id="jobs">${jobsTable(id, jobs, runs)}</div>
+      <div id="speedrun"></div>
       <form class="row" id="new-index" style="margin-top:14px">
         <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
         <button class="primary">Build a search index from this sitemap</button>
@@ -179,6 +185,7 @@ async function sitePage(id: string) {
       <div id="job-msg"></div>
     </div>
     ${cap ? capacityCard(cap) : ''}
+    ${mk ? sellCard(ui(), mk) + earningsCard(ui(), mk) : ''}
     <div class="card">
       <h2>3. Search box</h2>
       ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
@@ -242,7 +249,18 @@ async function sitePage(id: string) {
   on('#jobs', 'click', async e => {
     const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
     if (!b) return;
-    if (b.dataset.act === 'cancel' && !confirm('Cancel this job? Results so far stay available; unspent credits come back.')) return;
+    const job = jobs.find(j => j.id === b.dataset.job);
+    if (b.dataset.act === 'speedrun' && mk && job) return void speedrunForm(ui(), document.getElementById('speedrun')!, id, job, mk, () => void route()).catch(err('job-msg'));
+    if (b.dataset.act === 'speedrun-cancel') {
+      if (!confirm('Stop the speed-up bid? Work already accepted stays paid; nothing more is spent.')) return;
+      try { await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`); void route(); } catch (x) { err('job-msg')(x); }
+      return;
+    }
+    const open = runs.get(b.dataset.job ?? '')?.state === 'open';
+    if (b.dataset.act === 'cancel' && !confirm(`Cancel this job? Results so far stay available; unspent credits come back.${open ? ' Its speed-up bid stops too.' : ''}`)) return;
+    if (b.dataset.act === 'pause' && open && !confirm('Pause this job? Its speed-up bid stops too (a paused job has no work to hand out).')) return;
+    // A paused or cancelled job has no work for the market: its speed-up bid is stopped first.
+    if ((b.dataset.act === 'cancel' || b.dataset.act === 'pause') && open) await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`).catch(() => null);
     if (b.dataset.act === 'fund') {
       const n = prompt(`How many credits should this job spend on other sites' visitors?\nYour balance: ${credits(cap?.balance ?? 0)} credits (1 credit = 1 second of work).`, '60');
       if (!n) return;
@@ -251,6 +269,7 @@ async function sitePage(id: string) {
     }
     try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/${b.dataset.act}`); void route(); } catch (x) { err('job-msg')(x); }
   });
+  if (mk) bindSell(ui(), id, mk, () => void route());
   document.querySelectorAll<HTMLInputElement>('input[name=idle]').forEach(r => r.onchange = async () => {
     try { await api('PUT', `/me/sites/${id}/idle`, { choice: r.value }); msg('idle-msg', '<div class="notice">Saved.</div>'); }
     catch (x) { err('idle-msg')(x); }
@@ -292,7 +311,7 @@ async function sitePage(id: string) {
       if (!location.pathname.endsWith(`/sites/${id}`)) return;
       const fresh = (await api<{ jobs: any[] }>('GET', `/sites/${id}/jobs`).catch(() => ({ jobs }))).jobs;
       const el = document.getElementById('jobs');
-      if (el) el.innerHTML = jobsTable(id, fresh);
+      if (el) el.innerHTML = jobsTable(id, fresh, runs);
       if (fresh.some(j => j.state === 'preparing' || j.state === 'active')) poll = setTimeout(tick, 5000);
       else void route();
     };
@@ -344,7 +363,7 @@ function capacityCard(cap: any): string {
     </div>`;
 }
 
-function jobsTable(site: string, jobs: any[]): string {
+function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): string {
   if (!jobs.length) return '<p class="muted">No jobs yet.</p>';
   const label: Record<string, string> = { preparing: 'reading your pages', active: 'running', paused: 'paused', done: 'done', cancelled: 'cancelled', failed: 'failed' };
   return `<table><tr><th>Job</th><th>State</th><th>Progress</th><th></th></tr>${jobs.map(j => {
@@ -355,9 +374,11 @@ function jobsTable(site: string, jobs: any[]): string {
         + (j.failed ? ` · ${j.failed} given up after repeated failures` : '')
         + (j.exchange ? (['done', 'cancelled'].includes(j.state)
           ? ` · outside help: ${credits(j.exchange.spent)} credits spent`
-          : ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent`) : '');
+          : ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent`) : '')
+        + speedrunLine(ui(), runs.get(j.id));
     const actions = [
       j.state === 'active' ? `<button data-act="pause" data-job="${esc(j.id)}">Pause</button>` : '',
+      speedrunAction(ui(), j, runs.get(j.id)),
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
