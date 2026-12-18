@@ -300,6 +300,12 @@
           "minimum": 1,
           "maximum": 7,
           "description": "Transcription only: independent results per task, combined by a weighted vote."
+        },
+        "main_weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "Vote weight of the main model when it has alternates."
         }
       }
     },

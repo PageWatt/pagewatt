@@ -117,7 +117,10 @@ async function main() {
   };
   const weightOf1 = (m: string, set: string, lang: string) => {
     const cs = clips.filter(c => c.lang === lang && c.set !== set && hyp[m]?.[c.id]);
-    return cs.length ? Math.max(0.05, 1 - wer(cs, c => hyp[m]![c.id]!.text)) : 0.8;
+    if (!cs.length) return 0.5;
+    const e = wer(cs, c => hyp[m]![c.id]!.text);
+    // Relative weight: a model with half the errors counts twice (5% WER or better = 1). WEIGHTS=linear: 1 − WER.
+    return process.env.WEIGHTS === 'linear' ? Math.max(0.05, 1 - e) : Math.min(1, Math.max(0.05, 0.05 / Math.max(e, 1e-3)));
   };
 
   // ---- 2. Consensus ----
@@ -172,6 +175,27 @@ async function main() {
     console.log(`| ${label} | ${s} | ${pct(best)} | ${pct(runGroup(s, cs, g, false, false))} | ${pct(runGroup(s, cs, g, true, false))} | ${pct(runGroup(s, cs, g, true, true))} |`);
   }
 
+  // ---- Tiers, pooled over every clip of a language (what the docs quote) ----
+  console.log('\n### Tiers (corpus WER over all clips of the language; LibriVox = clean + other)\n');
+  console.log('| Tier | Lang | LibriVox | Calls | Meetings | All |');
+  console.log('|---|---|---:|---:|---:|---:|');
+  const TIERS: Array<[string, 'en' | 'fr', string[], boolean]> = [
+    ['Draft: moonshine-tiny', 'en', ['moonshine-tiny'], false],
+    ['Draft+: moonshine-base', 'en', ['moonshine-base'], false],
+    ['Ladder, default budget: whisper-small.en', 'en', ['whisper-small.en'], false],
+    ['Ladder, large: whisper-turbo', 'en', ['whisper-turbo'], false],
+    ['Crowd of 3, default budget', 'en', ['moonshine-base', 'whisper-base.en', 'whisper-small.en'], true],
+    ['Crowd of 3 with turbo', 'en', ['moonshine-base', 'whisper-base.en', 'whisper-turbo'], true],
+    ['Draft: whisper-small', 'fr', ['whisper-small'], false],
+    ['Ladder, large: whisper-turbo', 'fr', ['whisper-turbo'], false]
+  ];
+  for (const [label, lang, g, crowd] of TIERS) {
+    const pick = (f: (c: Clip) => boolean) => clips.filter(c => c.lang === lang && f(c));
+    const score = (cs: Clip[]) => !cs.length || !g.every(m => has(m, cs)) ? '—'
+      : pct(crowd ? wer(cs, c => consensus(g.map(m => ({ text: hyp[m]![c.id]!.text }))).text) : wer(cs, c => hyp[g[0]!]![c.id]!.text));
+    console.log(`| ${label} | ${lang} | ${score(pick(c => c.set.startsWith('en-clean') || c.set.startsWith('en-other') || c.set === 'fr'))} | ${score(pick(c => c.set === 'en-calls'))} | ${score(pick(c => c.set === 'en-meet'))} | ${score(pick(() => true))} |`);
+  }
+
   // ---- 3. Page context on single models ----
   console.log('\n### Page context, single model\n');
   console.log('| Set | Model | Plain | Correction pass | Whisper prompt | Prompt + correction |');
@@ -218,7 +242,7 @@ async function main() {
     const L = JSON.parse(await readFile(join(DATA, 'hyp', f), 'utf8'));
     for (const [set, v] of Object.entries<any>(L)) {
       const r = words(v.reference);
-      const merged = (v.overlap as string[]).reduce((a, b) => mergeOverlap(a, b, 5 / 30), '');
+      const merged = (v.overlap as string[]).reduce((a, b) => mergeOverlap(a, b, 5 / (Number(/-(\d+)s$/.exec(f.slice(0, -5))?.[1]) || 30)), '');
       console.log(`| ${f.slice(5, -5)} | ${set} | ${(v.seconds / 60).toFixed(1)} | ${pct(edits(r, words(v.plain.join(' '))) / r.length)} | ${pct(edits(r, words(merged)) / r.length)} |`);
     }
   }

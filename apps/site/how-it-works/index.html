@@ -109,6 +109,7 @@
         <li><strong>Known answers.</strong> About 2% of tasks have an answer computed by a trusted run, mixed in unseen. A wrong known answer is two strikes. For owner jobs, known answers grow from results two browsers agreed on.</li>
         <li><strong>Bans.</strong> Two strikes and a contributor key gets no more work; every result it gave that no one confirmed goes back to the queue. New keys need confirmation until 20 accepted results.</li>
         <li><strong>Output limits.</strong> Malformed or oversized outputs are refused before storage; runaway transcripts (the same words looping) are rejected.</li>
+        <li><strong>Crowd voting (transcription).</strong> A crowd-verified job sends each 30-second window to three browsers, on different models where it can. Their transcripts are aligned word by word and each word is decided by a vote, weighted by each model's measured accuracy. The result keeps a confidence per word. A transcript far from the others, or of the wrong length, is set aside and one more browser is asked; a browser that is outvoted again and again gets strikes. On the bench this caught 92% of transcripts of the wrong clip and 80% of half-done ones, and set aside about 1 honest transcript in 100. <a href="/docs/transcription/">Transcription guide</a>.</li>
       </ul>
       <figure class="figure reveal">
         <svg class="diagram draw" viewBox="0 0 720 200" role="img" aria-label="A task goes to two browsers; their results are compared; agreement marks it verified, disagreement goes to a third browser and the outlier gets a strike.">
@@ -125,7 +126,7 @@
           <text x="580" y="194" class="t-small t-bold f" style="--d:1200">outlier gets a strike</text>
         </svg>
       </figure>
-      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why presets are measured for quality in the bench before they ship.</p></div>
+      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why presets are measured for quality in the bench before they ship, and why crowd voting asks different models: their mistakes differ, so the vote can fix some of them.</p></div>
 
       <h2 id="credits">6. Credits and the exchange</h2>
       <p><strong>1 credit = 1 second of work on the reference device</strong> (the bench laptop's GPU). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>

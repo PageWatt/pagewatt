@@ -101,6 +101,11 @@ async function main() {
  * windows overlap by 5 s. Saves each window's text; score.ts joins them.
  */
 async function long(conf: ModelConf, key: string, clips: Clip[]) {
+  // --timestamps: Whisper decodes with timestamp tokens, which lets it emit several segments per window.
+  const timestamps = process.argv.includes('--timestamps');
+  // --window N: window length in seconds (default 30, the platform's).
+  const wi = process.argv.indexOf('--window');
+  const WIN = wi > 0 ? Number(process.argv[wi + 1]) : 30;
   const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any, session_options: { intraOpNumThreads: THREADS } } as any);
   const out: Record<string, { reference: string; seconds: number; plain: string[]; overlap: string[] }> = {};
   for (const set of ['en-clean', 'en-other']) {
@@ -111,17 +116,17 @@ async function long(conf: ModelConf, key: string, clips: Clip[]) {
     const run = async (step: number) => {
       const texts: string[] = [];
       for (let s = 0; s < audio.length; s += step * 16000) {
-        const w = audio.subarray(s, s + 30 * 16000);
-        const opts: Record<string, unknown> = conf.whisper ? { chunk_length_s: 30 } : { max_new_tokens: Math.ceil((w.length / 16000) * 6.5) + 10 };
+        const w = audio.subarray(s, s + WIN * 16000);
+        const opts: Record<string, unknown> = conf.whisper ? { chunk_length_s: 30, ...(timestamps ? { return_timestamps: true } : {}) } : { max_new_tokens: Math.ceil((w.length / 16000) * 6.5) + 10 };
         texts.push(((await asr(w, opts)).text ?? '').trim());
-        if (s + 30 * 16000 >= audio.length) break;
+        if (s + WIN * 16000 >= audio.length) break;
       }
       return texts;
     };
-    out[set] = { reference: mine.map(c => c.reference).join(' '), seconds: audio.length / 16000, plain: await run(30), overlap: await run(25) };
+    out[set] = { reference: mine.map(c => c.reference).join(' '), seconds: audio.length / 16000, plain: await run(WIN), overlap: await run(WIN - 5) };
     console.log(set, out[set].plain.length, 'windows,', out[set].overlap.length, 'overlapping');
   }
-  await writeFile(join(DATA, 'hyp', `long-${key}.json`), JSON.stringify(out, null, 1));
+  await writeFile(join(DATA, 'hyp', `long-${key}${timestamps ? '-timestamps' : ''}${WIN !== 30 ? `-${WIN}s` : ''}.json`), JSON.stringify(out, null, 1));
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

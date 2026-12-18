@@ -58,6 +58,8 @@ export interface JobSpec {
     duplicate_rate: number; known_answer_rate: number; tolerance?: number;
     /** Crowd voting: this many independent results per task, combined by a weighted vote (transcription). */
     crowd?: number;
+    /** Vote weight of the main model when it has alternates, (0, 1]. Default 1. */
+    main_weight?: number;
   };
   priority?: 'low' | 'normal' | 'high';
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
@@ -77,7 +79,7 @@ export const MAX_CROWD = 7;
 
 /** Every model a job may run: the main one first, then its alternates, as runnable job specs. */
 export function variants(job: JobSpec): Array<{ index: number; job: JobSpec; weight: number }> {
-  const main = { index: 0, job, weight: 1 };
+  const main = { index: 0, job, weight: job.verification.main_weight ?? 1 };
   return [main, ...(job.alternates ?? []).map((a, i) => ({
     index: i + 1,
     job: { ...job, model: a.model, params: a.params ?? job.params, alternates: undefined },
@@ -356,7 +358,8 @@ export function validateJob(input: unknown): ValidationResult {
       if (!Number.isInteger(v.crowd) || (v.crowd as number) < 1 || (v.crowd as number) > MAX_CROWD) errors.push(`verification.crowd: integer from 1 to ${MAX_CROWD}`);
       else if (j.task !== 'automatic-speech-recognition' && (v.crowd as number) > 1) errors.push('verification.crowd: only for automatic-speech-recognition (votes combine transcripts)');
     }
-    for (const k of Object.keys(v)) if (!['duplicate_rate', 'known_answer_rate', 'tolerance', 'crowd'].includes(k)) errors.push(`verification: unknown field "${k}"`);
+    if (v.main_weight !== undefined && (typeof v.main_weight !== 'number' || v.main_weight <= 0 || v.main_weight > 1)) errors.push('verification.main_weight: number in (0, 1]');
+    for (const k of Object.keys(v)) if (!['duplicate_rate', 'known_answer_rate', 'tolerance', 'crowd', 'main_weight'].includes(k)) errors.push(`verification: unknown field "${k}"`);
   }
 
   if (j.priority !== undefined && !['low', 'normal', 'high'].includes(String(j.priority))) errors.push('priority: low, normal or high');
