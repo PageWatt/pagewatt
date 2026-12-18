@@ -3,6 +3,9 @@
 // fragment, never sent to a server log); the page keeps them in this site's local storage and
 // sums their work. Private unless the contributor creates a public link.
 
+import { initThemeSwitch } from '@pagewatt/design/theme';
+
+initThemeSwitch();
 const STORE = 'pagewatt:impact-keys';
 const app = document.getElementById('app')!;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -58,38 +61,38 @@ function view(t: Impact, mine: boolean): string {
     </div>
     <div class="card">
       <h2>Where the work went</h2>
-      <table><tr><th>For</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
+      <div class="table-wrap"><table><tr><th>For</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
         ${MODES.map(([m, label]) => `<tr><td>${label}</td><td class="num">${num(t.byMode[m]?.tasks ?? 0)}</td><td class="num">${credits(t.byMode[m]?.credits ?? 0)}</td></tr>`).join('')}
-      </table>
+      </table></div>
       <p class="small muted">1 credit = 1 second of AI work on a reference laptop GPU. ${mine ? 'Your credits are a record of what you gave: they are not money, and they can never be sold or transferred.' : ''}</p>
     </div>
-    ${t.sites.length ? `<div class="card"><h2>Sites</h2><table><tr><th>Site</th><th class="num">Tasks</th></tr>
-      ${t.sites.map(s => `<tr><td>${esc(s.domain)}</td><td class="num">${num(s.tasks)}</td></tr>`).join('')}</table></div>` : ''}
-    ${t.causes.length ? `<div class="card"><h2>Causes</h2><table><tr><th>Cause</th><th class="num">Tasks</th></tr>
-      ${t.causes.map(c => `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.about)}</div></td><td class="num">${num(c.tasks)}</td></tr>`).join('')}</table></div>` : ''}
-    ${t.daily.length ? `<div class="card"><h2>By day</h2><table><tr><th>Day</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
-      ${[...t.daily].reverse().slice(0, 14).map(d => `<tr><td>${esc(d.day)}</td><td class="num">${num(d.tasks)}</td><td class="num">${credits(d.credits)}</td></tr>`).join('')}</table></div>` : ''}`;
+    ${t.sites.length ? `<div class="card"><h2>Sites</h2><div class="table-wrap"><table><tr><th>Site</th><th class="num">Tasks</th></tr>
+      ${t.sites.map(s => `<tr><td>${esc(s.domain)}</td><td class="num">${num(s.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}
+    ${t.causes.length ? `<div class="card"><h2>Causes</h2><div class="table-wrap"><table><tr><th>Cause</th><th class="num">Tasks</th></tr>
+      ${t.causes.map(c => `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.about)}</div></td><td class="num">${num(c.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}
+    ${t.daily.length ? `<div class="card"><h2>By day</h2><div class="table-wrap"><table><tr><th>Day</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
+      ${[...t.daily].reverse().slice(0, 14).map(d => `<tr><td>${esc(d.day)}</td><td class="num">${num(d.tasks)}</td><td class="num">${credits(d.credits)}</td></tr>`).join('')}</table></div></div>` : ''}`;
 }
 
 /** The share card: a 1200×630 image drawn in the browser, downloadable as PNG. */
 function drawCard(canvas: HTMLCanvasElement, t: Impact) {
   canvas.width = 1200; canvas.height = 630;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = '#f7f8fa'; g.fillRect(0, 0, 1200, 630);
-  g.fillStyle = '#1f6f43'; g.fillRect(0, 0, 1200, 12);
-  const font = (w: number, px: number) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  g.fillStyle = '#1d2430'; g.font = font(700, 40); g.fillText('PageWatt', 70, 100);
-  g.fillStyle = '#5a6474'; g.font = font(400, 28); g.fillText('I lend my browser instead of seeing ads.', 70, 150);
+  g.fillStyle = '#fbfbfa'; g.fillRect(0, 0, 1200, 630);
+  g.fillStyle = '#ffcc1f'; g.fillRect(0, 0, 1200, 12);
+  const font = (w: number, px: number) => `${w} ${px}px "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif`;
+  g.fillStyle = '#141413'; g.font = font(700, 40); g.fillText('PageWatt', 70, 100);
+  g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText('I lend my browser instead of seeing ads.', 70, 150);
   const stats: Array<[string, string]> = [
     [num(t.tasks), 'AI tasks done'], [duration(t.busySeconds), 'computing power lent'],
     [num(t.visits), 'pages read without ads'], [num(t.sites.length + t.causes.length), 'sites and causes helped']
   ];
   stats.forEach(([n, l], k) => {
     const x = 70 + (k % 2) * 540, y = 280 + Math.floor(k / 2) * 160;
-    g.fillStyle = '#1d2430'; g.font = font(700, 72); g.fillText(n, x, y);
-    g.fillStyle = '#5a6474'; g.font = font(400, 28); g.fillText(l, x, y + 44);
+    g.fillStyle = '#141413'; g.font = font(700, 72); g.fillText(n, x, y);
+    g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText(l, x, y + 44);
   });
-  g.fillStyle = '#5a6474'; g.font = font(400, 24); g.fillText('readerpower for the web · pagewatt.com', 70, 590);
+  g.fillStyle = '#6b6b66'; g.font = font(400, 24); g.fillText('readerpower for the web · pagewatt.com', 70, 590);
 }
 
 function shareCard(t: Impact, mine: boolean): string {
@@ -100,7 +103,7 @@ function shareCard(t: Impact, mine: boolean): string {
       <canvas class="card-preview" id="card"></canvas>
       <div class="row"><button id="download">Download image</button></div>
       ${mine ? `
-        <h2 style="margin-top:14px">Public link</h2>
+        <h2 class="spaced">Public link</h2>
         ${link ? `<p>Anyone with this link sees the totals above (not your keys): <a href="${esc(link)}">${esc(link)}</a></p>
           <div class="row"><button id="copy">Copy link</button><button id="unshare" class="danger">Make private again</button></div>`
         : `<p class="muted small">This page is private: only this browser can see it. A public link shows the totals, sites and causes above, never your keys.</p>

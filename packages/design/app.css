@@ -210,7 +210,7 @@ ol.steps { padding-left: var(--pw-space-5); } ol.steps li { margin: var(--pw-spa
   .topbar[data-open] .topbar-menu { display: flex; }
   .nav { flex-direction: column; align-items: stretch; margin: 0; padding: var(--pw-space-1) 0; }
   .nav a { min-height: 2.75rem; padding: 0 var(--pw-space-3); }
-  .topbar-end { justify-content: space-between; flex-wrap: wrap; padding: var(--pw-space-2) 0 0; border-top: 1px solid var(--pw-border); }
+  .topbar-menu .topbar-end { justify-content: space-between; flex-wrap: wrap; padding: var(--pw-space-2) 0 0; border-top: 1px solid var(--pw-border); }
   main { padding: var(--pw-space-4) var(--pw-space-3) var(--pw-space-12); }
   h1 { font-size: 1.3125rem; margin-bottom: var(--pw-space-4); }
   .card { --card-pad: var(--pw-space-4); }

@@ -61,6 +61,10 @@ importers:
         version: 3.8.1
 
   apps/impact:
+    dependencies:
+      '@pagewatt/design':
+        specifier: workspace:*
+        version: link:../../packages/design
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1

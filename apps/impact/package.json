@@ -4,6 +4,7 @@
   "private": true,
   "description": "Contributor impact page and share card (impact.pagewatt.com).",
   "type": "module",
+  "dependencies": { "@pagewatt/design": "workspace:*" },
   "scripts": { "build": "vite build", "typecheck": "tsc -p . && tsc -p worker", "deploy": "vite build && wrangler deploy" },
   "devDependencies": { "vite": "^8.0.0", "@cloudflare/workers-types": "^5.20261210.1" }
 }
