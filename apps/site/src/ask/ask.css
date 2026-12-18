@@ -133,3 +133,5 @@
   .chat__hint { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .chat__side { transition: none !important; } }
+.chat__side, .chat__threads { overflow-x: hidden; }
+.chat__threads button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
