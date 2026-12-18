@@ -90,9 +90,11 @@ describe('context and formats', () => {
   const page = 'Jorinda and Jorindel. A tale by the Brothers Grimm. There was once an old castle.';
   it('extracts names and long words', () => {
     const v = contextVocabulary(page);
-    expect(v.get('jorindel')).toBe('Jorindel');
-    expect(v.has('grimm')).toBe(true);
-    expect(v.has('there')).toBe(false);
+    expect(v.names.get('jorindel')).toBe('Jorindel');
+    expect(v.names.has('grimm')).toBe(true);
+    expect(v.names.has('there')).toBe(false);
+    expect(v.words.has('there')).toBe(true);
+    expect(contextVocabulary('JORINDA AND JORINDEL').names.size).toBe(0);
   });
   it('corrects an uncertain near-miss only', () => {
     const c = consensus([{ text: 'and jorindell went' }, { text: 'and jorindell went' }, { text: 'and yorindel went' }]);

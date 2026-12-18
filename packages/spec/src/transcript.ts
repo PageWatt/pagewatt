@@ -5,19 +5,31 @@
 import type { ConsensusWord } from './consensus.ts';
 import { normalizeWords } from './verify.ts';
 
-/** Words from the page's public text worth trusting: names and long words, by normalized key. */
-export function contextVocabulary(pageText: string): Map<string, string> {
-  const vocab = new Map<string, string>();
-  const words = pageText.split(/\s+/);
-  for (let i = 0; i < words.length; i++) {
-    const raw = words[i]!.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+/** What a page's public text tells about the words in its audio. */
+export interface PageVocabulary {
+  /** Names: words written with a capital letter away from the start of a sentence, by normalized key. */
+  names: Map<string, string>;
+  /** Every word on the page (normalized): a word the page uses is never "corrected". */
+  words: Set<string>;
+}
+
+/** Reads names and words from the page's public text (title, show notes, article). */
+export function contextVocabulary(pageText: string): PageVocabulary {
+  const names = new Map<string, string>(), words = new Set<string>();
+  // Text in capitals only (some transcripts and titles) says nothing about names.
+  const cased = /\p{Ll}/u.test(pageText);
+  const tokens = pageText.split(/\s+/);
+  for (let i = 0; i < tokens.length; i++) {
+    const raw = tokens[i]!.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
     const key = normalizeWords(raw).join('');
-    if (key.length < 4) continue;
-    const sentenceStart = i === 0 || /[.!?:]$/.test(words[i - 1]!);
-    const capital = /^\p{Lu}/u.test(raw) && !sentenceStart;
-    if (capital || key.length >= 7 || /\p{N}/u.test(key)) if (!vocab.has(key)) vocab.set(key, raw);
+    if (!key) continue;
+    words.add(key);
+    const sentenceStart = i === 0 || /[.!?:]["'”»)]*$/.test(tokens[i - 1]!);
+    if (cased && key.length >= 4 && /^\p{Lu}/u.test(raw) && !sentenceStart && !names.has(key)) names.set(key, raw);
   }
-  return vocab;
+  // A capitalized word also seen in lower case is an ordinary word.
+  for (const t of tokens) { const k = normalizeWords(t).join(''); if (/^\p{Ll}/u.test(t) && names.has(k)) names.delete(k); }
+  return { names, words };
 }
 
 /** Character edit distance. */
@@ -39,21 +51,24 @@ export interface CorrectionOptions {
 }
 
 /**
- * Replaces a near-miss spelling with the page's word ("Jorindl" → "Jorindel"), only for words the
- * crowd did not fully agree on (or any word, with belowConfidence > 1), only when exactly one
- * vocabulary word is that close. Changed words get `corrected: true`.
+ * Replaces a near-miss spelling of a name with the page's spelling ("Jorindl" → "Jorindel"). Only for
+ * words the crowd did not fully agree on (all words of a single transcript count as unsure when
+ * belowConfidence > 1), only when the heard word is not itself on the page, is not just another form
+ * of the name (plural, ending), and exactly one name is that close. Changed words get `corrected: true`.
  */
-export function correctWithContext(words: ConsensusWord[], vocab: Map<string, string>, options: CorrectionOptions = {}): Array<ConsensusWord & { corrected?: boolean }> {
+export function correctWithContext(words: ConsensusWord[], vocab: PageVocabulary, options: CorrectionOptions = {}): Array<ConsensusWord & { corrected?: boolean }> {
   const below = options.belowConfidence ?? 1, maxD = options.maxDistance ?? 0.25;
-  const keys = [...vocab.keys()];
+  const names = [...vocab.names.keys()];
+  const variant = (a: string, b: string) => [a + 's', a + 'es'].includes(b) || [b + 's', b + 'es'].includes(a);
   return words.map(w => {
-    if (w.confidence >= below || w.key.length < 4 || vocab.has(w.key)) return w;
-    // A voted alternative that the page uses wins first.
-    const alt = w.alternatives.find(a => vocab.has(normalizeWords(a.word).join('')));
-    if (alt) { const key = normalizeWords(alt.word).join(''); return { ...w, word: keepPunctuation(w.word, vocab.get(key)!), key, corrected: true }; }
-    const close = keys.filter(k => Math.abs(k.length - w.key.length) <= 2 && k[0] === w.key[0] && editDistance(k, w.key) <= Math.max(1, Math.floor(maxD * w.key.length)));
+    if (w.confidence >= below || w.key.length < 4 || vocab.words.has(w.key)) return w;
+    // A voted alternative that the page names wins first.
+    const alt = w.alternatives.map(a => normalizeWords(a.word).join('')).find(k => vocab.names.has(k));
+    if (alt) return { ...w, word: keepPunctuation(w.word, vocab.names.get(alt)!), key: alt, corrected: true };
+    const close = names.filter(k => Math.abs(k.length - w.key.length) <= 2 && !variant(k, w.key)
+      && editDistance(k, w.key) <= Math.max(1, Math.floor(maxD * w.key.length)));
     if (close.length !== 1) return w;
-    return { ...w, word: keepPunctuation(w.word, vocab.get(close[0]!)!), key: close[0]!, corrected: true };
+    return { ...w, word: keepPunctuation(w.word, vocab.names.get(close[0]!)!), key: close[0]!, corrected: true };
   });
 }
 

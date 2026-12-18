@@ -10,3 +10,4 @@ coverage/
 .prod.vars
 .wrangler-local/
 .claude/worktrees/
+bench/eval/data/
