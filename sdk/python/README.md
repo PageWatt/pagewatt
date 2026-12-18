@@ -5,7 +5,7 @@ Send batches of AI work (embeddings, transcription, alt text, AI-written fieldsâ
 website visitors who chose to lend them. Only public content: every input comes from a public https page.
 
 ```sh
-pip install ./sdk/python            # add [fast] to sign with the `cryptography` package
+pip install pagewatt                # add [fast] to sign with the `cryptography` package
 ```
 
 ```python

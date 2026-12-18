@@ -3,3 +3,4 @@ packages:
   - packages/*
   - apps/*
   - bench
+  - sdk/js

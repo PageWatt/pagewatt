@@ -1,0 +1,31 @@
+# Publishes sdk/js to npm when a tag js-v* is pushed (e.g. js-v0.1.0), through npm trusted publishing (OIDC):
+# no token is stored anywhere. npm side: package "pagewatt", trusted publisher PageWatt/pagewatt, workflow publish-js.yml.
+name: Publish JS SDK
+on:
+  push:
+    tags: ['js-v*']
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: npx vitest run sdk/js
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/js-v')
+        run: test "$(node -p "require('./sdk/js/package.json').version")" = "${GITHUB_REF_NAME#js-v}"
+      - run: npm install -g npm@latest
+      - working-directory: sdk/js
+        run: |
+          npx tsc -p tsconfig.build.json
+          node -e "const p=require('./package.json'); delete p.devDependencies; require('fs').writeFileSync('package.json', JSON.stringify(p, null, 2))"
+          npm publish --provenance --access public

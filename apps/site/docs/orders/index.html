@@ -31,7 +31,7 @@
   bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
 }</code></pre></div>
 <h2>From Python</h2>
-<p>The <code>pagewatt</code> library (in the repository's <code>sdk/python</code>, no required dependencies) makes the key, signs, slices big batches, and reads results back. Register the key's <code>public_jwk</code> in the dashboard, Buy compute, before ordering.</p>
+<p>The <code>pagewatt</code> library (<code>pip install pagewatt</code>, no required dependencies) makes the key, signs, slices big batches, and reads results back. Register the key's <code>public_jwk</code> in the dashboard, Buy compute, before ordering.</p>
 <div class="code"><div class="code__head"><span>python</span></div><pre><code>import json, pagewatt
 
 key = pagewatt.Key.new().save(&quot;buyer-key.json&quot;)     # later: pagewatt.Key.load(&quot;buyer-key.json&quot;)
@@ -46,6 +46,9 @@ for r in order.results(wait=True):                    # {seq, ref, output, verif
     print(r[&quot;ref&quot;], r[&quot;output&quot;])
 order.download(&quot;results.jsonl&quot;)</code></pre></div>
 <p>Inline batches larger than <code>chunk</code> (default 5,000 inputs) become several orders, the budget split by size.</p>
+<p>The same in JavaScript: <code>npm install pagewatt</code> (<code>Key.create()</code>, <code>new Client(key)</code>, <code>client.batch(job, {sitemap, usdPerHour, budgetUsd})</code>, <code>for await (const r of order.results({wait: true}))</code>).</p>
+<h2>OpenAI batch files</h2>
+<p>Pipelines already writing OpenAI batch files keep them. <code>from_openai_batch</code> (Python) or <code>fromOpenAIBatch</code> (JS) turns <code>/v1/embeddings</code> and <code>/v1/chat/completions</code> lines into order inputs, and <code>to_openai_batch</code> / <code>toOpenAIBatch</code> writes the batch output file from the results, unfinished lines marked <code>not_finished</code>. Each line still needs its public page: <code>custom_id</code> when it is an https URL, else <code>body.metadata.pagewatt_ref</code>. The model is the PageWatt job's, not <code>body.model</code>.</p>
 <h2>Quote and results</h2>
 <ul>
 <li><code>POST /v1/buy/quote</code> with <code>{job, inputs? or from?, usdPerHour?}</code>: the market unit and price, the sellers and idle capacity on sale at that price (a forecast, in reference hours per hour), and for inline inputs the work, estimated cost and time. Nothing is signed or stored.</li>

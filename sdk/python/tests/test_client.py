@@ -106,3 +106,24 @@ class Orders(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpenAIBatch(unittest.TestCase):
+    LINES = [
+        {"custom_id": "https://news.example.com/a", "url": "/v1/embeddings", "body": {"input": ["one", "two"]}},
+        {"custom_id": "q 1", "url": "/v1/chat/completions",
+         "body": {"messages": [{"role": "user", "content": "Summarize."}], "metadata": {"pagewatt_ref": "https://news.example.com/b"}}}]
+
+    def test_round_trip(self):
+        jsonl = "\n".join(json.dumps(l) for l in self.LINES)
+        inputs = pagewatt.from_openai_batch(jsonl)
+        self.assertEqual([i["input"] for i in inputs], ["one", "two", "Summarize."])
+        results = [{"seq": n, "ref": x["ref"], "verified": True, "output": [[n, 0.5]] if n < 2 else "A summary."} for n, x in enumerate(inputs)]
+        out = [json.loads(l) for l in pagewatt.to_openai_batch(jsonl, results).splitlines()]
+        self.assertEqual([d["embedding"] for d in out[0]["response"]["body"]["data"]], [[0, 0.5], [1, 0.5]])
+        self.assertEqual(out[1]["response"]["body"]["choices"][0]["message"]["content"], "A summary.")
+        self.assertEqual(json.loads(pagewatt.to_openai_batch(jsonl, results[:1]).splitlines()[0])["error"]["code"], "not_finished")
+
+    def test_needs_a_public_page(self):
+        with self.assertRaises(ValueError):
+            pagewatt.from_openai_batch([{"custom_id": "x", "url": "/v1/embeddings", "body": {"input": "a"}}])

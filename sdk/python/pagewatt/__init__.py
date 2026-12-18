@@ -10,6 +10,7 @@
 Only public content: every input must come from a public https page (or be a public file URL).
 """
 from .client import Client, Key, Order, PageWattError, preset_job
+from .openai_batch import from_openai_batch, to_openai_batch
 
-__all__ = ["Client", "Key", "Order", "PageWattError", "preset_job"]
+__all__ = ["Client", "Key", "Order", "PageWattError", "preset_job", "from_openai_batch", "to_openai_batch"]
 __version__ = "0.1.0"
