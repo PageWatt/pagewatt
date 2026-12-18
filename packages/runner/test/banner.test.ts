@@ -27,6 +27,10 @@ describe('banner values', () => {
     const back = Object.fromEntries(toAttributes(c).map(([k, v]) => [k.slice(5).replace(/-(\w)/g, (_, x: string) => x.toUpperCase()), v]));
     expect(parseConfig(back)).toEqual(c);
   });
+  it('accepts a centered popup position', () => {
+    expect(parseConfig({ position: 'center' }).position).toBe('center');
+    expect(toAttributes(parseConfig({ position: 'center' }))).toContainEqual(['data-position', 'center']);
+  });
 });
 
 /** A document stand-in: cookie writes are recorded, the class list is a Set. */

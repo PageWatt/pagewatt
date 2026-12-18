@@ -11,7 +11,10 @@ const BATCHES: Record<string, number[]> = {
   1: [11, 84, 1342, 1661, 2591],
   // Tale of Two Cities; Dorian Gray; Dracula; Tom Sawyer; Huckleberry Finn; Jane Eyre; Wuthering Heights;
   // Treasure Island; The Time Machine; The War of the Worlds; Jekyll and Hyde; Heart of Darkness
-  2: [98, 174, 345, 74, 76, 1260, 768, 120, 35, 36, 43, 219]
+  2: [98, 174, 345, 74, 76, 1260, 768, 120, 35, 36, 43, 219],
+  // Great Expectations; A Christmas Carol; Emma; Sense and Sensibility; Moby Dick; Metamorphosis; Dubliners;
+  // The Scarlet Letter; The Great Gatsby; The Prince; The Odyssey. Keeps work open for sites that donate (the demo).
+  3: [1400, 46, 158, 161, 2701, 5200, 2814, 25344, 64317, 1232, 1727]
 };
 const batch = process.argv[3] ?? '1';
 const BOOKS = BATCHES[batch];

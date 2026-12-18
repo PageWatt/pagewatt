@@ -26,6 +26,8 @@ const copyBrand = (to: string) => { for (const f of readdirSync(join(brand, 'web
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'fables'), { recursive: true });
 
+// Live panel: filled by /demo.js from PageWatt.state() (what the visitor's browser is doing right now).
+const live = '<div class="live" id="pw-live" aria-live="polite"></div>';
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const cdn = env.cdn.replace(/\/$/, '');
 if (cdn === '') {
@@ -33,7 +35,7 @@ if (cdn === '') {
   copyFileSync(join(root, 'packages', 'widgets', 'dist', 'search.js'), join(dist, 'search.js'));
 }
 
-const page = (title: string, body: string, description: string) => `<!DOCTYPE html>
+const page = (title: string, body: string, description: string, liveInFooter = true) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -46,7 +48,8 @@ ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-imag
 <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js" defer></script>
-<script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" defer></script>
+<script src="/demo.js" data-site="${env.site}" data-api="${env.api}" defer></script>
+<script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" data-position="center" defer></script>
 <script src="${cdn}/search.js" defer></script>
 </head>
 <body>
@@ -55,11 +58,9 @@ ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-imag
 ${body}
 </main>
 <footer>
-<p>This site shows no ads. Readers can choose to lend a small slice of their computer to build its search
-index instead. </p>
-<p class="lend"><button type="button" onclick="window.PageWatt && PageWatt.start()">Lend compute</button>
-<button type="button" onclick="window.PageWatt && PageWatt.stop()">Stop lending</button>
-<a href="/wipe">Remove all my data</a></p>
+<p>This site shows no ads. Its readers can choose to lend a small slice of their computer instead.</p>
+${liveInFooter ? live : ''}
+<p><a href="/wipe">Remove all my data</a> · <a href="https://pagewatt.com">About PageWatt</a></p>
 <p>Text: <i>Aesop's Fables</i>, a new translation by V. S. Vernon Jones (1912). Public domain.</p>
 </footer>
 </body>
@@ -75,14 +76,16 @@ for (const f of [...fables].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
   letters.set(l, [...(letters.get(l) ?? []), f]);
 }
 writeFileSync(join(dist, 'index.html'), page("Aesop's Fables, searchable by meaning", `
-<h1>Aesop's Fables</h1>
-<p class="lede">${fables.length} fables you can search by meaning, not just words. Try “a story about patience” or
-“being greedy backfires”. The search index is built in the browsers of readers who choose to lend compute
-instead of seeing ads: no server ran the AI.</p>
+<section class="hero">
+<h1>This site has no ads. Its readers' browsers built its search engine.</h1>
+<p class="lede">Search ${fables.length} of Aesop's fables by meaning, not keywords. Visitors who chose to lend a slice of their
+computer computed the index; no server ran the AI.</p>
 ${env.job ? search : '<p><i>Search index job not created yet.</i></p>'}
+${live}
+</section>
 <h2>All fables</h2>
 <div class="index">${[...letters].map(([l, fs]) => `<section><h3>${l}</h3><ul>${fs.map(f => `<li><a href="/fables/${f.slug}">${esc(f.title)}</a></li>`).join('')}</ul></section>`).join('')}</div>
-`, "Aesop's Fables, searchable by meaning. The search index is built by readers' browsers instead of ads."));
+`, "Aesop's Fables, searchable by meaning. The search index is built by readers' browsers instead of ads.", false));
 
 // Fables
 fables.forEach((f, i) => {
@@ -109,6 +112,7 @@ ${fables.map(f => `<url><loc>${env.url}/fables/${f.slug}</loc></url>`).join('\n'
 // Styles: the PageWatt tokens and theme switch (packages/design), then the site's own.
 writeFileSync(join(dist, 'style.css'), themeCss() + readFileSync(join(app, 'site', 'style.css'), 'utf8'));
 writeFileSync(join(dist, 'theme.js'), themeSwitchScript());
+copyFileSync(join(app, 'site', 'demo.js'), join(dist, 'demo.js'));
 copyBrand(dist);
 for (const [f, text] of Object.entries(wipeFiles('demo.pagewatt.com'))) writeFileSync(join(dist, f), text); // /wipe: remove all my data
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${env.url}/sitemap.xml\n`);
