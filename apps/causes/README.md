@@ -11,5 +11,6 @@ browsers. The embeddings are published under **CC0** at
 `…/catalog`.
 
 ```sh
-node scripts/open-books.ts local   # or prod: creates the job with the admin token
+node scripts/open-books.ts local     # or prod: creates the job with the admin token
+node scripts/open-books.ts prod 2   # batch 2: twelve more classics (a second job)
 ```

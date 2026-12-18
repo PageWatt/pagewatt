@@ -1,12 +1,21 @@
 // Creates the open books index job: public-domain books from Project Gutenberg, cut into passages,
 // embedded by readers whose sites donate idle capacity. Results are published under CC0.
-// Usage: node scripts/open-books.ts <local|prod>
+// Usage: node scripts/open-books.ts <local|prod> [batch]   (batch 1 by default; each batch is one job)
 
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chunkParagraphs } from '../../../packages/spec/src/text.ts';
 
-const BOOKS = [11, 84, 1342, 1661, 2591]; // Alice; Frankenstein; Pride and Prejudice; Sherlock Holmes; Grimms' Fairy Tales
+const BATCHES: Record<string, number[]> = {
+  // Alice; Frankenstein; Pride and Prejudice; Sherlock Holmes; Grimms' Fairy Tales
+  1: [11, 84, 1342, 1661, 2591],
+  // Tale of Two Cities; Dorian Gray; Dracula; Tom Sawyer; Huckleberry Finn; Jane Eyre; Wuthering Heights;
+  // Treasure Island; The Time Machine; The War of the Worlds; Jekyll and Hyde; Heart of Darkness
+  2: [98, 174, 345, 74, 76, 1260, 768, 120, 35, 36, 43, 219]
+};
+const batch = process.argv[3] ?? '1';
+const BOOKS = BATCHES[batch];
+if (!BOOKS) throw new Error(`batch: one of ${Object.keys(BATCHES).join(', ')}`);
 const SITE = 'cause-open-books';
 const here = import.meta.dirname, root = join(here, '..', '..', '..');
 const env = process.argv[2] ?? 'local';
@@ -36,7 +45,7 @@ for (const id of BOOKS) {
 }
 
 const spec = JSON.parse(readFileSync(join(root, 'packages', 'spec', 'examples', 'embed-minilm.job.json'), 'utf8'));
-spec.name = 'open-books-index';
+spec.name = batch === '1' ? 'open-books-index' : `open-books-index-${batch}`;
 spec.source = { type: 'urls', urls: BOOKS.map(id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`), extract: 'main-text' };
 spec.modes = ['cause'];
 spec.priority = 'low';
