@@ -43,7 +43,6 @@
     } else if (cause) {
       where = 'The fables index is complete, so lent compute goes to an open-data cause: a free search index of public-domain books from Project Gutenberg, published under CC0.';
     } else noWork = true;
-    if (own.length || cause) where += " 1 task in 100 goes to PageWatt's own public-data jobs.";
     render();
   }).catch(() => {});
 
