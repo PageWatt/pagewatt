@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lend compute instead of ads · PageWatt docs</title>
+<meta name="description" content="Hide ads for visitors who lend compute: PageWatt.state(), pagewatt events, the html.pagewatt-lending class and the pagewatt_lend preference cookie, with CSS, AdSense, PHP, Node and WordPress examples.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Lend compute instead of ads</h1>
+<p class="lead">When a visitor chooses to lend compute, the runner tells your page, so you can stop showing them ads. Four hooks, use whichever fits your stack.</p>
+</header>
+<article class="prose">
+<h2>The deal, precisely</h2>
+<p><strong>"Lending" means the visitor said yes on this device, and this device can do the work.</strong> Treat that choice as the deal. Work itself runs only when it can: while the tab is in view, not paused, and when there is work. On a phone, or a browser without WebGPU or WASM support, the banner never shows and <code>lending</code> stays <code>false</code>. If you want to be stricter, read <code>mode</code>.</p>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>lending</code></td><td><code>true</code> from the yes (or a returning lender's page load) until <strong>Stop</strong></td></tr>
+<tr><td><code>since</code></td><td>When they chose to lend (ms since 1970), or <code>null</code></td></tr>
+<tr><td><code>mode</code></td><td><code>active</code> (working now), <code>idle</code> (lending, nothing runs right now: hidden tab, resting under the cap, no work), <code>paused</code> (the visitor pressed Pause), <code>off</code></td></tr>
+</table>
+<h2>1. CSS class</h2>
+<p>The runner adds <code>pagewatt-lending</code> to <code>&lt;html&gt;</code>. Hide ad slots with pure CSS:</p>
+<pre><code>.pagewatt-lending .ad-slot { display: none; }</code></pre>
+<p>To avoid a flash of ads before the runner loads, put this in <code>&lt;head&gt;</code>, before your ad code (the dashboard's Banner card gives it to you, under 300 bytes):</p>
+<pre><code>&lt;script&gt;/(^|; )pagewatt_lend=1/.test(document.cookie)&amp;&amp;document.documentElement.classList.add("pagewatt-lending")&lt;/script&gt;</code></pre>
+<h2>2. JavaScript</h2>
+<pre><code>PageWatt.state()   // { lending: true, since: 1766012345678, mode: "active" }
+
+document.addEventListener('pagewatt:ready', e =&gt; console.log(e.detail)); // once, after the runner checked the device
+document.addEventListener('pagewatt:lend',  e =&gt; hideAds());             // the visitor said yes
+document.addEventListener('pagewatt:stop',  e =&gt; showAds());             // the visitor pressed Stop or No thanks
+document.addEventListener('pagewatt:status', e =&gt; e.detail.mode);        // mode changes while lending</code></pre>
+<p>Every event's <code>detail</code> is the same object as <code>PageWatt.state()</code>.</p>
+<h3>Gate Google AdSense or Ad Manager</h3>
+<pre><code>&lt;!-- In place of the plain AdSense tag --&gt;
+&lt;script&gt;
+  function loadAds() {
+    if (window.adsLoaded) return; window.adsLoaded = true;
+    const s = document.createElement('script');
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXX';
+    s.async = true; s.crossOrigin = 'anonymous';
+    document.head.append(s);
+  }
+  if (!document.documentElement.classList.contains('pagewatt-lending')) loadAds();
+  document.addEventListener('pagewatt:stop', loadAds);
+&lt;/script&gt;
+
+// Google Ad Manager (GPT): keep slots defined, but don't fetch ads for lenders
+googletag.cmd.push(() =&gt; {
+  googletag.pubads().disableInitialLoad();
+  googletag.enableServices();
+  if (!document.documentElement.classList.contains('pagewatt-lending')) googletag.pubads().refresh();
+});
+document.addEventListener('pagewatt:stop', () =&gt; googletag.cmd.push(() =&gt; googletag.pubads().refresh()));</code></pre>
+<h2>3. Server side: the cookie</h2>
+<p>On a yes the runner sets <code>pagewatt_lend=1</code> on your own domain (<code>Path=/</code>, <code>SameSite=Lax</code>, <code>Secure</code> on HTTPS, 180 days). <strong>Stop</strong> and <strong>No thanks</strong> remove it. Your server can skip rendering ads on the next page load:</p>
+<pre><code>&lt;?php // PHP
+$lending = ($_COOKIE['pagewatt_lend'] ?? '') === '1';
+if (!$lending) include 'ads.php';</code></pre>
+<pre><code>// Node / Express
+const lending = /(?:^|;\s*)pagewatt_lend=1(?:;|$)/.test(req.headers.cookie ?? '');
+res.render('article', { showAds: !lending });</code></pre>
+<pre><code>// WordPress (functions.php): wrap your ad blocks
+function mysite_show_ads() { return ($_COOKIE['pagewatt_lend'] ?? '') !== '1'; }
+// in a template: if (mysite_show_ads()) { dynamic_sidebar('ads'); }</code></pre>
+<div class="note"><p><strong>Page caches.</strong> If a CDN or a WordPress cache serves the same HTML to everyone, either vary the cache on the <code>pagewatt_lend</code> cookie or use the CSS class instead: it works on cached pages.</p></div>
+<h2>4. Your own "Lend compute" link</h2>
+<pre><code>&lt;a href="#" onclick="PageWatt.start(); return false"&gt;Hide ads: lend compute instead&lt;/a&gt;</code></pre>
+<h2>Privacy and cookie banners</h2>
+<ul>
+<li>The cookie holds only the visitor's choice, the value <code>1</code>. No identifier, no tracking, nothing about the visitor.</li>
+<li>It is first-party, on your domain. PageWatt never receives it (the runner talks to PageWatt without cookies).</li>
+<li>It stores a setting the visitor asked for, so it is usually classed as a <strong>functional (strictly necessary) preference</strong>, like a language or theme choice. List it in your cookie policy: name <code>pagewatt_lend</code>, purpose "remembers that you chose to lend compute instead of seeing ads", duration 180 days, first party. Check with your own adviser for your jurisdiction.</li>
+<li>The runner's own memory of the answer (and the random contributor key) stays in local storage, as before.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/banner/"><small>Previous</small>Customize the banner</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
