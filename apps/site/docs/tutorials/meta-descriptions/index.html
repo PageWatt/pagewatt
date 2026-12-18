@@ -35,11 +35,11 @@
     &quot;topic&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;news&quot;, &quot;guide&quot;, &quot;opinion&quot;, &quot;product&quot;, &quot;other&quot;] } },
   &quot;required&quot;: [&quot;meta_description&quot;, &quot;topic&quot;] }</code></pre></div></li>
 <li><h3>Preview on three pages</h3>
-<p>Open <strong>Preview on up to 3 pages</strong>, paste three of your URLs and run it. The first run downloads the model (about 490 MB, then cached). Read the results: if the descriptions are too long or the topics wrong, sharpen the instruction and preview again.</p></li>
+<p>Open <strong>Preview on up to 3 pages</strong>, paste three of your URLs and run it. The first run downloads the model (Qwen2.5 0.5B on WebLLM, 290 MB, then cached; about 14 tokens/s on an integrated laptop GPU). Read the results: if the descriptions are too long or the topics wrong, sharpen the instruction and preview again.</p></li>
 <li><h3>Save it as a recipe</h3>
 <p><strong>Save as a recipe</strong> keeps it for your whole organization; next time, pick it under <strong>Or start from</strong>.</p></li>
 <li><h3>Launch and keep it running</h3>
-<p>Tick <strong>Keep it running</strong> (every 24 hours) and press <strong>Start the prompt job</strong>. Readers who already hold the model, and the overnight app, do the work.</p></li>
+<p>Tick <strong>Keep it running</strong> (every 24 hours) and press <strong>Start the prompt job</strong>. Readers' browsers and the overnight app do the work; devices that fit it run the 1.5B model (880 MB, about 7 tokens/s).</p></li>
 <li><h3>Download the results</h3>
 <p>In the jobs table, click <strong>JSONL</strong>. Each line is <code>{"seq", "ref": "page URL#piece", "output": {"meta_description", "topic"}, "verified"}</code>. When a page changes, a newer line for the same <code>ref</code> appears: keep the one with the highest <code>seq</code>.</p></li>
 </ol>

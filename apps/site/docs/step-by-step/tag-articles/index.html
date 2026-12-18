@@ -53,14 +53,14 @@
 <li><h3>Pick the prompt job</h3><p>In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
 <li><h3>Start from the template</h3><p>In <strong>Or start from</strong>, choose <strong>Classify into your labels</strong>.</p><p class="sbs-check">an instruction already written, and Output set to "One label from a list".</p></li>
 <li><h3>Type your topics</h3><p>In <strong>Labels (comma separated)</strong>, type 3 to 10 short topics:</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>recipes, travel, politics, science, sport</code></pre></div></li>
-<li><h3>Try it on 3 pages first</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>. Paste 1 to 3 of your article addresses, one per line. Press <strong>Run preview</strong>. The first time, your browser downloads the model (a few hundred MB, then cached). Needs Chrome or Edge.</p><p class="sbs-check">a small table: each page and the topic picked.</p></li>
+<li><h3>Try it on 3 pages first</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>. Paste 1 to 3 of your article addresses, one per line. Press <strong>Run preview</strong>. The first time, your browser downloads the model (290 MB, then cached). Needs Chrome or Edge with WebGPU.</p><p class="sbs-check">a small table: each page and the topic picked.</p></li>
 <li><h3>Fix the list if needed</h3><p>Wrong topics? Make labels clearer ("home cooking" instead of "food") and preview again. Answers outside your list are never stored: they are retried.</p></li>
 <li><h3>Start it</h3><p>Check the sitemap address under the form, then press <strong>Start the prompt job</strong>.</p><p class="sbs-check">a job called topics in the Workload table.</p></li>
 <li><h3>Get the results</h3><p>When pages are done, press <strong>Results</strong> or <strong>JSONL</strong> on the job: one line per page, with its address and its topic.</p></li>
 <li><h3>Optional: save it</h3><p>Press <strong>Save as a recipe</strong>, give it a name. Your team can start the same job from <strong>Or start from</strong> → <strong>Your recipes</strong>.</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>Preview says no WebGPU</strong></dt><dd>Use a recent Chrome or Edge on a computer. Readers without WebGPU simply skip this job.</dd><dt><strong>Some pages get odd topics</strong></dt><dd>Small models make mistakes. Check a sample before publishing tags on your site.</dd></dl>
+<dl><dt><strong>Preview says no WebGPU</strong></dt><dd>Use a recent Chrome or Edge on a computer. Readers whose GPU lacks WebGPU or 16-bit math (shader-f16) skip this job.</dd><dt><strong>Some pages get odd topics</strong></dt><dd>Small models make mistakes. Check a sample before publishing tags on your site.</dd></dl>
 <h2>Next</h2>
 <ul><!--@if prompts--><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><!--@endif--><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Tag new articles automatically</a></li><!--@endif--></ul>
 </article>
