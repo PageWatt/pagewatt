@@ -139,6 +139,8 @@ export class Runner {
     const was = this.lending;
     this.lending = false;
     wiped = true;
+    // Also forget this key's stats on the server (no personal data there, but the visitor asked for everything).
+    fetch(`${this.opt.api}/v1/contributors/${encodeURIComponent(this.key)}`, { method: 'DELETE', credentials: 'omit', keepalive: true }).catch(() => {});
     const r = await wipe();
     if (was) emit(document, 'stop', this.lendState());
     return r;
