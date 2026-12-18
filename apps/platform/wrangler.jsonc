@@ -8,9 +8,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }, { "tag": "v2", "new_sqlite_classes": ["Directory"] }, { "tag": "v3", "new_sqlite_classes": ["MarketDO"] }],
   // Site-owner accounts. Leave out for a single-site self-hosted setup (admin token only).
   "d1_databases": [{ "binding": "DB", "database_name": "pagewatt", "database_id": "3ee61146-e268-48e7-8fd2-2a8e184117a6", "migrations_dir": "migrations" }],
-  "vars": { "DASHBOARD_ORIGIN": "https://dashboard.pagewatt.com", "EMAIL_FROM": "PageWatt <login@pagewatt.com>",
-    // Accounts shown the "Admin console" link in the dashboard (not a permission: Access protects the console).
-    "PLATFORM_ADMINS": "00000000-0000-0000-0000-000000000000" },
+  "vars": { "DASHBOARD_ORIGIN": "https://dashboard.pagewatt.com", "EMAIL_FROM": "PageWatt <login@pagewatt.com>" },
+  // The dashboard's "Admin console" link shows for PLATFORM_ADMINS (a secret, like PROTECTED_ACCOUNTS, which it falls back to).
   // Secrets (not in this file): ADMIN_TOKEN, RESEND_API_KEY, GITHUB_CLIENT_ID/SECRET, GOOGLE_CLIENT_ID/SECRET,
   // RECEIPT_KEY (Ed25519 private JWK that signs market receipts: node scripts/receipt-key.ts),
   // FLEET_SECRET (any long random string: signs private fleet tokens; without it the fleet is off).
