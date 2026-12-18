@@ -4,6 +4,7 @@
 
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
+import { fleetPage } from './fleet.ts';
 import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
@@ -104,6 +105,8 @@ async function route() {
     if (org) return await orgPage(ui(), org[1] ?? 'members');
     if (path === '/buy') return await buyPage(ui());
     if (path === '/billing') return await billingPage(ui());
+    if (path === '/fleet') return await fleetPage(ui(), me, 'fleet');
+    if (path === '/sell-capacity') return await fleetPage(ui(), me, 'provider');
     const o = path.match(/^\/buy\/orders\/([0-9a-f-]{36})$/);
     if (o) return await orderPage(ui(), o[1]!);
     const m = path.match(/^\/sites\/([a-z0-9-]+)$/);

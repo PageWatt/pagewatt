@@ -1,0 +1,286 @@
+// Private fleet and Sell capacity (SPEC §6.5): an organization's members lend their own devices.
+//   /fleet          private jobs on the organization's own devices (e2e or hybrid), privacy levels, idle choice
+//   /sell-capacity  the same devices, offered on the market only (capacity providers: no site, no own jobs)
+// Keys are made and wrapped in this browser (@pagewatt/fleet); PageWatt stores only public and wrapped keys.
+
+import { PRIVACY_INFO, VISIBILITY, type JobSpec, type PrivacyLevel } from '@pagewatt/spec';
+import {
+  decryptResult, deviceId, encryptText, generateDeviceKeys, newDataKey, unwrap, wrapFor,
+  type DeviceKeys, type WrappedKey
+} from '@pagewatt/fleet/crypto';
+import { fragmentDocs, type FragmentKey } from '@pagewatt/fragment';
+import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
+import sentimentJob from '../../../packages/spec/examples/sentiment-distilbert.job.json';
+import translateJob from '../../../packages/spec/examples/translate-opus-en-fr.job.json';
+import type { Ui } from './buy.ts';
+import type { MeInfo } from './org.ts';
+
+const TASKS: Record<string, { label: string; spec: JobSpec }> = {
+  embed: { label: 'Search index (embeddings)', spec: embedJob as unknown as JobSpec },
+  sentiment: { label: 'Sentiment labels', spec: sentimentJob as unknown as JobSpec },
+  translate: { label: 'Draft translation, English → French', spec: translateJob as unknown as JobSpec }
+};
+
+// ---- This device's keys (IndexedDB: a CryptoKey private key is stored, never exported) ----
+
+function idb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('pagewatt-fleet', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('keys');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function stored<T>(key: string, value?: T): Promise<T | undefined> {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('keys', value === undefined ? 'readonly' : 'readwrite');
+    const st = tx.objectStore('keys');
+    const r = value === undefined ? st.get(key) : st.put(value, key);
+    r.onsuccess = () => resolve(value ?? r.result as T);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function deviceKeys(): Promise<DeviceKeys> {
+  let k = await stored<DeviceKeys>('device');
+  if (!k) { k = await generateDeviceKeys(); await stored('device', k); }
+  return k;
+}
+/** The runner's local contributor key (the same one runner.js keeps). Fleet tokens are bound to it. */
+function contributorKey(): string {
+  let k = localStorage.getItem('pagewatt:key');
+  if (!k || !/^[A-Za-z0-9_-]{16,64}$/.test(k)) {
+    k = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
+    localStorage.setItem('pagewatt:key', k);
+  }
+  return k;
+}
+
+/** The organization's data keys this device can open, by version. */
+async function orgKeys(ui: Ui, dev: string, keys: DeviceKeys): Promise<Map<number, CryptoKey>> {
+  const r = await ui.api<{ keyVersion: number; wraps: WrappedKey[] }>('GET', `/me/fleet/devices/${dev}/keys`);
+  const out = new Map<number, CryptoKey>();
+  for (const w of r.wraps) out.set(w.version, await unwrap(w, keys.privateKey));
+  return out;
+}
+
+const LEVELS: PrivacyLevel[] = ['open', 'private-fleet', 'fragmented', 'encrypted'];
+
+function levelsCard(esc: Ui['esc']) {
+  return `<div class="card"><h2>Privacy levels</h2>
+    <p class="small muted">Every job picks one. You decide which work runs at which level.</p>
+    <table><tr><th>Level</th><th>Who runs it</th><th>What it may contain</th><th>Limits</th></tr>
+    ${LEVELS.map(l => `<tr><td><b>${esc(PRIVACY_INFO[l].label)}</b></td><td class="small">${esc(PRIVACY_INFO[l].who)}</td><td class="small">${esc(PRIVACY_INFO[l].what)}</td><td class="small">${esc(PRIVACY_INFO[l].limits)}</td></tr>`).join('')}
+    </table></div>`;
+}
+
+export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') {
+  const { app, api, esc, when } = ui;
+  const f = await api('GET', '/me/fleet');
+  const can = (a: string) => me.permissions.includes(a);
+  const keys = await deviceKeys();
+  const myId = await deviceId(keys.publicJwk);
+  const mine = f.devices.find((d: any) => d.id === myId);
+  const provider = mode === 'provider';
+
+  app.innerHTML = `
+    <h1>${provider ? 'Sell capacity' : 'Private fleet'}</h1>
+    ${!f.enabled ? '<div class="error">The private fleet is not enabled on this platform (FLEET_SECRET is not set).</div>' : ''}
+    <p class="muted">${provider
+      ? 'Offer your own devices on the market, with no website and no jobs of your own. They run open-level jobs only (public content), at your reserve price. Earnings go to your organization through Stripe payouts (see Billing).'
+      : "Your organization's members lend their own devices to its private jobs. Nothing leaves for anonymous visitors or other organizations. Free: it is your own traffic."}</p>
+    ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key so it can't read new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
+    <div class="card">
+      <h2>This device</h2>
+      ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">waiting for an admin to approve it</span>'}</p>
+        <p class="small muted">${provider || f.idle === 'sell' ? 'It runs public-content market jobs when you start it.' : 'It runs your organization\'s private jobs when you start it, with the same rules as everywhere: a visible meter, stops when the tab is hidden, a usage cap.'}</p>
+        <label class="small"><input type="checkbox" id="consent"> I agree to lend this device's ${'GPU'} (capped, stops when this tab is hidden) to ${provider ? 'paying buyers\' public-content jobs' : "my organization's private jobs"}.</label>
+        <p><button class="primary" id="start" ${mine.approved || provider ? '' : 'disabled'}>Start lending this device</button>
+          <label class="small"><input type="checkbox" id="overnight"> Overnight: only while charging, keep the screen on</label></p>
+        <div id="meter" class="small"></div>`
+      : `<p class="small muted">Enroll this browser. It makes a key pair here; the private half never leaves this device.</p>
+        <form id="enroll"><input name="label" placeholder="Device name, e.g. Work laptop" required maxlength="60"> <button class="primary">Enroll this device</button></form>`}
+      <div id="dev-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Devices</h2>
+      <p class="small muted">${f.online} online now · ${f.doneLastHour} tasks done in the last hour · key version ${f.keyVersion || '—'}</p>
+      <table><tr><th>Device</th><th>State</th><th>Online</th><th>Enrolled</th><th></th></tr>
+      ${f.devices.map((d: any) => `<tr><td>${esc(d.label)}${d.mine ? ' <span class="small muted">(yours)</span>' : ''}</td>
+        <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td>${d.online ? 'yes' : '—'}</td><td>${when(d.created)}</td>
+        <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
+          ${d.mine || can('fleet.admin') ? `<button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No devices yet.</td></tr>'}
+      </table>
+      <p class="small muted">Approving wraps the organization's key for that device, in your browser. PageWatt never sees the key.</p>
+    </div>
+    <div class="card">
+      <h2>${provider ? 'Selling' : 'When there is no private work'}</h2>
+      <p class="small muted">${provider ? 'Devices take open-level market work only: public content, never another organization\'s private or fragmented work.'
+        : 'Default: devices stay idle. You can also sell idle time on the market or donate it to open-data causes. A device never mixes the two: private inputs are cleared before open work runs.'}</p>
+      ${can('fleet.admin') ? `<form id="idle">
+        ${provider ? '' : `<label><input type="radio" name="idle" value="idle" ${f.idle === 'idle' ? 'checked' : ''}> Stay idle</label><br>`}
+        <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.01" min="0.01" max="100" value="0.10" style="width:6em"> USD per reference hour</label><br>
+        ${provider ? `<label><input type="radio" name="idle" value="idle" ${f.idle !== 'sell' ? 'checked' : ''}> Not selling</label><br>` : `<label><input type="radio" name="idle" value="donate" ${f.idle === 'donate' ? 'checked' : ''}> Donate to open-data causes</label><br>`}
+        <button>Save</button> <a href="/billing" data-nav class="small">Payouts and earnings in Billing</a></form>` : `<p>Now: <b>${esc(f.idle)}</b></p>`}
+      <div id="idle-msg"></div>
+    </div>
+    ${provider ? '' : `<div class="card">
+      <h2>Private jobs</h2>
+      ${can('fleet.jobs') ? `<form id="job">
+        <p><label>Task <select name="task">${Object.entries(TASKS).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('')}</select></label>
+        <label>Level <select name="level">
+          <option value="e2e">Private fleet: encrypted through PageWatt (inputs typed or uploaded here)</option>
+          <option value="hybrid">Private fleet: inside your network (URLs fetched by your devices)</option>
+          <option value="fragmented">Fragmented: pseudonymized fragments, any visitor (pick a site)</option>
+        </select></label></p>
+        <p class="small muted" id="level-help"></p>
+        <textarea name="inputs" rows="6" style="width:100%" placeholder="One document per paragraph (blank line between). Hybrid: one URL per line."></textarea>
+        <p><input type="file" name="files" multiple accept=".txt,.md"> <span class="small muted">text files, read and encrypted in this browser</span></p>
+        <p class="hybrid-only" hidden><input name="results" placeholder="https://intranet.example/pagewatt/results" style="width:60%"> <span class="small muted">your endpoint where devices post results</span></p>
+        <p class="frag-only" hidden><select name="site">${me.sites.filter((s: any) => s.verified && !s.shared).map((s: any) => `<option value="${esc(s.id)}">${esc(s.domain)}</option>`).join('')}</select>
+          <input name="entities" placeholder="Names to hide, comma-separated (clients, people, projects)" style="width:50%"></p>
+        <button class="primary">Create job</button></form><div id="job-msg"></div>` : ''}
+      <table><tr><th>Job</th><th>State</th><th>Done</th><th></th></tr>
+        ${f.jobs.map((j: any) => `<tr><td>${esc(j.name)}</td><td>${esc(j.state)}</td><td>${j.done} / ${j.tasks}</td><td><button data-results="${esc(j.id)}">Results</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No private jobs yet.</td></tr>'}
+      </table><pre id="results" class="small" hidden></pre>
+    </div>
+    ${levelsCard(esc)}`}`;
+
+  const msg = (id: string) => (e: unknown) => { const el = document.getElementById(id); if (el) el.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`; };
+
+  document.getElementById('enroll')?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const label = ((ev.target as HTMLFormElement).elements.namedItem('label') as HTMLInputElement).value;
+    try {
+      // The first device of an organization, enrolled by an admin, makes the organization's key here.
+      let wrapped: WrappedKey | undefined;
+      if (!f.keyVersion && can('fleet.admin') && !provider) wrapped = await wrapFor(await newDataKey(), keys.publicJwk, 1);
+      await api('POST', '/me/fleet/devices', { label, publicKey: keys.publicJwk, contributor: contributorKey(), wrapped });
+      ui.go(location.pathname);
+    } catch (e) { msg('dev-msg')(e); }
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-approve]').forEach(b => b.onclick = async () => {
+    try {
+      const d = f.devices.find((x: any) => x.id === b.dataset.approve);
+      const mineKeys = await orgKeys(ui, myId, keys);
+      const wraps = await Promise.all([...mineKeys].map(([v, k]) => wrapFor(k, d.publicKey, v)));
+      await api('POST', `/me/fleet/devices/${d.id}/keys`, { wraps });
+      ui.go(location.pathname);
+    } catch (e) { msg('dev-msg')(e); }
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = async () => {
+    if (!confirm('Remove this device? It gets no more work. Then rotate the key.')) return;
+    try { await api('DELETE', `/me/fleet/devices/${b.dataset.remove}`); ui.go(location.pathname); } catch (e) { msg('dev-msg')(e); }
+  });
+  document.getElementById('rotate')?.addEventListener('click', async () => {
+    try {
+      const v = f.keyVersion + 1, k = await newDataKey();
+      const wraps = await Promise.all(f.devices.map(async (d: any) => ({ device: d.id, ...(await wrapFor(k, d.publicKey, v)) })));
+      await api('POST', '/me/fleet/rotate', { version: v, wraps });
+      ui.go(location.pathname);
+    } catch (e) { msg('dev-msg')(e); }
+  });
+  document.getElementById('idle')?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target as HTMLFormElement);
+    try { await api('PUT', '/me/fleet/settings', { idle: fd.get('idle'), usdPerHour: Number(fd.get('usd')) }); ui.go(location.pathname); } catch (e) { msg('idle-msg')(e); }
+  });
+
+  // ---- Lending this device: the runner with fleet hooks, loaded only here ----
+  document.getElementById('start')?.addEventListener('click', async () => {
+    if (!(document.getElementById('consent') as HTMLInputElement).checked) return msg('dev-msg')(new Error('Tick the box to agree first.'));
+    try {
+      const [{ Runner }, { fleetHooks }] = await Promise.all([import('@pagewatt/runner'), import('@pagewatt/fleet')]);
+      const k = mine?.approved ? await orgKeys(ui, myId, keys) : new Map<number, CryptoKey>();
+      let token = { token: '', expires: 0 };
+      const fresh = async () => {
+        if (token.expires - Date.now() < 60_000) token = await api('POST', '/me/fleet/token', { device: myId, contributor: contributorKey() });
+        return token.token;
+      };
+      const overnight = (document.getElementById('overnight') as HTMLInputElement).checked;
+      let charging = true;
+      const nav = navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean; addEventListener: (e: string, f: () => void) => void }> };
+      const runner: InstanceType<typeof Runner> = new Runner({
+        site: 'fleet', api: import.meta.env.VITE_PAGEWATT_API ?? 'https://api.pagewatt.com',
+        doneLabel: provider ? 'for buyers' : 'for your organization', countVisit: false,
+        gate: () => overnight && !charging ? 'Waiting for the charger' : null,
+        fleet: fleetHooks({ token: fresh, keys: k, version: Math.max(0, ...k.keys()) })
+      });
+      if (overnight && nav.getBattery) {
+        const b = await nav.getBattery(); charging = b.charging;
+        b.addEventListener('chargingchange', () => { charging = b.charging; runner.recheck(); });
+        await (navigator as any).wakeLock?.request('screen').catch(() => null);
+      }
+      await runner.start(provider || f.idle === 'sell' ? ['own', 'market'] : f.idle === 'donate' ? ['own', 'cause'] : ['own']);
+    } catch (e) { msg('dev-msg')(e); }
+  });
+
+  // ---- Creating private and fragmented jobs ----
+  const form = document.getElementById('job') as HTMLFormElement | null;
+  const help: Record<string, string> = {
+    e2e: 'Encrypted in this browser with your organization\'s key. PageWatt stores and relays only ciphertext; enrolled members\' devices decrypt it. Members can read what their device processes.',
+    hybrid: 'Tasks carry only your URLs. Devices fetch them with their own credentials inside your network and post results to your endpoint. PageWatt sees task ids and completion only.',
+    fragmented: `${PRIVACY_INFO.fragmented.limits} The mapping that restores names stays in this browser (download it).`
+  };
+  const level = () => (form?.elements.namedItem('level') as HTMLSelectElement).value;
+  const sync = () => {
+    if (!form) return;
+    document.getElementById('level-help')!.textContent = help[level()] ?? '';
+    form.querySelectorAll<HTMLElement>('.hybrid-only').forEach(e => (e.hidden = level() !== 'hybrid'));
+    form.querySelectorAll<HTMLElement>('.frag-only').forEach(e => (e.hidden = level() !== 'fragmented'));
+  };
+  (form?.elements.namedItem('level') as HTMLSelectElement | null)?.addEventListener('change', sync);
+  sync();
+  form?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const base = TASKS[String(fd.get('task'))]!.spec;
+    const text = String(fd.get('inputs') ?? '');
+    const files = (form.elements.namedItem('files') as HTMLInputElement).files;
+    const docs = text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+    for (const file of files ?? []) docs.push(await file.text());
+    try {
+      const name = `private-${Date.now().toString(36)}`;
+      if (level() === 'fragmented') {
+        const entities = String(fd.get('entities') ?? '').split(',').map(s => s.trim()).filter(Boolean);
+        const { inputs, key } = fragmentDocs(docs.map((t, i) => ({ id: String(i), text: t })), { maxChars: 400, entities });
+        const spec = { ...base, name, privacy: 'fragmented', visibility: VISIBILITY.fragmented, source: { type: 'upload', object: 'fragments' }, fragment: { format: 'pagewatt/pseudo@1', max_chars: 400 } };
+        const r = await api<{ id: string }>('POST', `/sites/${fd.get('site')}/jobs`, { spec, inputs });
+        saveFragmentKey(r.id, key);
+        document.getElementById('job-msg')!.innerHTML = `<div class="notice">Job created on your site. Its restore key stays in this browser (<a href="#" id="dl-key">download it</a>).</div>`;
+        document.getElementById('dl-key')!.onclick = e => { e.preventDefault(); download(`pagewatt-restore-${r.id}.json`, JSON.stringify(key)); };
+        return;
+      }
+      const spec = { ...base, name, privacy: 'private-fleet', visibility: VISIBILITY['private-fleet'], modes: ['own'], source: { type: 'upload', object: 'private' },
+        fleet: level() === 'hybrid' ? { data: 'hybrid', results_url: String(fd.get('results')) } : { data: 'e2e' } };
+      let inputs: Array<{ ref: string; input: string }>;
+      if (level() === 'hybrid') inputs = text.split(/\s+/).filter(Boolean).map((u, i) => ({ ref: `u${i}`, input: u }));
+      else {
+        if (!mine?.approved) throw new Error('Enroll and approve this device first: it encrypts with your organization\'s key.');
+        const k = await orgKeys(ui, myId, keys), v = Math.max(...k.keys());
+        inputs = await Promise.all(docs.map(async (d, i) => ({ ref: `d${i}`, input: await encryptText(k.get(v)!, v, d) })));
+      }
+      await api('POST', '/me/fleet/jobs', { spec, inputs });
+      ui.go(location.pathname);
+    } catch (e) { msg('job-msg')(e); }
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-results]').forEach(b => b.onclick = async () => {
+    const pre = document.getElementById('results')!;
+    try {
+      const r = await api('GET', `/me/fleet/jobs/${b.dataset.results}/results`);
+      const k = mine?.approved ? await orgKeys(ui, myId, keys) : new Map();
+      const read = await Promise.all(r.results.map(async (x: any) => ({ ref: x.ref, output: x.output?.enc ? await decryptResult(k, x.output).catch(() => '(this device cannot open this key version)') : x.output })));
+      pre.hidden = false;
+      pre.textContent = JSON.stringify(read, null, 1).slice(0, 20000);
+    } catch (e) { msg('job-msg')(e); }
+  });
+}
+
+function saveFragmentKey(job: string, key: FragmentKey) { try { localStorage.setItem(`pagewatt:restore:${job}`, JSON.stringify(key)); } catch { /* full: the download is the copy */ } }
+function download(name: string, text: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
