@@ -2,7 +2,7 @@
 // plain text, text with unsure words marked, JSON with word confidence and times, SRT or WebVTT.
 // Windows come back in input order; each names its time range (#t=start,end) in its ref.
 
-import { mergeOverlap, parseAudioRef, timeWords, toJsonTranscript, toPlainText, toSrt, toVtt, type ConsensusWord } from '@pagewatt/spec';
+import { mergeOverlapWords, parseAudioRef, splitWords, timeWords, toJsonTranscript, toPlainText, toSrt, toVtt, type ConsensusWord } from '@pagewatt/spec';
 
 export type TranscriptFormat = 'text' | 'marked' | 'json' | 'srt' | 'vtt';
 export const TRANSCRIPT_FORMATS: TranscriptFormat[] = ['text', 'marked', 'json', 'srt', 'vtt'];
@@ -16,7 +16,8 @@ function windowWords(r: WindowResult, from: number): ConsensusWord[] {
   const words: ConsensusWord[] = r.words
     ? r.words.map(([word, confidence]) => ({ word, key: word.toLowerCase(), confidence, alternatives: [] }))
     // Not crowd-voted: no confidence to give, so none is claimed.
-    : String(r.output ?? '').split(/\s+/).filter(Boolean).map(word => ({ word, key: word.toLowerCase(), confidence: 1, alternatives: [] }));
+    // Chinese and Japanese: one character per word (splitWords), so times and joins work there too.
+    : splitWords(String(r.output ?? '')).map(word => ({ word, key: word.toLowerCase(), confidence: 1, alternatives: [] }));
   return timeWords(words, start, Math.max(start, end));
 }
 
@@ -31,8 +32,7 @@ export function transcriptFiles(results: WindowResult[]): Map<string, ConsensusW
     if (prev && t.start !== undefined && t.end !== undefined && t.start < prev.end) {
       // Merge text on agreed words, then keep the new window's words that the merge kept.
       const overlap = (prev.end - t.start) / Math.max(1, t.end - t.start);
-      const before = prev.words.map(w => w.word).join(' ');
-      const merged = mergeOverlap(before, r.output, overlap).split(' ').filter(Boolean);
+      const merged = mergeOverlapWords(prev.words.map(w => w.word), splitWords(r.output), overlap);
       // Prefix of `merged` that comes from the earlier windows.
       let keep = 0;
       while (keep < prev.words.length && keep < merged.length && merged[keep] === prev.words[keep]!.word) keep++;

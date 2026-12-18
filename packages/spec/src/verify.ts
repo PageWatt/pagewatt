@@ -20,9 +20,53 @@ export const DEFAULT_TOLERANCE: Record<OutputKind, number> = {
 /** Kinds whose results only compare between the same backend (GPU vs GPU, CPU vs CPU). */
 export const SAME_BACKEND_ONLY = new Set<OutputKind>(['text', 'json', 'image', 'audio']);
 
-/** Lowercases, drops punctuation and splits into words. Keeps letters and digits in any script. */
+/**
+ * Characters of scripts written without spaces between words (Chinese, Japanese kana and kanji, and
+ * the long-vowel mark ー). Each one counts as a word, so a "word" error rate over them is a character
+ * error rate, and crowd votes and duplicate checks work character by character.
+ */
+const NO_SPACE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u30FC]/u;
+const NO_SPACE_ALL = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u30FC]/gu;
+
+/**
+ * Lowercases, drops punctuation and splits into words. Keeps letters, combining marks (Hindi, Bengali,
+ * Arabic vowel signs) and digits in any script; Chinese and Japanese characters are one word each.
+ * Unicode NFKC first, so full-width forms and composed/decomposed accents compare equal.
+ */
 export function normalizeWords(s: string): string[] {
-  return s.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  return s.normalize('NFKC').toLowerCase().replace(/[’']/g, '').replace(NO_SPACE_ALL, ' $& ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+}
+
+/** Does the text contain a script written without spaces (Chinese, Japanese)? */
+export function hasNoSpaceScript(s: string): boolean {
+  return NO_SPACE.test(s);
+}
+
+/**
+ * Splits a transcript into written words: on spaces, and Chinese / Japanese runs into single
+ * characters (punctuation stays attached to its character). joinWords puts them back together.
+ */
+export function splitWords(text: string): string[] {
+  const out: string[] = [];
+  for (const w of text.split(/\s+/)) {
+    if (!w) continue;
+    if (!NO_SPACE.test(w)) { out.push(w); continue; }
+    for (const m of w.matchAll(/[^\p{L}\p{N}]*[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u30FC][^\p{L}\p{N}]*|(?:(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u30FC])[\s\S])+/gu)) out.push(m[0]);
+  }
+  return out;
+}
+
+/** Joins written words with spaces, except next to a Chinese / Japanese character (those scripts use none). */
+export function joinWords(words: string[]): string {
+  let out = '';
+  for (const w of words) {
+    if (!w) continue;
+    const last = out.match(/[\p{L}\p{N}](?=[^\p{L}\p{N}]*$)/u)?.[0];
+    const first = w.match(/[\p{L}\p{N}]/u)?.[0];
+    out += out && !((last && NO_SPACE.test(last)) || (first && NO_SPACE.test(first))) ? ' ' + w : w;
+  }
+  return out;
 }
 
 /**

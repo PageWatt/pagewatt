@@ -6,7 +6,7 @@
 // contributor: a contributor far from the consensus is an outlier (broken model, or cheating).
 // Pure functions, no dependencies.
 
-import { normalizeWords } from './verify.ts';
+import { hasNoSpaceScript, joinWords, normalizeWords, splitWords } from './verify.ts';
 
 /** One transcript of a chunk, from one contributor. */
 export interface Hypothesis {
@@ -51,10 +51,13 @@ export interface ConsensusOptions {
 
 interface Token { word: string; key: string }
 
-/** Splits a transcript into tokens, keeping the written form and a normalized key. */
+/**
+ * Splits a transcript into tokens, keeping the written form and a normalized key. Chinese and
+ * Japanese characters are one token each (splitWords), so votes there are per character.
+ */
 export function tokenize(text: string): Token[] {
   const out: Token[] = [];
-  for (const word of text.split(/\s+/)) {
+  for (const word of splitWords(text)) {
     const key = normalizeWords(word).join('');
     if (key) out.push({ word, key });
   }
@@ -157,7 +160,7 @@ export function consensus(hyps: Hypothesis[], options: ConsensusOptions = {}): C
   const consTokens = words.map(w => ({ word: w.word, key: w.key }));
   return {
     words,
-    text: words.map(w => w.word).join(' '),
+    text: joinWords(words.map(w => w.word)),
     distance: toks.map(t => round(tokenWer(consTokens, t))),
     lengthRatio: toks.map(t => round(consTokens.length ? t.length / consTokens.length : t.length ? Infinity : 1))
   };
@@ -192,9 +195,13 @@ export function outliers(c: Consensus, floor = 0.6, factor = 3): number[] {
  * `overlapShare` is the overlap's share of b's duration, used when no words agree.
  */
 export function mergeOverlap(a: string, b: string, overlapShare: number): string {
-  const ta = a.split(/\s+/).filter(Boolean), tb = b.split(/\s+/).filter(Boolean);
-  if (ta.length === 0) return tb.join(' ');
-  if (tb.length === 0) return ta.join(' ');
+  return joinWords(mergeOverlapWords(splitWords(a), splitWords(b), overlapShare));
+}
+
+/** mergeOverlap on written words (splitWords): the words kept, in order. */
+export function mergeOverlapWords(ta: string[], tb: string[], overlapShare: number): string[] {
+  if (ta.length === 0) return tb;
+  if (tb.length === 0) return ta;
   const ka = ta.map(w => normalizeWords(w).join('')), kb = tb.map(w => normalizeWords(w).join(''));
   // Search only where the overlap can be: the last/first words, with generous margin.
   const span = Math.max(4, Math.ceil(tb.length * overlapShare * 1.6) + 2);
@@ -207,12 +214,14 @@ export function mergeOverlap(a: string, b: string, overlapShare: number): string
       if (k > best) { best = k; bestI = i; bestJ = j; }
     }
   }
-  if (best >= 2 || (best === 1 && (ka[bestI]?.length ?? 0) >= 4)) {
+  // Chinese / Japanese tokens are single characters: a seam needs a longer agreed run there.
+  const cjk = hasNoSpaceScript(ka[bestI] ?? '');
+  if (best >= (cjk ? 4 : 2) || (!cjk && best === 1 && (ka[bestI]?.length ?? 0) >= 4)) {
     const mid = Math.floor(best / 2);
-    return [...ta.slice(0, bestI + mid), ...tb.slice(bestJ + mid)].join(' ');
+    return [...ta.slice(0, bestI + mid), ...tb.slice(bestJ + mid)];
   }
   // No agreement: drop b's words that fall in the overlap, by duration.
-  return [...ta, ...tb.slice(Math.round(tb.length * overlapShare))].join(' ');
+  return [...ta, ...tb.slice(Math.round(tb.length * overlapShare))];
 }
 
 /** Spreads a chunk's time range over its words, by length (approximate word timestamps). */
