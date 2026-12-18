@@ -2,6 +2,8 @@
 
 Usage: python bench/eval/fetch_clips.py [2]   (needs: pip install soundfile numpy)
   "2" adds a second round of clips (between the first round's) to the short sets, to the same manifest.
+       python bench/eval/fetch_clips.py fleurs [en,zh,...]
+  "fleurs" adds 20 clips per language from Google FLEURS (test split) as sets "fleurs-<code>".
 
 Each clip is saved as 16 kHz mono float32 (.f32) with its human reference transcript and a
 "context" text: the references of the neighbouring utterances from the same chapter, call or
@@ -14,8 +16,12 @@ Sets and licenses (all public, all allow this use):
   fr        Multilingual LibriSpeech French test (LibriVox)       CC BY 4.0
   en-calls  Earnings-22, company earnings calls (accents, jargon) CC BY-SA 4.0
   en-meet   AMI meeting corpus, headset mics (spontaneous talk)   CC BY 4.0
+  fleurs-*  Google FLEURS test split: read Wikipedia sentences    CC BY 4.0
+            (Conneau et al. 2022, "FLEURS: Few-shot Learning Evaluation of Universal
+            Representations of Speech", huggingface.co/datasets/google/fleurs)
+            Each clip is a different sentence. No page context (FLEURS sentences stand alone).
 """
-import io, json, os, sys, time, urllib.request, urllib.parse
+import io, json, os, sys, tarfile, time, urllib.request, urllib.parse
 import numpy as np
 import soundfile as sf
 
@@ -95,5 +101,61 @@ def main():
     print(len(manifest), 'clips,', round(sum(m['seconds'] for m in manifest) / 60, 1), 'minutes')
 
 
+# Whisper language code -> FLEURS config. The 10 most spoken languages, then German, Japanese and others.
+FLEURS = {
+    'en': 'en_us', 'zh': 'cmn_hans_cn', 'hi': 'hi_in', 'es': 'es_419', 'fr': 'fr_fr', 'ar': 'ar_eg',
+    'bn': 'bn_in', 'pt': 'pt_br', 'ru': 'ru_ru', 'ur': 'ur_pk', 'id': 'id_id', 'de': 'de_de',
+    'ja': 'ja_jp', 'it': 'it_it', 'ko': 'ko_kr', 'tr': 'tr_tr', 'vi': 'vi_vn',
+}
+FLEURS_URL = 'https://huggingface.co/datasets/google/fleurs/resolve/main/data/'
+FLEURS_COUNT = 20
+
+
+def fleurs(langs):
+    """Streams the test tarball and stops once enough clips are read (a few MB, not the whole file)."""
+    path = os.path.join(OUT, 'manifest.json')
+    manifest = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else []
+    for lang in langs:
+        cfg = FLEURS[lang]
+        name = f'fleurs-{lang}'
+        manifest = [m for m in manifest if m['set'] != name]
+        # id, file, raw transcription, normalized transcription, characters, samples, gender
+        tsv = get(f'{FLEURS_URL}{cfg}/test.tsv').decode('utf-8').splitlines()
+        meta = {}
+        for line in tsv:
+            f = line.split('\t')
+            if len(f) >= 3:
+                meta[f[1]] = (f[0], f[2])
+        seen, n, k = set(), 0, 0
+        with urllib.request.urlopen(f'{FLEURS_URL}{cfg}/audio/test.tar.gz', timeout=120) as r:
+            with tarfile.open(fileobj=r, mode='r|gz') as tar:
+                for member in tar:
+                    base = os.path.basename(member.name)
+                    if not member.isfile() or base not in meta or meta[base][0] in seen:
+                        continue
+                    k += 1
+                    if k % 2 == 0:  # every other sentence: more speakers, still a short read
+                        continue
+                    sid, ref = meta[base]
+                    seen.add(sid)
+                    audio, rate = sf.read(io.BytesIO(tar.extractfile(member).read()), dtype='float32')
+                    pcm = to16k(audio, rate)
+                    cid = f'{name}-{n:02d}'
+                    pcm.tofile(os.path.join(OUT, cid + '.f32'))
+                    manifest.append({'id': cid, 'set': name, 'lang': lang, 'seconds': round(len(pcm) / 16000, 2),
+                                     'reference': ref, 'context': '', 'source': f'google/fleurs/{cfg}/test#{sid}'})
+                    print(cid, manifest[-1]['seconds'], 's', ref[:50], flush=True)
+                    n += 1
+                    if n >= FLEURS_COUNT:
+                        break
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=1)
+    print(len(manifest), 'clips in the manifest')
+
+
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:2] == ['fleurs']:
+        os.makedirs(OUT, exist_ok=True)
+        fleurs(sys.argv[2].split(',') if len(sys.argv) > 2 else list(FLEURS))
+    else:
+        main()

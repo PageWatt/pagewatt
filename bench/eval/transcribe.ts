@@ -1,7 +1,8 @@
 // Transcribes the evaluation clips with one model on this computer's CPU (Node, transformers.js,
 // the same runtime the browsers run) and saves each hypothesis for score.ts.
 //
-// Usage: node bench/eval/transcribe.ts <model-key> [--prompt] [--sets fr,en-calls] [--long]
+// Usage: node bench/eval/transcribe.ts <model-key> [--prompt] [--sets fr,en-calls,fleurs-*] [--per-set N] [--long]
+//   --per-set N: only the first N clips of each set (large models on a CPU are slow).
 //   model keys: see MODELS below. --prompt gives Whisper the clip's page context as a prompt.
 // Data: bench/eval/data (python bench/eval/fetch_clips.py). Output: bench/eval/data/hyp/<key>[-prompt].json
 // Resumable: clips already in the output file are skipped.
@@ -16,22 +17,24 @@ import { env, pipeline } from '@huggingface/transformers';
 const THREADS = Number(process.env.PAGEWATT_THREADS) || 4;
 const DATA = join(dirname(fileURLToPath(import.meta.url)), 'data');
 
-interface ModelConf { id: string; dtype: Record<string, string>; langs: Array<'en' | 'fr'>; whisper: boolean; multilingual: boolean }
+/** langs: the clip languages a model runs on; 'any' = every language (multilingual Whisper, told the language). */
+interface ModelConf { id: string; dtype: Record<string, string>; langs: string[] | 'any'; whisper: boolean; multilingual: boolean }
 
 /** The model ladder. Small models run with the dtypes of their GPU jobs; small and larger Whisper with 8-bit (their CPU build): their 4-bit encoders take minutes per clip on a CPU. */
 export const MODELS: Record<string, ModelConf> = {
   'moonshine-tiny': { id: 'onnx-community/moonshine-tiny-ONNX', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: false, multilingual: false },
   'moonshine-base': { id: 'onnx-community/moonshine-base-ONNX', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: false, multilingual: false },
   'whisper-tiny.en': { id: 'onnx-community/whisper-tiny.en', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: false },
-  'whisper-base': { id: 'onnx-community/whisper-base', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: true },
+  'whisper-base': { id: 'onnx-community/whisper-base', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: 'any', whisper: true, multilingual: true },
   'whisper-base.en': { id: 'onnx-community/whisper-base.en', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: false },
   'whisper-small.en': { id: 'onnx-community/whisper-small.en', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en'], whisper: true, multilingual: false },
-  'whisper-small': { id: 'onnx-community/whisper-small', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['fr'], whisper: true, multilingual: true },
-  'whisper-medium': { id: 'onnx-community/whisper-medium-ONNX', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en', 'fr'], whisper: true, multilingual: true },
-  'whisper-turbo': { id: 'onnx-community/whisper-large-v3-turbo', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en', 'fr'], whisper: true, multilingual: true }
+  'whisper-small': { id: 'onnx-community/whisper-small', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: 'any', whisper: true, multilingual: true },
+  'whisper-medium': { id: 'onnx-community/whisper-medium-ONNX', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: 'any', whisper: true, multilingual: true },
+  'whisper-turbo': { id: 'onnx-community/whisper-large-v3-turbo', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: 'any', whisper: true, multilingual: true }
 };
 
-interface Clip { id: string; set: string; lang: 'en' | 'fr'; seconds: number; reference: string; context: string }
+/** lang: a Whisper language code (en, fr, zh, ja…). */
+interface Clip { id: string; set: string; lang: string; seconds: number; reference: string; context: string }
 
 /** Whisper's prompt window is 224 tokens; keep the last ~120 words of context. */
 function promptText(context: string): string {
@@ -46,6 +49,8 @@ async function main() {
   const usePrompt = process.argv.includes('--prompt');
   const at = process.argv.indexOf('--sets');
   const sets = at > 0 ? process.argv[at + 1]!.split(',') : null;
+  const ps = process.argv.indexOf('--per-set');
+  const perSet = ps > 0 ? Number(process.argv[ps + 1]) : Infinity;
   const conf = MODELS[key];
   if (!conf) throw new Error(`Unknown model "${key}". One of: ${Object.keys(MODELS).join(', ')}`);
   if (usePrompt && !conf.whisper) throw new Error('Only Whisper takes a prompt.');
@@ -60,13 +65,17 @@ async function main() {
   const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any, session_options: { intraOpNumThreads: THREADS } } as any);
   const tok = asr.tokenizer;
 
+  const seen = new Map<string, number>();
   for (const c of clips) {
-    if (!conf.langs.includes(c.lang) || done[c.id] || (sets && !sets.includes(c.set))) continue;
+    const nth = (seen.get(c.set) ?? 0) + 1; seen.set(c.set, nth);
+    if (nth > perSet) continue;
+    if ((conf.langs !== 'any' && !conf.langs.includes(c.lang)) || done[c.id] || (sets && !sets.some(s => (s.endsWith('*') ? c.set.startsWith(s.slice(0, -1)) : c.set === s)))) continue;
     const audio = new Float32Array((await readFile(join(DATA, `${c.id}.f32`))).buffer.slice(0));
     const opts: Record<string, unknown> = {};
     if (conf.whisper) {
       opts.chunk_length_s = 30;
-      if (conf.multilingual) { opts.language = c.lang === 'fr' ? 'french' : 'english'; opts.task = 'transcribe'; }
+      // Multilingual Whisper is always told the language (a code: en, fr, zh…) and the task, as the presets do.
+      if (conf.multilingual) { opts.language = c.lang; opts.task = 'transcribe'; }
     } else {
       opts.max_new_tokens = Math.ceil(c.seconds * 6.5) + 10; // Moonshine's own guidance: ~6.5 tokens per second
     }
@@ -75,7 +84,7 @@ async function main() {
       const id = (t: string) => tok.model.tokens_to_ids.get(t) as number;
       const prompt = tok.encode(' ' + promptText(c.context), { add_special_tokens: false }) as number[];
       const init = [id('<|startoftranscript|>')];
-      if (conf.multilingual) init.push(id(c.lang === 'fr' ? '<|fr|>' : '<|en|>'), id('<|transcribe|>'));
+      if (conf.multilingual) init.push(id(`<|${c.lang}|>`), id('<|transcribe|>'));
       init.push(id('<|notimestamps|>'));
       opts.decoder_input_ids = [id('<|startofprev|>'), ...prompt.slice(-200), ...init];
     }
