@@ -2,7 +2,7 @@
   "name": "@pagewatt/cdn",
   "version": "0.1.0",
   "private": true,
-  "description": "cdn.pagewatt.com: serves the built runner.js and search.js.",
+  "description": "cdn.pagewatt.com: serves the built runner.js, manage.js and search.js.",
   "type": "module",
   "scripts": { "build": "pnpm --filter @pagewatt/runner --filter @pagewatt/widgets run build && node build.ts", "deploy": "pnpm run build && wrangler deploy" }
 }

@@ -48,6 +48,8 @@ export interface RunnerOptions {
   banner?: BannerConfig;
   /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
   largeModels?: boolean;
+  /** Loads the "Manage downloads" panel (manage-ui.ts) when the visitor asks: runner.js imports cdn.pagewatt.com/manage.js. */
+  manage?: () => Promise<{ openManager(o: { host?: string; wipe?: () => Promise<unknown>; theme?: 'light' | 'dark' | 'auto' }): Promise<void> }>;
 }
 
 /**
@@ -152,6 +154,8 @@ export class Runner {
     this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
     this.ui.onWipe = () => { if (this.ui.confirmWipe()) void this.wipe().then(r => this.ui.wiped(freedText(r))); };
+    const m = opt.manage;
+    if (m) this.ui.onManage = () => void m().then(x => x.openManager({ wipe: () => this.wipe(), theme: opt.banner?.theme }), () => this.ui.onWipe?.());
   }
 
   /** Stops all work and removes everything PageWatt stored for this site (PageWatt.wipe()). */
@@ -391,6 +395,12 @@ export class Runner {
     this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));
+    // What this browser worked on, for "Manage downloads" (manage.ts JobRecord): the 50 most recent jobs.
+    let jobs: any = {};
+    try { jobs = JSON.parse(store.get('jobs') ?? '{}'); } catch { /* corrupted: start again */ }
+    const k = `${lease.site ?? this.opt.site}|${job.name}`;
+    jobs[k] = { n: job.name, k: job.preset ?? job.task, m: level === 'private-fleet' ? 'fleet' : lease.mode ?? 'own', d: (jobs[k]?.d ?? 0) + s.accepted, t: Date.now(), i: job.model.id, h: job.model.sha256, r: job.runtime, b: job.model.bytes[backend] ?? 0 };
+    store.set('jobs', JSON.stringify(Object.fromEntries(Object.entries(jobs).sort((a: any, b: any) => b[1].t - a[1].t).slice(0, 50))));
   }
 
   /** Encrypted jobs: the evaluation key (rotation keys only, it can't decrypt), fetched once per job. The worker checks its sha256. */
