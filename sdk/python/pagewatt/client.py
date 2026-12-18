@@ -13,7 +13,7 @@ from typing import Any, Iterable, Iterator, Optional
 from . import _ed25519 as ed
 
 API = "https://api.pagewatt.com"
-USER_AGENT = "pagewatt-python/0.1.0"
+USER_AGENT = "pagewatt-python/0.2.0"
 # Most inputs one order lists inline; bigger batches are split into several orders (or use a source).
 MAX_ORDER_INPUTS = 20_000
 

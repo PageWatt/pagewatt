@@ -13,4 +13,4 @@ from .client import Client, Key, Order, PageWattError, preset_job
 from .openai_batch import from_openai_batch, to_openai_batch
 
 __all__ = ["Client", "Key", "Order", "PageWattError", "preset_job", "from_openai_batch", "to_openai_batch"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

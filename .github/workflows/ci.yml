@@ -20,4 +20,8 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - name: Python SDK tests
-        run: python3 -m unittest discover -s sdk/python/tests -t sdk/python
+        env:
+          PIP_DISABLE_PIP_VERSION_CHECK: "1"
+        run: |
+          python3 -m pip install -q litellm
+          python3 -m unittest discover -s sdk/python/tests -t sdk/python

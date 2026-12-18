@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pagewatt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Send batches of AI work (embeddings, transcription, alt text…) to the PageWatt market and get the results back."
 readme = "README.md"
 license = "Apache-2.0"
@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 fast = ["cryptography>=42"]
+litellm = ["litellm>=1.50"]
 
 [project.urls]
 Homepage = "https://pagewatt.com"

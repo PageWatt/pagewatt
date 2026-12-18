@@ -33,6 +33,22 @@ order.download("results.jsonl")
 signed receipts. A new buyer's first orders wait for a person's review, and you need a saved payment
 method (Stripe test mode during the build).
 
+## LiteLLM
+
+```python
+import litellm, pagewatt.litellm            # pip install "pagewatt[litellm]"
+pagewatt.litellm.register()                 # models: pagewatt/<preset>, e.g. pagewatt/embed, pagewatt/prompt-summary
+
+r = litellm.embedding(model="pagewatt/embed", input=["text from a public page"],
+                      ref="https://example.com/article",   # the public page the text comes from
+                      budget_usd=1,                         # required: the most this call may spend
+                      api_key="buyer-key.json")             # or PAGEWATT_KEY_FILE
+```
+
+Each call is one paid market order and returns when its results are in: minutes, not milliseconds (and a new
+buyer's first orders wait for review). Good for batch and background pipelines, not interactive chat.
+Options: `usd_per_hour` (default: last market price), `wait_seconds` (3600), `poll_seconds` (15), `job` (any job spec).
+
 No required dependencies: signing falls back to a pure-Python Ed25519 (RFC 8032) when
 `cryptography` is not installed. Tests: `python -m unittest discover -s sdk/python/tests -t sdk/python`.
 Reference: https://pagewatt.com/docs/orders/
