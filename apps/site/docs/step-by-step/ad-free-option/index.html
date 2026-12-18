@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Give my readers an ad-free option by lending compute (step by step) · PageWatt docs</title>
-<meta name="description" content="Readers choose: see ads, or lend a little GPU and get the page without ads. Your site is told which.">
+<meta name="description" content="Readers choose: see ads, or lend a little GPU and read without ads. Your site is told which, and remembers it.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -41,27 +41,25 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Give my readers an ad-free option by lending compute</h1>
-<p class="lead">Readers choose: see ads, or lend a little GPU and get the page without ads. Your site is told which.</p>
+<p class="lead">Readers choose: see ads, or lend a little GPU and read without ads. Your site is told which, and remembers it.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--plan">Coming</span> <span class="muted small">For website owners.</span></p>
-<figure class="sbs-shot" aria-label="Mock screenshot of myblog.com"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>myblog.com</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>PageWatt</h4><span class="sbs-mut">Lend a little of your graphics chip instead of seeing ads? It stops when you leave.</span><div class="sbs-row"><span class="sbs-btn">No, show ads</span><span class="sbs-btn sbs-btn--p">Yes, no ads</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>15 minutes</div><div><b>You need</b><ul><li>A verified site with the runner</li><li>Access to your ad code (to switch it off)</li></ul></div></div>
-<p class="sbs-coming">the banner customizer and the ads-off signal are being built now. Steps below describe the planned flow; names may change.</p>
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of myblog.com"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>myblog.com</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>PageWatt</h4><span class="sbs-mut">Support myblog.com without ads? Lend a little of your graphics chip while you read. It stops when you leave.</span><div class="sbs-row"><span class="sbs-btn">No, show ads</span><span class="sbs-btn sbs-btn--p">Lend compute, hide ads</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>15 minutes</div><div><b>You need</b><ul><li>A verified site with the runner</li><li>Access to your ad code (to switch it off for lenders)</li></ul></div></div>
+
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Customize the banner</h3><p>In the dashboard, pick colors, font and wording so the banner looks like your site. The page writes a script tag as you go.</p></li>
-<li><h3>Copy the generated script</h3><p>Paste it in place of the plain runner line.</p></li>
-<li><h3>Listen for the answer</h3><p>When a reader says yes, the script tells your page, and remembers it in a cookie on the reader's device, so next visit needs no question. Your page then skips loading ads.</p><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script&gt;
-  // planned: names may change
-  document.addEventListener(&quot;pagewatt:choice&quot;, e =&gt; {
-    if (e.detail.lending) document.documentElement.classList.add(&quot;no-ads&quot;);
-  });
-&lt;/script&gt;</code></pre></div></li>
-<li><h3>Test both choices</h3><p>Open your site in a private window: say yes, reload, no ads. Clear cookies, say no, ads come back.</p></li>
+<li><h3>Open the Banner card</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, open your site and scroll to <strong>Banner</strong>.</p></li>
+<li><h3>Make it look like your site</h3><p>Under <strong>Colors</strong>, pick <strong>Background</strong>, <strong>Text</strong>, <strong>Button and meter</strong>. Under <strong>Shape and type</strong>, set <strong>Font</strong>, <strong>Corner radius</strong> and <strong>Position</strong>.</p><p class="sbs-check">the preview change as you go. It is drawn by the real runner; nothing runs.</p></li>
+<li><h3>Turn on the ad-free offer</h3><p>Under <strong>Wording</strong>, tick <strong>Offer: lend compute instead of seeing ads</strong>. Set <strong>Yes button</strong> to <strong>Lend compute, hide ads</strong> and <strong>No button</strong> to <strong>No, show ads</strong>.</p></li>
+<li><h3>Copy your snippet</h3><p>Under <strong>Your snippet</strong>, press <strong>Copy</strong>. Paste it in place of the plain runner line, before <code>&lt;/head&gt;</code>.</p></li>
+<li><h3>Stop the ad flash</h3><p>Under <strong>Hide ads for lenders</strong>, copy the tiny script and put it in <code>&lt;head&gt;</code> <em>before</em> your ad code. It reads a cookie the runner sets on a yes (<code>pagewatt_lend=1</code>, only the choice, no identifier).</p></li>
+<li><h3>Hide the ads</h3><p>The simplest way, pure CSS (change <code>.ad-slot</code> to your ad class):</p><div class="code"><div class="code__head"><span>css</span></div><pre><code>.pagewatt-lending .ad-slot { display: none; }</code></pre></div><p>Better: do not load the ad script at all for lenders. Examples for AdSense, Ad Manager, PHP, Node and WordPress: <a href="/docs/ads-off/">Lend compute instead of ads</a>.</p></li>
+<li><h3>Test both choices</h3><p>Open your site in a private window: press yes, reload: no ads. Press Stop on the meter: ads come back.</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>Ads flash before hiding</strong></dt><dd>Check the choice before you load the ad script, not after.</dd></dl>
+<dl><dt><strong>Ads flash before hiding</strong></dt><dd>The head script must come before your ad code.</dd><dt><strong>Cached pages show ads to lenders</strong></dt><dd>Use the CSS class (works on cached pages), or vary your cache on the pagewatt_lend cookie.</dd><dt><strong>No banner on my phone</strong></dt><dd>On purpose: phones and browsers that cannot do the work never see it, and keep ads.</dd></dl>
 <h2>Next</h2>
 <ul><li><a href="/docs/step-by-step/search-box/">Give the lent compute something to do</a></li></ul>
 </article>

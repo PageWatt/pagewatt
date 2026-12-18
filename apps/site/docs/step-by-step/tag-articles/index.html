@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tag every article with a topic (step by step) · PageWatt docs</title>
-<meta name="description" content="Each page gets a topic (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;) picked by a small AI model in readers' browsers.">
+<meta name="description" content="Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -41,43 +41,31 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Tag every article with a topic</h1>
-<p class="lead">Each page gets a topic (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;) picked by a small AI model in readers' browsers.</p>
+<p class="lead">Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="badge badge--plan">Part coming</span> <span class="muted small">For website owners.</span></p>
-<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Your sitemap</span><em aria-hidden="true">&rarr;</em><span>Readers' browsers ask the model: "which topic?"</span><em aria-hidden="true">&rarr;</em><span>Results: page &rarr; topic</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>30 minutes (developer) today; 2 minutes once the dashboard form ships</div><div><b>You need</b><ul><li>A verified site</li><li>An API key (dashboard, your site, API keys)</li><li>Today: someone comfortable with curl and JSON</li></ul></div></div>
-<p class="sbs-coming">a dashboard form where you type your topics and press a button. Today this works through the API with a job spec.</p>
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><div class="sbs-row"><span class="sbs-mut">Or start from</span><span class="sbs-in">Classify into your labels</span></div><div class="sbs-row"><span class="sbs-mut">Output: One label from a list</span></div><span class="sbs-in">recipes, travel, politics</span><div class="sbs-row"><span class="sbs-btn">Run preview</span><span class="sbs-btn sbs-btn--p">Start the prompt job</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>A short list of topics</li></ul></div></div>
+
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Make an API key</h3><p>Open your site, scroll to <strong>API keys</strong>, type a label like <code>tagging</code>, press <strong>Create API key</strong>. Copy the key now: it is shown once.</p></li>
-<li><h3>Pick your topics</h3><p>Write 3 to 10 short topic names. Short, clear words work best.</p></li>
-<li><h3>Write the job</h3><p>The task is <code>zero-shot-classification</code>: the model picks the best topic from your list, without training. The model must be pinned by hash (its files' fingerprints) so every browser runs exactly the same thing; copy the <code>model</code> block from the <a href="/docs/job-spec/">job spec</a> reference or pin one with <code>pnpm pin-model</code>.</p><div class="code"><div class="code__head"><span>json</span></div><pre><code>{
-  &quot;spec&quot;: {
-    &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
-    &quot;name&quot;: &quot;topics&quot;,
-    &quot;runtime&quot;: &quot;transformers.js@3&quot;,
-    &quot;task&quot;: &quot;zero-shot-classification&quot;,
-    &quot;model&quot;: { &quot;...&quot;: &quot;pinned model block&quot; },
-    &quot;params&quot;: { &quot;candidate_labels&quot;: [&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;] },
-    &quot;output&quot;: { &quot;kind&quot;: &quot;json&quot; },
-    &quot;visibility&quot;: &quot;public-content-only&quot;
-  },
-  &quot;inputs&quot;: [
-    { &quot;ref&quot;: &quot;https://myblog.com/post-1&quot;, &quot;input&quot;: &quot;First paragraph of post 1...&quot; }
-  ]
-}</code></pre></div></li>
-<li><h3>Send it</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs \
-  -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
-  -d @topics.json</code></pre></div><p class="sbs-check">a JSON answer with the job id. The job appears in your Workload table.</p></li>
-<li><h3>Read the results</h3><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/results</code></pre></div><p>Each result has your <code>ref</code> (the page) and the scores per topic.</p></li>
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site.</p></li>
+<li><h3>Pick the prompt job</h3><p>In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
+<li><h3>Start from the template</h3><p>In <strong>Or start from</strong>, choose <strong>Classify into your labels</strong>.</p><p class="sbs-check">an instruction already written, and Output set to "One label from a list".</p></li>
+<li><h3>Type your topics</h3><p>In <strong>Labels (comma separated)</strong>, type 3 to 10 short topics:</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>recipes, travel, politics, science, sport</code></pre></div></li>
+<li><h3>Try it on 3 pages first</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>. Paste 1 to 3 of your article addresses, one per line. Press <strong>Run preview</strong>. The first time, your browser downloads the model (a few hundred MB, then cached). Needs Chrome or Edge.</p><p class="sbs-check">a small table: each page and the topic picked.</p></li>
+<li><h3>Fix the list if needed</h3><p>Wrong topics? Make labels clearer ("home cooking" instead of "food") and preview again. Answers outside your list are never stored: they are retried.</p></li>
+<li><h3>Start it</h3><p>Check the sitemap address under the form, then press <strong>Start the prompt job</strong>.</p><p class="sbs-check">a job called topics in the Workload table.</p></li>
+<li><h3>Get the results</h3><p>When pages are done, press <strong>Results</strong> or <strong>JSONL</strong> on the job: one line per page, with its address and its topic.</p></li>
+<li><h3>Optional: save it</h3><p>Press <strong>Save as a recipe</strong>, give it a name. Your team can start the same job from <strong>Or start from</strong> → <strong>Your recipes</strong>.</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>"unknown field" or "unknown task"</strong></dt><dd>Validation is strict. Check spelling against the job spec page.</dd><dt><strong>Pages refused</strong></dt><dd>Inputs may only name pages on your verified domain.</dd></dl>
+<dl><dt><strong>Preview says no WebGPU</strong></dt><dd>Use a recent Chrome or Edge on a computer. Readers without WebGPU simply skip this job.</dd><dt><strong>Some pages get odd topics</strong></dt><dd>Small models make mistakes. Check a sample before publishing tags on your site.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><li><a href="/docs/step-by-step/keep-index-fresh/">Run it again automatically</a></li></ul>
+<ul><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><li><a href="/docs/step-by-step/keep-index-fresh/">Tag new articles automatically</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>
