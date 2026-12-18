@@ -1,4 +1,4 @@
-// "Ask the docs": the models it can download, and where they are kept in this browser. Exported for the
+// AskBot: the models it can download, and where they are kept in this browser. Exported for the
 // downloads manager (list, check, delete), and used by the assistant itself.
 //
 // Where the files go:
@@ -21,6 +21,8 @@ export const LLMS = [
 export type Llm = (typeof LLMS)[number];
 /** WebLLM's reviewed module (lib/index.js), about 6.8 MB. */
 export const RUNTIME_BYTES = 6_800_000;
+/** The search model's runtime: transformers.js 3.8.1 and ONNX Runtime's WebAssembly engine (measured 18 Dec 2026). */
+export const SEARCH_RUNTIME_BYTES = 22_530_000;
 
 export interface AskModel {
   /** Hugging Face repo, or "webllm" for the runtime module. */
@@ -32,18 +34,20 @@ export interface AskModel {
   store: 'cache' | 'indexeddb';
 }
 
-/** Everything "Ask the docs" may have downloaded into this browser. */
+/** Everything AskBot may have downloaded into this browser. */
 export function askModels(): AskModel[] {
   return [
-    { id: EMBED_JOB.model.id, name: 'MiniLM (all-MiniLM-L6-v2, 8-bit)', purpose: 'Ask the docs: finds passages by meaning', bytes: EMBED_JOB.model.bytes!.wasm!, store: 'cache' },
-    { id: 'webllm', name: `WebLLM ${RUNTIMES['webllm@0.2']!.version} runtime`, purpose: 'Ask the docs: runs the language model', bytes: RUNTIME_BYTES, store: 'cache' },
-    ...LLMS.map(m => ({ id: m.job.model.id, name: m.name, purpose: 'Ask the docs: writes the answers', bytes: m.job.model.bytes!.webgpu!, store: 'indexeddb' as const }))
+    { id: EMBED_JOB.model.id, name: 'MiniLM (all-MiniLM-L6-v2, 8-bit)', purpose: 'AskBot: finds passages by meaning', bytes: EMBED_JOB.model.bytes!.wasm!, store: 'cache' },
+    { id: 'transformers.js', name: `transformers.js ${RUNTIMES['transformers.js@3']?.version ?? '3'} runtime`, purpose: 'AskBot: runs the search model', bytes: SEARCH_RUNTIME_BYTES, store: 'cache' },
+    { id: 'webllm', name: `WebLLM ${RUNTIMES['webllm@0.2']!.version} runtime`, purpose: 'AskBot: runs the language model', bytes: RUNTIME_BYTES, store: 'cache' },
+    ...LLMS.map(m => ({ id: m.job.model.id, name: m.name, purpose: 'AskBot: writes the answers', bytes: m.job.model.bytes!.webgpu!, store: 'indexeddb' as const }))
   ];
 }
 
 /** URL prefixes under which a model's files are stored. */
 function prefixes(id: string): string[] {
   if (id === 'webllm') return [RUNTIMES['webllm@0.2']!.url];
+  if (id === 'transformers.js') { const u = RUNTIMES['transformers.js@3']!.url; return [u.slice(0, u.lastIndexOf('/') + 1)]; }
   const lib = WEBLLM_LIBS[id];
   return [`https://huggingface.co/${id}/`, ...(lib ? [lib.url] : [])];
 }

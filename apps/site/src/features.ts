@@ -55,7 +55,7 @@ export const FEATURES = {
   crowdTranscription: true,
   /** Larger transcription models on capable devices (Whisper turbo and the tier ladder above the draft presets). */
   largeTranscription: true,
-  /** "Ask the docs" (/ask/): retrieval over the docs and SPEC.md, answers written by a small model on the visitor's device. */
+  /** AskBot (/ask/): retrieval over the docs and SPEC.md, answers written by a small model on the visitor's device. */
   ask: true,
   /** Perpetual jobs (re-read the sitemap on a schedule, process new pages only). Not in the verified list yet. */
   perpetualJobs: true

@@ -1,4 +1,4 @@
-// "Ask the docs", build side (Node only, called from vite.config.ts): turns the built pages and SPEC.md
+// AskBot, build side (Node only, called from vite.config.ts): turns the built pages and SPEC.md
 // into dist/ask/index.json, the passages plus their MiniLM vectors.
 //
 // The vectors are computed here with the same pinned model the browser uses for the question

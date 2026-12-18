@@ -125,7 +125,7 @@ function layout(): Plugin {
 }
 
 /**
- * "Ask the docs" (/ask/): after the pages are written, their passages (and SPEC.md's) with MiniLM vectors
+ * AskBot (/ask/): after the pages are written, their passages (and SPEC.md's) with MiniLM vectors
  * go to dist/ask/index.json. The browser fetches it only when the assistant is opened.
  */
 function askIndex(): Plugin {

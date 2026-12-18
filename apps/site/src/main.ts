@@ -136,6 +136,6 @@ docs();
 if ($('[data-mock], [data-net], [data-live]')) void import('./live.ts').then(m => m.start());
 if ($('[data-savings]')) void import('./savings.ts').then(m => m.start());
 
-// "Ask the docs" (/ask/): its code and styles load only on that page.
+// AskBot (/ask/): its code and styles load only on that page.
 const askPage = $('[data-ask-page]');
 if (askPage) void import('./ask/ask.ts').then(m => m.mountPage(askPage));

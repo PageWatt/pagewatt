@@ -121,3 +121,22 @@ describe('retrieval', () => {
     expect(dot).toBeGreaterThan(0.99);
   });
 });
+
+describe('conversations', () => {
+  it('titles a conversation from its first question, cut at a word', async () => {
+    const { titleFrom } = await import('../src/ask/store.ts');
+    expect(titleFrom('  How do I   verify a receipt? ')).toBe('How do I verify a receipt?');
+    const long = titleFrom('How do I add the search box to my WordPress site when the theme has no widget area at all?');
+    expect(long.length).toBeLessThanOrEqual(61);
+    expect(long.endsWith('…')).toBe(true);
+    expect(long).toBe('How do I add the search box to my WordPress site when the…');
+  });
+});
+
+describe('answers', () => {
+  it('escapes model output and links [n] to the cited source only when it exists', async () => {
+    const { formatAnswer } = await import('../src/ask/format.ts');
+    const html = formatAnswer('Use <b>the</b> script [1] and [7].\n\nSecond.', [{ url: '/docs/x/#a', title: 'X' }]);
+    expect(html).toBe('<p>Use &#60;b&#62;the&#60;/b&#62; script <a class="chat-cite" href="/docs/x/#a" title="X">[1]</a> and [7].</p><p>Second.</p>');
+  });
+});

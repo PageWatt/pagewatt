@@ -1,4 +1,4 @@
-// "Ask the docs": cuts the site's pages and SPEC.md into short passages, each with its page title, its
+// AskBot: cuts the site's pages and SPEC.md into short passages, each with its page title, its
 // section and a link to the section (URL + anchor). Pure functions: the build runs them in Node, the
 // tests run them too. Nothing here runs in the visitor's browser.
 

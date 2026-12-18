@@ -1,4 +1,4 @@
-// "Ask the docs": the language model, in a Web Worker on the visitor's device. Nothing typed here leaves it.
+// AskBot: the language model, in a Web Worker on the visitor's device. Nothing typed here leaves it.
 //
 // Same rules as the PageWatt sandbox (packages/runner/src/worker.ts), in a smaller form:
 //   - WebLLM is the reviewed build pinned in RUNTIMES (jsDelivr, @mlc-ai/web-llm@0.2.89), checked by sha256

@@ -1,4 +1,4 @@
-// "Ask the docs": conversations, kept in this browser only (IndexedDB "pagewatt-ask"). Never sent anywhere.
+// AskBot: conversations, kept in this browser only (IndexedDB "pagewatt-ask"). Never sent anywhere.
 
 export interface Source { title: string; section: string; url: string; snippet?: string }
 export interface Message {

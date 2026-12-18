@@ -1,4 +1,4 @@
-/* "Ask the docs" (/ask/): a full-page chat. Loaded with the assistant's code only (src/ask/ask.ts).
+/* AskBot (/ask/): a full-page chat. Loaded with the assistant's code only (src/ask/ask.ts).
    Tokens from packages/design: same palette, type and radii as the rest of the site. */
 
 .page-chat { overflow: hidden; }
@@ -54,6 +54,7 @@
 .chat__open-side { display: none; }
 .chat__title { flex: 1; min-width: 0; margin: 0; font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
 .chat__model { display: flex; align-items: center; gap: var(--pw-space-2); font-size: var(--pw-text-xs); color: var(--pw-text-muted); white-space: nowrap; }
+.chat__manage { color: var(--pw-text-muted); }
 .chat__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pw-border-strong); flex: none; }
 .chat__dot.is-on { background: var(--pw-ok); }
 .chat__dot.is-loading { background: var(--pw-accent); animation: chat-pulse 1.2s ease-in-out infinite; }
@@ -65,6 +66,9 @@
 .chat__welcome { display: grid; gap: var(--pw-space-4); padding-top: var(--pw-space-6); }
 .chat__welcome h2 { margin: 0; font-size: var(--pw-text-2xl); letter-spacing: var(--pw-tracking-tight); }
 .chat__welcome > p { color: var(--pw-text-muted); font-size: var(--pw-text-md); }
+.chat__local { display: grid; gap: var(--pw-space-2); padding: var(--pw-space-4) var(--pw-space-5); border-left: 3px solid var(--pw-accent); background: var(--pw-accent-soft); border-radius: 0 var(--pw-radius-md) var(--pw-radius-md) 0; color: var(--pw-text); }
+.chat__local ul { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--pw-space-1); color: var(--pw-text-muted); }
+.chat__local ul b { color: var(--pw-text); }
 .chat__start { display: grid; gap: var(--pw-space-3); padding: var(--pw-space-5); background: var(--pw-surface); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-md); }
 .chat__size, .chat__status { color: var(--pw-text-muted); font-variant-numeric: tabular-nums; }
 .chat__size b, .chat__status b { color: var(--pw-text); }

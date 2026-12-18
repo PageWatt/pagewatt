@@ -1,4 +1,4 @@
-// "Ask the docs": finding the passages that answer a question. Runs in the visitor's browser (and in the
+// AskBot: finding the passages that answer a question. Runs in the visitor's browser (and in the
 // tests). Two scores, combined: BM25 over words (always available, no download) and the cosine similarity
 // of MiniLM embeddings (the passages' vectors were computed at build time; the question is embedded on
 // the device once the visitor starts the assistant).

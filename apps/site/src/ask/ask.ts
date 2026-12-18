@@ -1,4 +1,4 @@
-// "Ask the docs" (/ask/): a chat over PageWatt's own documentation that runs on the visitor's device.
+// AskBot (/ask/): a chat over PageWatt's own documentation that runs on the visitor's device.
 // Loaded only on that page, never with the site script.
 //
 // Before the visitor starts it, questions are answered by word matching over the index of passages
@@ -14,16 +14,17 @@ import { fitsDevice } from '@pagewatt/spec';
 import { Sandbox } from '@pagewatt/runner/sandbox';
 import { detectDevice } from '@pagewatt/runner/device';
 import { Bm25, decodeVectors, rank, unit, type AskIndex, type Hit } from './retrieve.ts';
-import { EMBED_JOB, LLMS, RUNTIME_BYTES, type Llm } from './models.ts';
+import { EMBED_JOB, LLMS, RUNTIME_BYTES, SEARCH_RUNTIME_BYTES, type Llm } from './models.ts';
 import { deleteAllThreads, deleteThread, listThreads, newThread, saveThread, titleFrom, type Message, type Source, type Thread } from './store.ts';
 import type { FromLlm, ToLlm } from './llm-worker.ts';
+import { esc, formatAnswer } from './format.ts';
 import './ask.css';
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
 const EMBED_MB = mb(EMBED_JOB.model.bytes!.wasm!);
+const SEARCH_MB = EMBED_MB + mb(SEARCH_RUNTIME_BYTES);
 const llmMB = (m: Llm) => mb(m.job.model.bytes!.webgpu!);
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, s: string) => root.querySelector<T>(s)!;
 
 const SYSTEM = 'You answer questions about PageWatt, using only the numbered sources the user gives. Cite the sources you use by number in square brackets, like [1]. If the sources do not contain the answer, reply exactly: I don\'t know. Never guess or add facts that are not in the sources. Answer in at most five short sentences of plain text, in your own words: do not copy tables or headings.';
@@ -73,13 +74,13 @@ class Engine {
     this.onChange();
   }
 
-  get downloadMB() { return EMBED_MB + (this.choice ? llmMB(this.choice) + mb(RUNTIME_BYTES) : 0); }
+  get downloadMB() { return SEARCH_MB + (this.choice ? llmMB(this.choice) + mb(RUNTIME_BYTES) : 0); }
 
   async start() {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     this.onChange();
-    let embedMB = 0, gotLlmMB = 0, fraction = 0, note = '';
+    let embedMB = 0, gotLlmMB = 0, fraction = 0, note = this.choice ? 'Preparing the model (the first start can take a minute or two).' : '';
     const want = EMBED_MB + (this.choice ? llmMB(this.choice) : 0);
     const show = () => {
       const got = embedMB + (this.choice ? Math.max(gotLlmMB, fraction * llmMB(this.choice)) : 0);
@@ -99,7 +100,7 @@ class Engine {
         llm = new Promise<void>((resolve, reject) => {
           worker.onmessage = (e: MessageEvent<FromLlm>) => {
             const m = e.data;
-            if (m.type === 'progress') { gotLlmMB = m.loadedBytes / 1e6; fraction = m.fraction; note = shortText(m.text); show(); }
+            if (m.type === 'progress') { gotLlmMB = m.loadedBytes / 1e6; fraction = m.fraction; note = shortText(m.text) || note; show(); }
             else if (m.type === 'loaded') { this.model = model; resolve(); }
             else if (m.type === 'error' && m.id === undefined) reject(new Error(m.message));
             else this.onLlm(m);
@@ -185,14 +186,6 @@ function shortText(t: string): string {
   return /shader|gpu/i.test(t) ? 'Preparing the GPU.' : '';
 }
 
-/** An answer: escaped, paragraphs, and [n] as links to the sources. */
-export function formatAnswer(text: string, sources: Array<{ url: string; title: string }>): string {
-  return text.trim().split(/\n{2,}/).map(par => `<p>${esc(par).replace(/\n/g, '<br>').replace(/\[(\d+)\]/g, (m, n: string) => {
-    const s = sources[Number(n) - 1];
-    return s ? `<a class="chat-cite" href="${esc(s.url)}" title="${esc(s.title)}">[${n}]</a>` : m;
-  })}</p>`).join('');
-}
-
 const ICON = {
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/></svg>',
@@ -227,7 +220,7 @@ class ChatApp {
       <section class="chat__main" aria-label="Conversation">
         <div class="chat__bar">
           <button class="chat__icon chat__open-side" type="button" data-open-side aria-controls="chat-side" aria-expanded="false" aria-label="Conversations">${ICON.menu}</button>
-          <h1 class="chat__title" data-title>Ask the docs</h1>
+          <h1 class="chat__title" data-title>AskBot</h1>
           <div class="chat__model" data-model></div>
         </div>
         <div class="chat__scroll" data-scroll>
@@ -337,7 +330,7 @@ class ChatApp {
     const foot = $(this.root, '[data-side-foot]');
     if (!this.threads.length) { foot.innerHTML = '<p>Conversations are kept in this browser only.</p>'; return; }
     foot.innerHTML = this.confirmAll
-      ? `<p role="alert">Delete all ${this.threads.length} conversations from this browser? This can't be undone.</p>
+      ? `<p role="alert">${this.threads.length === 1 ? 'Delete the conversation' : `Delete all ${this.threads.length} conversations`} from this browser? This can't be undone.</p>
          <p class="chat__confirm"><button class="btn btn--sm chat__danger" type="button" data-all-yes>Delete all</button><button class="btn btn--sm btn--ghost" type="button" data-all-no>Cancel</button></p>`
       : `<p>Conversations are kept in this browser only.</p><button class="chat__link" type="button" data-all>Delete all conversations</button>`;
     foot.querySelector('[data-all]')?.addEventListener('click', () => { this.confirmAll = true; this.renderSideFoot(); $(foot, '[data-all-no]').focus(); });
@@ -355,10 +348,16 @@ class ChatApp {
   private renderModel() {
     const e = this.engine;
     const el = $(this.root, '[data-model]');
-    if (e.state === 'idle') { el.innerHTML = '<span class="chat__dot"></span>Word matching'; return; }
-    if (e.state === 'loading') { el.innerHTML = '<span class="chat__dot is-loading"></span>Loading…'; return; }
-    el.innerHTML = `<span class="chat__dot is-on"></span><span>${e.model ? esc(e.model.name) : 'MiniLM search'} · on this device</span><button class="chat__link" type="button" data-unload>Unload</button>`;
-    $(el, '[data-unload]').addEventListener('click', () => e.unload());
+    const manage = '<button class="chat__link chat__manage" type="button" data-manage>Manage downloads</button>';
+    if (e.state === 'idle') el.innerHTML = `<span class="chat__dot"></span><span>Word matching</span>${manage}`;
+    else if (e.state === 'loading') el.innerHTML = `<span class="chat__dot is-loading"></span><span>Loading…</span>${manage}`;
+    else {
+      el.innerHTML = `<span class="chat__dot is-on"></span><span>${e.model ? esc(e.model.name) : 'MiniLM search'} · on this device</span><button class="chat__link" type="button" data-unload>Unload</button>${manage}`;
+      $(el, '[data-unload]').addEventListener('click', () => e.unload());
+    }
+    // The runner's downloads manager: lists and deletes what PageWatt stored on this site (models, and
+    // WebLLM's stored files), with this page's conversations among PageWatt's data.
+    $(el, '[data-manage]').addEventListener('click', () => void import('@pagewatt/runner/manage').then(m => m.openManager({ own: { webllm: true } })));
   }
 
   /** After a model state change: the welcome text in an empty conversation, else the line above the composer. */
@@ -386,13 +385,20 @@ class ChatApp {
     const other = m && LLMS.find(x => llmMB(x) < llmMB(m));
     const starting = e.state === 'loading';
     return `<div class="chat__welcome">
-      <h2>Ask anything about PageWatt</h2>
+      <h2>AskBot: ask the PageWatt docs, answered on your device</h2>
+      <div class="chat__local">
+        <p><b>AskBot runs entirely on your device.</b> Nothing you type is sent anywhere: no server sees your questions or the answers. It is PageWatt's own idea applied to its docs: AI work done in the browser that opted in.</p>
+        <ul>
+          <li><b>Fetched once:</b> the docs index from pagewatt.com (already loaded), the model files from Hugging Face, the runtimes (transformers.js${m ? ', WebLLM' : ''}) from jsDelivr. Every file is checked against its pinned hash.</li>
+          <li><b>Never uploaded:</b> questions, answers and conversation history. History is stored only in this browser; rename or delete it from the conversation list.</li>
+        </ul>
+      </div>
       <p>Answers come from PageWatt's documentation, step-by-step guides and specification, with links to the passages used. Each question is answered on its own.</p>
       <div class="chat__start">
-        <p><b>The local assistant runs on this device.</b> Your questions are not sent anywhere. Until you start it, questions are matched by words against the docs.</p>
+        <p>Until you start the local assistant, questions are matched by words against the docs index, in this page.</p>
         <p class="chat__size">${m
-          ? `Download: about <b>${e.downloadMB} MB</b>, once: the search model MiniLM (${EMBED_MB} MB) and the language model ${esc(m.name)} (${llmMB(m)} MB), from Hugging Face and jsDelivr. Every file is checked against its pinned hash and kept in this browser for next time.`
-          : `Download: <b>${EMBED_MB} MB</b>, once: the search model MiniLM, from Hugging Face, checked against its pinned hash and kept in this browser for next time. ${e.noLlm ? `No written answers on this device (${esc(e.noLlm)}): you get the closest passages, with links.` : ''}`}</p>
+          ? `Download: about <b>${e.downloadMB} MB</b>, once: the search model MiniLM and its runtime (${SEARCH_MB} MB) and the language model ${esc(m.name)} with WebLLM (${llmMB(m) + mb(RUNTIME_BYTES)} MB), from Hugging Face and jsDelivr. Every file is checked against its pinned hash and kept in this browser for next time.`
+          : `Download: <b>${SEARCH_MB} MB</b>, once: the search model MiniLM and its runtime, from Hugging Face and jsDelivr, checked against its pinned hash and kept in this browser for next time. ${e.noLlm ? `No written answers on this device (${esc(e.noLlm)}): you get the closest passages, with links.` : ''}`}</p>
         ${e.state === 'ready'
           ? `<p class="chat__status"><b>Ready.</b> ${e.model ? `${esc(e.model.name)} and MiniLM are loaded on this device.` : `MiniLM is loaded on this device; answers show the closest passages${e.noLlm ? ` (${esc(e.noLlm)})` : ''}.`}</p>`
           : starting
@@ -410,7 +416,7 @@ class ChatApp {
   // ---- Conversation ----
 
   private renderTitle() {
-    $(this.root, '[data-title]').textContent = this.current.messages.length ? this.current.title : 'Ask the docs';
+    $(this.root, '[data-title]').textContent = this.current.messages.length ? this.current.title : 'AskBot';
   }
 
   private renderLog() {
