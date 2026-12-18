@@ -290,11 +290,13 @@ export class Queue {
   }
 
   /** What runs on this site now, for the consent banner. Public. */
-  info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }> {
+  info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number;
+    alternates?: Array<{ model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }> }> {
     return this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`).map(row => {
       const spec = JSON.parse(row.spec) as JobSpec;
       const st = this.status(row.id)!;
-      return { id: row.id, name: spec.name, task: spec.task, preset: spec.preset, model: spec.model.id, dtype: spec.model.dtype, bytes: spec.model.bytes, tasks: st.tasks, done: st.done };
+      return { id: row.id, name: spec.name, task: spec.task, preset: spec.preset, model: spec.model.id, dtype: spec.model.dtype, bytes: spec.model.bytes, tasks: st.tasks, done: st.done,
+        ...(spec.alternates?.length ? { alternates: spec.alternates.map(a => ({ model: a.model.id, dtype: a.model.dtype, bytes: a.model.bytes })) } : {}) };
     });
   }
 

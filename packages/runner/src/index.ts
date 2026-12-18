@@ -45,7 +45,8 @@ export interface RunnerView {
   hide(): void;
 }
 
-interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
+type Build = { dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
+interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; model: string; tasks: number; done: number; alternates?: Build[] }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
 interface OtherWork { kind: 'exchange' | 'cause' | 'market'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
 export type Scope = 'own' | 'exchange' | 'cause' | 'platform' | 'market';
@@ -159,8 +160,8 @@ export class Runner {
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
       for (const backend of this.device.backends) {
-        const probe = { model: { dtype: job.dtype, bytes: job.bytes } } as JobSpec;
-        if (fitsDevice(probe, backend, this.device).ok) { out.push({ job, backend }); break; }
+        const fits = [job, ...(job.alternates ?? [])].some(m => fitsDevice({ model: m } as JobSpec, backend, this.device).ok);
+        if (fits) { out.push({ job, backend }); break; }
       }
     }
     return out;
@@ -247,10 +248,13 @@ export class Runner {
   }
 
   private leaseRequest(): LeaseRequest {
+    const rates: Record<string, number> = JSON.parse(store.get('rates') ?? '{}');
+    // A model with a measured rate has run here, so it is in the browser's cache: the platform prefers it.
+    const cached = [...new Set(Object.keys(rates).map(k => k.split('|')[0]!))];
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
-      rates: JSON.parse(store.get('rates') ?? '{}'),
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cached },
+      rates,
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
   }
