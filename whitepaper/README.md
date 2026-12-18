@@ -28,7 +28,7 @@ latexmk -pdf pagewatt.tex
 ## On the site
 
 `apps/site` copies every file in `apps/site/public/` to the site root, so the PDF is served at
-`https://pagewatt.com/pagewatt-whitepaper.pdf`. The links to it (manifesto, home "Further reading", docs
+`https://pagewatt.com/pagewatt-whitepaper.pdf`. The links to it (the Why page, home "Further reading", docs
 overview) are wrapped in `<!--@if whitepaper-->`; that flag is on only when the PDF exists at build time,
 so a build without the PDF never links to a missing file. After changing the paper: rebuild it, then
 rebuild and deploy the site (`pnpm --filter @pagewatt/site run deploy`).
