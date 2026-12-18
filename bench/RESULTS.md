@@ -182,6 +182,106 @@ plain tasks run without a bench measurement, so **known-answer tasks (§6) must 
 reference run, not taken from the buyer**, and the first results of any new (task, model, dtype) should be
 spot-checked before a job's output is published or paid for.
 
+## Transcription quality: model ladder, crowd voting, page context (18 December 2026)
+
+Question: can redundant browser compute make PageWatt's transcripts better than one small model's?
+Harness in `bench/eval/` (`fetch_clips.py` downloads the clips, `transcribe.ts` runs a model,
+`score.ts` prints every table below). Node, CPU, transformers.js 3.8.1, onnxruntime-node; each model
+with the dtype its job pins (q8 on CPU for whisper-small/turbo). 144 clips, 20 minutes:
+
+| Set | Clips | Minutes | Source | License |
+|---|---:|---:|---|---|
+| en-clean | 40 | 4.5 | LibriSpeech test-clean (LibriVox readings) | CC BY 4.0 |
+| en-other | 24 | 2.5 | LibriSpeech test-other (harder speakers) | CC BY 4.0 |
+| fr | 24 | 6.2 | Multilingual LibriSpeech French test | CC BY 4.0 |
+| en-calls | 24 | 4.2 | Earnings-22 (earnings calls, accented, phone audio) | CC BY-SA 4.0 |
+| en-meet | 32 | 2.6 | AMI meeting corpus, headset mix (spontaneous speech) | CC BY 4.0 |
+
+Scoring: corpus WER after a shared normalizer (case, punctuation, numbers spelled out in EN/FR,
+"gonna"→"going to", fillers and tags like `<unk>` removed). `STRICT=1` scores with the platform's own
+`normalizeWords` instead (that is how the M4 table above was scored, on other clips; its 9.9% and 11.5%
+are not comparable with these numbers). Page context for each clip = the reference transcripts of its
+neighbours (same chapter, call or meeting), standing in for the page an episode is published on.
+
+**Single models** (corpus WER):
+
+| Model | Download (GPU) | en-clean | en-other | en-calls | en-meet | fr |
+|---|---:|---:|---:|---:|---:|---:|
+| moonshine-tiny (EN preset) | 79 MB | 5.9% | 13.5% | 26.3% | 17.5% | — |
+| moonshine-base | 157 MB | 4.1% | 9.6% | 21.4% | **9.2%** | — |
+| whisper-tiny.en | 123 MB | 7.7% | 14.5% | 18.9% | 19.8% | — |
+| whisper-base | 210 MB | 7.0% | 10.6% | 20.4% | 15.8% | — |
+| whisper-base.en | 210 MB | 4.1% | 9.4% | 16.1% | 20.3% | — |
+| whisper-small.en | 303 MB | 2.2% | 9.1% | 17.4% | 15.6% | — |
+| whisper-small (FR preset) | 303 MB | — | — | — | — | 10.4% |
+| whisper-large-v3-turbo | 763 MB | 3.0% | **3.4%** | **13.9%** | 11.5% | **4.4%** |
+
+**Tiers** (what a job gets, pooled over all clips of the language; LibriVox = clean + other):
+
+| Tier | LibriVox EN | Calls EN | Meetings EN | All EN | FR |
+|---|---:|---:|---:|---:|---:|
+| Draft: moonshine-tiny / whisper-small | 8.5% | 26.3% | 17.5% | 15.6% | 10.4% |
+| Ladder: moonshine-base | 6.0% | 21.4% | 9.2% | 11.2% | — |
+| Ladder, default 320 MB budget: whisper-small.en | 4.6% | 17.4% | 15.6% | 10.6% | — |
+| Ladder, large: whisper-large-v3-turbo | 3.2% | 13.9% | 11.5% | **8.0%** | **4.4%** |
+| Crowd of 3, default budget (moonshine-base, whisper-base.en, whisper-small.en) | 4.6% | 14.2% | 15.4% | 9.7% | — |
+| Crowd of 3 with turbo (moonshine-base, whisper-small.en, turbo), weighted | 3.9% | 13.3% | 12.2% | 8.3% | — |
+
+**Crowd voting** (ROVER: align, weighted vote per word; every combination of 3 different models):
+
+| Set | Groups of 3 | Consensus beats the group's best model | Mean change vs best model | Best group |
+|---|---:|---:|---:|---|
+| en-clean | 35 | 6 | +0.5 pts | 2.1% (best single 2.2%) |
+| en-other | 35 | 16 | +0.7 pts | 4.9% (3.4%) |
+| en-calls | 56 | **49** | **−1.7 pts** | **11.5% (13.9%)** |
+| en-meet | 35 | 2 | +2.4 pts | 10.0% (9.2%) |
+| fr (small, small + prompt, turbo) | 1 | 0 | +5.1 pts | 9.5% (4.4%) |
+
+Vote weights from measured quality (0.05 / WER, capped at 1: moonshine-tiny 0.32, moonshine-base 0.45,
+whisper-base.en 0.42, whisper-small.en 0.47, turbo 0.62 in English, 1 in French) change little among
+comparable models (± 0.5 pts); weights were chosen leave-one-set-out to avoid tuning on the test set.
+
+**Page context:** the proper-noun correction pass (`correctWithContext`: a word close to exactly one
+capitalized name on the page, not itself a page word) changes 0 to −0.3 pts (calls only; never worse).
+**Whisper prompting with page text is harmful:** whisper-base.en on calls 16.1% → 48.3%, whisper-small in
+French 10.4% → 14.8% (the model continues the prompt or hallucinates from it). Not shipped.
+
+**Verification** (crowd of 3 on short clips, 7,200 simulated votes): an honest result set aside as an
+outlier 1.0% of the time; a transcript of the wrong clip caught 91.6%; a half-done transcript caught 80.0%.
+Rule: distance to the consensus over 0.6 and over 3× the median, or length under 0.6 / over 1.7 times the
+consensus (when it has 8+ words). Strikes only after 3 outliers that are over 20% of a browser's votes.
+
+**Long recordings** (clips joined per set into one recording, cut the way the platform cuts audio):
+
+| Model | Windows | en-clean, end to end | + 5 s overlap, merged | en-other, end to end | + 5 s overlap |
+|---|---|---:|---:|---:|---:|
+| moonshine-tiny | 30 s | 6.7% | **5.7%** | 17.7% | **13.2%** |
+| whisper-base.en | 30 s | 42.9% | 47.3% | 41.0% | 16.1% |
+| whisper-base.en | 15 s | 33.4% | 27.1% | 23.6% | 20.3% |
+| whisper-base.en, timestamps on | 30 s | 22.7% | 23.8% | 35.1% | 27.3% |
+
+Findings:
+1. **The model ladder is the big lever.** A device that can take a larger model cuts errors far more
+   than voting does: French 10.4% → 4.4% with turbo, English hard speech 13.5% → 3.4%. Draft (moonshine-tiny)
+   15.6% over all English clips; default-budget ladder (whisper-small.en) 10.6%.
+2. **Crowd voting helps on hard audio when the voters are comparable** (earnings calls: 49 of 56 groups
+   beat their best member, the best by 2.4 pts; default-budget crowd 9.7% over all English vs 10.6% for its
+   best member alone). It does not help on clean reading (+0.5) and hurts on meetings (+2.4: AMI references
+   keep disfluencies verbatim, and the vote drops words only one model heard).
+3. **A much stronger model must not be outvoted.** Three voters with turbo among them did worse than turbo
+   alone (en-other 6.2% vs 3.4%; French 9.5% vs 4.4%). The French crowd preset therefore weights turbo 1
+   and whisper-small 0.48: when turbo voted, it decides; otherwise the smalls vote.
+4. **Crowd voting is a better check than duplicates**: it catches wrong and truncated transcripts while
+   tolerating honest model differences, and gives every word a confidence.
+5. **Whisper loses text on long continuous speech in fixed windows** (up to 40%+ WER where single clips
+   give 4%: it stops early on a window). Shorter windows and timestamps help but do not fix it. Moonshine
+   does not have the problem, and a 5 s overlap merged on agreed words improves it (13.2% vs 17.7% on
+   en-other). **Open:** the French preset (whisper-small) needs a fix before long French podcasts are
+   trusted (try VAD-based cuts at pauses, or `return_timestamps` with chunked long-form decoding).
+6. Turbo's speed in a browser is not measured (763 MB, WebGPU only); neither are moonshine-base,
+   whisper-base.en, whisper-small.en. Until the GPU bench measures them they have no reference speed,
+   so they run for a site's own and cause traffic but cannot be sold on the market.
+
 ## Plain tasks in the browser (GPU, 30% cap, 17 December 2026)
 
 | Job | Download (GPU) | Load | Speed | Per 3-min visit | Quality (the operator) |
