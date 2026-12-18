@@ -20,7 +20,7 @@
 <div class="note"><p>You need a verified site with the runner on its pages. If not yet, do steps 1 to 3 of the <a href="/docs/quick-start/">quick start</a> first.</p></div>
 <ol class="steps">
 <li><h3>Start the index (1 minute)</h3>
-<p>Dashboard → your site → <strong>Search index from sitemap</strong>. Leave the default <code>https://your-domain/sitemap.xml</code> or give another sitemap on your domain. Or with an API key:</p>
+<p>Dashboard → your site → <strong>2. Workload</strong> → <strong>Build a search index from this sitemap</strong>. Leave the default <code>https://your-domain/sitemap.xml</code> or give another sitemap on your domain. Or with an API key:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
   -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
   -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;, &quot;name&quot;: &quot;search-index&quot;}&#x27;</code></pre></div>
