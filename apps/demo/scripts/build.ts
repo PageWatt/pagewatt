@@ -1,5 +1,6 @@
 // Builds the demo site into dist/ and the job request into job-request.json.
-// Usage: node scripts/build.ts <env>   (env/<env>.json: { url, api, cdn, site, job? })
+// Usage: node scripts/build.ts <env>   (env/<env>.json: { url, api, cdn, site, runnerSite?, job? })
+// runnerSite: the site id visitors lend under (the verified site, which can sell on the market); site: the search index.
 //
 // Local: cdn is the site itself (runner.js and search.js are copied in). Production: cdn.pagewatt.com.
 
@@ -11,7 +12,7 @@ import { wipeFiles } from '../../../packages/design/wipe.ts';
 
 const here = import.meta.dirname, app = join(here, '..'), root = join(app, '..', '..');
 const envName = process.argv[2] ?? 'local';
-const env = JSON.parse(readFileSync(join(app, 'env', `${envName}.json`), 'utf8')) as { url: string; api: string; cdn: string; site: string; job?: string };
+const env = JSON.parse(readFileSync(join(app, 'env', `${envName}.json`), 'utf8')) as { url: string; api: string; cdn: string; site: string; runnerSite?: string; job?: string };
 
 const fables = readFables();
 const all = fables.flatMap(passages);
@@ -48,8 +49,8 @@ ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-imag
 <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js" defer></script>
-<script src="/demo.js" data-site="${env.site}" data-api="${env.api}" defer></script>
-<script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" data-position="center" defer></script>
+<script src="/demo.js" data-site="${env.runnerSite ?? env.site}" data-api="${env.api}" defer></script>
+<script src="${cdn}/runner.js" data-site="${env.runnerSite ?? env.site}" data-api="${env.api}" data-name="Aesop's Fables" data-position="center" defer></script>
 <script src="${cdn}/search.js" defer></script>
 </head>
 <body>
