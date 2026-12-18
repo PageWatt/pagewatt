@@ -4,7 +4,7 @@
 import type { Ui } from './buy.ts';
 
 const usd = (n: number, digits = 2) => `$${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
-const COUNTRIES: Array<[string, string]> = [['FR', 'France'], ['US', 'United States'], ['GB', 'United Kingdom'], ['DE', 'Germany'], ['ES', 'Spain'], ['IT', 'Italy'], ['NL', 'Netherlands'],
+const COUNTRIES: Array<[string, string]> = [['US', 'United States'], ['FR', 'France'], ['GB', 'United Kingdom'], ['DE', 'Germany'], ['ES', 'Spain'], ['IT', 'Italy'], ['NL', 'Netherlands'],
   ['BE', 'Belgium'], ['CH', 'Switzerland'], ['AT', 'Austria'], ['IE', 'Ireland'], ['PT', 'Portugal'], ['LU', 'Luxembourg'], ['SE', 'Sweden'], ['DK', 'Denmark'], ['FI', 'Finland'],
   ['NO', 'Norway'], ['PL', 'Poland'], ['CZ', 'Czechia'], ['CA', 'Canada'], ['AU', 'Australia'], ['NZ', 'New Zealand'], ['JP', 'Japan'], ['SG', 'Singapore'], ['HK', 'Hong Kong']];
 const STATE: Record<string, string> = { succeeded: '<span class="badge ok">paid</span>', pending: '<span class="badge warn">pending</span>', failed: '<span class="badge warn">failed</span>' };
