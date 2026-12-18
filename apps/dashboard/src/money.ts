@@ -2,6 +2,7 @@
 // be paid for readers' work sold. Card details and bank details are entered on Stripe's pages only.
 
 import type { Ui } from './buy.ts';
+import { dialog, toast } from './org.ts';
 
 const usd = (n: number, digits = 2) => `$${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 const COUNTRIES: Array<[string, string]> = [['US', 'United States'], ['FR', 'France'], ['GB', 'United Kingdom'], ['DE', 'Germany'], ['ES', 'Spain'], ['IT', 'Italy'], ['NL', 'Netherlands'],
@@ -80,9 +81,11 @@ export async function billingPage(ui: Ui) {
   const pf = document.getElementById('payouts-form') as HTMLFormElement | null;
   if (pf) pf.onsubmit = ev => { ev.preventDefault(); void redirect('/me/money/payouts', { country: (pf.elements.namedItem('country') as HTMLSelectElement).value }); };
   app.querySelectorAll<HTMLButtonElement>('[data-contest]').forEach(b => b.onclick = async () => {
-    const reason = prompt('What was wrong with the work this charge paid for? (e.g. which results failed and why)');
-    if (!reason) return;
-    try { await api('POST', '/me/money/disputes', { charge: b.dataset.contest, reason }); void billingPage(ui); }
+    const v = await dialog({ title: 'Contest this charge', confirm: 'Send', esc, body: `
+      <p>Tell us what was wrong with the work this charge paid for. A person reviews it; refunds go back to your card.</p>
+      <label class="field">What was wrong<textarea name="reason" rows="4" required minlength="10" maxlength="2000" placeholder="e.g. which results failed and why"></textarea></label>` });
+    if (!v) return;
+    try { await api('POST', '/me/money/disputes', { charge: b.dataset.contest, reason: v.reason }); toast('Sent. We will review it.'); void billingPage(ui); }
     catch (err) { msg(`<div class="error">${esc((err as Error).message)}</div>`); }
   });
 }

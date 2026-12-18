@@ -5,7 +5,8 @@
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
-import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
+import { term } from './glossary.ts';
+import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
 
@@ -222,33 +223,52 @@ async function sitePage(id: string) {
       <h2>2. Workload</h2>
       <div id="jobs">${jobsTable(id, jobs, runs)}</div>
       <div id="speedrun" class="speedrun-box"></div>
-      <form class="row" id="new-index" style="margin-top:14px">
+      <div class="work-choices" role="group" aria-label="Start a new job">
+        <button type="button" data-work="index" aria-pressed="true">Search index</button>
+        <button type="button" data-work="audio" aria-pressed="false">Transcribe audio</button>
+        ${may('jobs.manage') ? '<button type="button" data-work="prompt" aria-pressed="false">Run a prompt</button>' : ''}
+        <button type="button" data-work="images" aria-pressed="false">Alt text, OCR and image search</button>
+      </div>
+      <div class="work-panel" data-panel="index">
+      <form class="row" id="new-index">
         <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
         <button class="primary">Build a search index from this sitemap</button>
       </form>
       <p class="small muted">PageWatt reads your public pages from the sitemap (up to 1,000 pages, only on ${esc(site.domain)}),
       cuts their text into passages, and your consenting readers turn them into a search index.</p>
-      <details style="margin-top:12px"><summary><b>Transcribe audio</b> <span class="muted small">(podcasts, talks, readings)</span></summary>
+      </div>
+      <div class="work-panel" data-panel="audio" hidden><h3>Transcribe audio <span class="muted small">(podcasts, talks, readings)</span></h3>
         <form id="new-transcribe" style="margin-top:8px">
+          <fieldset class="row" style="border:0;padding:0;margin:0"><legend class="small">Where are the episodes?</legend>
+            <label><input type="radio" name="from" value="feed" checked> My podcast feed (RSS) on ${esc(site.domain)}</label>
+            <label><input type="radio" name="from" value="files"> A list of MP3 files</label></fieldset>
+          <div data-from="feed">
+            <p class="small muted">Your feed lists each episode's audio file. The audio may be hosted anywhere public (your podcast host or a CDN):
+            the feed, on your verified domain, proves the episodes are yours. Newest episodes first, up to the number you choose.</p>
+            <div class="row"><input type="url" name="feed" placeholder="https://${esc(site.domain)}/feed.xml" style="flex:1">
+              <label>Episodes <input type="number" name="max" min="1" max="200" value="20" style="width:5em"></label></div>
+          </div>
+          <div data-from="files" hidden>
           <p class="small muted">One MP3 per line, on ${esc(site.domain)}. Optionally add the page it's published on after a space.
           Long files are cut into 30-second pieces; each reader downloads only the pieces they transcribe.</p>
-          <textarea name="files" rows="4" class="mono" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1" required></textarea>
+          <textarea name="files" rows="4" class="mono" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1"></textarea>
+          </div>
           <div class="row">
             <label>Language <select name="language"><option value="en">English (Moonshine tiny, 80 MB)</option><option value="fr">French (Whisper small, 300 MB)</option></select></label>
             <button class="primary">Transcribe</button>
           </div>
         </form>
-      </details>
-      ${may('jobs.manage') ? `<details style="margin-top:12px" id="prompt-box"><summary><b>Run a prompt over your pages</b> <span class="muted small">(summaries, FAQ, labels, fields, tags, translation drafts, or your own instruction)</span></summary>
+      </div>
+      ${may('jobs.manage') ? `<div class="work-panel" data-panel="prompt" id="prompt-box" hidden><h3>Run a prompt over your pages <span class="muted small">(summaries, FAQ, labels, fields, tags, translation drafts, or your own instruction)</span></h3>
         <form id="new-prompt" style="margin-top:8px">
           ${composerHtml(esc, 'site-prompt', { canSave: true, watch: true })}
           <div class="row"><input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required><button class="primary">Start the prompt job</button></div>
           <p class="small muted">One task per page (long pages are cut into pieces). Results download as JSONL from the job.
           A small model runs in readers' browsers: good for drafts and bulk labelling, check before publishing.</p>
         </form>
-      </details>` : ''}
+      </div>` : ''}
       <p class="small muted">Search index too: tick "keep it running" in a prompt job, or use the API (<code>watchHours</code>), to process new and changed pages automatically.</p>
-      <details style="margin-top:12px"><summary><b>Alt text, OCR and image search</b> <span class="muted small">(public images on your pages)</span></summary>
+      <div class="work-panel" data-panel="images" hidden><h3>Alt text, OCR and image search <span class="muted small">(public images on your pages)</span></h3>
         <form id="new-images" style="margin-top:8px">
           <p class="small muted">PageWatt reads your sitemap's pages for images (https, up to 50 per page, 5,000 per job) and your consenting
           readers' browsers describe them. Each browser downloads the images itself, so images on another host must allow
@@ -267,7 +287,7 @@ async function sitePage(id: string) {
           <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
           <button class="primary">Describe the images</button>
         </form>
-      </details>
+      </div>
       <div id="job-msg"></div>
     </div>
     ${cap ? `<div class="${may('site.manage') ? '' : 'ro'}">${capacityCard(cap)}</div>` : ''}
@@ -275,7 +295,8 @@ async function sitePage(id: string) {
     <div class="card">
       <h2>3. Search box</h2>
       ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
-        <pre id="widget">${esc(`<script src="https://cdn.pagewatt.com/search.js" defer></script>\n<pagewatt-search site="${id}" job="${searchJob.id}"></pagewatt-search>`)}</pre>
+        <pre id="widget">${esc(`<script src="https://cdn.pagewatt.com/search.js" defer></script>\n<pagewatt-search site="${id}" job="latest"></pagewatt-search>`)}</pre>
+        <p class="small muted"><code>job="latest"</code> always uses your newest finished search index, so a new index needs no change on your pages.</p>
         <button id="copy-widget">Copy</button>`
         : '<p class="muted small">Available once a search index job has started.</p>'}
     </div>
@@ -327,7 +348,7 @@ async function sitePage(id: string) {
     catch (x) { err('job-msg')(x); }
   });
   let composer: Composer | null = null;
-  on('#prompt-box', 'toggle', async () => { if (!composer) composer = await wireComposer({ api, esc }, 'site-prompt').catch(x => { err('job-msg')(x); return null; }); });
+  const wirePrompt = async () => { if (!composer) composer = await wireComposer({ api, esc }, 'site-prompt').catch(x => { err('job-msg')(x); return null; }); };
   on('#new-prompt', 'submit', async e => {
     e.preventDefault();
     if (!composer) return;
@@ -339,14 +360,27 @@ async function sitePage(id: string) {
       void route();
     } catch (x) { err('job-msg')(x); }
   });
+  // Workload: one button per kind of job; each shows its own form.
+  document.querySelectorAll<HTMLButtonElement>('[data-work]').forEach(w => w.onclick = () => {
+    document.querySelectorAll<HTMLButtonElement>('[data-work]').forEach(x => x.setAttribute('aria-pressed', String(x === w)));
+    document.querySelectorAll<HTMLElement>('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== w.dataset.work; });
+    if (w.dataset.work === 'prompt') void wirePrompt();
+  });
+  document.querySelectorAll<HTMLInputElement>('#new-transcribe input[name="from"]').forEach(r => r.onchange = () => {
+    document.querySelectorAll<HTMLElement>('#new-transcribe [data-from]').forEach(d => { d.hidden = d.dataset.from !== r.value; });
+  });
   on('#new-transcribe', 'submit', async e => {
     e.preventDefault();
     const f = e.target as HTMLFormElement;
+    const fromFeed = (f.querySelector('input[name="from"]:checked') as HTMLInputElement).value === 'feed';
+    const feed = (f.elements.namedItem('feed') as HTMLInputElement).value.trim();
     const files = (f.elements.namedItem('files') as HTMLTextAreaElement).value.split('\n').map(l => l.trim()).filter(Boolean)
       .map(l => { const [audio, page] = l.split(/\s+/); return { audio, page }; });
+    if (fromFeed ? !feed : !files.length) return msg('job-msg', `<div class="error">${fromFeed ? 'Give the address of your podcast feed.' : 'Give at least one MP3 address.'}</div>`);
     const language = (f.elements.namedItem('language') as HTMLSelectElement).value;
-    const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading the files…';
-    try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, files }); void route(); }
+    const b = f.querySelector('button.primary') as HTMLButtonElement; b.disabled = true; b.textContent = fromFeed ? 'Reading the feed…' : 'Reading the files…';
+    const source = fromFeed ? { feed, max: Number((f.elements.namedItem('max') as HTMLInputElement).value) || 20 } : { files };
+    try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, ...source }); void route(); }
     catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Transcribe'; }
   });
   on('#new-images', 'submit', async e => {
@@ -373,9 +407,12 @@ async function sitePage(id: string) {
     // A paused or cancelled job has no work for the market: its speed-up bid is stopped first.
     if ((b.dataset.act === 'cancel' || b.dataset.act === 'pause') && open) await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`).catch(() => null);
     if (b.dataset.act === 'fund') {
-      const n = prompt(`How many credits should this job spend on other sites' visitors?\nYour balance: ${credits(cap?.balance ?? 0)} credits (1 credit = 1 second of work).`, '60');
-      if (!n) return;
-      try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/exchange`, { credits: Number(n) }); void route(); } catch (x) { err('job-msg')(x); }
+      const v = await dialog({ title: 'Get outside help', confirm: 'Set credits aside', esc, body: `
+        <p>Other sites' idle readers help with this job, paid with your credits. Unspent credits come back when the job ends.</p>
+        <label class="field">Credits to spend<input type="number" name="credits" min="0.001" step="any" value="60" required></label>
+        <p class="small muted">Your balance: <b>${credits(cap?.balance ?? 0)}</b> credits. 1 credit = 1 second of work on the reference device; 60 credits = 1 minute.</p>` });
+      if (!v) return;
+      try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/exchange`, { credits: Number(v.credits) }); toast('Credits set aside for outside help.'); void route(); } catch (x) { err('job-msg')(x); }
       return;
     }
     try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/${b.dataset.act}`); void route(); } catch (x) { err('job-msg')(x); }
@@ -421,6 +458,7 @@ async function sitePage(id: string) {
     const f = e.target as HTMLFormElement;
     try {
       const r = await api('POST', `/me/sites/${id}/shares`, { org: (f.elements.namedItem('org') as HTMLInputElement).value.trim(), role: (f.elements.namedItem('role') as HTMLSelectElement).value });
+      if (r.offer) { msg('share-msg', `<div class="notice small">${esc(r.message)}</div>`); f.reset(); return; }
       toast(`Shared with ${r.org.name}.`); void route();
     } catch (x) { err('share-msg')(x); }
   });
@@ -449,10 +487,13 @@ function sharingCard(site: any, shares: any[]): string {
       <h2>Sharing</h2>
       <p class="muted small">Let another organization work on ${esc(site.domain)}: <b>viewer</b> sees jobs, capacity and earnings;
       <b>developer</b> also runs jobs, webhooks and API keys. Domain, verification, selling and billing stay with your organization.</p>
+      <p class="small muted">Enter <b>an organization ID</b> (shared at once), <b>the name of an organization you belong to</b>, or
+      <b>the email of someone at the other organization</b>: they get an offer to accept into an organization they manage. For privacy,
+      PageWatt never says whether an email has an account.</p>
       ${shares.length ? `<div class="table-wrap"><table><tr><th>Organization</th><th>Access</th><th>Since</th><th></th></tr>
         ${shares.map(s => `<tr><td>${esc(s.org.name)}<div class="small muted"><code>${esc(s.org.id)}</code></div></td><td>${roleBadge(s.role)}</td><td>${when(s.since)}</td>
         <td><button class="danger" data-unshare="${esc(s.org.id)}" data-name="${esc(s.org.name)}">Stop sharing</button></td></tr>`).join('')}</table></div>` : ''}
-      <form class="row" id="share"><input type="text" name="org" placeholder="Organization ID (in its Organization settings)" required>
+      <form class="row" id="share"><input type="text" name="org" placeholder="Organization ID, one of your organizations' names, or an email" aria-label="Share with" required style="flex:1">
         <select name="role" aria-label="Access"><option value="viewer">Viewer</option><option value="developer">Developer</option></select><button>Share</button></form>
       <div id="share-msg"></div>
     </div>`;
@@ -485,7 +526,7 @@ function capacityCard(cap: any): string {
   return `
     <div class="card">
       <h2>Capacity and credits</h2>
-      <p>Balance: <b>${credits(cap.balance)} credits</b> <span class="muted small">(1 credit = 1 second of work on a reference laptop GPU; credits are not money and can't be transferred)</span></p>
+      <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 second of work on a reference laptop GPU; credits are not money and can't be transferred)</span></p>
       <p class="muted small">When your own jobs are done, your readers' lent compute can:</p>
       ${choice('bank', 'Bank it', "help other sites' jobs; you earn their credits, to spend on outside help for your own jobs.")}
       ${choice('donate', 'Donate it', 'help open-data causes, such as a free search index of public-domain books.')}
@@ -509,7 +550,7 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
     const pct = j.tasks ? j.done / j.tasks : 0;
     const progress = j.state === 'preparing'
       ? `${j.pages?.read ?? 0} of ${j.pages?.found ?? '?'} pages read · ${j.tasks} passages`
-      : `${j.done} of ${j.tasks} ${j.name?.startsWith('transcripts') ? 'audio pieces' : 'passages'} · ${j.verified} double-checked`
+      : `${j.done} of ${j.tasks} ${j.name?.startsWith('transcripts') ? 'audio pieces' : 'passages'} · ${j.verified} ${term('double-checked', 'double-checked')}`
         + (j.failed ? ` · ${j.failed} given up after repeated failures` : '')
         + (j.exchange ? (['done', 'cancelled'].includes(j.state)
           ? ` · outside help: ${credits(j.exchange.spent)} credits spent`

@@ -1,6 +1,7 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
+import { term } from './glossary.ts';
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput } from '@pagewatt/spec';
 
@@ -126,7 +127,7 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
         <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
         <textarea name="inputs" rows="4" class="mono" style="margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
         <div class="row">
-          <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span></label>
+          <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span> ${term('market-unit', 'units?')}</label>
           <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
@@ -266,7 +267,7 @@ export async function marketPage(ui: Ui) {
     <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
     <div class="card">
       <h2>Last price</h2>
-      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per reference hour</span>`}</p>
+      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
       <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>

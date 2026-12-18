@@ -1,6 +1,7 @@
 // The site side of the market (SPEC §3.3, §7.2): sell idle capacity, earnings and receipts, and
 // speedrun bids on the site's own jobs. Data comes from GET /api/me/sites/:id/market.
 
+import { term } from './glossary.ts';
 import { perUnitFromHour, unitSeconds, workUnit, type JobSpec } from '@pagewatt/spec';
 import type { Ui } from './buy.ts';
 
@@ -43,12 +44,12 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
       <p class="muted small">When your own jobs are done, readers who agreed can work on paying customers' jobs on public data.
       You earn the clearing price minus the platform fee (${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%). Selling comes first;
       what no buyer takes goes to your choice above (bank, donate or stop). Readers are told about it in the consent banner.</p>
-      <p>${reserve === null ? '<span class="badge">not selling</span>' : `<span class="badge ok">selling</span> at <b>${usd(reserve, 2)}</b> or more per reference hour`}</p>
+      <p>${reserve === null ? '<span class="badge">not selling</span>' : `<span class="badge ok">selling</span> at <b>${usd(reserve, 2)}</b> or more per ${term('reference-hour', 'reference hour')}`}</p>
       ${equivalents.length ? `<p class="small muted">In the markets open now, that is:<br>${equivalents.join('<br>')}</p>` : ''}
-      <p class="small">Last clearing price: ${m.lastUsdPerHour === null ? '<span class="muted">no trade yet since the market last started</span>'
+      <p class="small">Last ${term('clearing-price', 'clearing price')}: ${m.lastUsdPerHour === null ? '<span class="muted">no trade yet since the market last started</span>'
         : `<b>${usd(m.lastUsdPerHour, 2)}</b> per reference hour`}</p>
       <form class="row" id="sell-form">
-        <label>Lowest price <input type="number" name="price" min="0.001" max="100" step="0.001" required value="${reserve ?? m.lastUsdPerHour ?? 0.04}" class="w-price"> USD per reference hour</label>
+        <label>Lowest price <input type="number" name="price" min="0.001" max="100" step="0.001" required value="${reserve ?? m.lastUsdPerHour ?? 0.04}" class="w-price"> USD per ${term('reference-hour', 'reference hour')}</label>
         <button class="primary">${reserve === null ? 'Start selling' : 'Change price'}</button>
         ${reserve === null ? '' : '<button type="button" class="danger" id="sell-stop">Stop selling</button>'}
       </form>
@@ -143,7 +144,7 @@ export async function speedrunForm(ui: Ui, where: HTMLElement, site: string, job
       <form id="speedrun-form">
         <div class="row">
           <label>Up to <input type="number" name="price" min="0.001" step="0.001" required value="${start}" class="w-price"></label>
-          <select name="per"><option value="hour">USD per reference hour</option><option value="unit">USD per ${esc(unit)}</option></select>
+          <select name="per"><option value="hour">USD per reference hour</option><option value="unit">USD per ${esc(unit)}</option></select> ${term('market-unit', 'units?')}
           <span class="small muted" id="speedrun-eq"></span>
         </div>
         <div class="row">

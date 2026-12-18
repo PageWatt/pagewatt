@@ -5,6 +5,7 @@
 // job on up to 3 public pages in this browser, with the same sandbox and model readers use, so what
 // you see is what the job will produce. Nothing is sent to anyone else during a preview.
 
+import { dialog } from './org.ts';
 import {
   GENERATE_MODELS, proposeDraft, specFromDraft, type GenerateModelName, type JobSpec, type PromptDraft
 } from '@pagewatt/spec';
@@ -101,7 +102,10 @@ export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer>
       if (d) { fill(proposeDraft(d)); out('msg', '<div class="notice small">Proposed below: check the instruction and output, then preview.</div>'); }
     }
     if (act === 'save') {
-      const n = prompt('Name for this recipe', name);
+      const v = await dialog({ title: 'Save as a recipe', confirm: 'Save', esc, body: `
+        <p>Your organization's members can start new jobs from it (Or start from, Your recipes).</p>
+        <label class="field">Name<input name="name" required maxlength="60" value="${esc(name)}"></label>` });
+      const n = v?.name?.trim();
       if (!n) return;
       try { await api('POST', '/me/recipes', { draft: { ...draft(), name: n } }); out('msg', '<div class="notice small">Saved to your organization\'s recipes.</div>'); }
       catch (x) { out('msg', `<div class="error">${esc((x as Error).message)}</div>`); }
