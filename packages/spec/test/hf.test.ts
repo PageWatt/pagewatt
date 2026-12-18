@@ -9,7 +9,12 @@ import {
 
 const REV = 'a'.repeat(40);
 const sha = (c: string) => c.repeat(64);
-const base = (): JobSpec => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'examples', 'generate-qwen2.5-0.5b.job.json'), 'utf8'));
+/** The default prompt job without its model ladder (a base for other models). */
+const base = (): JobSpec => {
+  const j = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'examples', 'generate-qwen2.5-0.5b.job.json'), 'utf8')) as JobSpec;
+  delete j.alternates; delete j.verification.main_weight;
+  return j;
+};
 
 /** A fake Hugging Face API: model info, tree, and small file downloads. */
 function fakeHf(info: HfModelInfo, tree: HfPathInfo[], small: Record<string, string> = {}) {

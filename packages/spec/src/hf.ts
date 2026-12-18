@@ -11,7 +11,7 @@
 import type { Backend, DType, ModelFormat, ModelRef } from './index.ts';
 import { RUNTIMES } from './index.ts';
 import { loadedFiles, modelReach, REACH_LABEL, type ModelReach } from './capacity.ts';
-import { GGUF_QUANT, WEBLLM_LIBS } from './llm-runtimes.ts';
+import { GGUF_QUANT, Q4F16_LLM_PROBLEM, WEBLLM_LIBS } from './llm-runtimes.ts';
 import { dtypeOfFile, manifestText, sha256Hex } from './pin.ts';
 
 export const HF = 'https://huggingface.co';
@@ -196,7 +196,8 @@ export function modelVariants(info: HfModelInfo, tree: HfPathInfo[]): ModelVaria
       const dtype: Partial<Record<Backend, DType>> = { webgpu: d };
       if (ONNX_WASM_OK.has(d)) dtype.wasm = d;
       const bytes = Object.fromEntries(Object.keys(dtype).map(b => [b, loaded])) as Partial<Record<Backend, number>>;
-      out.push(variant({ runtime: 'transformers.js@3', format: 'onnx', key: d, label: `ONNX ${d}`, dtype, files: pinned, bytes, problems: taskProblem }));
+      const problems = task === 'text-generation' && d === 'q4f16' ? [...taskProblem, Q4F16_LLM_PROBLEM] : taskProblem;
+      out.push(variant({ runtime: 'transformers.js@3', format: 'onnx', key: d, label: `ONNX ${d}`, dtype, files: pinned, bytes, problems }));
     }
   }
 

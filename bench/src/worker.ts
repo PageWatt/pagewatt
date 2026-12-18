@@ -2,7 +2,10 @@
 // Only one model stays loaded at a time (some are over 1 GB).
 
 import { RUNTIMES, charErrorRate, checkModelHash, cosine, encodeGenerateInput, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
-import { loadTask, wordErrorRate, type LoadedTask, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
+import {
+  chatTaskFrom, generateTaskFrom, loadTask, loadWebLlmGenerator, wordErrorRate,
+  type LoadedTask, type TaskInput, type TransformersModule, type WebLlmModule
+} from '@pagewatt/recipes';
 import { AUDIO_SAMPLE, GENERATE_PAGES, IMAGE_SAMPLES, OCR_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts, ocrComparable } from './samples.ts';
 
 const pageInputs = () => GENERATE_PAGES.map(p => encodeGenerateInput({ text: p.text, title: p.title, url: p.url }));
@@ -31,18 +34,39 @@ const LOAD_LIMIT_MS = 10 * 60 * 1000;
 
 let stopFlag = false;
 let loaded: LoadedTask | null = null;
-const runtimes: Record<string, TransformersModule> = {};
+const runtimes: Record<string, unknown> = {};
 
-async function runtime(job: JobSpec): Promise<TransformersModule> {
+async function runtime<T>(job: JobSpec): Promise<T> {
   const info = RUNTIMES[job.runtime];
   if (!info) throw new Error(`Runtime ${job.runtime} is not approved.`);
+  if (info.kind !== 'transformers' && info.kind !== 'webllm') throw new Error(`The bench runs transformers.js and WebLLM jobs, not ${job.runtime}.`);
   if (!runtimes[job.runtime]) {
     phase(`Loading ${job.runtime} (${info.version})…`, 2);
-    const tf = (await import(/* @vite-ignore */ info.url)) as TransformersModule;
-    tf.env.allowLocalModels = false;
-    runtimes[job.runtime] = tf;
+    const mod = await import(/* @vite-ignore */ info.url);
+    if (info.kind === 'transformers') (mod as TransformersModule).env.allowLocalModels = false;
+    runtimes[job.runtime] = mod;
   }
-  return runtimes[job.runtime]!;
+  return runtimes[job.runtime] as T;
+}
+
+// WebLLM downloads the model itself, from <repo>/resolve/main/…: point it at the job's pinned commit instead,
+// so the bench measures exactly the files the job pins (the platform's sandbox also checks each sha256).
+let webllmJob: JobSpec | null = null;
+const netFetch = self.fetch.bind(self);
+self.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const prefix = webllmJob ? `https://huggingface.co/${webllmJob.model.id}/resolve/main/` : null;
+  if (prefix && url.startsWith(prefix)) return netFetch(url.replace('/resolve/main/', `/resolve/${webllmJob!.model.revision}/`), init);
+  return netFetch(input, init);
+}) as typeof fetch;
+
+/** A WebLLM job (MLC model, GPU only): preset "generate" or plain text generation. */
+async function loadWebLlm(job: JobSpec): Promise<LoadedTask> {
+  const mod = await runtime<WebLlmModule>(job);
+  webllmJob = job;
+  phase('Loading model on WebLLM (first time: download, then cached)…', 5);
+  const gen = await loadWebLlmGenerator(mod, job, f => phase(f < 1 ? `Loading model on WebLLM: ${Math.round(f * 100)}%` : 'Preparing the model on the GPU…', 5 + 90 * f));
+  return job.preset === 'generate' ? generateTaskFrom(gen, job, 'webgpu') : chatTaskFrom(gen, job, 'webgpu');
 }
 
 async function getTask(job: JobSpec, backend: Backend): Promise<{ task: LoadedTask; loadSeconds: number }> {
@@ -52,7 +76,13 @@ async function getTask(job: JobSpec, backend: Backend): Promise<{ task: LoadedTa
   if (loaded && loaded.job.name === job.name && loaded.job.model.sha256 === job.model.sha256 && loaded.backend === backend)
     return { task: loaded, loadSeconds: 0 };
   if (loaded) { await loaded.dispose(); loaded = null; }
-  const tf = await runtime(job);
+  if (RUNTIMES[job.runtime]?.kind === 'webllm') {
+    if (backend !== 'webgpu') throw new Error('WebLLM runs on the GPU only.');
+    const t0 = performance.now();
+    loaded = await loadWebLlm(job);
+    return { task: loaded, loadSeconds: (performance.now() - t0) / 1000 };
+  }
+  const tf = await runtime<TransformersModule>(job);
   const t0 = performance.now();
   phase('Loading model…', 5);
   const where = backend === 'webgpu' ? 'GPU' : 'CPU';

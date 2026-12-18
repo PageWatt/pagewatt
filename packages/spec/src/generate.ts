@@ -6,7 +6,7 @@
 // the same backend normally produce the same output, which is what makes duplicates comparable.
 
 import type { ParamValue } from './index.ts';
-import { wordErrorRate } from './verify.ts';
+import { normalizeWords, wordErrorRate } from './verify.ts';
 
 export type GenerateMode = 'text' | 'label' | 'json';
 
@@ -26,9 +26,17 @@ export const GENERATE_DEFAULT_TOKENS: Record<GenerateMode, number> = { text: 160
 /**
  * Duplicate tolerance for text mode: word error rate between two outputs, after normalization.
  * Greedy decoding on the same backend is normally identical; small float differences between GPUs
- * can flip a token, and the rest of the sentence then drifts. 0.25 accepts that drift.
+ * can flip a token, and the rest of the answer then drifts. 0.25 accepts a late drift.
  */
 export const GENERATE_TEXT_TOLERANCE = 0.25;
+/**
+ * A drift that starts earlier is still accepted when both answers share their opening words: greedy
+ * decoding writes the same tokens until the first one that flips, so an honest pair has a common prefix,
+ * which a browser that did not run the model cannot guess. At least this share of the shorter answer
+ * (and GENERATE_PREFIX_MIN_WORDS words) must be identical.
+ */
+export const GENERATE_PREFIX_SHARE = 0.3;
+export const GENERATE_PREFIX_MIN_WORDS = 8;
 
 const PARAMS = new Set(['prompt', 'system', 'output', 'labels', 'schema', 'max_new_tokens', 'do_sample']);
 
@@ -230,13 +238,22 @@ export function checkGenerated(p: GenerateParams, out: unknown): boolean {
   return checkAgainstSchema(p.schema!, out).length === 0;
 }
 
+/** Text mode: word error rate within tolerance, or a common opening long enough to show the same greedy run (see above). */
+export function sameGeneratedText(a: string, b: string, tolerance = GENERATE_TEXT_TOLERANCE): boolean {
+  if (wordErrorRate(a, b) <= tolerance) return true;
+  const x = normalizeWords(a), y = normalizeWords(b);
+  let k = 0;
+  while (k < x.length && k < y.length && x[k] === y[k]) k++;
+  return k >= GENERATE_PREFIX_MIN_WORDS && k >= GENERATE_PREFIX_SHARE * Math.min(x.length, y.length);
+}
+
 /**
  * Do two outputs agree? Labels: identical. JSON: same fields, identical strings, booleans and lists,
- * numbers within `tolerance` (absolute). Text: word error rate ≤ tolerance after normalization.
+ * numbers within `tolerance` (absolute). Text: sameGeneratedText.
  */
 export function sameGenerated(p: GenerateParams, a: unknown, b: unknown, tolerance?: number): boolean {
   if (p.output === 'label') return typeof a === 'string' && a === b;
-  if (p.output === 'text') return typeof a === 'string' && typeof b === 'string' && wordErrorRate(a, b) <= (tolerance ?? GENERATE_TEXT_TOLERANCE);
+  if (p.output === 'text') return typeof a === 'string' && typeof b === 'string' && sameGeneratedText(a, b, tolerance);
   if (!isObj(a) || !isObj(b)) return false;
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of keys) {

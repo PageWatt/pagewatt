@@ -95,3 +95,14 @@ export const WEBLLM_LIBS: Record<string, WebLlmLib> = {
 export const GGUF_QUANT = /^(I?Q\d(_[A-Z0-9]+)*|F16|BF16|F32)$/;
 /** MLC quantization names (dtype of a webllm job), e.g. q4f16_1, q4f32_1, q0f16. */
 export const MLC_QUANT = /^q\d+f\d+(_\d+)?$/;
+
+/**
+ * transformers.js decoder LLMs in q4f16 (4-bit weights, 16-bit activations) are refused. Measured 18 Dec 2026
+ * on an Intel Iris Xe laptop (Chrome, shader-f16): onnx-community/Qwen2.5-0.5B-Instruct model_q4f16.onnx gave
+ * repetition loops and nonsense on WebGPU for every prompt tried, with or without a repetition penalty, while
+ * model_q4.onnx (same weights, 32-bit activations) gave correct text, identical on WebGPU and CPU. The fault is
+ * in the numerics of that build on that GPU, not in the prompt, and nothing in the output marks it as broken,
+ * so it cannot be caught by the result checks. Use the MLC build on WebLLM (correct and about 4× faster), q4,
+ * or a GGUF build on wllama. Encoder-decoder models (Florence-2, Whisper) are not concerned by this rule.
+ */
+export const Q4F16_LLM_PROBLEM = 'q4f16 gives broken text for decoder LLMs on transformers.js on some GPUs (measured 18 Dec 2026): use the MLC build on webllm@0.2, dtype q4, or a GGUF build';

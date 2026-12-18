@@ -7,7 +7,7 @@ import { validateFheJob, FHE_UNIT, FHE_RUNTIME } from '@pagewatt/fhe/job';
 import { isFetchableUrl, isFheJob, levelOf, privacyProblems, type FleetData, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
 import { validateGenerateParams } from './generate.ts';
 import { imagePresetProblems } from './image.ts';
-import { GGUF_QUANT, MLC_QUANT, WEBLLM, WEBLLM_LIBS, WLLAMA } from './llm-runtimes.ts';
+import { GGUF_QUANT, MLC_QUANT, Q4F16_LLM_PROBLEM, WEBLLM, WEBLLM_LIBS, WLLAMA } from './llm-runtimes.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -348,6 +348,9 @@ export function validateJob(input: unknown): ValidationResult {
     }
     if (runtime?.format === 'gguf' && isObj(m.files) && !Object.keys(m.files).some(f => f.endsWith('.gguf')))
       errors.push('model.files: a wllama job needs a .gguf file');
+    if (runtime?.kind === 'transformers' && j.task === 'text-generation' && isObj(m.dtype)
+        && Object.values(m.dtype).some(d => (typeof d === 'string' ? [d] : isObj(d) ? Object.values(d) : []).includes('q4f16')))
+      errors.push(`model.dtype: ${Q4F16_LLM_PROBLEM}`);
     if (runtime?.format === 'mlc' && typeof m.id === 'string' && !WEBLLM_LIBS[m.id])
       errors.push(`model.id: "${m.id}" has no reviewed MLC model library (see WEBLLM_LIBS)`);
     if (!isObj(m.bytes)) errors.push('model.bytes: download size per backend (run pin-model)');
