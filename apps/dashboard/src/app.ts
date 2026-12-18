@@ -12,6 +12,7 @@ import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, r
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 import { securityPage, twoFactorLogin } from './security.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
+import { MEASURED_LANGUAGES, WHISPER_LANGUAGES, qualityLabel, transcriptMetric, whisperLanguage } from '@pagewatt/spec';
 
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
@@ -288,10 +289,14 @@ async function sitePage(id: string) {
           <textarea name="files" rows="4" class="mono" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1"></textarea>
           </div>
           <div class="row">
-            <label>Language <select name="language"><option value="en">English</option><option value="fr">French</option></select></label>
+            <label>Language <select name="language">${languageOptions()}</select></label>
+            <label data-other-language hidden>Code <input name="language-code" list="whisper-languages" placeholder="e.g. pl, nl, sv" size="6" autocomplete="off"></label>
+            <datalist id="whisper-languages">${Object.entries(WHISPER_LANGUAGES).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('')}</datalist>
             <label>Quality <select name="quality"><option value="draft">Draft: one reader per piece</option><option value="crowd">Crowd-verified: 3 readers vote (3× the work)</option></select></label>
             <button class="primary">Transcribe</button>
           </div>
+          <p class="small muted">Measured error rate on read speech in brackets (words wrong; characters for Chinese and Japanese). <b>Other language</b>: any language
+          Whisper supports, by its code; it runs on your own readers, quality not measured yet.</p>
           <p class="small muted"><b>Crowd-verified</b> sends each piece to three readers, on the best models their devices can load, and keeps the words most of them heard:
           fewer errors on hard audio, a confidence for every word, a bad result outvoted. Measured error rates per tier: <a href="https://pagewatt.com/docs/transcription/" target="_blank" rel="noopener">Transcription guide</a>.</p>
         </form>
@@ -404,6 +409,8 @@ async function sitePage(id: string) {
     document.querySelectorAll<HTMLElement>('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== w.dataset.work; });
     if (w.dataset.work === 'prompt') void wirePrompt();
   });
+  const langSelect = document.querySelector<HTMLSelectElement>('#new-transcribe select[name="language"]');
+  if (langSelect) langSelect.onchange = () => { document.querySelector<HTMLElement>('#new-transcribe [data-other-language]')!.hidden = langSelect.value !== 'other'; };
   document.querySelectorAll<HTMLInputElement>('#new-transcribe input[name="from"]').forEach(r => r.onchange = () => {
     document.querySelectorAll<HTMLElement>('#new-transcribe [data-from]').forEach(d => { d.hidden = d.dataset.from !== r.value; });
   });
@@ -415,7 +422,9 @@ async function sitePage(id: string) {
     const files = (f.elements.namedItem('files') as HTMLTextAreaElement).value.split('\n').map(l => l.trim()).filter(Boolean)
       .map(l => { const [audio, page] = l.split(/\s+/); return { audio, page }; });
     if (fromFeed ? !feed : !files.length) return msg('job-msg', `<div class="error">${fromFeed ? 'Give the address of your podcast feed.' : 'Give at least one MP3 address.'}</div>`);
-    const language = (f.elements.namedItem('language') as HTMLSelectElement).value;
+    const picked = (f.elements.namedItem('language') as HTMLSelectElement).value;
+    const language = picked === 'other' ? whisperLanguage((f.elements.namedItem('language-code') as HTMLInputElement).value) : picked;
+    if (!language) return msg('job-msg', '<div class="error">Give a language code Whisper supports, such as pl, nl or sv.</div>');
     const quality = (f.elements.namedItem('quality') as HTMLSelectElement).value;
     const b = f.querySelector('button.primary') as HTMLButtonElement; b.disabled = true; b.textContent = fromFeed ? 'Reading the feed…' : 'Reading the files…';
     const source = fromFeed ? { feed, max: Number((f.elements.namedItem('max') as HTMLInputElement).value) || 20 } : { files };
@@ -615,3 +624,12 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
 }
 
 void route();
+
+/** Transcription languages: measured ones first (with their error rate and quality word), then "Other language (code)". */
+function languageOptions(): string {
+  const named = MEASURED_LANGUAGES.map(l => {
+    const rate = Number.isFinite(l.small) ? `: ${qualityLabel(l.small)}, ${(l.small * 100).toFixed(0)}% ${transcriptMetric(l.code).toUpperCase()}` : '';
+    return `<option value="${l.code}">${WHISPER_LANGUAGES[l.code]}${rate}</option>`;
+  }).join('');
+  return named + '<option value="other">Other language (code)…</option>';
+}

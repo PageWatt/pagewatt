@@ -12,8 +12,9 @@
 //   POST /v1/sites/:site/jobs/prompt                a prompt job over the site's pages {draft | template | recipe, sitemap?, watchHours?}
 //                                                    (watchHours: perpetual job, the sitemap is checked again every N hours)
 // Prompt templates and recipes (prompts.ts): GET /v1/prompts, POST /v1/prompts/propose, /v1/me/recipes…
-//   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, quality?: draft|crowd, files: [{audio, page?, title?}]}
+//   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: any Whisper code (en, zh, hi, es, fr…), quality?: draft|crowd, files: [{audio, page?, title?}]}
 //                                                   or {language, feed, max?}: episodes of the site's own RSS/Atom feed
+//   GET  /v1/transcribe/languages                    (public) measured languages with their error rates, then every other Whisper code
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public); ?format=text|marked|json|srt|vtt, ?file=
 //   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
 //   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
@@ -37,15 +38,7 @@ import {
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
-import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
-import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
-import crowdEn from '../../../packages/spec/examples/transcribe-crowd-en.job.json';
-import crowdFr from '../../../packages/spec/examples/transcribe-crowd-fr.job.json';
-
-/** Transcription presets by language, chosen by word error rate on LibriVox test sets (bench/RESULTS.md). */
-const TRANSCRIBE: Record<string, unknown> = { en: transcribeEn, fr: transcribeFr };
-/** Crowd-verified: several browsers per window, models from a ladder, combined by vote (SPEC §10.4). */
-const TRANSCRIBE_CROWD: Record<string, unknown> = { en: crowdEn, fr: crowdFr };
+import { transcribeLanguages, transcribePreset } from './transcribe-presets.ts';
 import { handleAuth, providers } from './auth.ts';
 import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
@@ -448,6 +441,7 @@ export default {
     if (parts[1] === 'market') return marketRoutes(req, env, parts);
     if (parts[1] === 'prompts') return promptRoutes(req, parts);
     if (parts[1] === 'models') return modelRoutes(req, env, parts);
+    if (parts[1] === 'transcribe' && parts[2] === 'languages' && parts.length === 3 && req.method === 'GET') return json(transcribeLanguages());
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -644,8 +638,9 @@ export default {
     if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
       const r = (await body<{ language?: string; quality?: string; name?: string; feed?: string; max?: number; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
       if (r.quality !== undefined && r.quality !== 'draft' && r.quality !== 'crowd') return fail(400, 'quality: draft or crowd');
-      const preset = (r.quality === 'crowd' ? TRANSCRIBE_CROWD : TRANSCRIBE)[r.language ?? ''];
-      if (!preset) return fail(400, 'language: en or fr');
+      // Any language Whisper supports, by its code (en, zh, hi, es, fr, ar…); English runs on Moonshine.
+      const preset = transcribePreset(r.language, r.quality === 'crowd' ? 'crowd' : 'draft');
+      if (!preset) return fail(400, 'language: a Whisper language code such as en, zh, hi, es, fr, ar, bn, pt, ru, ur, id, de, ja (GET /v1/transcribe/languages)');
       // A podcast feed on the verified domain: its episodes' audio may be hosted anywhere public.
       let feedAudio = new Set<string>();
       if (typeof r.feed === 'string' && r.feed.trim()) {
@@ -657,8 +652,8 @@ export default {
         feedAudio = new Set(out.episodes.map(e => e.audio));
       }
       if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
-      const spec = structuredClone(preset) as unknown as JobSpec;
-      spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${r.language}`;
+      const spec = preset;
+      spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${spec.params?.language ?? 'en'}`;
       spec.source = { type: 'urls', urls: r.files.map(f => String(f.audio ?? '')), extract: 'audio' };
       spec.modes = ['own'];
       const job: CreateJobRequest = { spec, inputs: r.files.map(f => ({ ref: String(f.page || f.audio || ''), input: String(f.audio ?? ''), title: f.title, url: f.page })) };
