@@ -123,3 +123,6 @@ export function personalData(inputs: Array<{ input: string }>, max = 20): Person
   });
   return out;
 }
+
+/** The patterns and checks above, for the pseudonymizer (@pagewatt/fragment). Global regexes: reset lastIndex or use replace/match. */
+export const PERSONAL_PATTERNS = { EMAIL, PHONE, CARD, IBAN, luhn, ibanOk };

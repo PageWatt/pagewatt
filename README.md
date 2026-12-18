@@ -7,7 +7,8 @@ site they are reading. See [SPEC.md](SPEC.md).
 ## Principles
 
 1. **Opt-in only.** Nothing runs without the visitor's explicit choice. Visible meter. Stops when the tab is hidden.
-2. **Public data only.** Jobs only process content that is already public.
+2. **Every job has a privacy level.** Readers' browsers only get public content (open) or pseudonymized
+   fragments; private work runs only on its own organization's enrolled devices, end-to-end encrypted.
 3. **Declarative jobs, no arbitrary code.** A job names an approved runtime and a pinned, hashed model.
 4. **No token, no crypto.** Contributor credits are non-transferable and non-cash.
 5. **Open-source core, hosted service.** Runner, spec, recipes and widgets are open source.

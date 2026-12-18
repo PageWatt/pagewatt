@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pagewatt.com/schema/job-0.2.json",
   "title": "PageWatt job spec v0.2",
-  "description": "Declarative job: an approved runtime, any task it supports, and a model pinned file by file. No code. The TypeScript validator in src/index.ts is authoritative and adds checks this schema cannot express (public URLs only, output kind must match the task, positional params, model.sha256 = hash of model.files).",
+  "description": "Declarative job: an approved runtime, any task it supports, and a model pinned file by file. No code. The TypeScript validator in src/index.ts is authoritative and adds checks this schema cannot express (public URLs only, output kind must match the task, positional params, model.sha256 = hash of model.files). Encrypted jobs (privacy \"encrypted\", runtime \"fhe\") have their own shape, checked by validateFheJob in @pagewatt/fhe (SPEC.md §6.6).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -52,6 +52,7 @@
         "zero-shot-object-detection",
         "image-segmentation",
         "image-to-text",
+        "image-text-to-text",
         "document-question-answering",
         "depth-estimation",
         "image-to-image",
@@ -62,7 +63,11 @@
       "enum": [
         "embed",
         "translate",
-        "transcribe"
+        "transcribe",
+        "generate",
+        "alt-text",
+        "ocr",
+        "image-embed"
       ]
     },
     "model": {
@@ -153,7 +158,10 @@
               "format": "uri"
             },
             "extract": {
-              "const": "main-text"
+              "enum": [
+                "main-text",
+                "images"
+              ]
             }
           }
         },
@@ -329,7 +337,68 @@
       }
     },
     "visibility": {
-      "const": "public-content-only"
+      "description": "Must match privacy: public-content-only (open), org-private (private-fleet), pseudonymized (fragmented), encrypted.",
+      "enum": [
+        "public-content-only",
+        "org-private",
+        "pseudonymized",
+        "encrypted"
+      ]
+    },
+    "privacy": {
+      "description": "Privacy level (SPEC.md §6.5). Default open.",
+      "enum": [
+        "open",
+        "private-fleet",
+        "fragmented",
+        "encrypted"
+      ],
+      "default": "open"
+    },
+    "fleet": {
+      "description": "Private-fleet jobs only: e2e (inputs and results encrypted with the organization's key) or hybrid (devices fetch inputs and post results inside the organization's network).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "data"
+      ],
+      "properties": {
+        "data": {
+          "enum": [
+            "e2e",
+            "hybrid"
+          ]
+        },
+        "results_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "duplicate_check": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "description": "e2e only, opt-in: share of tasks run on two devices; the organization compares the decrypted results in its dashboard."
+        }
+      }
+    },
+    "fragment": {
+      "description": "Fragmented jobs only: format of the pseudonymized fragments sent as inputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "max_chars"
+      ],
+      "properties": {
+        "format": {
+          "const": "pagewatt/pseudo@1"
+        },
+        "max_chars": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 2000
+        }
+      }
     },
     "alternates": {
       "type": "array",

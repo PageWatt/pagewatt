@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remove everything PageWatt stored · PageWatt docs</title>
+<meta name="description" content="What PageWatt stores in your browser and on its servers, and how to remove all of it: one click on PageWatt's sites, the Remove PageWatt data button on other websites, and by hand in Chrome, Edge, Firefox and Safari.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Remove everything PageWatt stored</h1>
+<p class="lead">PageWatt keeps very little: a choice, a random key and the AI models it downloaded. Here is all of it, where it lives, and how to remove it in one click or by hand.</p>
+</header>
+<article class="prose">
+<h2>First, one thing to know</h2>
+<p><strong>Your browser keeps a separate box for each website.</strong> When you lend compute while reading <code>example.org</code>, PageWatt runs inside <code>example.org</code>'s page, so everything it stores goes into <code>example.org</code>'s box. pagewatt.com can't open another website's box, so it can't empty it for you. That is a browser safety rule, and a good one.</p>
+<p>So there are two places to clean: <a href="#pagewatt-sites">PageWatt's own sites</a> (one click each) and <a href="#other-sites">each website where you lent compute</a> (one click on that website).</p>
+
+<h2>What PageWatt stores</h2>
+<table>
+<tr><th>Item</th><th>Where</th><th>Size</th><th>Why</th><th>How long</th></tr>
+<tr><td>Your answer (<code>pagewatt:consent</code>)</td><td>Local storage of the website you read</td><td>A few bytes</td><td>So the banner doesn't ask on every page</td><td>Until removed (a "no" is forgotten after 30 days)</td></tr>
+<tr><td>Random contributor key (<code>pagewatt:key</code>)</td><td>Same</td><td>24 characters</td><td>Groups your work for the Impact page. Not linked to you</td><td>Until removed</td></tr>
+<tr><td>Counters and speed (<code>pagewatt:done</code>, <code>:since</code>, <code>:rates</code>, <code>:cached</code>)</td><td>Same</td><td>Under 1 KB</td><td>The meter's task count; sizing work to your device</td><td>Until removed</td></tr>
+<tr><td><code>pagewatt_lend</code> cookie</td><td>Cookie of the website you read (never sent to PageWatt)</td><td>1 byte</td><td>Lets the site hide ads while you lend</td><td>180 days, or until you press Stop</td></tr>
+<tr><td>Downloaded AI models (<code>pagewatt-files</code>)</td><td>Cache storage of the website you read</td><td>20 to 320 MB per model</td><td>So a model downloads only once</td><td>Until removed, or the browser clears it when space runs low</td></tr>
+<tr><td>Impact keys (<code>pagewatt:impact-keys</code>)</td><td>impact.pagewatt.com local storage</td><td>Under 1 KB</td><td>Shows the work of all your keys together</td><td>Until removed</td></tr>
+<tr><td>Overnight settings, key, offline app files</td><td>overnight.pagewatt.com (local storage, cache, service worker)</td><td>Up to a few hundred MB with models</td><td>Overnight mode</td><td>Until removed</td></tr>
+<tr><td>Private fleet device key and pairing (if you enrolled the device in your organization's fleet)</td><td>dashboard.pagewatt.com and overnight.pagewatt.com: IndexedDB <code>pagewatt-fleet</code> (device key pair, private half never exported); overnight also keeps a pairing secret in localStorage (<code>pagewatt:fleet-paired</code>)</td><td>Under 1 KB</td><td>Proves the device belongs to your organization's private fleet and lets it decrypt that fleet's work</td><td>Until removed; then sign in with your organization again. Also remove the device on the dashboard's Private fleet page.</td></tr>
+<tr><td>Login (<code>__Host-pw_session</code>), banner drafts (<code>pagewatt-banner:*</code>)</td><td>dashboard.pagewatt.com</td><td>Under 1 KB</td><td>Keeps site owners and buyers logged in</td><td>30 days</td></tr>
+<tr><td>Theme choice (<code>pw-theme</code>)</td><td>Each PageWatt site</td><td>A few bytes</td><td>Light, dark or system</td><td>Until removed</td></tr>
+</table>
+<p>PageWatt never touches the website's own storage: the remove buttons delete only names that start with <code>pagewatt</code>.</p>
+
+<h2 id="other-sites">Remove it from a website where you lent compute</h2>
+<ol>
+<li>Open that website.</li>
+<li>If the PageWatt meter is at the bottom of the page, click its text to open it. If the banner is showing instead, look at its small print.</li>
+<li>Click <strong>Remove PageWatt data from this site</strong>, then <strong>OK</strong>.</li>
+<li>PageWatt stops, deletes everything in the table above for that website, asks PageWatt's server to forget that key's statistics, and tells you how much space came back.</li>
+</ol>
+<p>Websites can offer the same thing on their own button: <code>PageWatt.wipe()</code> (it returns <code>{ removed, freedBytes }</code>).</p>
+
+<h2 id="pagewatt-sites">Remove it from PageWatt's own sites</h2>
+<p>Each one has a <strong>Remove all my data</strong> page. Open it, press the button, done. It also sends the <code>Clear-Site-Data</code> header, which tells the browser to empty that site's box completely, cookies included.</p>
+<ul>
+<li><a href="/wipe">pagewatt.com/wipe</a></li>
+<li><a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a></li>
+<li><a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> (a private fleet device must then sign in with its organization again)</li>
+<li><a href="https://dashboard.pagewatt.com/wipe">dashboard.pagewatt.com/wipe</a>, or in the dashboard: Organization → Security → <strong>Log out everywhere and remove local data</strong></li>
+<li><a href="https://demo.pagewatt.com/wipe">demo.pagewatt.com/wipe</a> and <a href="https://tales.pagewatt.com/wipe">tales.pagewatt.com/wipe</a></li>
+</ul>
+
+<h2>By hand, in your browser</h2>
+<p>This removes everything the website stored, not only PageWatt's part (you may be logged out of it).</p>
+<h3>Chrome</h3>
+<ol><li>Open the website, click the icon left of the address, then <strong>Site settings</strong>.</li><li>Click <strong>Delete data</strong>.</li><li>To see every site at once: open <code>chrome://settings/content/all</code>, search the site, click the bin icon.</li></ol>
+<h3>Edge</h3>
+<ol><li>Open <code>edge://settings/siteData</code> (Cookies and site data → See all cookies and site data).</li><li>Search the site and click the bin icon.</li></ol>
+<h3>Firefox</h3>
+<ol><li>Open the website, click the padlock left of the address.</li><li>Click <strong>Clear cookies and site data…</strong>, then <strong>Remove</strong>.</li><li>Or: Settings → Privacy &amp; Security → Cookies and Site Data → <strong>Manage Data…</strong>.</li></ol>
+<h3>Safari</h3>
+<ol><li>Safari → Settings → Privacy → <strong>Manage Website Data…</strong></li><li>Search the site, select it, <strong>Remove</strong>.</li><li>On iPhone or iPad: Settings → Apps → Safari → Advanced → Website Data.</li></ol>
+<p>To find every site where PageWatt ran, look for the <code>pagewatt_lend</code> cookie or a large "cache storage" entry in that list.</p>
+
+<h2>What PageWatt's servers keep</h2>
+<ul>
+<li><strong>Per contributor:</strong> only the SHA-256 hash of the random key, with daily totals per website and kind of work (tasks, credits, seconds, visits). No IP address, no name, no email, nothing that points to you.</li>
+<li><strong>Deleting it:</strong> the remove button on a website does this for you. Programs can call <code>DELETE https://api.pagewatt.com/v1/contributors/&lt;key&gt;</code>: holding the key is the proof, nothing else is needed. It removes that key's daily totals and its public impact page, if any. The credits the website already earned stay with the website: they are its, not yours.</li>
+<li><strong>Site owners and buyers</strong> have accounts (email, organizations, billing on Stripe). Deleting those is done from the dashboard settings, not here.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/ads-off/"><small>Previous</small>Lend compute instead of ads</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

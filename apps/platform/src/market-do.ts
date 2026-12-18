@@ -9,6 +9,7 @@ import type { Env } from './http.ts';
 import { Market, type BidRow, type Claim, type NewBid } from './market.ts';
 import { marketAdmin, marketDay, marketPaused, setMarketPaused } from './admin-market.ts';
 import type { Sql } from './queue.ts';
+import { refreshSpeeds } from './models.ts';
 
 /** What a bid's job runs, kept with the bid for consent banners and market pages. */
 export interface BidInfo { runtime: JobSpec['runtime']; task: string; preset?: JobSpec['preset']; model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] } }
@@ -74,6 +75,7 @@ export class MarketDO extends DurableObject<Env> {
    * auction if bids are open and it hasn't run yet, and hands out a claim if the site won some.
    */
   async claim(seller: string, skip: string[] = []): Promise<Claim | null> {
+    await refreshSpeeds(this.env.DB);
     if (this.paused) return null;
     if (!skip.length) {
       this.market.observe(seller); // once per visitor request, not per retry

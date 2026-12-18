@@ -3,7 +3,7 @@
 
 import type { Backend, JobSpec } from '@pagewatt/spec';
 import SandboxWorker from './worker.ts?worker&inline';
-import type { FromSandbox, RunOutcome, SandboxInput, ToSandbox } from './protocol.ts';
+import type { FromSandbox, Mirror, RunOutcome, SandboxInput, ToSandbox } from './protocol.ts';
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 
@@ -42,8 +42,8 @@ export class Sandbox {
   }
 
   /** Loads the job's model on a backend. Resolves with load seconds (0 if already loaded). */
-  load(job: JobSpec, backend: Backend): Promise<number> {
-    return this.call({ type: 'load', id: this.nextId++, job, backend });
+  load(job: JobSpec, backend: Backend, mirror?: Mirror, fheKey?: string): Promise<number> {
+    return this.call({ type: 'load', id: this.nextId++, job, backend, mirror, fheKey });
   }
 
   run(inputs: SandboxInput[]): Promise<{ outcomes: RunOutcome[]; busySeconds: number }> {

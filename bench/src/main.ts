@@ -24,7 +24,15 @@ const NOTES: Record<string, string> = {
   'sentiment-distilbert': 'Positive/negative sentiment of English text. About 68 MB on CPU, 268 MB on GPU.',
   'classify-image-mobilevit': 'Labels a photo with ImageNet classes. 23 MB. Full precision on both backends: the 8-bit build labelled cats as "stove".',
   'detect-objects-yolos': 'Finds and boxes objects in a photo (COCO classes). About 10 MB on CPU, 26 MB on GPU.',
-  'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.'
+  'generate-qwen2-5-0-5b': 'Prompt over pages, summary (text). Qwen2.5 0.5B Instruct, multilingual, q4f16: 493 MB, GPU only (needs shader-f16).',
+  'classify-qwen2-5-0-5b': 'Prompt over pages, classify into 6 topics (label). Quality samples show the expected label: count matches.',
+  'extract-qwen2-5-0-5b': 'Prompt over pages, extract fields (JSON schema). Answers that break the schema are refused, as on the platform.',
+  'generate-smollm2-360m': 'Prompt over pages, summary (text). SmolLM2 360M Instruct, English, q4f16: 276 MB, GPU only. Faster, weaker.',
+    'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.',
+  'alt-text-florence2': 'Alt text preset, short variant: Florence-2 base (230M) writes a one-line caption. About 219 MB on GPU, 279 MB on CPU (same model as OCR, downloaded once).',
+  'alt-text-florence2-detailed': 'Alt text preset, detailed variant: a paragraph describing the image (for long descriptions, not the alt attribute). Same 219 MB model.',
+  'ocr-florence2': 'OCR preset: Florence-2 reads the text of a scanned page. Quality is measured as character error rate on two 1895 book pages against Wikisource\'s proofread text. Same 219 MB model.',
+  'image-embed-clip': 'Image embeddings for visual search: CLIP ViT-B/32 image tower, 512 numbers per image. About 92 MB (8-bit) on both backends.'
 };
 const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural: string }> = {
   token: { per: 'Tokens per minute', short: 'tok', plural: 'tokens' },
@@ -34,6 +42,7 @@ const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural:
 };
 const defaultBatch = (j: JobSpec) => {
   const t = taskInfo(j);
+  if (j.preset === 'generate') return '1';
   return t.input === 'audio' || t.input === 'image' ? '4' : t.batch ? '16' : '8';
 };
 
@@ -185,7 +194,9 @@ function onWorkerMessage(e: MessageEvent<FromWorker>) {
   } else if (m.type === 'done') {
     runs.unshift(m.result); runs = runs.slice(0, 100); save();
     $('kBig').textContent = fmt(m.result.unitsPerSecond * 60);
-    finish(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.`);
+    const g = m.result.outputTokensPerSecond !== undefined
+      ? ` Generation (busy): ${fmt(m.result.promptTokensPerSecond ?? NaN, 0)} prompt tokens/s read, ${fmt(m.result.outputTokensPerSecond, 1)} tokens/s written, ${fmt(m.result.secondsPerPage ?? NaN, 1)} s per page.` : '';
+    finish(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.${g}`);
     render();
   } else if (m.type === 'quality') {
     const prev = quality[m.job];
@@ -260,9 +271,10 @@ function pricesFor(j: JobSpec): [number, number] {
 // ---- Rendering ----
 function qualitySummary(j: JobSpec): string {
   const q = quality[j.name];
-  if (taskInfo(j).output === 'embedding') return j.preset === 'embed' ? 'proven (first bench)' : '<span class="mute">no sample check</span>';
+  if (taskInfo(j).output === 'embedding' && j.preset !== 'image-embed') return j.preset === 'embed' ? 'proven (first bench)' : '<span class="mute">no sample check</span>';
   if (!q) return '<span class="mute">not checked</span>';
   if (q.rows[0]?.wer !== undefined) return `WER ${fmt(q.rows[0].wer * 100, 0)}%`;
+  if (q.rows[0]?.cer !== undefined) return `CER ${q.rows.map(r => fmt((r.cer ?? NaN) * 100, 1) + '%').join(' · ')}`;
   const c = { ok: 0, minor: 0, serious: 0 };
   for (const r of q.ratings) if (r) c[r]++;
   const rated = c.ok + c.minor + c.serious;
@@ -289,13 +301,19 @@ function renderRuns() {
   if (!runs.length) { $('runsBody').innerHTML = '<tr><td colspan="9" class="mute">No runs yet.</td></tr>'; return; }
   $('runsBody').innerHTML = runs.map(r => {
     const unit = runUnit(r);
-    return `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${unit ? UNIT_WORDS[unit].short : ''}/s`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`;
+    return `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${unit ? UNIT_WORDS[unit].short : ''}/s${r.outputTokensPerSecond !== undefined ? `<br><span class="mute">${fmt(r.outputTokensPerSecond, 1)} tok/s out · ${fmt(r.secondsPerPage ?? NaN, 1)} s/page</span>` : ''}`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`;
   }).join('');
 }
 
 function renderQuality() {
   const j = job(), q = quality[j.name], t = taskInfo(j);
-  $('qNote').textContent = t.output === 'embedding'
+  $('qNote').textContent = j.preset === 'generate'
+    ? 'Runs six short web pages (history, science, literature, travel, politics, a how-to). For labels, the expected label is shown: count matches. Rate each result: could it be used as is?'
+    : j.preset === 'ocr'
+    ? 'Reads two scanned pages of The Time Machine (1895) and measures the character error rate against Wikisource\'s proofread text (letters and digits only; the running head and page number count as small errors). Under 3% is good, over 10% needs review.'
+    : j.preset === 'image-embed'
+      ? 'Embeds the eight sample photos and shows, for each, the closest other photo. Rate each pairing: does it make sense? (The set has two cats and a tiger, two streets and a house, so some pairs are obvious.)'
+      : t.output === 'embedding'
     ? 'Embeddings are numbers, so there is nothing to read here; the embed preset was checked in the first bench.'
     : t.input === 'text'
       ? 'Runs ten varied English sentences (interface text, finance, an idiom, dates, a literary line). Rate each result: could it be used as is?'
@@ -304,7 +322,12 @@ function renderQuality() {
         : j.task === 'automatic-speech-recognition'
           ? `Transcribes an 11-second clip (${AUDIO_SAMPLE.credit}) and measures the word error rate against the known text. Under 10% is usable. The speech is famous and likely in the training data, so a perfect score is optimistic.`
           : `Runs an 11-second clip (${AUDIO_SAMPLE.credit}). Rate the result.`;
-  if (!q || t.output === 'embedding') { $('qOut').innerHTML = ''; return; }
+  if (!q || (t.output === 'embedding' && j.preset !== 'image-embed')) { $('qOut').innerHTML = ''; return; }
+  if (q.rows[0]?.cer !== undefined) {
+    $('qOut').innerHTML = `<table class="stack"><thead><tr><th class="wrap">Page</th><th class="wrap">Reference</th><th class="wrap">Model output</th><th>Character error rate</th></tr></thead><tbody>${q.rows.map(r =>
+      `<tr>${td('Page', `<a href="${esc(r.image)}">${esc(r.input)}</a>`, 'wrap')}${td('Reference', esc(r.reference), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Character error rate', fmt((r.cer ?? NaN) * 100, 1) + '%')}</tr>`).join('')}</tbody></table>`;
+    return;
+  }
   if (q.rows[0]?.wer !== undefined) {
     const r = q.rows[0];
     $('qOut').innerHTML = `<table class="stack"><thead><tr><th>Reference</th><th class="wrap">Model output</th><th>Word error rate</th></tr></thead><tbody><tr>${td('Reference', esc(r.reference), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Word error rate', fmt((r.wer ?? NaN) * 100, 0) + '%')}</tr></tbody></table>`;
@@ -313,7 +336,7 @@ function renderQuality() {
   const opts: Array<[Rating, string]> = [['', 'Rate…'], ['ok', 'OK'], ['minor', 'Minor issue'], ['serious', 'Serious error']];
   const input = (r: QualityRow) => (r.image ? `<img src="${esc(r.image)}" alt="${esc(r.input)}" width="120" loading="lazy" style="border-radius:6px;display:block">` : esc(r.input));
   $('qOut').innerHTML = `<table class="stack"><thead><tr><th>#</th><th class="wrap">Input</th><th class="wrap">Model output</th><th>Your verdict</th></tr></thead><tbody>${q.rows.map((r, i) =>
-    `<tr>${td('#', String(i + 1))}${td('Input', input(r), 'wrap')}${td('Model output', `<span class="out">${esc(r.output)}</span>`, 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sample ${i + 1}">${opts.map(([v, s]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
+    `<tr>${td('#', String(i + 1))}${td('Input', input(r) + (r.reference ? `<br><span class="mute">expected: ${esc(r.reference)}</span>` : ''), 'wrap')}${td('Model output', `<span class="out">${esc(r.output)}</span>`, 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sample ${i + 1}">${opts.map(([v, s]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
   for (const s of $('qOut').querySelectorAll('select')) s.addEventListener('change', () => {
     q.ratings[+s.dataset.i!] = s.value as Rating; save(); renderGate();
   });

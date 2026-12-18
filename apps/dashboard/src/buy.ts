@@ -1,7 +1,10 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
-import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput } from '@pagewatt/spec';
+import { term } from './glossary.ts';
+import { composerHtml, wireComposer, type Composer } from './prompt.ts';
+import { pickerHtml, wirePicker } from './model-picker.ts';
+import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput, type Resolved } from '@pagewatt/spec';
 
 export interface Ui {
   app: HTMLElement;
@@ -118,12 +121,18 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
       <form id="order">
         <div class="row"><label>Job <select name="preset">${presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select></label>
           <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required class="w-name"></div>
+        <details id="buy-prompt"><summary><b>Prompt jobs</b>: write your own instruction (choose a "Prompt:" job above)</summary>
+          ${composerHtml(esc, 'buy-composer', { canSave: true, market: true })}</details>
+        <details id="buy-model"><summary><b>Use another model</b>: any Hugging Face model for this job's task <span class="small muted" id="buy-model-picked">(the preset's model)</span></summary>
+          <p class="small muted">The market prices work in reference seconds, so a model needs a speed: measured on the bench, or estimated
+          from its first ${'20'} completed tasks on own traffic or a private fleet. Until then the order is refused with that reason.</p>
+          ${pickerHtml('buy-models')}</details>
         <p class="small muted">Inputs: a JSON array or one JSON object per line, each <code>{"ref": "https://the-public-page", "input": "its text"}</code>
         (for audio, <code>input</code> is the public URL of the file). The sites they come from are listed in the order automatically.</p>
         <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
         <textarea name="inputs" rows="4" class="mono" style="margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
         <div class="row">
-          <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span></label>
+          <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span> ${term('market-unit', 'units?')}</label>
           <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
@@ -132,6 +141,16 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
       </form>
       <div id="order-msg"></div>
     </div>`;
+}
+
+/** The order's job: a preset as is, or the prompt composer's job (validated here, and again by the platform). */
+function promptJob(composer: Composer | null, prompt: boolean, preset: any, name: string, origins: string[]) {
+  const source = { type: 'urls' as const, urls: origins };
+  if (!prompt) return { ...preset, name, source };
+  if (!composer) throw new Error('The prompt editor is still loading.');
+  const { spec, errors } = composer.spec(source);
+  if (errors.length) throw new Error(errors.join('; '));
+  return { ...spec, name, modes: preset.modes };
 }
 
 function parseInputs(text: string): OrderInput[] {
@@ -153,7 +172,30 @@ function wireNewOrder(ui: Ui, presets: any[]) {
     const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
     document.getElementById('unit')!.textContent = `USD per ${p.unit}${p.lastUsdPerUnit !== null ? ` (last price ${usd(p.lastUsdPerUnit, 4)})` : ''}`;
   };
-  el<HTMLSelectElement>('preset').onchange = showUnit; showUnit();
+  let composer: Composer | null = null;
+  const isPrompt = () => el<HTMLSelectElement>('preset').value.startsWith('prompt-');
+  const promptBox = document.getElementById('buy-prompt') as HTMLDetailsElement;
+  const openPrompt = async () => {
+    promptBox.style.display = isPrompt() ? '' : 'none';
+    if (isPrompt()) { promptBox.open = true; composer ??= await wireComposer(ui, 'buy-composer', { market: true }).catch(() => null); }
+  };
+  // Another model for a preset's task (not for prompt jobs: their composer has its own picker).
+  let model: Resolved | null = null;
+  let wiredFor = '';
+  const modelBox = document.getElementById('buy-model') as HTMLDetailsElement;
+  const setupModel = () => {
+    modelBox.style.display = isPrompt() ? 'none' : '';
+    const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
+    if (isPrompt() || wiredFor === p.id) return;
+    model = null; wiredFor = p.id;
+    document.getElementById('buy-model-picked')!.textContent = '(the preset\'s model)';
+    modelBox.innerHTML = modelBox.innerHTML; // fresh picker for the new task
+    wirePicker(ui, 'buy-models', { task: p.job.task, market: true, onPick: r => {
+      model = r;
+      document.getElementById('buy-model-picked')!.textContent = `${r.model.id} · ${r.variant.label}`;
+    } });
+  };
+  el<HTMLSelectElement>('preset').onchange = () => { showUnit(); void openPrompt(); setupModel(); }; showUnit(); void openPrompt(); setupModel();
   const out = (html: string) => { document.getElementById('order-msg')!.innerHTML = html; };
   f.onsubmit = async e => {
     e.preventDefault();
@@ -172,7 +214,7 @@ function wireNewOrder(ui: Ui, presets: any[]) {
       const deadline = el('deadline').value;
       const order: BuyOrder = {
         v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
-        job: { ...p.job, name: el('name').value, source: { type: 'urls', urls: origins } },
+        job: promptJob(composer, isPrompt(), model && !isPrompt() ? { ...p.job, runtime: model.runtime, model: model.model } : p.job, el('name').value, origins),
         inputs,
         bid: { usdPerUnit: Number(el('price').value), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
       };
@@ -246,7 +288,7 @@ export async function marketPage(ui: Ui) {
     <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
     <div class="card">
       <h2>Last price</h2>
-      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per reference hour</span>`}</p>
+      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
       <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>

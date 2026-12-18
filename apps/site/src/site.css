@@ -513,3 +513,14 @@ pre, table { overflow-wrap: normal; }
   .figure > svg.diagram { min-width: 560px; }
   .api .path { overflow-wrap: anywhere; }
 }
+
+/* ---- Enterprises: savings calculator, wide diagram ---- */
+.calc { display: grid; gap: var(--pw-space-6); }
+.calc__inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--pw-space-4); }
+.calc__inputs label { display: grid; gap: var(--pw-space-2); align-content: end; font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); }
+.calc__inputs small { font-weight: var(--pw-weight-medium); color: var(--pw-text-muted); text-transform: uppercase; letter-spacing: var(--pw-tracking-caps); font-size: var(--pw-text-xs); }
+.calc__inputs input { width: 100%; font: inherit; font-size: 16px; font-weight: var(--pw-weight-medium); padding: 0.55rem 0.75rem; border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-md); background: var(--pw-surface); color: var(--pw-text); font-variant-numeric: tabular-nums; }
+.calc__inputs input:focus-visible { outline: none; border-color: var(--pw-focus); box-shadow: var(--pw-ring); }
+.diagram-scroll { overflow-x: auto; margin: 0; }
+.diagram-scroll .diagram { min-width: 720px; }
+.audiences h3 { font-size: var(--pw-text-2xl); }

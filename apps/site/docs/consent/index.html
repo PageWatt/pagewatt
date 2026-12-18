@@ -36,15 +36,16 @@
 <p>The parts in bold and the list of destinations are filled from what would actually run: the site's own jobs, and where its idle capacity may go (other sites, causes, or "paying customers' jobs on public data (this site is paid)" when the site sells). The banner only appears if this device can run something.</p>
 <h2>What a yes covers</h2>
 <ul>
-<li>The answer is stored in the site's local storage, never in a cookie: <code>yes:own,exchange,cause</code> lists exactly what the reader was told about.</li>
+<li>The answer is stored in the site's local storage: <code>yes:own,exchange,cause</code> lists exactly what the reader was told about.</li>
+<li>A yes also sets one first-party preference cookie on the site's own domain, <code>pagewatt_lend=1</code>, so the site can skip ads on the next page load. It holds only the choice (no identifier), is never sent to PageWatt, and is removed by <strong>Stop</strong> or <strong>No thanks</strong>. See <a href="/docs/ads-off/">Lend compute instead of ads</a>.</li>
 <li>If the site later adds a new kind of destination, the reader is asked again.</li>
 <li><strong>No thanks</strong> is stored too, and nothing runs.</li>
-<li>Sites can add a "Lend compute" link calling <code>PageWatt.start()</code>, and <code>PageWatt.stop()</code>.</li>
+<li>Sites can add a "Lend compute" link calling <code>PageWatt.start()</code>, and <code>PageWatt.stop()</code>. <code>PageWatt.state()</code> and the <code>pagewatt:lend</code> / <code>pagewatt:stop</code> events tell the page what the reader chose.</li>
 </ul>
 <h2>The meter</h2>
-<p>Visible the whole time consent is on: a status dot (pulsing while computing), what is running ("Working: search index", "Helping another site", "Donating to an open-data cause", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private impact page, <strong>Pause</strong>, and <strong>Stop</strong> ("stop and don't ask again on this site").</p>
+<p>Visible the whole time consent is on: a status dot (pulsing while computing), what is running ("Working: search index", "Helping another site", "Donating to an open-data cause", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private impact page, <strong>Pause</strong>, and <strong>Stop</strong> ("stop and don't ask again on this site"). Opened, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Remove your data</a>).</p>
 <h2>Colors</h2>
-<p>The banner and the meter are light or dark following the device setting (<code>prefers-color-scheme</code>). A site can match its own theme by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (progress and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. Only colors and type change: the wording, the buttons and the meter are always there.</p>
+<p>The banner and the meter are light or dark following the device setting (<code>prefers-color-scheme</code>). A site can match its own theme by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (progress and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. Or use the dashboard's <strong>Banner</strong> card, which also sets position, size, theme, language (English, French) and the heading: see <a href="/docs/banner/">Customize the banner</a>. Only the look, the heading and a choice of honest button labels change: the explanation, the buttons and the meter are always there.</p>
 <h2>Rules the runner enforces</h2>
 <ul>
 <li>Runs only while the tab is visible; pauses when hidden.</li>
@@ -54,7 +55,7 @@
 </ul>
 <div class="note"><p>A browser extension with one global opt-in and a shared model cache is planned.</p></div>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/mediawiki/"><small>Previous</small>MediaWiki extension</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/mediawiki/"><small>Previous</small>MediaWiki extension</a><a class="next" href="/docs/banner/"><small>Next</small>Customize the banner</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

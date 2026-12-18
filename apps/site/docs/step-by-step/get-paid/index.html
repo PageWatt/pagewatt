@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Get paid (Stripe payouts) (step by step) · PageWatt docs</title>
+<meta name="description" content="Money from sold capacity lands in your bank every Monday, through Stripe.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Get paid (Stripe payouts)</h1>
+<p class="lead">Money from sold capacity lands in your bank every Monday, through Stripe.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/billing"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/billing</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Getting paid</h4><div class="sbs-row"><span class="sbs-mut">Country</span><span class="sbs-in">France</span><span class="sbs-btn sbs-btn--p">Set up payouts with Stripe</span></div><span class="sbs-mut">Earned · Paid by buyers · Ready to send · Sent</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>Selling switched on</li><li>Your bank details and ID, for Stripe</li></ul></div></div>
+<div class="note note--warn"><p>Test mode for now: the setup works end to end, but no real money moves until launch.</p></div>
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open Billing</h3><p>Top menu, <strong>Billing</strong>.</p></li>
+<li><h3>Pick your country</h3><p>In <strong>Getting paid</strong>, choose your <strong>Country</strong>.</p></li>
+<li><h3>Press Set up payouts with Stripe</h3><p>Stripe opens. Fill in who you are and your bank. PageWatt never holds your money: Stripe does.</p></li>
+<li><h3>Come back</h3><p>Stripe sends you back to Billing.</p><p class="sbs-check">"payouts on" and Open your Stripe dashboard. If it says "setup not finished", press Continue setup.</p></li>
+<li><h3>Wait for Monday</h3><p>Payouts go out every Monday, for work buyers have paid and that is past the dispute window.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>"Ready to send" stays at zero</strong></dt><dd>Buyers are charged hourly; money waits out the dispute window before it is sent.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/verify-receipt/">Check your receipts</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/sell-capacity/"><small>Previous</small>Sell my site's spare capacity</a><a class="next" href="/docs/step-by-step/team/"><small>Next</small>Invite my team and share a site</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

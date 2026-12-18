@@ -1,0 +1,9 @@
+{
+  "name": "@pagewatt/fleet",
+  "version": "0.1.0",
+  "description": "PageWatt private fleet: device keys, end-to-end encryption of private inputs and results, hybrid (intranet) mode. Browser and Node (WebCrypto).",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./crypto": "./src/crypto.ts", "./device": "./src/device.ts" },
+  "dependencies": { "@pagewatt/spec": "workspace:*" },
+  "scripts": { "typecheck": "tsc -p ." }
+}

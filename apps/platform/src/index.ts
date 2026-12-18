@@ -4,14 +4,22 @@
 //   POST /v1/lease, POST /v1/submit
 // Public reads (derived from public content):
 //   GET  /v1/sites/:site/info                       what runs here now (consent banner)
-//   GET  /v1/sites/:site/jobs/:id[/spec|/results|/catalog]
+//   GET  /v1/sites/:site/jobs/:id[/spec|/results[?format=jsonl]|/results.jsonl|/catalog]
 // Site owners (session via the dashboard, a site API key "Bearer pw_…", or the admin token):
 //   GET  /v1/sites/:site/jobs                       list
 //   POST /v1/sites/:site/jobs                       create from inputs {spec, inputs, knownAnswers?}
-//   POST /v1/sites/:site/jobs/from-sitemap          create a search index from the site's sitemap {sitemap?}
+//   POST /v1/sites/:site/jobs/from-sitemap          create a search index from the site's sitemap {sitemap?, watchHours?}
+//   POST /v1/sites/:site/jobs/prompt                a prompt job over the site's pages {draft | template | recipe, sitemap?, watchHours?}
+//                                                    (watchHours: perpetual job, the sitemap is checked again every N hours)
+// Prompt templates and recipes (prompts.ts): GET /v1/prompts, POST /v1/prompts/propose, /v1/me/recipes…
 //   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, quality?: draft|crowd, files: [{audio, page?, title?}]}
+//                                                   or {language, feed, max?}: episodes of the site's own RSS/Atom feed
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public); ?format=text|marked|json|srt|vtt, ?file=
+//   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
+//   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
+//   PUT  /v1/sites/:site/fhe-keys                   upload an encrypted job's evaluation key {key: base64} → {sha256, bytes}
+//   GET  /v1/sites/:site/fhe-keys/:sha256           the evaluation key, for contributors (public: it cannot decrypt)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
@@ -23,8 +31,9 @@
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
+import { feedEpisodes } from './feed.ts';
 import {
-  fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
+  fitsDevice, validateJob, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -47,14 +56,21 @@ import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
-import { actionsOf, can, currentMember, denied, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { securityRoutes } from './security.ts';
+import { deletionRoutes, purgeDeleted } from './deletion.ts';
 import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
+import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompts.ts';
+import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
+import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
 import { sellRoutes } from './sell.ts';
 import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
+import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
+import { altTextExport, planImageJob, type ImageJobRequest } from './images.ts';
 export { SiteQueue } from './site.ts';
 export { Directory } from './directory.ts';
 export { MarketDO } from './market-do.ts';
@@ -79,13 +95,13 @@ async function sellReserve(env: Env, site: string): Promise<number | null> {
 }
 
 /** A selling site's idle visitor: work from a bid this site won in the current auction, if any. */
-async function marketLease(env: Env, r: LeaseRequest): Promise<LeaseResponse | null> {
+async function marketLease(env: Env, r: LeaseRequest, openOnly = false): Promise<LeaseResponse | null> {
   if ((await sellReserve(env, r.site)) === null) return null;
   const m = marketDO(env), skip: string[] = [];
   for (let i = 0; i < 3; i++) {
     const c = await m.claim(r.site, skip);
     if (!c) return null;
-    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit });
+    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit, openOnly });
     if (got.lease !== null) { await m.confirm(c.id, got.lease, cost ?? 0); return got; }
     await m.confirm(c.id, null, 0); // no task of that job fits this device: try another bid
     skip.push(c.bid);
@@ -148,7 +164,7 @@ async function access(req: Request, env: Env, owners: Owners | null, siteId: str
     return can(principal, action, { org: site.org }) ? { kind: 'owner', site } : { kind: 'denied', error: 'This API key is read-only: create a key with the "jobs" role to change jobs.' };
   }
   const me = await currentMember(req, owners);
-  if (!me || !env.DB) return null;
+  if (!me || me.restricted || !env.DB) return null;
   const site = await orgsFor(env).siteFor(siteId, me.org);
   if (!site || !site.verified) return null;
   return can(me, action, { org: site.org, shareRole: site.share_role }) ? { kind: 'owner', site } : { kind: 'denied', error: denied(action) };
@@ -172,11 +188,12 @@ async function originAllowed(req: Request, owners: Owners | null, siteId: string
 }
 
 /** Owners may only send their own public pages: refs and media inputs on the verified domain. */
-function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
+/** `feedAudio`: audio URLs listed in the site's own feed, accepted off the domain (the feed proves ownership). */
+function ownerJobProblems(req: CreateJobRequest, domain: string, feedAudio: ReadonlySet<string> = new Set()): string[] {
   const problems: string[] = [];
   const src = req.spec?.source as JobSpec['source'] | undefined;
   if (src?.type === 'sitemap' && !onDomain(src.url, domain)) problems.push(`source.url must be on ${domain}`);
-  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain))) problems.push(`source.urls must be on ${domain}`);
+  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain) && !feedAudio.has(u))) problems.push(`source.urls must be on ${domain}`);
   if (src?.type === 'upload') problems.push('upload sources are not open to site owners yet');
   if (!Array.isArray(req.inputs)) return problems;
   if (req.inputs.length > MAX_INPUTS) problems.push(`at most ${MAX_INPUTS} inputs per job`);
@@ -184,7 +201,7 @@ function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
   try { media = taskInfo(req.spec).input !== 'text'; } catch { /* validated later */ }
   req.inputs.slice(0, MAX_INPUTS).forEach((x, i) => {
     if (typeof x?.ref !== 'string' || !onDomain(x.ref.split('#')[0]!, domain)) problems.push(`inputs[${i}].ref: the https URL of the public page it comes from, on ${domain}`);
-    else if (media && (typeof x.input !== 'string' || !onDomain(x.input, domain))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
+    else if (media && (typeof x.input !== 'string' || !(onDomain(x.input, domain) || feedAudio.has(x.input)))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
   });
   return problems.slice(0, 20);
 }
@@ -202,15 +219,19 @@ function siteView(s: Site) {
 async function handleMe(req: Request, env: Env, owners: Owners, parts: string[]): Promise<Response> {
   const me = await currentMember(req, owners);
   if (!me) return fail(401, 'Log in first.');
+  const sec = await securityRoutes(req, env, owners, me, parts) ?? await deletionRoutes(req, env, owners, me, parts);
+  if (sec) return sec;
   const org = await orgRoutes(req, env, owners, me, parts);
   if (org) return org;
+  if (parts[2] === 'fleet' && env.DB) return fleetMemberRoutes(req, env, d1(env.DB), me, parts);
+  if (parts[2] === 'recipes') return recipeRoutes(req, env, me, parts);
   const [, , sub, siteId, what, extra] = parts; // v1 me sites :id what extra
   const orgs = orgsFor(env);
 
   if (!sub && req.method === 'GET') {
     const [own, shared, mine] = await Promise.all([owners.sites(me.org), orgs.sharedWith(me.org), orgs.forOwner(me.id)]);
     return json({
-      email: me.email, id: me.id,
+      email: me.email, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
       org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
       orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
       sites: [...own.map(siteView), ...shared.map(s => ({ ...siteView(s), shared: { from: s.from_name, role: s.share_role } }))]
@@ -344,6 +365,7 @@ export default {
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'v1') return url.pathname === '/' ? json({ service: 'pagewatt-platform', api: 'v1' }) : fail(404, 'not found');
     const owners = env.DB ? new Owners(d1(env.DB)) : null;
+    await refreshSpeeds(env.DB);
 
     // ---- Runner ----
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'lease') {
@@ -377,6 +399,21 @@ export default {
       }
       return json(own);
     }
+    // Private fleet devices (fleet.ts): a fleet token instead of a site id.
+    if (req.method === 'POST' && parts.length === 3 && parts[1] === 'fleet') {
+      const held = await leaseHold(env, 'fleet');
+      if (held && parts[2] === 'lease') return json(held);
+      return fleetDeviceRoutes(req, env, env.DB ? d1(env.DB) : null, parts, {
+        market: r => marketLease(env, r, true),
+        cause: async r => {
+          for (const c of (await elsewhere(env, owners, r.site, ['cause'], r.device)).slice(0, 4)) {
+            const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: 'cause' });
+            if (got.lease !== null) return got;
+          }
+          return null;
+        }
+      });
+    }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {
       const r = await body<SubmitRequest>(req);
       if (!r || typeof r.site !== 'string' || !SITE_ID.test(r.site) || typeof r.lease !== 'string' || !Array.isArray(r.results)) return fail(400, 'site, lease and results are required');
@@ -389,6 +426,10 @@ export default {
       if (!owners) return parts[2] === 'providers' ? json({ email: false, github: false, google: false }) : fail(501, 'Accounts are not enabled on this platform.');
       return handleAuth(req, env, owners, parts);
     }
+    if (parts[1] === 'me' && owners) {
+      const me = await currentMember(req, owners);
+      if (me?.restricted && !allowedWhileRestricted(req.method, parts)) return json({ error: ENROLL_FIRST, code: 'two_factor_required' }, 403);
+    }
     if ((parts[1] === 'me' && parts[2] === 'money') || (parts[1] === 'admin' && (parts[2] === 'money' || parts[2] === 'disputes')))
       return owners ? payRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'buy' || (parts[1] === 'me' && parts[2] === 'buyer') || (parts[1] === 'admin' && ['review', 'buyers', 'orders'].includes(parts[2] ?? '')))
@@ -396,7 +437,17 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    // Forget a contributor key: whoever holds the random key may delete its stats (docs/wipe/).
+    if (parts[1] === 'contributors' && parts.length === 3 && req.method === 'DELETE') {
+      const key = decodeURIComponent(parts[2]!);
+      if (!KEY.test(key)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
+      if (!env.DB) return fail(501, 'no database');
+      await new Contributors(d1(env.DB)).forget([await whoOf(key)]);
+      return json({ ok: true });
+    }
     if (parts[1] === 'market') return marketRoutes(req, env, parts);
+    if (parts[1] === 'prompts') return promptRoutes(req, parts);
+    if (parts[1] === 'models') return modelRoutes(req, env, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -428,6 +479,20 @@ export default {
       }
       return json({ jobs: await s.info(), elsewhere: other });
     }
+    // Encrypted jobs' evaluation keys (SPEC §6.6). Public by nature (rotation keys, no decryption), content-addressed.
+    if (req.method === 'GET' && parts.length === 5 && parts[3] === 'fhe-keys') {
+      if (!/^[0-9a-f]{64}$/.test(parts[4]!)) return fail(400, 'sha256 hex');
+      const key = await s.fheKey(parts[4]!);
+      return key === null ? fail(404, 'no such evaluation key') : new Response(key, { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' } });
+    }
+    if (req.method === 'PUT' && parts.length === 4 && parts[3] === 'fhe-keys') {
+      const who = await access(req, env, owners, siteId);
+      if (!who) return fail(401, 'Use an API key for this site, or log in as a member of its organization.');
+      if (who.kind === 'denied') return fail(403, who.error);
+      const r = await body<{ key?: string }>(req);
+      const out = await s.putFheKey(String(r?.key ?? ''));
+      return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
     if (parts[3] !== 'jobs') return fail(404, 'not found');
     let id = parts[4];
 
@@ -443,9 +508,46 @@ export default {
       if (parts.length === 6 && parts[5] === 'spec') { const sp = await s.spec(id); return sp ? json(sp) : fail(404, 'job not found'); }
       if (parts.length === 6 && parts[5] === 'catalog') return json(await s.catalog(id), 200, { 'cache-control': 'public, max-age=60' });
       if (parts.length === 6 && parts[5] === 'results') {
+        if (url.searchParams.get('format') === 'jsonl') {
+          // Every result, one JSON object per line ({seq, ref, output, …}): for downloads and scripts.
+          const lines: string[] = [];
+          for (let after = -1; lines.length < 200_000;) {
+            const page = (await s.results(id, after, 1000)) as Array<{ seq: number }>;
+            for (const r of page) lines.push(JSON.stringify(r));
+            if (page.length < 1000) break;
+            after = page[page.length - 1]!.seq;
+          }
+          return new Response(lines.join('\n') + (lines.length ? '\n' : ''), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'content-disposition': `attachment; filename="${id}.jsonl"`, 'access-control-allow-origin': '*' } });
+        }
         const after = Number(url.searchParams.get('after') ?? -1), limit = Number(url.searchParams.get('limit') ?? 500);
         if (!Number.isInteger(after) || !Number.isInteger(limit) || limit < 1) return fail(400, 'after/limit: integers');
         return json({ results: await s.results(id, after, limit) });
+      }
+      if (parts.length === 6 && parts[5] === 'results.jsonl') {
+        // Every finished result, one JSON object per line, in input order.
+        const lines: string[] = [];
+        for (let after = -1; ;) {
+          const page = (await s.results(id, after, 1000)) as Array<{ seq: number; ref: string; output: unknown; verified: boolean }>;
+          for (const r of page) lines.push(JSON.stringify({ ref: r.ref, output: r.output, verified: r.verified }));
+          if (page.length < 1000) break;
+          after = page[page.length - 1]!.seq;
+        }
+        return new Response(lines.length ? lines.join('\n') + '\n' : '', { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'access-control-allow-origin': '*' } });
+      }
+      if (parts.length === 6 && parts[5] === 'alt-text') {
+        // Image URL → alt text (or OCR text), for site owners to apply. Public, like the results.
+        const spec = await s.spec(id);
+        if (!spec || (spec.preset !== 'alt-text' && spec.preset !== 'ocr')) return fail(404, 'not an alt-text or OCR job');
+        type R = Parameters<typeof altTextExport>[2][number];
+        type S = Parameters<typeof altTextExport>[3][number];
+        const results: R[] = [], sources: S[] = [];
+        for (let after = -1; ;) {
+          const page = (await s.results(id, after, 1000)) as R[], src = (await s.sources(id, after, 1000)) as S[];
+          results.push(...page); sources.push(...src);
+          if (page.length < 1000) break;
+          after = page[page.length - 1]!.seq;
+        }
+        return json(altTextExport(id, spec as JobSpec, results, sources, (await s.skipped(id)) as Array<{ input: string; reason: string }>), 200, { 'access-control-allow-origin': '*' });
       }
       if (parts.length === 6 && parts[5] === 'transcript') {
         // Windows in order, joined per audio file. ?format=text|marked|json|srt|vtt, ?file= one file.
@@ -474,17 +576,22 @@ export default {
     if (req.method === 'POST' && parts.length === 4) {
       const r = await body<CreateJobRequest>(req);
       if (!r || typeof r !== 'object') return fail(400, 'body: JSON job request, at most 8 MB');
-      if (who.kind === 'owner') {
+      if (who.kind === 'owner' && !isFheJob(r.spec ?? {})) {
         const problems = ownerJobProblems(r, who.site.domain);
         if (problems.length) return json({ errors: problems }, 422);
         r.knownAnswers = undefined; // owners can't plant answers; they grow from agreeing results
+      }
+      // A model we did not pin ourselves is checked against Hugging Face (never trusted from the request).
+      if (r.spec && typeof r.spec === 'object' && validateJob(r.spec).ok) {
+        const problems = await modelProblems(r.spec);
+        if (problems.length) return json({ errors: problems }, 422);
       }
       const out = await s.createJob(siteId, r);
       return 'errors' in out ? json(out, 422) : json(out, 201);
     }
 
     if (req.method === 'POST' && parts.length === 5 && id === 'from-sitemap') {
-      const r = (await body<{ sitemap?: string; name?: string }>(req)) ?? {};
+      const r = (await body<{ sitemap?: string; name?: string; watchHours?: number }>(req)) ?? {};
       const domain = who.kind === 'owner' ? who.site.domain : (r.sitemap ? new URL(r.sitemap).hostname : '');
       const sitemap = r.sitemap ?? `https://${domain}/sitemap.xml`;
       if (!domain || !isPublicUrl(sitemap)) return fail(400, 'sitemap: a public https URL');
@@ -492,15 +599,63 @@ export default {
       spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : 'search-index';
       spec.source = { type: 'sitemap', url: sitemap, extract: 'main-text' };
       spec.modes = ['own'];
-      const out = await s.createSitemapJob(siteId, spec, sitemap, domain);
+      const out = await s.createSitemapJob(siteId, spec, sitemap, domain, r.watchHours ?? undefined);
+      return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
+
+    if (req.method === 'POST' && parts.length === 5 && id === 'prompt') {
+      const r = (await body<{ draft?: unknown; template?: string; recipe?: string; sitemap?: string; watchHours?: number }>(req)) ?? {};
+      let draft = readDraft(r.draft);
+      if (!draft && r.template) draft = PROMPT_TEMPLATES.find(t => t.id === r.template)?.draft ?? null;
+      if (!draft && r.recipe && env.DB && who.kind === 'owner') {
+        const row = await d1(env.DB).first<{ draft: string }>('SELECT draft FROM recipes WHERE id = ? AND org = ?', r.recipe, who.site.org);
+        draft = row ? readDraft(JSON.parse(row.draft)) : null;
+      }
+      if (!draft) return fail(400, 'Give a draft {name, prompt, output, …}, a template id, or a saved recipe id.');
+      const domain = who.kind === 'owner' ? who.site.domain : (r.sitemap ? new URL(r.sitemap).hostname : '');
+      const sitemap = r.sitemap ?? `https://${domain}/sitemap.xml`;
+      if (!domain || !isPublicUrl(sitemap)) return fail(400, 'sitemap: a public https URL');
+      const { spec, errors } = await promptSpecAsync(draft, { type: 'sitemap', url: sitemap, extract: 'main-text' });
+      if (errors.length) return json({ errors }, 422);
+      spec.modes = ['own', 'exchange'];
+      const out = await s.createSitemapJob(siteId, spec, sitemap, domain, r.watchHours ?? undefined);
+      return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
+
+    if (req.method === 'POST' && parts.length === 5 && id === 'images') {
+      // Image presets: alt text (short or detailed), OCR, image embeddings. From the sitemap's pages or a list.
+      const r = (await body<ImageJobRequest>(req)) ?? {};
+      const domain = who.kind === 'owner' ? who.site.domain : (r.sitemap ? new URL(r.sitemap).hostname : '');
+      const plan = planImageJob(r, domain);
+      if ('error' in plan) return fail(400, plan.error);
+      if (plan.kind === 'list') {
+        if (who.kind === 'owner') {
+          const problems = ownerJobProblems(plan.job, who.site.domain);
+          if (problems.length) return json({ errors: problems }, 422);
+        }
+        const out = await s.createJob(siteId, plan.job);
+        return 'errors' in out ? json(out, 422) : json(out, 201);
+      }
+      if (!domain || (who.kind === 'owner' && !onDomain(plan.sitemap, domain))) return fail(400, `sitemap: an https URL on ${domain || 'your domain'}`);
+      const out = await s.createSitemapJob(siteId, plan.spec, plan.sitemap, domain, undefined, { onlyMissingAlt: plan.onlyMissingAlt });
       return 'errors' in out ? json(out, 422) : json(out, 201);
     }
 
     if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
-      const r = (await body<{ language?: string; quality?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
+      const r = (await body<{ language?: string; quality?: string; name?: string; feed?: string; max?: number; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
       if (r.quality !== undefined && r.quality !== 'draft' && r.quality !== 'crowd') return fail(400, 'quality: draft or crowd');
       const preset = (r.quality === 'crowd' ? TRANSCRIBE_CROWD : TRANSCRIBE)[r.language ?? ''];
       if (!preset) return fail(400, 'language: en or fr');
+      // A podcast feed on the verified domain: its episodes' audio may be hosted anywhere public.
+      let feedAudio = new Set<string>();
+      if (typeof r.feed === 'string' && r.feed.trim()) {
+        const domain = who.kind === 'owner' ? who.site.domain : '';
+        if (!domain) return fail(400, 'feed: only for a verified site');
+        const out = await feedEpisodes(r.feed.trim(), domain, Math.min(Math.max(Number(r.max) || 50, 1), 200));
+        if ('error' in out) return fail(400, out.error);
+        r.files = out.episodes.map((e, n) => ({ audio: e.audio, page: e.page ?? `${r.feed!.trim()}#episode-${n + 1}`, title: e.title }));
+        feedAudio = new Set(out.episodes.map(e => e.audio));
+      }
       if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
       const spec = structuredClone(preset) as unknown as JobSpec;
       spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${r.language}`;
@@ -508,7 +663,7 @@ export default {
       spec.modes = ['own'];
       const job: CreateJobRequest = { spec, inputs: r.files.map(f => ({ ref: String(f.page || f.audio || ''), input: String(f.audio ?? ''), title: f.title, url: f.page })) };
       if (who.kind === 'owner') {
-        const problems = ownerJobProblems(job, who.site.domain);
+        const problems = ownerJobProblems(job, who.site.domain, feedAudio);
         if (problems.length) return json({ errors: problems }, 422);
       }
       const out = await s.createJob(siteId, job);
@@ -548,6 +703,7 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
     const at = new Date(controller.scheduledTime);
+    ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;

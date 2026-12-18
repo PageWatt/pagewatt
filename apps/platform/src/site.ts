@@ -14,6 +14,7 @@ import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
 import type { MarketDO } from './market-do.ts';
 import { LEASE_TTL_SECONDS, Queue, type Outside, type Settlement } from './queue.ts';
 import { sendWebhook } from './webhook.ts';
+import { recordSpeedSample, refreshSpeeds } from './models.ts';
 
 const MAX_PAGE_BYTES = 2_000_000;
 const UA = 'PageWatt-Collector/0.1 (+https://pagewatt.com)';
@@ -75,15 +76,16 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     return out;
   }
 
-  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string) {
+  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string, watchHours?: number, opts: { onlyMissingAlt?: boolean } = {}) {
     this.seen(site);
-    const out = await this.queue.createSitemapJob(spec, sitemap, domain);
+    const out = await this.queue.createSitemapJob(spec, sitemap, domain, watchHours, opts);
     if ('id' in out) await this.ctx.storage.setAlarm(Date.now());
     return out;
   }
 
   /** Crawl steps, leftover credits of ended jobs, and ledger writes to retry. */
   override async alarm() {
+    this.queue.dueWatches();
     const more = await this.queue.crawlStep(fetchText);
     if (!more) await this.syncDirectory();
     for (const job of this.queue.exchangeJobs()) await this.refund(job);
@@ -104,27 +106,50 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   jobs() { return this.queue.jobs(); }
   spec(id: string) { return this.queue.spec(id); }
   status(id: string) { return this.queue.status(id); }
+  putFheKey(b64: string) { return this.queue.putFheKey(b64); }
+  fheKey(sha: string) { return this.queue.fheKey(sha); }
   latestSearch() { return this.queue.latestSearch(); }
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
+  sources(id: string, after: number, limit: number) { return this.queue.sources(id, after, limit); }
+  skipped(id: string) { return this.queue.skipped(id); }
   info() { return this.queue.info(); }
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
 
+  // ---- Private fleet (SPEC §6.5): one queue per organization, named by its fleet site id ----
+
+  /** Makes this object an organization's fleet queue (idempotent). */
+  setFleet(site: string, org: string) { this.seen(site); this.queue.setFleetOrg(org); return this.queue.fleetOrg() === org; }
+  fleetOrg() { return this.queue.fleetOrg(); }
+  /** Devices seen in the last 10 minutes (by contributor key hash) and tasks done in the last hour. Reads, no writes. */
+  fleetStats() { return this.queue.fleetStats(Date.now()); }
+  fleetDuplicates(job: string) { return this.queue.fleetDuplicates(job); }
+
   // ---- Work ----
 
-  lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
+  private watchChecked = 0;
+
+  lease(req: LeaseRequest, outside?: Outside, fleetOrg: string | null = null): LeaseResponse & { cost?: number } {
     if (!outside) this.seen(req.site);
-    const out = this.queue.lease(req, outside);
+    // Watched (perpetual) jobs are checked on demand: when visitors come, at most every 10 minutes per site.
+    if (Date.now() - this.watchChecked > 600_000) {
+      this.watchChecked = Date.now();
+      if (this.queue.dueWatches()) void this.ctx.storage.setAlarm(Date.now());
+    }
+    const out = this.queue.lease(req, outside, fleetOrg);
     return out.lease === null ? out : { ...out, site: this.siteId() };
   }
 
   async submit(req: SubmitRequest): Promise<SubmitResponse> {
+    await refreshSpeeds(this.env.DB);
     const { settlement, ...result } = this.queue.submit(req);
     // Market work is paid by the market (always told, so an unused claim is released).
     if (settlement?.mode === 'market' && this.env.MARKET)
       await this.env.MARKET.get(this.env.MARKET.idFromName('global')).settle(req.lease, settlement.milli).catch(() => null);
     if (settlement && (settlement.tasks > 0 || settlement.visit)) await this.settle(settlement);
     if (settlement && settlement.mode !== 'own') await this.syncDirectory();
+    if (settlement?.sample && settlement.busySeconds > 0 && this.env.DB)
+      await recordSpeedSample(this.env.DB, { ...settlement.sample, seconds: settlement.busySeconds, tasks: settlement.tasks }).catch(() => {});
     return result;
   }
 
@@ -207,6 +232,12 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     this.seen(site);
     this.queue.setStopped(stopped);
     await this.syncDirectory();
+  }
+  /** Deletes everything this site's queue holds (jobs, results, crawl, webhook): its organization was purged. */
+  async wipe(site: string) {
+    await this.setStopped(site, true);
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
   banContributor(who: string, banned: boolean) { return this.queue.banByHash(who, whoOf, banned); }
 

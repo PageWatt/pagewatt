@@ -3,7 +3,7 @@
 
 import { randomToken, sha256, type Db } from './db.ts';
 import { isRole, SHARE_ROLES, type Role } from './iam.ts';
-import type { Site } from './owners.ts';
+import { normalizeEmail, type Site } from './owners.ts';
 
 export const INVITE_DAYS = 7;
 /** Invitations an organization may send: per hour and per day. */
@@ -13,7 +13,7 @@ export const MAX_ORGS_CREATED = 20;
 
 export interface Org { id: string; name: string; personal: number; created: number }
 export interface MyOrg extends Org { role: Role }
-export interface MemberRow { owner: string; email: string; role: Role; created: number; invited_by: string | null }
+export interface MemberRow { owner: string; email: string; role: Role; created: number; invited_by: string | null; totp_enabled?: number | null }
 export interface InviteRow { id: string; org: string; email: string; role: Role; invited_by: string; created: number; expires: number; accepted: number | null; revoked: number | null }
 export interface ShareRow { site: string; org: string; role: Role; created: number; created_by: string; name: string }
 export interface AuditRow { id: number; org: string; at: number; actor: string | null; actor_email: string | null; action: string; target: string | null; detail: string | null; country: string | null }
@@ -36,9 +36,9 @@ export class Orgs {
 
   /** The organizations a person belongs to, with their role: personal first. */
   forOwner(owner: string) {
-    return this.db.all<MyOrg>('SELECT g.id, g.name, g.personal, g.created, m.role FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? ORDER BY g.personal DESC, g.name', owner);
+    return this.db.all<MyOrg>('SELECT g.id, g.name, g.personal, g.created, m.role FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? AND g.deleted_at IS NULL ORDER BY g.personal DESC, g.name', owner);
   }
-  org(id: string) { return this.db.first<Org>('SELECT id, name, personal, created FROM orgs WHERE id = ?', id); }
+  org(id: string) { return this.db.first<Org & { require_2fa?: number; require_2fa_since?: number | null; require_2fa_grace?: number }>('SELECT id, name, personal, created, require_2fa, require_2fa_since, require_2fa_grace FROM orgs WHERE id = ?', id); }
 
   async create(owner: string, nameInput: unknown): Promise<Org | { error: string }> {
     const name = cleanName(nameInput);
@@ -60,7 +60,7 @@ export class Orgs {
   // ---- Members ----
 
   members(org: string) {
-    return this.db.all<MemberRow>(`SELECT m.owner, o.email, m.role, m.created, m.invited_by FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ?
+    return this.db.all<MemberRow>(`SELECT m.owner, o.email, m.role, m.created, m.invited_by, o.totp_enabled FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ?
       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'developer' THEN 2 WHEN 'billing' THEN 3 ELSE 4 END, o.email`, org);
   }
   member(org: string, owner: string) {
@@ -167,14 +167,64 @@ export class Orgs {
       FROM sites s LEFT JOIN site_shares sh ON sh.site = s.id AND sh.org = ? WHERE s.id = ? AND (s.org = ? OR sh.org IS NOT NULL)`, org, org, siteId, org);
   }
 
-  async share(site: Site, toOrg: unknown, roleInput: unknown, by: string): Promise<{ ok: true; org: Org } | { error: string }> {
-    if (typeof toOrg !== 'string' || !toOrg) return { error: 'org: the organization ID to share with (shown in its Organization settings)' };
+  /**
+   * Shares a site. `target` is one of:
+   * - an organization ID (shown in its Organization settings): shared at once;
+   * - the name of an organization the sharer belongs to: shared at once (no lookup across other people's organizations);
+   * - an email address: an offer that whoever logs in with that address can accept into an organization they manage.
+   *   The answer is the same whether or not the address has an account, so it reveals nothing.
+   */
+  async share(site: Site, target: unknown, roleInput: unknown, by: string): Promise<{ ok: true; org: Org } | { ok: true; offer: true; email: string } | { error: string; status?: number }> {
+    if (typeof target !== 'string' || !target.trim()) return { error: 'org: an organization ID, the name of one of your organizations, or the email of the person to share with' };
     if (!SHARE_ROLES.includes(roleInput as Role)) return { error: 'role: viewer or developer' };
-    if (toOrg === site.org) return { error: 'This site already belongs to that organization.' };
-    const org = await this.org(toOrg);
-    if (!org) return { error: 'No organization with this ID.' };
-    await this.db.run('INSERT OR REPLACE INTO site_shares (site, org, role, created, created_by) VALUES (?, ?, ?, ?, ?)', site.id, toOrg, roleInput as Role, this.now(), by);
+    const t = target.trim();
+    if (t.includes('@')) {
+      const email = normalizeEmail(t);
+      if (!email) return { error: 'That email address does not look right.' };
+      const day = await this.db.all<{ created: number }>('SELECT created FROM share_offers WHERE site = ? AND created > ?', site.id, this.now() - 864e5);
+      if (day.length >= INVITES_PER_DAY) return { error: 'Too many share offers for this site recently. Try again later.', status: 429 };
+      await this.db.run('UPDATE share_offers SET declined = ? WHERE site = ? AND email = ? AND accepted IS NULL AND declined IS NULL', this.now(), site.id, email);
+      await this.db.run('INSERT INTO share_offers (id, site, email, role, created, created_by, expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        crypto.randomUUID(), site.id, email, roleInput as Role, this.now(), by, this.now() + INVITE_DAYS * 864e5);
+      return { ok: true, offer: true, email };
+    }
+    let org = await this.org(t);
+    if (!org) {
+      const mine = await this.db.all<Org>('SELECT g.* FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? AND lower(g.name) = lower(?)', by, t);
+      if (mine.length > 1) return { error: 'Several of your organizations have this name: use the organization ID.' };
+      org = mine[0] ?? null;
+    }
+    if (!org) return { error: 'No organization with this ID, and none of your organizations has this name. For someone else\'s organization, enter its ID or the email of one of its owners or admins.' };
+    if (org.id === site.org) return { error: 'This site already belongs to that organization.' };
+    await this.db.run('INSERT OR REPLACE INTO site_shares (site, org, role, created, created_by) VALUES (?, ?, ?, ?, ?)', site.id, org.id, roleInput as Role, this.now(), by);
     return { ok: true, org };
+  }
+
+  /** Pending share offers sent to an email address, with the site and the offering organization. */
+  shareOffersFor(email: string) {
+    return this.db.all<{ id: string; site: string; domain: string; role: Role; created: number; expires: number; from_name: string; from_email: string | null }>(
+      `SELECT f.id, f.site, s.domain, f.role, f.created, f.expires, g.name AS from_name, o.email AS from_email
+       FROM share_offers f JOIN sites s ON s.id = f.site JOIN orgs g ON g.id = s.org LEFT JOIN owners o ON o.id = f.created_by
+       WHERE f.email = ? AND f.accepted IS NULL AND f.declined IS NULL AND f.expires > ? ORDER BY f.created DESC`, email, this.now());
+  }
+
+  /** Accepts an offer (sent to `email`) into organization `org`. The caller checks that the person may edit `org`. */
+  async acceptShareOffer(email: string, id: string, org: string): Promise<{ site: string; domain: string; role: Role; from: string } | { error: string }> {
+    const f = (await this.shareOffersFor(email)).find(x => x.id === id);
+    if (!f) return { error: 'This offer does not exist, has expired or was already answered.' };
+    const site = await this.db.first<Site>('SELECT * FROM sites WHERE id = ?', f.site);
+    if (!site) return { error: 'This site no longer exists.' };
+    if (site.org === org) return { error: 'This site already belongs to this organization.' };
+    await this.db.batch([
+      ['INSERT OR REPLACE INTO site_shares (site, org, role, created, created_by) VALUES (?, ?, ?, ?, ?)', f.site, org, f.role, this.now(), (await this.db.first<{ created_by: string }>('SELECT created_by FROM share_offers WHERE id = ?', id))!.created_by],
+      ['UPDATE share_offers SET accepted = ? WHERE id = ?', this.now(), id]
+    ]);
+    return { site: f.site, domain: f.domain, role: f.role, from: site.org };
+  }
+  async declineShareOffer(email: string, id: string): Promise<boolean> {
+    if (!(await this.shareOffersFor(email)).some(x => x.id === id)) return false;
+    await this.db.run('UPDATE share_offers SET declined = ? WHERE id = ?', this.now(), id);
+    return true;
   }
   async unshare(site: string, org: string) { await this.db.run('DELETE FROM site_shares WHERE site = ? AND org = ?', site, org); }
   sharesOf(site: string) {

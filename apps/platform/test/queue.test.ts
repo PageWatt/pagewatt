@@ -287,7 +287,7 @@ describe('crowd-voted transcription', () => {
     spec.verification = { ...spec.verification, crowd: 3 };
     return { spec, alt };
   };
-  const dev = (cached?: string[]) => ({ backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true, ...(cached ? { cached } : {}) });
+  const dev = (cached?: string[]) => ({ backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true, ...(cached ? { cachedModels: cached } : {}) });
   const said = 'the old castle stood in a thick wood';
 
   it('gives each browser the best model that fits, a cached one first', async () => {
@@ -295,7 +295,7 @@ describe('crowd-voted transcription', () => {
     const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
     await q.createJob({ spec, inputs: [{ ref: 'a', input: 'https://example.org/a.mp3#t=0,30' }, { ref: 'b', input: 'https://example.org/b.mp3#t=0,30' }] });
     expect((q.lease({ site: 's', contributor: 'a'.repeat(16), device: dev() }) as any).job?.model.id).toBe(spec.model.id);
-    expect((q.lease({ site: 's', contributor: 'b'.repeat(16), device: dev([alt.model.sha256]) }) as any).job?.model.id).toBe(alt.model.id);
+    expect((q.lease({ site: 's', contributor: 'b'.repeat(16), device: dev([alt.model.id]) }) as any).job?.model.id).toBe(alt.model.id);
   });
 
   it('asks a different model for the next vote on the same window', async () => {

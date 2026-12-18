@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Get the text of scanned pages (OCR) (step by step) · PageWatt docs</title>
+<meta name="description" content="The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Get the text of scanned pages (OCR)</h1>
+<p class="lead">The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Scanned image on your page</span><em aria-hidden="true">&rarr;</em><span>Reader's browser reads the text (OCR)</span><em aria-hidden="true">&rarr;</em><span>Text per image, ready to publish or index</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>Scans published as images on your pages</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong>. In <strong>2. Workload</strong>, press <strong>Alt text, OCR and image search</strong>.</p></li>
+<li><h3>Pick OCR</h3><p><strong>Job</strong>: <strong>OCR (text of scanned pages and images of text)</strong>.</p></li>
+<li><h3>Untick the box</h3><p>Untick <strong>Only images with no alt attribute</strong> so every scan is read, even ones with a short alt text.</p></li>
+<li><h3>Press Describe the images</h3><p class="sbs-check">a job in the Workload table.</p></li>
+<li><h3>Get the text</h3><p>Press <strong>Results</strong> or <strong>JSONL</strong> on the job: one line per image, with its address and its text.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>Text is jumbled</strong></dt><dd>OCR works best on clean, straight scans at a readable size. Very small or handwritten text is hard.</dd><dt><strong>Scans are PDFs</strong></dt><dd>Only images on your pages are read today; publish page images (JPEG, PNG, WebP) alongside the PDF.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/alt-text/">Add alt text to my images</a></li><li><a href="/docs/step-by-step/search-box/">Make the text searchable</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

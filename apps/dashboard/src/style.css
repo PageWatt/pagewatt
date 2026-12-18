@@ -37,3 +37,21 @@ input.w-name { max-width: 15rem; }
   /* Action buttons in a row of a form take the full width on phones. */
   form.row > button, form.row > input[type=text], form.row > input[type=url], form.row > input[type=email], form.row > select { flex: 1 1 100%; max-width: none; }
 }
+
+/* Glossary terms (glossary.ts): dotted underline, explanation on hover or focus. */
+.term { position: relative; border-bottom: 1px dotted currentColor; cursor: help; }
+.term:focus-visible { outline: 2px solid var(--pw-focus, currentColor); outline-offset: 2px; }
+.term-tip { display: none; position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: min(20rem, 80vw); padding: 8px 10px;
+  border-radius: var(--pw-radius-md, 8px); background: var(--pw-bg-raised, #fff); color: var(--pw-text, inherit); border: 1px solid var(--pw-border-strong, #ccc);
+  box-shadow: var(--pw-shadow-md, 0 4px 12px rgb(0 0 0 / .15)); font-size: 12px; font-weight: 400; line-height: 1.45; white-space: normal; }
+.term:hover .term-tip, .term:focus .term-tip, .term:focus-within .term-tip { display: block; }
+/* Workload: the kinds of job as first-level choices. */
+.work-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.work-choices button[aria-pressed="true"] { border-color: var(--pw-accent, currentColor); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pw-accent, #888) 35%, transparent); }
+.work-panel { margin-top: 12px; }
+/* Banner customizer (banner.ts) */
+.banner-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.banner-form fieldset { border: 1px solid var(--border, #d6d6d1); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; }
+.banner-form label { display: grid; gap: 4px; font-size: 13px; }
+.banner-form label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+.banner-form input[type=color] { width: 36px; height: 30px; padding: 0; border: 0; background: none; }

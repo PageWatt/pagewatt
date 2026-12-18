@@ -8,7 +8,7 @@
 // organization's id (for accounts from before organizations, the same id as their personal organization).
 
 import {
-  hasReferenceSpeed, isPublicUrl, keyId, ORDER_MAX_AGE_MS, orderProblems, personalData, taskInfo, unitSeconds, validateJob,
+  hasReferenceSpeed, isPublicUrl, levelOf, fragmentInputProblems, keyId, ORDER_MAX_AGE_MS, orderProblems, personalData, taskInfo, unitSeconds, validateJob,
   type BuyOrder, type PersonalDataFinding
 } from '@pagewatt/spec';
 import { sha256, type Db } from './db.ts';
@@ -73,14 +73,21 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
 
   const v = validateJob(o.job);
   if (!v.ok) { c.errors.push(...v.errors.map(e => `job.${e}`)); return c; }
-  if (o.job.visibility !== 'public-content-only') c.errors.push('job.visibility: public-content-only');
+  // Privacy levels on the market (SPEC §6.5): open (public pages) or fragmented (pseudonymized
+  // fragments the buyer made with @pagewatt/fragment). Private-fleet work is never sold; encrypted is not built yet.
+  const level = levelOf(o.job);
+  if (level === 'private-fleet' || level === 'encrypted') c.errors.push(`job.privacy: the market takes "open" or "fragmented" jobs${level === 'private-fleet' ? ' (private-fleet work runs only on your own devices)' : ''}`);
   if (!hasReferenceSpeed(o.job)) c.errors.push("job.model: this model has no measured reference speed yet, so it can't be traded");
-  if (o.job.source.type !== 'urls') c.errors.push('job.source: {type: "urls", urls: [the sites or pages the inputs come from]}');
+  if (level === 'fragmented') {
+    if (o.inputs.length > MAX_ORDER_INPUTS) c.errors.push(`inputs: at most ${MAX_ORDER_INPUTS} per order`);
+    if (o.inputs.some(x => !/^[A-Za-z0-9_-]{1,64}$/.test(x.ref) || x.title !== undefined || x.url !== undefined)) c.errors.push('inputs: fragment refs are opaque ids (no page URLs or titles)');
+    c.errors.push(...fragmentInputProblems(o.inputs, o.job.fragment!));
+  } else if (o.job.source.type !== 'urls') c.errors.push('job.source: {type: "urls", urls: [the sites or pages the inputs come from]}');
   else if (o.job.source.urls.length > 50 || o.job.source.urls.some(u => !isPublicUrl(u) || !u.startsWith('https://'))) c.errors.push('job.source.urls: up to 50 public https URLs');
 
-  if (o.inputs.length > MAX_ORDER_INPUTS) c.errors.push(`inputs: at most ${MAX_ORDER_INPUTS} per order`);
+  if (level !== 'fragmented' && o.inputs.length > MAX_ORDER_INPUTS) c.errors.push(`inputs: at most ${MAX_ORDER_INPUTS} per order`);
   const media = taskInfo(o.job).input !== 'text';
-  const bad = o.inputs.findIndex(x => !x.ref.startsWith('https://') || !isPublicUrl(x.ref.split('#')[0]) || !x.input || (media && (!x.input.startsWith('https://') || !isPublicUrl(x.input))));
+  const bad = level === 'fragmented' ? -1 : o.inputs.findIndex(x => !x.ref.startsWith('https://') || !isPublicUrl(x.ref.split('#')[0]) || !x.input || (media && (!x.input.startsWith('https://') || !isPublicUrl(x.input))));
   if (bad >= 0) c.errors.push(`inputs[${bad}]: ref must be the public https page it comes from${media ? ', and input a public https file URL' : ', and input non-empty text'}`);
 
   const seconds = unitSeconds(o.job);
@@ -98,7 +105,8 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
   if (c.personalData.length) c.flags.push(`possible personal data in ${new Set(c.personalData.map(f => f.input)).size} input(s): ${[...new Set(c.personalData.map(f => f.kind))].join(', ')}`);
 
   // Sampled pages: public without login, and (for text) holding the text sent.
-  const picks = [...new Set([0, Math.floor(o.inputs.length / 2), o.inputs.length - 1])].slice(0, SAMPLED_PAGES);
+  // Fragmented orders have no pages to sample: their inputs are pseudonymized text the buyer supplied.
+  const picks = level === 'fragmented' ? [] : [...new Set([0, Math.floor(o.inputs.length / 2), o.inputs.length - 1])].slice(0, SAMPLED_PAGES);
   for (const i of picks) {
     const x = o.inputs[i]!;
     const page = await fetchText(x.ref.split('#')[0]!);

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turn on two-factor authentication (and require it for my team) (step by step) · PageWatt docs</title>
+<meta name="description" content="Logging in also needs a 6-digit code from an app on your phone, so a stolen inbox is not enough.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Turn on two-factor authentication (and require it for my team)</h1>
+<p class="lead">Logging in also needs a 6-digit code from an app on your phone, so a stolen inbox is not enough.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For companies.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/security"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/security</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Two-factor authentication</h4><span class="sbs-mut">Scan this QR code with your authenticator app, then type the 6-digit code.</span><div class="sbs-row"><span class="sbs-in">123 456</span><span class="sbs-btn sbs-btn--p">Turn on</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>Your phone with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy, Aegis…)</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open Account security</h3><p>In <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, click your email address at the top right. The page is called <strong>Account security</strong>.</p></li>
+<li><h3>Press Set up an authenticator app</h3><p>A square QR code appears, with a key under it.</p></li>
+<li><h3>Scan the QR code</h3><p>On your phone, open the authenticator app, press <b>+</b> (add account), and point the camera at the code. No camera? Choose "enter a key" and type the key shown.</p><p class="sbs-check">a "PageWatt" line in the app, with 6 digits that change every 30 seconds.</p></li>
+<li><h3>Type the 6 digits and press Turn on</h3><p>Use the newest code. If it is refused, check that your phone's clock is set automatically.</p></li>
+<li><h3>Save the 10 recovery codes</h3><p>Press <strong>Download .txt</strong> or <strong>Copy</strong> and keep them somewhere safe (a password manager). Each code logs you in once if you lose your phone.</p><p class="sbs-check">"Two-factor authentication: On".</p></li>
+<li><h3>Next login</h3><p>After the email link (or GitHub, Google), type the code from the app. Tick "Trust this device for 30 days" on your own computer to skip it there.</p></li>
+<li><h3>Require it for everyone (owners and admins)</h3><p><strong>Organization</strong> → <strong>Settings</strong> → <strong>Two-factor authentication</strong>: tick "Require two-factor authentication for all members", pick a grace period (for example 7 days), press <strong>Save</strong>. Members without it see a banner, then can only set it up until they do. The <strong>Members</strong> tab shows who has it.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>I lost my phone</strong></dt><dd>Log in with a recovery code, then turn 2FA off and on again with your new phone.</dd><dt><strong>I lost my phone and my codes</strong></dt><dd>Ask an owner of your organization: Members → Reset 2FA. If you are the only owner, contact the platform admin.</dd><dt><strong>"Too many wrong codes"</strong></dt><dd>Wait 10 minutes. After 5 wrong codes PageWatt pauses, to stop guessing.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/team/">Invite my team</a></li><li><a href="/docs/step-by-step/delete-account/">Delete my account or organization</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/team/"><small>Previous</small>Invite my team and share a site</a><a class="next" href="/docs/step-by-step/delete-account/"><small>Next</small>Download my data, then delete my account or organization</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

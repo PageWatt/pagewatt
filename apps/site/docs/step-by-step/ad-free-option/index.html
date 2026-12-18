@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Give my readers an ad-free option by lending compute (step by step) · PageWatt docs</title>
+<meta name="description" content="Readers choose: see ads, or lend a little GPU and read without ads. Your site is told which, and remembers it.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Give my readers an ad-free option by lending compute</h1>
+<p class="lead">Readers choose: see ads, or lend a little GPU and read without ads. Your site is told which, and remembers it.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of myblog.com"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>myblog.com</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>PageWatt</h4><span class="sbs-mut">Support myblog.com without ads? Lend a little of your graphics chip while you read. It stops when you leave.</span><div class="sbs-row"><span class="sbs-btn">No, show ads</span><span class="sbs-btn sbs-btn--p">Lend compute, hide ads</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>15 minutes</div><div><b>You need</b><ul><li>A verified site with the runner</li><li>Access to your ad code (to switch it off for lenders)</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open the Banner card</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, open your site and scroll to <strong>Banner</strong>.</p></li>
+<li><h3>Make it look like your site</h3><p>Under <strong>Colors</strong>, pick <strong>Background</strong>, <strong>Text</strong>, <strong>Button and meter</strong>. Under <strong>Shape and type</strong>, set <strong>Font</strong>, <strong>Corner radius</strong> and <strong>Position</strong>.</p><p class="sbs-check">the preview change as you go. It is drawn by the real runner; nothing runs.</p></li>
+<li><h3>Turn on the ad-free offer</h3><p>Under <strong>Wording</strong>, tick <strong>Offer: lend compute instead of seeing ads</strong>. Set <strong>Yes button</strong> to <strong>Lend compute, hide ads</strong> and <strong>No button</strong> to <strong>No, show ads</strong>.</p></li>
+<li><h3>Copy your snippet</h3><p>Under <strong>Your snippet</strong>, press <strong>Copy</strong>. Paste it in place of the plain runner line, before <code>&lt;/head&gt;</code>.</p></li>
+<li><h3>Stop the ad flash</h3><p>Under <strong>Hide ads for lenders</strong>, copy the tiny script and put it in <code>&lt;head&gt;</code> <em>before</em> your ad code. It reads a cookie the runner sets on a yes (<code>pagewatt_lend=1</code>, only the choice, no identifier).</p></li>
+<li><h3>Hide the ads</h3><p>The simplest way, pure CSS (change <code>.ad-slot</code> to your ad class):</p><div class="code"><div class="code__head"><span>css</span></div><pre><code>.pagewatt-lending .ad-slot { display: none; }</code></pre></div><p>Better: do not load the ad script at all for lenders. Examples for AdSense, Ad Manager, PHP, Node and WordPress: <a href="/docs/ads-off/">Lend compute instead of ads</a>.</p></li>
+<li><h3>Test both choices</h3><p>Open your site in a private window: press yes, reload: no ads. Press Stop on the meter: ads come back.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>Ads flash before hiding</strong></dt><dd>The head script must come before your ad code.</dd><dt><strong>Cached pages show ads to lenders</strong></dt><dd>Use the CSS class (works on cached pages), or vary your cache on the pagewatt_lend cookie.</dd><dt><strong>No banner on my phone</strong></dt><dd>On purpose: phones and browsers that cannot do the work never see it, and keep ads.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/search-box/">Give the lent compute something to do</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/delete-account/"><small>Previous</small>Download my data, then delete my account or organization</a><a class="next" href="/docs/step-by-step/verify-receipt/"><small>Next</small>Verify a receipt</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

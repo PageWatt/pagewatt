@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
+import { wipeFiles } from '../../../packages/design/wipe.ts';
 
 const app = join(import.meta.dirname, '..'), dist = join(app, 'dist'), root = join(app, '..', '..');
 // PageWatt brand: favicons and icons from brand/web (rendered by brand/render.ts), inline logo for the header.
@@ -67,13 +68,14 @@ const page = (title: string, main: string) => `<!DOCTYPE html>
 ${brandHead}${head}
 </head><body><nav><a href="/">Grimms' Fairy Tales</a>${themeSwitchHtml}</nav>
 <main>${main}</main>
-<footer>Grimms' Fairy Tales, English translation (19th century). Public domain. ${logo(12)} A PageWatt test site.</footer></body></html>
+<footer>Grimms' Fairy Tales, English translation (19th century). Public domain. ${logo(12)} A PageWatt test site. <a href="/wipe">Remove all my data</a>.</footer></body></html>
 `;
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'tales'), { recursive: true });
 mkdirSync(join(dist, 'audio'), { recursive: true });
 copyBrand(dist);
+for (const [f, text] of Object.entries(wipeFiles('tales.pagewatt.com'))) writeFileSync(join(dist, f), text); // /wipe: remove all my data
 // Styles: the PageWatt tokens and theme switch (packages/design), then this site's own few rules.
 writeFileSync(join(dist, 'style.css'), themeCss() + `
 body { margin: 0 auto; max-width: 720px; padding: 0 18px 40px; font: 18px/1.65 var(--pw-font-serif); color: var(--pw-text); background: var(--pw-bg); }

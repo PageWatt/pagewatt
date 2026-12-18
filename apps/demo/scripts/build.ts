@@ -7,6 +7,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { join } from 'node:path';
 import { passages, readFables, type Fable } from './fables.ts';
 import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
+import { wipeFiles } from '../../../packages/design/wipe.ts';
 
 const here = import.meta.dirname, app = join(here, '..'), root = join(app, '..', '..');
 const envName = process.argv[2] ?? 'local';
@@ -57,7 +58,8 @@ ${body}
 <p>This site shows no ads. Readers can choose to lend a small slice of their computer to build its search
 index instead. </p>
 <p class="lend"><button type="button" onclick="window.PageWatt && PageWatt.start()">Lend compute</button>
-<button type="button" onclick="window.PageWatt && PageWatt.stop()">Stop lending</button></p>
+<button type="button" onclick="window.PageWatt && PageWatt.stop()">Stop lending</button>
+<a href="/wipe">Remove all my data</a></p>
 <p>Text: <i>Aesop's Fables</i>, a new translation by V. S. Vernon Jones (1912). Public domain.</p>
 </footer>
 </body>
@@ -108,6 +110,7 @@ ${fables.map(f => `<url><loc>${env.url}/fables/${f.slug}</loc></url>`).join('\n'
 writeFileSync(join(dist, 'style.css'), themeCss() + readFileSync(join(app, 'site', 'style.css'), 'utf8'));
 writeFileSync(join(dist, 'theme.js'), themeSwitchScript());
 copyBrand(dist);
+for (const [f, text] of Object.entries(wipeFiles('demo.pagewatt.com'))) writeFileSync(join(dist, f), text); // /wipe: remove all my data
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${env.url}/sitemap.xml\n`);
 
 // Job request: one task per passage, with the planted known answers.

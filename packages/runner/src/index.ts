@@ -11,8 +11,12 @@ import {
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { detectDevice, type Device } from './device.ts';
 import { Sandbox } from './sandbox.ts';
-import type { SandboxInput } from './protocol.ts';
+import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
+import type { BannerConfig } from './style.ts';
+import { emit, hasCookie, modeOf, writeChoice, type LendState } from './lend.ts';
+import { freedText, wipe, type WipeResult } from './wipe.ts';
+export { wipe, isOurs, freedText, type WipeResult, type WipeEnv } from './wipe.ts';
 
 export interface RunnerOptions {
   /** Public site id, from the snippet's data-site. */
@@ -36,6 +40,31 @@ export interface RunnerOptions {
   doneLabel?: string;
   /** Count this page view as a visit on the impact page (default true; the overnight app is not a page read). */
   countVisit?: boolean;
+  /** Private fleet (SPEC §6.5): set only by the dashboard and the overnight app, never on public sites. */
+  fleet?: FleetHooks;
+  /** Internal mirrors for models and the runtime (self-hosted, air-gapped). Files are still hash-checked. */
+  mirror?: Mirror;
+  /** Banner look and wording options (snippet data-* attributes, validated). */
+  banner?: BannerConfig;
+  /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
+  largeModels?: boolean;
+}
+
+/**
+ * How a fleet device talks to its organization's queue. The fleet code (keys, decryption, intranet
+ * fetches) lives in @pagewatt/fleet and is loaded only by the pages that enroll a device.
+ */
+export interface FleetHooks {
+  /** Lease and submit paths, e.g. /v1/fleet/lease. */
+  paths: { lease: string; submit: string };
+  /** Headers proving membership (the short-lived fleet token). */
+  headers(): Promise<Record<string, string>>;
+  /** A leased input → what the sandbox runs (decrypted text, or a data: URL for media). */
+  input(job: JobSpec, input: string): Promise<string>;
+  /** A result → what is submitted (encrypted, or posted to the organization's own endpoint). */
+  output(job: JobSpec, taskId: string, output: unknown): Promise<unknown>;
+  /** Called before work of another privacy level runs: forget every private input and key in memory. */
+  clear(): void;
 }
 
 /** What the runner shows while consent is on. */
@@ -45,8 +74,8 @@ export interface RunnerView {
   hide(): void;
 }
 
-type Build = { dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
-interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; model: string; tasks: number; done: number; alternates?: Build[] }
+type Build = { model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
+interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; tasks: number; done: number; alternates?: Build[] }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
 interface OtherWork { kind: 'exchange' | 'cause' | 'market'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
 export type Scope = 'own' | 'exchange' | 'cause' | 'platform' | 'market';
@@ -64,10 +93,16 @@ const MAX_CHUNK = 8;
 const STORE = 'pagewatt:';
 const DECLINE_DAYS = 30;
 
+/** After a wipe, nothing is written again on this page (work in flight can't re-create keys). */
+let wiped = false;
 const store = {
   get: (k: string) => { try { return localStorage.getItem(STORE + k); } catch { return null; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
+  set: (k: string, v: string) => { if (wiped) return; try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
 };
+
+/** Models this browser has downloaded and verified (kept in its cache): big models may go past the download budget. */
+const cachedModels = (): string[] => { try { return JSON.parse(store.get('cached') ?? '[]').slice(-20); } catch { return []; } };
+const rememberCached = (id: string) => { const l = cachedModels().filter(x => x !== id); l.push(id); store.set('cached', JSON.stringify(l.slice(-20))); };
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
   const t = setTimeout(resolve, ms);
@@ -90,16 +125,18 @@ export function describeJob(j: { task: string; preset?: string }): string {
   if (j.preset === 'embed') return 'a search index';
   if (j.preset === 'transcribe') return 'transcripts of its audio';
   if (j.preset === 'translate') return 'draft translations';
+  if (j.preset === 'generate') return 'AI-written summaries, labels or fields from its public pages';
   const words: Record<string, string> = {
     'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
     'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',
-    'feature-extraction': 'a search index', 'automatic-speech-recognition': 'transcripts of its audio', 'translation': 'draft translations'
+    'feature-extraction': 'a search index', 'automatic-speech-recognition': 'transcripts of its audio', 'translation': 'draft translations',
+    'linear-score': 'encrypted scores (your browser computes on data it cannot read)'
   };
   return words[j.task] ?? j.task.replace(/-/g, ' ');
 }
 
 export class Runner {
-  private ui = new UI();
+  private ui: UI;
   private view: RunnerView;
   private sandbox: Sandbox | null = null;
   private device!: Device;
@@ -112,15 +149,54 @@ export class Runner {
 
   constructor(private opt: RunnerOptions) {
     this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
+    this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
+    this.ui.onWipe = () => { if (this.ui.confirmWipe()) void this.wipe().then(r => this.ui.wiped(freedText(r))); };
+  }
+
+  /** Stops all work and removes everything PageWatt stored for this site (PageWatt.wipe()). */
+  async wipe(): Promise<WipeResult> {
+    this.stopped = true;
+    this.sandbox?.kill('stopped');
+    this.sandbox = null;
+    this.wake.abort();
+    this.view.hide();
+    const was = this.lending;
+    this.lending = false;
+    wiped = true;
+    // Also forget this key's stats on the server (no personal data there, but the visitor asked for everything).
+    fetch(`${this.opt.api}/v1/contributors/${encodeURIComponent(this.key)}`, { method: 'DELETE', credentials: 'omit', keepalive: true }).catch(() => {});
+    const r = await wipe();
+    if (was) emit(document, 'stop', this.lendState());
+    return r;
+  }
+
+  private lending = false;
+  /** What the site sees (window.PageWatt.state()): the visitor's choice, and whether work runs now. */
+  lendState(): LendState {
+    const since = Number(store.get('since')) || null;
+    return { lending: this.lending, since: this.lending ? since : null, mode: !this.lending ? 'off' : modeOf(this.state) };
+  }
+  /** Records the choice in the site's cookie and html class; fires pagewatt:lend / pagewatt:stop on change. */
+  private setLending(on: boolean, quiet = false) {
+    if (on && !store.get('since')) store.set('since', String(Date.now()));
+    if (!on) store.set('since', '');
+    const changed = on !== this.lending || on !== hasCookie(document.cookie);
+    this.lending = on;
+    if (changed) writeChoice(document, on, location.protocol === 'https:');
+    if (!quiet && changed) emit(document, on ? 'lend' : 'stop', this.lendState());
   }
 
   private doneText(n: number) { return `${n} tasks done${this.opt.doneLabel === '' ? '' : ' ' + (this.opt.doneLabel ?? 'for this site')}`; }
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
-    this.device = await detectDevice();
-    if (this.device.mobile || this.device.backends.length === 0) return; // off on mobile by default
+    this.device = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
+    const capable = !this.device.mobile && this.device.backends.length > 0;
+    // Before any network call: a visitor who chose to lend on a capable device keeps the deal.
+    this.setLending(capable && !!consentScope(store.get('consent')), true);
+    emit(document, 'ready', this.lendState());
+    if (!capable) return; // off on mobile by default; a device that can't lend doesn't count as lending
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
     const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
@@ -138,7 +214,7 @@ export class Runner {
     const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), market: needed.has('market'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
-    if (yes) { this.scope = needed; void this.start(); } else this.ui.hide();
+    if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
   }
 
   /** Whether this page view has been counted on the impact page yet. */
@@ -159,8 +235,11 @@ export class Runner {
     const out: Array<{ job: SiteJob; backend: Backend }> = [];
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
+      if (job.task === 'linear-score' && !this.device.fhe) continue; // encrypted job: this browser can't run the FHE runtime
       for (const backend of this.device.backends) {
-        const fits = [job, ...(job.alternates ?? [])].some(m => fitsDevice({ model: m } as JobSpec, backend, this.device).ok);
+        this.device.cachedModels = cachedModels();
+        // Any model of the job's ladder that fits will do: the platform picks which (SPEC §10.4).
+        const fits = [job, ...(job.alternates ?? [])].some(m => fitsDevice({ model: { id: m.model, dtype: m.dtype, bytes: m.bytes } } as JobSpec, backend, this.device).ok);
         if (fits) { out.push({ job, backend }); break; }
       }
     }
@@ -176,7 +255,8 @@ export class Runner {
     const given = consentScope(store.get('consent'));
     if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
-    this.device ??= await detectDevice();
+    this.device ??= { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
+    this.setLending(true);
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
@@ -194,6 +274,7 @@ export class Runner {
     this.sandbox = null;
     this.wake.abort();
     this.view.hide();
+    this.setLending(false);
   }
 
   /** The gate's conditions changed: stop at once if they fail, or carry on if they pass again. */
@@ -205,6 +286,7 @@ export class Runner {
   private state = '';
   private status(state: string, text: string, detail: string, active: boolean, fraction?: number) {
     this.state = state;
+    if (this.lending) document.dispatchEvent(new CustomEvent('pagewatt:status', { detail: this.lendState() }));
     this.view.setStatus(text, detail, active, fraction);
   }
   private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible' && !this.opt.gate?.(); }
@@ -230,7 +312,7 @@ export class Runner {
         continue;
       }
       try {
-        const lease = await this.api<LeaseResponse>('/v1/lease', this.leaseRequest());
+        const lease = await this.api<LeaseResponse>(this.opt.fleet?.paths.lease ?? '/v1/lease', this.leaseRequest());
         if (lease.lease === null) {
           this.status('waiting', 'Nothing to do right now', `${this.doneText(this.done)}. Checking again soon.`, false);
           await this.idle(Math.min(lease.retryAfter, 300) * 1000);
@@ -248,19 +330,25 @@ export class Runner {
   }
 
   private leaseRequest(): LeaseRequest {
-    const rates: Record<string, number> = JSON.parse(store.get('rates') ?? '{}');
-    // A model with a measured rate has run here, so it is in the browser's cache: the platform prefers it.
-    const cached = [...new Set(Object.keys(rates).map(k => k.split('|')[0]!))];
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cached },
-      rates,
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
+      rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
   }
 
+  /** Privacy level of the last lease: a fleet device never mixes contexts (SPEC §6.5). */
+  private lastLevel = '';
+
+  /** The local contributor key (fleet tokens are bound to it). */
+  get contributor() { return this.key; }
+
   private async work(lease: Extract<LeaseResponse, { lease: string }>) {
     const { job, backend, tasks } = lease;
+    const level = job.privacy ?? 'open';
+    if (this.lastLevel && level !== this.lastLevel) { this.opt.fleet?.clear(); this.lastFile = null; this.sandbox?.kill('context change'); this.sandbox = null; }
+    this.lastLevel = level;
     const where = backend === 'webgpu' ? 'GPU' : 'CPU';
     const cap = this.capFor(backend);
     if (!this.sandbox?.alive) this.sandbox = new Sandbox();
@@ -268,7 +356,8 @@ export class Runner {
     sandbox.onProgress = (loaded, total) =>
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
     this.status('loading', 'Preparing the AI model', job.model.id, true);
-    await sandbox.load(job, backend);
+    await sandbox.load(job, backend, this.opt.mirror, job.runtime === 'fhe' ? await this.fheKey(job, lease.site ?? this.opt.site) : undefined);
+    rememberCached(job.model.id);
 
     const results: SubmitRequest['results'] = [];
     let busy = 0;
@@ -277,14 +366,19 @@ export class Runner {
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
-      const doing = lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
+      const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
         : lease.mode === 'market' ? `Working for a paying customer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
       const r = await sandbox.run(inputs);
       busy += r.busySeconds;
-      r.outcomes.forEach((o, k) => results.push('output' in o ? { id: chunk[k]!.id, output: o.output } : { id: chunk[k]!.id, error: o.error }));
+      const fleet = this.opt.fleet;
+      for (const [k, o] of r.outcomes.entries()) {
+        const id = chunk[k]!.id;
+        if (!('output' in o)) { results.push({ id, error: o.error }); continue; }
+        results.push({ id, output: fleet && level === 'private-fleet' ? await fleet.output(job, id, o.output) : o.output });
+      }
       this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
       // The cap: rest so that work is at most cap% of the time.
       if (this.canWork) {
@@ -293,10 +387,24 @@ export class Runner {
       }
     }
     if (results.length === 0 && this.stopped) return;
-    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited && this.opt.countVisit !== false, results } satisfies SubmitRequest);
+    const s = await this.api<SubmitResponse>(this.opt.fleet?.paths.submit ?? '/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited && this.opt.countVisit !== false, results } satisfies SubmitRequest);
     this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));
+  }
+
+  /** Encrypted jobs: the evaluation key (rotation keys only, it can't decrypt), fetched once per job. The worker checks its sha256. */
+  private fheKeys = new Map<string, Promise<string>>();
+  private fheKey(job: JobSpec, site: string): Promise<string> {
+    const sha = (job as unknown as { fhe: { eval_key_sha256: string } }).fhe.eval_key_sha256;
+    let p = this.fheKeys.get(sha);
+    if (!p) {
+      p = fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(site)}/fhe-keys/${sha}`, { credentials: 'omit' })
+        .then(r => { if (!r.ok) throw new Error(`evaluation key ${r.status}`); return r.text(); });
+      p.catch(() => this.fheKeys.delete(sha));
+      this.fheKeys.set(sha, p);
+    }
+    return p;
   }
 
   private learnRate(key: string, rate: number) {
@@ -311,6 +419,7 @@ export class Runner {
    * (MP3: only this window is downloaded); otherwise the file is decoded once and sliced.
    */
   private async prepare(job: JobSpec, input: string): Promise<SandboxInput> {
+    if (this.opt.fleet && job.privacy === 'private-fleet') input = await this.opt.fleet.input(job, input);
     if (taskInfo(job).input !== 'audio') return input;
     const ref = parseAudioRef(input);
     const slice = (a: Float32Array) =>
@@ -340,7 +449,7 @@ export class Runner {
 
   private async api<T>(path: string, body: unknown): Promise<T> {
     const r = await fetch(this.opt.api + path, {
-      method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+      method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', ...(await this.opt.fleet?.headers()) }, body: JSON.stringify(body)
     });
     if (!r.ok) throw new Error(`${path} ${r.status}`);
     return r.json() as Promise<T>;

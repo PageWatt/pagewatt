@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { wipePlugin } from '../../packages/design/wipe.ts';
 
 // pagewatt.com: a static multi-page site. Every page is a plain HTML file (index.html in a folder per
 // URL). Shared parts live in partials/ and are put in at build time by the markers below, so pages
@@ -66,7 +67,7 @@ function layout(): Plugin {
 
 export default defineConfig({
   publicDir: '../../brand/web',
-  plugins: [layout()],
+  plugins: [layout(), wipePlugin('pagewatt.com')],
   build: {
     target: 'es2022', outDir: 'dist', emptyOutDir: true,
     rolldownOptions: { input: Object.fromEntries(pages().map(p => [relative(root, p).split(sep).join('/').replace(/\.html$/, ''), p])) }

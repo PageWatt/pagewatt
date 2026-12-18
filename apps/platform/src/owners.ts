@@ -15,7 +15,20 @@ const SEEN_EVERY_MS = 3600_000;
 
 export interface Owner { id: string; email: string }
 /** A logged-in person, the organization they are working on (kept with the session) and their role there. */
-export interface Me extends Owner { session: string; org: string; orgName: string; personal: boolean; role: Role }
+export interface Me extends Owner {
+  session: string; org: string; orgName: string; personal: boolean; role: Role;
+  /** Two-factor authentication is on for this person. */
+  twoFactor?: boolean;
+  /**
+   * 'enroll': the person may only set up two-factor authentication (and log out, switch organization):
+   * the organization requires it and the grace period is over, or an owner reset their 2FA.
+   */
+  restricted?: 'enroll' | null;
+  /** When the organization requires 2FA and the person has none yet: the end of their grace period. */
+  graceUntil?: number | null;
+}
+/** Minutes a pending session (first factor passed, waiting for the 2FA code) lasts. */
+export const PENDING_MINUTES = 10;
 export interface SessionInfo { id: string; created: number | null; last_seen: number | null; expires: number; country: string | null; device: string | null; current: boolean }
 /** org: the organization that owns the site; owner: the person who added it. */
 export interface Site { id: string; owner: string; org: string; domain: string; verify_token: string; verified: number; verified_at: number | null; created: number; idle?: 'bank' | 'donate' | 'off' }
@@ -75,11 +88,12 @@ export class Owners {
   }
 
   /** A new session, working on the person's personal (or first) organization. */
-  async createSession(owner: string, meta: { country?: string | null; device?: string | null } = {}): Promise<string> {
+  async createSession(owner: string, meta: { country?: string | null; device?: string | null } = {}, pending = false): Promise<string> {
     const token = randomToken();
+    const expires = this.now() + (pending ? PENDING_MINUTES * 60_000 : SESSION_DAYS * 864e5);
     const first = await this.db.first<{ org: string }>('SELECT m.org FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? ORDER BY g.personal DESC, m.created LIMIT 1', owner);
-    await this.db.run('INSERT INTO sessions (hash, owner, expires, org, created, last_seen, country, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      await sha256(token), owner, this.now() + SESSION_DAYS * 864e5, first?.org ?? null, this.now(), this.now(), meta.country ?? null, meta.device?.slice(0, 60) ?? null);
+    await this.db.run('INSERT INTO sessions (hash, owner, expires, org, created, last_seen, country, device, pending) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      await sha256(token), owner, expires, first?.org ?? null, this.now(), this.now(), meta.country ?? null, meta.device?.slice(0, 60) ?? null, pending ? 1 : 0);
     return token;
   }
 
@@ -88,31 +102,41 @@ export class Owners {
    * of the session's organization (removed, or left), the session moves to another of theirs; someone
    * left with none gets a new personal organization.
    */
-  async sessionOwner(token: string | null): Promise<Me | null> {
+  async sessionOwner(token: string | null, moved = false): Promise<Me | null> {
     if (!token) return null;
     const hash = await sha256(token);
-    const row = await this.db.first<{ id: string; email: string; org: string | null; last_seen: number | null; role: Role | null; name: string | null; personal: number | null }>(
-      `SELECT o.id, o.email, s.org, s.last_seen, m.role, g.name, g.personal FROM sessions s JOIN owners o ON o.id = s.owner
-       LEFT JOIN members m ON m.org = s.org AND m.owner = s.owner LEFT JOIN orgs g ON g.id = m.org WHERE s.hash = ? AND s.expires > ?`, hash, this.now());
+    const row = await this.db.first<{ id: string; email: string; org: string | null; last_seen: number | null; role: Role | null; joined: number | null; gid: string | null; name: string | null; personal: number | null;
+      totp_enabled: number | null; totp_reset: number | null; require_2fa: number | null; require_2fa_since: number | null; require_2fa_grace: number | null }>(
+      `SELECT o.id, o.email, s.org, s.last_seen, m.role, m.created AS joined, g.id AS gid, g.name, g.personal, o.totp_enabled, o.totp_reset, g.require_2fa, g.require_2fa_since, g.require_2fa_grace
+       FROM sessions s JOIN owners o ON o.id = s.owner
+       LEFT JOIN members m ON m.org = s.org AND m.owner = s.owner LEFT JOIN orgs g ON g.id = m.org AND g.deleted_at IS NULL
+       WHERE s.hash = ? AND s.expires > ? AND s.pending = 0 AND o.deleted_at IS NULL`, hash, this.now());
     if (!row) return null;
-    if (row.role && row.org) {
+    if (row.role && row.org && row.gid) {
       if (!row.last_seen || this.now() - row.last_seen > SEEN_EVERY_MS) await this.db.run('UPDATE sessions SET last_seen = ? WHERE hash = ?', this.now(), hash);
-      return { id: row.id, email: row.email, session: hash, org: row.org, orgName: row.name ?? '', personal: !!row.personal, role: row.role };
+      const twoFactor = !!row.totp_enabled;
+      let restricted: 'enroll' | null = row.totp_reset && !twoFactor ? 'enroll' : null, graceUntil: number | null = null;
+      if (row.require_2fa && !twoFactor) {
+        graceUntil = Math.max(row.require_2fa_since ?? 0, row.joined ?? 0) + (row.require_2fa_grace ?? 0) * 864e5;
+        if (this.now() >= graceUntil) restricted = 'enroll';
+      }
+      return { id: row.id, email: row.email, session: hash, org: row.org, orgName: row.name ?? '', personal: !!row.personal, role: row.role, twoFactor, restricted, graceUntil };
     }
-    let first = await this.db.first<{ org: string; role: Role; name: string; personal: number }>(
-      'SELECT m.org, m.role, g.name, g.personal FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? ORDER BY g.personal DESC, m.created LIMIT 1', row.id);
+    if (moved) return null;
+    let first = await this.db.first<{ org: string }>(
+      'SELECT m.org FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? AND g.deleted_at IS NULL ORDER BY g.personal DESC, m.created LIMIT 1', row.id);
     if (!first) {
       const id = (await this.db.first('SELECT 1 FROM orgs WHERE id = ?', row.id)) ? crypto.randomUUID() : row.id;
       await this.db.batch(newOrgStatements(id, row.email, true, row.id, this.now()));
-      first = { org: id, role: 'owner', name: row.email, personal: 1 };
+      first = { org: id };
     }
     await this.db.run('UPDATE sessions SET org = ?, last_seen = ? WHERE hash = ?', first.org, this.now(), hash);
-    return { id: row.id, email: row.email, session: hash, org: first.org, orgName: first.name, personal: !!first.personal, role: first.role };
+    return this.sessionOwner(token, true);
   }
 
   /** Makes another of the person's organizations the session's current one. */
   async switchOrg(me: Me, org: string): Promise<boolean> {
-    if (!(await this.db.first('SELECT 1 FROM members WHERE org = ? AND owner = ?', org, me.id))) return false;
+    if (!(await this.db.first('SELECT 1 FROM members m JOIN orgs g ON g.id = m.org WHERE m.org = ? AND m.owner = ? AND g.deleted_at IS NULL', org, me.id))) return false;
     await this.db.run('UPDATE sessions SET org = ? WHERE hash = ?', org, me.session);
     return true;
   }
@@ -122,7 +146,7 @@ export class Owners {
   /** A person's open sessions. id: the start of the session's hash (never the token). */
   async sessions(me: Me): Promise<SessionInfo[]> {
     const rows = await this.db.all<{ hash: string; created: number | null; last_seen: number | null; expires: number; country: string | null; device: string | null }>(
-      'SELECT hash, created, last_seen, expires, country, device FROM sessions WHERE owner = ? AND expires > ? ORDER BY last_seen DESC', me.id, this.now());
+      'SELECT hash, created, last_seen, expires, country, device FROM sessions WHERE owner = ? AND expires > ? AND pending = 0 ORDER BY last_seen DESC', me.id, this.now());
     return rows.map(r => ({ id: r.hash.slice(0, 16), created: r.created, last_seen: r.last_seen, expires: r.expires, country: r.country, device: r.device, current: r.hash === me.session }));
   }
   /** Ends one of the person's sessions, by id (see sessions()). */
@@ -142,7 +166,7 @@ export class Owners {
   sites(org: string) { return this.db.all<Site>('SELECT * FROM sites WHERE org = ? ORDER BY created', org); }
   site(id: string) { return this.db.first<Site>('SELECT * FROM sites WHERE id = ?', id); }
   /** The verified site for a site id, if any (for origin checks). */
-  verifiedSite(id: string) { return this.db.first<Site>('SELECT * FROM sites WHERE id = ? AND verified = 1', id); }
+  verifiedSite(id: string) { return this.db.first<Site>('SELECT * FROM sites WHERE id = ? AND verified = 1 AND org NOT IN (SELECT id FROM orgs WHERE deleted_at IS NOT NULL)', id); }
 
   /** Adds a domain to an organization. `by`: the person adding it (defaults to the organization, for personal ones). */
   async addSite(org: string, domainInput: unknown, by: string = org): Promise<Site | { error: string }> {

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a search box to my blog (step by step) · PageWatt docs</title>
+<meta name="description" content="A search box that understands meaning (&quot;a story about patience&quot;), built by your own readers.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Add a search box to my blog</h1>
+<p class="lead">A search box that understands meaning (&quot;a story about patience&quot;), built by your own readers.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>3. Search box</h4><span class="sbs-mut">Put this where the search box should appear:</span><div class="sbs-row"><span class="sbs-in">&lt;pagewatt-search site=&quot;…&quot; job=&quot;latest&quot;&gt;</span><span class="sbs-btn sbs-btn--p">Copy</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes, then a few hours of reader visits</div><div><b>You need</b><ul><li>A blog or website you can edit</li><li>A sitemap (most blogs have one at /sitemap.xml)</li><li>An email address</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open the dashboard</h3><p>Go to <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>. Type your email and press <strong>Email me a login link</strong> (or <strong>Continue with GitHub</strong> / <strong>Continue with Google</strong>).</p></li>
+<li><h3>Open the link in your email</h3><p>It logs you in. No password to remember.</p><p class="sbs-check">the page "Add a site".</p></li>
+<li><h3>Type your domain</h3><p>In <strong>Add a site</strong>, type your domain, like <code>myblog.com</code> (no https://). Press <strong>Add site</strong>.</p></li>
+<li><h3>Prove the site is yours</h3><p>The dashboard shows <strong>Verify that you own …</strong>. Pick one way: add the <code>TXT</code> record it shows at your domain host (DNS is the address book of the internet), <em>or</em> upload the small file it shows. Then press <strong>Check now</strong>.</p><p class="sbs-check">a card called "1. Install". If not, wait 5 minutes (DNS is slow) and press Check now again.</p></li>
+<li><h3>Put one line on every page</h3><p>In <strong>1. Install</strong>, press <strong>Copy</strong>. Paste the line into your site template, just before <code>&lt;/head&gt;</code>. It looks like this:</p><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;your-site-id&quot; defer&gt;&lt;/script&gt;</code></pre></div><p>On WordPress, use a "header scripts" plugin. On Ghost: Settings, Code injection, Site header.</p></li>
+<li><h3>Start the index</h3><p>In <strong>2. Workload</strong>, check the address shows your sitemap. Press <strong>Build a search index from this sitemap</strong>.</p><p class="sbs-check">a job called search-index, first "preparing" (PageWatt reads your pages), then "active".</p></li>
+<li><h3>Wait for readers</h3><p>Readers who press yes in the banner do the work, a few passages each. Watch <em>tasks done</em> go up. Few readers? Press <strong>Get outside help</strong> on the job to spend credits.</p></li>
+<li><h3>Add the box</h3><p>In <strong>3. Search box</strong>, press <strong>Copy</strong>. Paste it on your search page, or in a sidebar widget.</p><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/search.js&quot; defer&gt;&lt;/script&gt;
+&lt;pagewatt-search site=&quot;your-site-id&quot; job=&quot;latest&quot;&gt;&lt;/pagewatt-search&gt;</code></pre></div><p><code>job="latest"</code> always uses your newest index, so you never paste it again.</p><p class="sbs-check">a search box. Type a question. Until the index is finished, keyword matching fills in.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>"Check now" says not verified</strong></dt><dd>DNS changes can take up to an hour. Or use the file method: it works at once.</dd><dt><strong>Nobody sees the banner</strong></dt><dd>The banner only shows when there is work. Start the index first, then open your site in a new tab.</dd><dt><strong>Search finds nothing</strong></dt><dd>The index may still be "preparing" or have zero verified tasks. Keyword results still show.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/keep-index-fresh/">Keep the index up to date</a></li><li><a href="/docs/step-by-step/ad-free-option/">Give readers an ad-free option</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/"><small>Back</small>Step by step</a><a class="next" href="/docs/step-by-step/podcast-transcripts/"><small>Next</small>Get transcripts of my podcast</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

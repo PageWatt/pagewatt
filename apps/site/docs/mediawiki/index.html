@@ -31,7 +31,7 @@
 <li><h3>Add and verify the wiki</h3><p>At <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, add the wiki's domain and verify it. Note the site id.</p></li>
 <li><h3>Enable it</h3><div class="code"><div class="code__head"><span>php</span></div><pre><code>wfLoadExtension( &#x27;PageWatt&#x27; );
 $wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
-<li><h3>Build the index</h3><p>In the dashboard, Search index from sitemap: <code>https://your.wiki/index.php?title=Special:PageWattSitemap</code>.</p></li>
+<li><h3>Build the index</h3><p>In the dashboard, open the wiki's site, put this address in the sitemap field and press <strong>Build a search index from this sitemap</strong>: <code>https://your.wiki/index.php?title=Special:PageWattSitemap</code>.</p></li>
 <li><h3>Link the search</h3><p>Edit <code>MediaWiki:Sidebar</code> and add <code>** Special:PageWattSearch|Search by meaning</code>.</p></li>
 </ol>
 <h2>Settings</h2>
@@ -45,7 +45,7 @@ $wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
 </tbody></table></div>
 <p>To refresh after many edits, run the sitemap job again; the search page switches when the new index is finished. The crawler reads an article's text only (no edit links, references, contents box or navboxes).</p>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/consent/"><small>Next</small>Consent banner and meter</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/images/"><small>Previous</small>Alt text and OCR</a><a class="next" href="/docs/consent/"><small>Next</small>Consent banner and meter</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

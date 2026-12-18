@@ -1,0 +1,9 @@
+{
+  "name": "@pagewatt/fragment",
+  "version": "0.1.0",
+  "description": "PageWatt fragmented privacy level: customer-side pseudonymizer, fragmenter and restorer (Node and browsers).",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@pagewatt/spec": "workspace:*" },
+  "scripts": { "typecheck": "tsc -p .", "leakage": "node bench/leakage.ts" }
+}

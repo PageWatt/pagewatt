@@ -3,6 +3,11 @@
 // pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
 import { manifestText, sha256Hex } from './pin.ts';
+import { validateFheJob, FHE_UNIT, FHE_RUNTIME } from '@pagewatt/fhe/job';
+import { isFetchableUrl, isFheJob, levelOf, privacyProblems, type FleetData, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
+import { validateGenerateParams } from './generate.ts';
+import { imagePresetProblems } from './image.ts';
+import { GGUF_QUANT, MLC_QUANT, WEBLLM, WEBLLM_LIBS, WLLAMA } from './llm-runtimes.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -30,7 +35,8 @@ export interface ModelRef {
 }
 
 export type Source =
-  | { type: 'sitemap'; url: string; extract: 'main-text' }
+  /** extract: "main-text" (passages, text tasks) or "images" (each page's public <img>, image tasks). */
+  | { type: 'sitemap'; url: string; extract: 'main-text' | 'images' }
   | { type: 'urls'; urls: string[]; extract?: 'main-text' | 'audio' | 'image' }
   | { type: 'upload'; object: string };
 
@@ -63,7 +69,14 @@ export interface JobSpec {
   };
   priority?: 'low' | 'normal' | 'high';
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
-  visibility: 'public-content-only';
+  /** Privacy level (SPEC §6.5). Default "open": public content, any consenting visitor. */
+  privacy?: PrivacyLevel;
+  /** Fragmented jobs only: the fragment format of the inputs. */
+  fragment?: FragmentFormat;
+  /** Private-fleet jobs only: how inputs and results travel (e2e or hybrid). */
+  fleet?: FleetData;
+  /** Must match the privacy level: "public-content-only" for open jobs (see VISIBILITY). */
+  visibility: 'public-content-only' | 'org-private' | 'pseudonymized' | 'encrypted';
 }
 
 export interface Alternate {
@@ -101,7 +114,16 @@ export interface TaskInfo {
   batch?: boolean;
 }
 
+export type RuntimeKind = 'transformers' | 'wllama' | 'webllm' | 'fhe';
+/** Model file format a runtime reads: ONNX (transformers.js), GGUF (llama.cpp), MLC (WebLLM). */
+export type ModelFormat = 'onnx' | 'gguf' | 'mlc';
+
 export interface RuntimeInfo {
+  kind: RuntimeKind;
+  /** Model file format; "fhe": no model files (encrypted jobs, SPEC §6.6). */
+  format: ModelFormat | 'fhe';
+  /** Backends the runtime can use. */
+  backends: Backend[];
   /** Exact, pinned module URL. The only code allowed to execute jobs. */
   url: string;
   version: string;
@@ -109,7 +131,7 @@ export interface RuntimeInfo {
    * Every file of the runtime the runner loads, by name in the url's folder, with its sha256.
    * The runner checks each one before running it (the main module, and ONNX Runtime's loader and engine).
    */
-  files: { module: string; wasmLoader: string; wasm: string; sha256: Record<string, string> };
+  files: { module: string; wasmLoader?: string; wasm?: string; sha256: Record<string, string> };
   tasks: Record<string, TaskInfo>;
 }
 
@@ -118,6 +140,9 @@ const LABELS = ['$input', 'candidate_labels'];
 /** Approved runtimes (SPEC.md §12). Versions are pinned so every contributor runs identical code. */
 export const RUNTIMES: Record<string, RuntimeInfo> = {
   'transformers.js@3': {
+    kind: 'transformers',
+    format: 'onnx',
+    backends: ['webgpu', 'wasm'],
     version: '3.8.1',
     url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js',
     files: {
@@ -155,12 +180,24 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
       'zero-shot-object-detection': { input: 'image', output: 'json', call: LABELS },
       'image-segmentation': { input: 'image', output: 'json' },
       'image-to-text': { input: 'image', output: 'text' },
+      // Florence-2 style models: an image plus a fixed task prompt (<CAPTION>, <OCR>…). Run by model class, not pipeline.
+      'image-text-to-text': { input: 'image', output: 'text', call: ['$input', 'prompt'] },
       'document-question-answering': { input: 'image', output: 'json', call: ['$input', 'question'] },
       'depth-estimation': { input: 'image', output: 'json' },
       'image-to-image': { input: 'image', output: 'image' },
       'background-removal': { input: 'image', output: 'image' }
     }
-  }
+  },
+  // Encrypted jobs (SPEC §6.6): Microsoft SEAL via node-seal, one reviewed program. Registry: FHE_RUNTIME.
+  fhe: {
+    kind: 'fhe', format: 'fhe', backends: ['wasm'],
+    version: FHE_RUNTIME.version, url: FHE_RUNTIME.url + FHE_RUNTIME.files.module,
+    files: { module: FHE_RUNTIME.files.module, wasmLoader: FHE_RUNTIME.files.module, wasm: FHE_RUNTIME.files.wasm, sha256: FHE_RUNTIME.files.sha256 },
+    tasks: { 'linear-score': { input: 'text', output: 'text' } }
+  },
+  // Large language models (SPEC §5.1): GGUF on CPU/GPU, MLC on GPU. Text generation only.
+  'wllama@4': WLLAMA,
+  'webllm@0.2': WEBLLM
 };
 
 export function taskInfo(job: Pick<JobSpec, 'runtime' | 'task'>): TaskInfo {
@@ -179,13 +216,18 @@ export interface WorkUnit {
   marketUnitLabel: string;
 }
 
-export type PresetName = 'embed' | 'translate' | 'transcribe';
+export type PresetName = 'embed' | 'translate' | 'transcribe' | 'generate' | 'alt-text' | 'ocr' | 'image-embed';
 
 /** Tested presets (SPEC.md §10.2): a task plus its work unit. Not a limit on what can run. */
 export const PRESETS: Record<PresetName, { task: string } & WorkUnit> = {
   embed: { task: 'feature-extraction', unit: 'token', marketUnit: 1e6, marketUnitLabel: '1M tokens' },
   translate: { task: 'translation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
-  transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' }
+  transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' },
+  // Prompt over pages (generate.ts): priced on input characters plus the job's max_new_tokens (credits.ts).
+  generate: { task: 'text-generation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
+  'alt-text': { task: 'image-text-to-text', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' },
+  ocr: { task: 'image-text-to-text', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' },
+  'image-embed': { task: 'image-feature-extraction', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' }
 };
 
 /** Work unit of a plain task, by input kind. */
@@ -196,6 +238,7 @@ export const INPUT_UNITS: Record<InputKind, WorkUnit> = {
 };
 
 export function workUnit(job: Pick<JobSpec, 'runtime' | 'task' | 'preset'>): WorkUnit {
+  if (job.runtime === 'fhe') return { ...FHE_UNIT } as unknown as WorkUnit;
   if (job.preset) { const { task: _t, ...u } = PRESETS[job.preset]; return u; }
   return INPUT_UNITS[taskInfo(job).input];
 }
@@ -234,7 +277,12 @@ export function isPublicUrl(s: unknown): boolean {
   return true;
 }
 
-function checkDType(d: unknown, path: string, errors: string[]) {
+function checkDType(d: unknown, path: string, errors: string[], format: ModelFormat = 'onnx') {
+  if (format !== 'onnx') {
+    const re = format === 'gguf' ? GGUF_QUANT : MLC_QUANT;
+    if (typeof d !== 'string' || !re.test(d)) errors.push(`${path}: unknown ${format.toUpperCase()} quantization "${String(d)}"`);
+    return;
+  }
   if (typeof d === 'string') {
     if (!DTYPES.has(d)) errors.push(`${path}: unknown dtype "${d}"`);
   } else if (isObj(d) && Object.keys(d).length > 0) {
@@ -244,29 +292,6 @@ function checkDType(d: unknown, path: string, errors: string[]) {
   } else errors.push(`${path}: must be a dtype or an object of dtypes`);
 }
 
-function checkModel(m: Record<string, unknown>, at: string, errors: string[]) {
-  if (typeof m.id !== 'string' || !MODEL_ID.test(m.id)) errors.push(`${at}.id: must look like "owner/name"`);
-  if (m.source !== 'huggingface') errors.push(`${at}.source: must be "huggingface"`);
-  if (typeof m.revision !== 'string' || !HEX40.test(m.revision)) errors.push(`${at}.revision: must be a 40-character commit hash`);
-  if (typeof m.sha256 !== 'string' || !HEX64.test(m.sha256)) errors.push(`${at}.sha256: must be a 64-character lowercase hex hash`);
-  if (!isObj(m.files) || Object.keys(m.files).length === 0) errors.push(`${at}.files: list every file with its sha256`);
-  else for (const [p, h] of Object.entries(m.files)) {
-    if (!FILE_PATH.test(p)) errors.push(`${at}.files: bad path "${p}"`);
-    if (typeof h !== 'string' || !HEX64.test(h)) errors.push(`${at}.files["${p}"]: must be a sha256`);
-  }
-  if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push(`${at}.dtype: give at least one backend (webgpu, wasm)`);
-  else for (const [b, d] of Object.entries(m.dtype)) {
-    if (b !== 'webgpu' && b !== 'wasm') errors.push(`${at}.dtype.${b}: unknown backend`);
-    else checkDType(d, `${at}.dtype.${b}`, errors);
-  }
-  if (!isObj(m.bytes)) errors.push(`${at}.bytes: download size per backend (run pin-model)`);
-  else {
-    for (const [b, n] of Object.entries(m.bytes))
-      if (!isObj(m.dtype) || !(b in m.dtype) || !Number.isInteger(n) || (n as number) <= 0) errors.push(`${at}.bytes.${b}: positive integer for a backend in model.dtype`);
-    if (isObj(m.dtype)) for (const b of Object.keys(m.dtype)) if (!(b in m.bytes)) errors.push(`${at}.bytes.${b}: missing`);
-  }
-  for (const k of Object.keys(m)) if (!['id', 'source', 'revision', 'files', 'sha256', 'dtype', 'bytes'].includes(k)) errors.push(`${at}: unknown field "${k}"`);
-}
 
 /**
  * Validates a job spec's structure. Strict: unknown runtimes, tasks and fields are rejected.
@@ -276,8 +301,17 @@ export function validateJob(input: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
+  // Encrypted jobs (privacy "encrypted", runtime "fhe", SPEC §6.6) have their own shape: no model, a fixed
+  // reviewed program. One validator for them, in @pagewatt/fhe.
+  if (isFheJob(j)) {
+    const r = validateFheJob(j);
+    if (typeof j.name !== 'string' || !NAME.test(j.name)) r.errors.push('name: lowercase letters, digits and dashes, max 63');
+    if (j.modes !== undefined && (!Array.isArray(j.modes) || j.modes.some(m => m !== 'own'))) r.errors.push('modes: encrypted jobs run on the site\'s own visitors for now ("own")');
+    if (j.visibility !== undefined && j.visibility !== 'encrypted') r.errors.push('visibility: "encrypted" (or leave it out)');
+    return { ok: r.errors.length === 0, errors: r.errors };
+  }
 
-  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'alternates', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'alternates', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment', 'fleet']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);
@@ -296,27 +330,57 @@ export function validateJob(input: unknown): ValidationResult {
 
   const m = j.model;
   if (!isObj(m)) errors.push('model: required');
-  else checkModel(m, 'model', errors);
+  else {
+    if (typeof m.id !== 'string' || !MODEL_ID.test(m.id)) errors.push('model.id: must look like "owner/name"');
+    if (m.source !== 'huggingface') errors.push('model.source: must be "huggingface"');
+    if (typeof m.revision !== 'string' || !HEX40.test(m.revision)) errors.push('model.revision: must be a 40-character commit hash');
+    if (typeof m.sha256 !== 'string' || !HEX64.test(m.sha256)) errors.push('model.sha256: must be a 64-character lowercase hex hash');
+    if (!isObj(m.files) || Object.keys(m.files).length === 0) errors.push('model.files: list every file with its sha256');
+    else for (const [p, h] of Object.entries(m.files)) {
+      if (!FILE_PATH.test(p)) errors.push(`model.files: bad path "${p}"`);
+      if (typeof h !== 'string' || !HEX64.test(h)) errors.push(`model.files["${p}"]: must be a sha256`);
+    }
+    if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push('model.dtype: give at least one backend (webgpu, wasm)');
+    else for (const [b, d] of Object.entries(m.dtype)) {
+      if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
+      else if (runtime && !runtime.backends.includes(b)) errors.push(`model.dtype.${b}: ${String(j.runtime)} does not run on ${b}`);
+      else checkDType(d, `model.dtype.${b}`, errors, runtime?.format === 'fhe' ? undefined : runtime?.format);
+    }
+    if (runtime?.format === 'gguf' && isObj(m.files) && !Object.keys(m.files).some(f => f.endsWith('.gguf')))
+      errors.push('model.files: a wllama job needs a .gguf file');
+    if (runtime?.format === 'mlc' && typeof m.id === 'string' && !WEBLLM_LIBS[m.id])
+      errors.push(`model.id: "${m.id}" has no reviewed MLC model library (see WEBLLM_LIBS)`);
+    if (!isObj(m.bytes)) errors.push('model.bytes: download size per backend (run pin-model)');
+    else {
+      for (const [b, n] of Object.entries(m.bytes))
+        if (!isObj(m.dtype) || !(b in m.dtype) || !Number.isInteger(n) || (n as number) <= 0) errors.push(`model.bytes.${b}: positive integer for a backend in model.dtype`);
+      if (isObj(m.dtype)) for (const b of Object.keys(m.dtype)) if (!(b in m.bytes)) errors.push(`model.bytes.${b}: missing`);
+    }
+    for (const k of Object.keys(m)) if (!['id', 'source', 'revision', 'files', 'sha256', 'dtype', 'bytes'].includes(k)) errors.push(`model: unknown field "${k}"`);
+  }
 
   if (j.alternates !== undefined) {
     if (!Array.isArray(j.alternates) || j.alternates.length > MAX_ALTERNATES) errors.push(`alternates: a list of at most ${MAX_ALTERNATES} models`);
     else j.alternates.forEach((a, i) => {
-      if (!isObj(a) || !isObj(a.model)) { errors.push(`alternates[${i}]: needs a model`); return; }
-      checkModel(a.model, `alternates[${i}].model`, errors);
-      if (a.weight !== undefined && (typeof a.weight !== 'number' || a.weight <= 0 || a.weight > 1)) errors.push(`alternates[${i}].weight: number in (0, 1]`);
-      if (a.params !== undefined && !isObj(a.params)) errors.push(`alternates[${i}].params: must be an object`);
-      for (const k of Object.keys(a)) if (!['model', 'params', 'weight'].includes(k)) errors.push(`alternates[${i}]: unknown field "${k}"`);
+      // Each alternate must make a valid job on its own (same checks as the main model and params).
+      const ok = isObj(a) && Object.keys(a).every(k => ['model', 'params', 'weight'].includes(k))
+        && (a.weight === undefined || (typeof a.weight === 'number' && a.weight > 0 && a.weight <= 1));
+      if (!ok) errors.push(`alternates[${i}]: {model, params?, weight? in (0, 1]}`);
+      else for (const e of validateJob({ ...j, model: a.model, params: a.params ?? j.params, alternates: undefined }).errors) errors.push(`alternates[${i}].${e}`);
     });
   }
 
   const s = j.source;
+  // Open jobs read public URLs only; private-fleet URLs are fetched by the member's own browser.
+  const urlOk = levelOf(j) === 'private-fleet' ? isFetchableUrl : isPublicUrl;
   if (!isObj(s)) errors.push('source: required');
   else if (s.type === 'sitemap') {
     if (!isPublicUrl(s.url)) errors.push('source.url: must be a public http(s) URL');
-    if (s.extract !== 'main-text') errors.push('source.extract: must be "main-text"');
+    if (s.extract !== 'main-text' && s.extract !== 'images') errors.push('source.extract: "main-text" or "images"');
+    else if (task && s.extract === 'images' && task.input !== 'image') errors.push(`source.extract: "images" needs a task with image input, not "${task.input}"`);
   } else if (s.type === 'urls') {
     if (!Array.isArray(s.urls) || s.urls.length === 0) errors.push('source.urls: give at least one URL');
-    else s.urls.forEach((u, i) => { if (!isPublicUrl(u)) errors.push(`source.urls[${i}]: must be a public http(s) URL`); });
+    else s.urls.forEach((u, i) => { if (!urlOk(u)) errors.push(`source.urls[${i}]: must be a ${levelOf(j) === 'private-fleet' ? '' : 'public '}http(s) URL`); });
   } else if (s.type === 'upload') {
     if (typeof s.object !== 'string' || !s.object) errors.push('source.object: required');
   } else errors.push('source.type: must be sitemap, urls or upload');
@@ -337,13 +401,15 @@ export function validateJob(input: unknown): ValidationResult {
       if (!ok) errors.push(`params.${k}: only strings, numbers, booleans and lists of strings`);
     }
     for (const arg of task?.call ?? []) if (arg !== '$input' && !(arg in params)) errors.push(`params.${arg}: required by task "${String(j.task)}"`);
+    errors.push(...imagePresetProblems({ task: j.task, preset: j.preset as PresetName | undefined, params: params as JobSpec['params'], source: j.source as Source }));
   }
 
   const o = j.output;
   if (!isObj(o)) errors.push('output: required');
   else {
     for (const k of Object.keys(o)) if (k !== 'kind' && k !== 'max_bytes') errors.push(`output: unknown field "${k}"`);
-    if (task && o.kind !== task.output) errors.push(`output.kind: task "${String(j.task)}" outputs "${task.output}"`);
+    if (j.preset === 'generate') errors.push(...validateGenerateParams(isObj(params) ? params as Record<string, ParamValue> : undefined, o.kind));
+    else if (task && o.kind !== task.output) errors.push(`output.kind: task "${String(j.task)}" outputs "${task.output}"`);
     if (o.max_bytes !== undefined && (!Number.isInteger(o.max_bytes) || (o.max_bytes as number) < 1 || (o.max_bytes as number) > MAX_OUTPUT_LIMIT))
       errors.push(`output.max_bytes: integer from 1 to ${MAX_OUTPUT_LIMIT}`);
   }
@@ -367,13 +433,16 @@ export function validateJob(input: unknown): ValidationResult {
     const ok = ['own', 'exchange', 'speedrun', 'market', 'cause'];
     if (!Array.isArray(j.modes) || j.modes.some(x => !ok.includes(String(x)))) errors.push(`modes: any of ${ok.join(', ')}`);
   }
-  if (j.visibility !== 'public-content-only') errors.push('visibility: must be "public-content-only"');
+  errors.push(...privacyProblems(j));
+  if (levelOf(j) === 'fragmented' && task && task.input !== 'text') errors.push('privacy: fragmented jobs need a text-input task');
 
   return { ok: errors.length === 0, errors };
 }
 
 /** True when each model.sha256 (main and alternates) is the hash of its files manifest. */
 export async function checkModelHash(job: JobSpec): Promise<boolean> {
+  // Encrypted jobs have no model files: model.sha256 is the evaluation key's hash, checked by the worker.
+  if (job.runtime === 'fhe') return Object.keys(job.model?.files ?? {}).length === 0 && job.model?.sha256 === (job as unknown as { fhe?: { eval_key_sha256?: string } }).fhe?.eval_key_sha256;
   for (const model of [job.model, ...(job.alternates ?? []).map(a => a.model)]) {
     const entries = Object.entries(model.files).map(([path, sha256]) => ({ path, sha256 }));
     if ((await sha256Hex(manifestText(entries))) !== model.sha256) return false;
@@ -397,3 +466,16 @@ export * from './market.ts';
 export * from './order.ts';
 export * from './consensus.ts';
 export * from './transcript.ts';
+export * from './privacy.ts';
+export * from './encrypted.ts';
+export * from './generate.ts';
+export * from './prompts.ts';
+
+/** Kind of a job's results: the task's output kind, or for preset "generate" the job's output.kind (text or json). */
+export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {
+  if (job.runtime === 'fhe') return 'text'; // a base64 ciphertext
+  return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
+}
+export * from './image.ts';
+export * from './llm-runtimes.ts';
+export * from './hf.ts';

@@ -10,11 +10,12 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@pagewatt/spec": "workspace:*",
     "@pagewatt/recipes": "workspace:*",
-    "@pagewatt/spec": "workspace:*"
+    "@pagewatt/fhe": "workspace:*"
   },
   "devDependencies": {
-    "@huggingface/transformers": "3.8.1",
-    "vite": "^8.0.0"
+    "vite": "^8.0.0",
+    "@huggingface/transformers": "3.8.1"
   }
 }

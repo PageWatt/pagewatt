@@ -11,7 +11,7 @@
 
 import type { JobSpec } from './index.ts';
 import { workUnit } from './index.ts';
-import { MILLI, REFERENCE_SPEEDS } from './credits.ts';
+import { MILLI, referenceSpeed } from './credits.ts';
 
 /** Seconds between two auctions. */
 export const AUCTION_SECONDS = 10;
@@ -93,15 +93,21 @@ export const amountNano = (milli: number, price: number) => Math.floor(milli * p
 export const crowdFactor = (job: Pick<JobSpec, 'task'> & { verification?: Pick<JobSpec['verification'], 'crowd'> }) =>
   job.task === 'automatic-speech-recognition' ? Math.max(1, job.verification?.crowd ?? 1) : 1;
 
-/** A market: one task on one model. */
-export const marketId = (job: Pick<JobSpec, 'task' | 'model'>) => `${job.task}@${job.model.sha256}`;
+/**
+ * A market: one task on one model, and one prompt when the model takes a fixed task prompt (Florence-2
+ * captions and OCR differ a hundredfold in work per image, so they trade separately).
+ */
+export const marketId = (job: Pick<JobSpec, 'task' | 'model' | 'params'>) => {
+  const prompt = job.params?.prompt;
+  return `${job.task}@${job.model.sha256}${typeof prompt === 'string' ? `#${prompt}` : ''}`;
+};
 
 /**
  * µUSD per reference hour ⇄ USD per market unit of a model (e.g. per 1M tokens).
  * One market unit takes marketUnit / perSecond reference seconds (tokens are counted as characters / 5.2).
  */
-export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'> & { verification?: Pick<JobSpec['verification'], 'crowd'> }): number | null {
-  const ref = REFERENCE_SPEEDS[job.model.sha256];
+export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model' | 'params'> & { verification?: Pick<JobSpec['verification'], 'crowd'> }): number | null {
+  const ref = referenceSpeed(job);
   if (!ref) return null;
   const u = workUnit(job);
   const inRefUnits = u.unit === 'token' ? u.marketUnit * CHARS_PER_TOKEN : u.marketUnit;

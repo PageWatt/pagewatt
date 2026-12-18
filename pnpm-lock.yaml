@@ -39,6 +39,15 @@ importers:
       '@pagewatt/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@pagewatt/fleet':
+        specifier: workspace:*
+        version: link:../../packages/fleet
+      '@pagewatt/fragment':
+        specifier: workspace:*
+        version: link:../../packages/fragment
+      '@pagewatt/runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
       '@pagewatt/spec':
         specifier: workspace:*
         version: link:../../packages/spec
@@ -78,6 +87,9 @@ importers:
       '@pagewatt/design':
         specifier: workspace:*
         version: link:../../packages/design
+      '@pagewatt/fleet':
+        specifier: workspace:*
+        version: link:../../packages/fleet
       '@pagewatt/runner':
         specifier: workspace:*
         version: link:../../packages/runner
@@ -91,6 +103,9 @@ importers:
 
   apps/platform:
     dependencies:
+      '@pagewatt/fleet':
+        specifier: workspace:*
+        version: link:../../packages/fleet
       '@pagewatt/spec':
         specifier: workspace:*
         version: link:../../packages/spec
@@ -98,6 +113,12 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1
         version: 5.20261210.1
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../../packages/fhe
+      '@pagewatt/fragment':
+        specifier: workspace:*
+        version: link:../../packages/fragment
 
   apps/site:
     dependencies:
@@ -117,6 +138,9 @@ importers:
 
   bench:
     dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../packages/fhe
       '@pagewatt/recipes':
         specifier: workspace:*
         version: link:../packages/recipes
@@ -139,6 +163,24 @@ importers:
 
   packages/design: {}
 
+  packages/fhe:
+    dependencies:
+      node-seal:
+        specifier: 7.1.0
+        version: 7.1.0
+
+  packages/fleet:
+    dependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../spec
+
+  packages/fragment:
+    dependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../spec
+
   packages/recipes:
     dependencies:
       '@pagewatt/spec':
@@ -147,6 +189,9 @@ importers:
 
   packages/runner:
     dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../fhe
       '@pagewatt/recipes':
         specifier: workspace:*
         version: link:../recipes
@@ -158,7 +203,11 @@ importers:
         specifier: ^8.0.0
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
 
-  packages/spec: {}
+  packages/spec:
+    dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../fhe
 
   packages/widgets:
     dependencies:
@@ -1358,6 +1407,9 @@ packages:
       encoding:
         optional: true
 
+  node-seal@7.1.0:
+    resolution: {integrity: sha512-HYzhTRUssijzXUJG6wGl/JgvVFgxpKLk69LMuXPi+Cm0Zfe878drj2eh8x7ZJxWVUUQZx0/n9/alQY9OPn6FOQ==}
+
   object-keys@1.1.1:
     resolution: {integrity: sha512-NuAESUOUMrlIXOfHKzD6bpPu3tYt3xvjNdRIQ+FeT0lNb4K8WR70CaDxhuNguS2XG+GjkyMwOzsN5ZktImfhLA==}
     engines: {node: '>= 0.4'}
@@ -2517,6 +2569,8 @@ snapshots:
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
+
+  node-seal@7.1.0: {}
 
   object-keys@1.1.1: {}
 

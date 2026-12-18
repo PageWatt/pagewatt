@@ -1,6 +1,7 @@
 // Overnight mode: the runner in an installable app, for devices left charging.
 // Runs only after Start, while the page is visible, while charging, and not on mobile data.
-// Its work goes to PageWatt's own public-data jobs and open-data causes (site "platform").
+// Its work goes to PageWatt's own public-data jobs and open-data causes (site "platform"), or, once signed in
+// with an organization (paired through the dashboard), to that organization's private fleet only (SPEC §6.5).
 
 import { describeJob, Runner, type RunnerView } from '@pagewatt/runner';
 import { detectDevice, type Device } from '@pagewatt/runner/device';
@@ -9,7 +10,8 @@ import { initThemeSwitch } from '@pagewatt/design/theme';
 
 initThemeSwitch();
 
-const API = 'https://api.pagewatt.com';
+const API = (import.meta.env.VITE_PAGEWATT_API as string | undefined) ?? 'https://api.pagewatt.com';
+const DASHBOARD = (import.meta.env.VITE_DASHBOARD_URL as string | undefined) ?? 'https://dashboard.pagewatt.com';
 const IMPACT = 'https://impact.pagewatt.com';
 const SITE = 'platform';
 const CAPS = [10, 30, 50];
@@ -28,6 +30,69 @@ let battery: Battery | null = null;
 let cap = Number(localStorage.getItem(STORE + 'overnight-cap')) || 30;
 let runner: Runner | null = null;
 
+// ---- Organization sign-in (private fleet) ----
+// The app makes its own device key pair (IndexedDB, private half never exported), then asks the member's
+// dashboard to enroll it. The dashboard sends back a refresh secret in the URL fragment (never sent to a
+// server by the browser); the app trades it for 15-minute fleet tokens. Removing the device in the
+// dashboard ends it.
+interface Paired { device: string; secret: string; org: string }
+const PAIRED = STORE + 'fleet-paired';
+function paired(): Paired | null { try { return JSON.parse(localStorage.getItem(PAIRED) ?? 'null') as Paired | null; } catch { return null; } }
+const fromB64url = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+const toB64url = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function takePairing() {
+  const m = /#paired=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname); // the secret does not stay in the address bar
+  try {
+    const p = JSON.parse(fromB64url(m[1]!)) as Paired;
+    if (typeof p.device === 'string' && typeof p.secret === 'string' && typeof p.org === 'string') localStorage.setItem(PAIRED, JSON.stringify(p));
+  } catch { /* malformed: ignore */ }
+}
+
+async function signIn() {
+  const { deviceKeys, contributorKey } = await import('@pagewatt/fleet/device');
+  const keys = await deviceKeys();
+  const label = `Overnight: ${device.mobile ? 'phone or tablet' : 'computer'} (${navigator.platform || 'browser'})`.slice(0, 60);
+  const req = toB64url(JSON.stringify({ publicKey: keys.publicJwk, contributor: contributorKey(), label }));
+  location.href = `${DASHBOARD}/fleet?pair=${req}`;
+}
+
+function renderOrg() {
+  const p = paired();
+  $('org-text').textContent = p
+    ? `Signed in to ${p.org}'s private fleet. This device works only for your organization (and, if your admin chose it, its idle time goes to the market or to causes, never mixed). An admin must approve the device before private work can be decrypted here.`
+    : 'Does your organization run a PageWatt private fleet? Sign in to lend this device to its private jobs instead. It then works only for your organization.';
+  $('org-in').hidden = !!p;
+  $('org-out').hidden = !p;
+}
+
+/** Runner options for a paired device: fleet hooks with tokens from the refresh secret, keys unwrapped here. */
+async function fleetOptions(p: Paired): Promise<{ hooks: NonNullable<ConstructorParameters<typeof Runner>[0]['fleet']>; accept: Array<'own' | 'market' | 'cause'> }> {
+  const [{ fleetHooks }, { deviceKeys, contributorKey, unwrapAll }] = await Promise.all([import('@pagewatt/fleet'), import('@pagewatt/fleet/device')]);
+  const contributor = contributorKey();
+  let token = { token: '', expires: 0 };
+  const post = async <T>(path: string, body: object, auth = true): Promise<T> => {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (auth) headers.authorization = `Fleet ${await fresh()}`;
+    const r = await fetch(API + path, { method: 'POST', credentials: 'omit', headers, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})) as T & { error?: string };
+    if (!r.ok) throw new Error(j.error ?? `PageWatt answered ${r.status}`);
+    return j;
+  };
+  const fresh = async () => {
+    if (token.expires - Date.now() < 60_000) token = await post<typeof token>('/v1/fleet/token', { device: p.device, contributor, secret: p.secret }, false);
+    return token.token;
+  };
+  const info = await post<{ keyVersion: number; idle: 'idle' | 'sell' | 'donate'; wraps: Parameters<typeof unwrapAll>[0] }>('/v1/fleet/keys', { contributor });
+  const keys = await unwrapAll(info.wraps, await deviceKeys());
+  return {
+    hooks: fleetHooks({ token: fresh, keys, version: Math.max(0, ...keys.keys()) }),
+    accept: info.idle === 'sell' ? ['own', 'market'] : info.idle === 'donate' ? ['own', 'cause'] : ['own']
+  };
+}
+
 /** Why work can't run right now, or null. Checked by the runner before and during work. */
 function gate(): string | null {
   if (battery && !battery.charging) return 'Waiting for the charger';
@@ -41,7 +106,9 @@ function gate(): string | null {
 // ---- Setup screen ----
 
 async function setup() {
-  device = await detectDevice();
+  takePairing();
+  // Overnight devices are plugged in and idle: they take large models (up to 5 GB), memory permitting.
+  device = { ...(await detectDevice()), largeModels: true };
   battery = await nav.getBattery?.().catch(() => null) ?? null;
   battery?.addEventListener('chargingchange', () => { renderChecks(); runner?.recheck(); });
   nav.connection?.addEventListener('change', () => { renderChecks(); runner?.recheck(); });
@@ -56,7 +123,10 @@ async function setup() {
   const key = localStorage.getItem(STORE + 'key');
   if (key) $<HTMLAnchorElement>('impact').href = `${IMPACT}/#k=${encodeURIComponent(key)}`;
   $('plugged').querySelector('input')!.addEventListener('change', renderChecks);
-  $('start').addEventListener('click', start);
+  $('start').addEventListener('click', () => void start());
+  $('org-in').addEventListener('click', () => void signIn());
+  $('org-out').addEventListener('click', () => { localStorage.removeItem(PAIRED); renderOrg(); void renderWork(); });
+  renderOrg();
 }
 
 /** What stops overnight mode from starting on this device at all (not a temporary wait). */
@@ -103,6 +173,8 @@ function renderCapNote() {
 }
 
 async function renderWork() {
+  const p = paired();
+  if (p) { $('work').innerHTML = `<h2>What it works on</h2><p>${esc(p.org)}'s private jobs, on this device only while you lend it. Nothing for anonymous sites or other organizations.</p>`; return; }
   try {
     const r = await fetch(`${API}/v1/sites/${SITE}/info`, { credentials: 'omit' });
     const { jobs, elsewhere } = await r.json() as { jobs: Work[]; elsewhere: Work[] };
@@ -187,9 +259,19 @@ function brighten() {
   dimTimer = window.setTimeout(() => document.body.classList.add('dim'), 20_000);
 }
 
-function start() {
+async function start() {
   if (blocker()) return;
-  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false });
+  const p = paired();
+  if (p) {
+    let fleet;
+    try { fleet = await fleetOptions(p); }
+    catch (e) { $('why').textContent = `Can't start for ${p.org}: ${(e as Error).message}`; return; }
+    runner = new Runner({ site: 'fleet', api: API, cap, view: night, gate, doneLabel: `for ${p.org}`, countVisit: false, fleet: fleet.hooks, largeModels: true });
+    void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    void runner.start(fleet.accept);
+    return;
+  }
+  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false, largeModels: true });
   // Full screen is optional: the page works the same without it.
   void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   // What the contributor was told about: PageWatt's own jobs (this "site") and open-data causes.

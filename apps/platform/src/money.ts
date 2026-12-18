@@ -37,7 +37,10 @@ export class Money {
   async importReceipts(receipts: Receipt[]): Promise<number> {
     const siteOwner = new Map<string, string | null>();
     const ownerOfSite = async (site: string) => {
-      if (!siteOwner.has(site)) siteOwner.set(site, (await this.db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null);
+      if (!siteOwner.has(site)) siteOwner.set(site, site.startsWith('fleet-')
+        // A private fleet selling idle capacity (fleet.ts): its organization is paid.
+        ? (await this.db.first<{ org: string }>('SELECT org FROM fleet_settings WHERE site = ?', site))?.org ?? null
+        : (await this.db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null);
       return siteOwner.get(site)!;
     };
     const party = async (who: string) => who.startsWith('buyer:') ? who.slice(6) : who.startsWith('site:') ? ownerOfSite(who.slice(5)) : null;

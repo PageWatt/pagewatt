@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Write my own task in plain words (step by step) · PageWatt docs</title>
+<meta name="description" content="Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Write my own task in plain words</h1>
+<p class="lead">Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><span class="sbs-mut">Describe what you want</span><div class="sbs-row"><span class="sbs-in">Summarize each article in one sentence</span><span class="sbs-btn sbs-btn--p">Propose a job</span></div><span class="sbs-mut">Instruction · Output · Max tokens · Model</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Public pages only: anything a reader's browser processes, the reader can see</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site. In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
+<li><h3>Say what you want</h3><p>In <strong>Describe what you want</strong>, write one sentence: what to do with each page, and what should come out.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>rate how beginner-friendly each article is 1-5 and say why</code></pre></div><p>Press <strong>Propose a job</strong>.</p><p class="sbs-check">the Instruction box filled in, and an Output type picked for you. Nothing was sent anywhere: the proposal is made by simple rules in your browser.</p></li>
+<li><h3>Read the instruction</h3><p>The <strong>Instruction</strong> is what the model reads for each page. <code>{text}</code> is replaced by the page text, <code>{title}</code> by its title, <code>{url}</code> by its address. Change the words freely.</p></li>
+<li><h3>Pick the output</h3><p><strong>Output</strong>: <strong>Text</strong> (free text), <strong>One label from a list</strong> (pick from your labels), or <strong>JSON fields</strong> (a small form, like <code>{"score": 1-5, "why": "…"}</code>). Labels and JSON are checked strictly.</p></li>
+<li><h3>Pick the model</h3><p><strong>Model</strong>: the default (multilingual, about 500 MB) or a smaller, faster English one. Every reader downloads it once.</p></li>
+<li><h3>Preview on 3 pages</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>, paste up to 3 page addresses, press <strong>Run preview</strong>.</p><p class="sbs-check">a table with each page, its result and how long it took. That is exactly what readers will produce.</p></li>
+<li><h3>Start it</h3><p>Press <strong>Start the prompt job</strong>. Tick <strong>Keep it running</strong> first if new pages should be processed automatically (see <a href="../keep-index-fresh/">Keep my site index up to date</a>).</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>Results ramble or are wrong</strong></dt><dd>Make the instruction shorter and more exact, lower Max tokens, or switch to "One label from a list". Small models are good at drafts and labels, not facts.</dd><dt><strong>Never put private information in a prompt</strong></dt><dd>Prompts and results are public data: readers can see them.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/tag-articles/">Tag every article with a topic</a></li><li><a href="/docs/prompts/">Prompt jobs reference</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
