@@ -101,11 +101,13 @@ function byteAt(info: Mp3Info, t: number): number {
 }
 
 /** Cuts a file into windows of at most `max` seconds. With MP3 info, each window has its byte range. */
-export function audioWindows(url: string, duration: number, max: number, info?: Mp3Info): string[] {
-  const n = Math.max(1, Math.ceil(duration / max - 1e-6)), out: string[] = [];
+export function audioWindows(url: string, duration: number, max: number, info?: Mp3Info, overlap = 0): string[] {
+  // With overlap, windows start every (max − overlap) seconds; the transcript joins them on agreed words.
+  const step = max - Math.min(Math.max(0, overlap), max / 2);
+  const n = Math.max(1, Math.ceil((duration - (max - step)) / step - 1e-6)), out: string[] = [];
   const r = (x: number) => Math.round(x * 100) / 100;
   for (let k = 0; k < n; k++) {
-    const s = k * max, e = Math.min((k + 1) * max, duration);
+    const s = k * step, e = Math.min(s + max, duration);
     let frag = `t=${r(s)},${r(e)}`;
     if (info) frag += `&bytes=${byteAt(info, s)}-${k === n - 1 ? '' : byteAt(info, e) - 1}`;
     out.push(`${url}#${frag}`);

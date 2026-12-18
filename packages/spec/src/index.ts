@@ -44,7 +44,8 @@ export interface JobSpec {
   preset?: PresetName;
   model: ModelRef;
   source: Source;
-  chunking?: { unit: 'tokens' | 'characters' | 'seconds'; max: number };
+  /** overlap: seconds shared by consecutive audio windows (transcripts are joined on agreed words). */
+  chunking?: { unit: 'tokens' | 'characters' | 'seconds'; max: number; overlap?: number };
   params?: Record<string, ParamValue>;
   output: { kind: OutputKind; max_bytes?: number };
   /**
@@ -322,6 +323,8 @@ export function validateJob(input: unknown): ValidationResult {
     const c = j.chunking;
     if (!isObj(c) || !['tokens', 'characters', 'seconds'].includes(String(c.unit)) || typeof c.max !== 'number' || c.max <= 0)
       errors.push('chunking: needs unit (tokens, characters, seconds) and a positive max');
+    else if (c.overlap !== undefined && (c.unit !== 'seconds' || typeof c.overlap !== 'number' || c.overlap < 0 || c.overlap > (c.max as number) / 2))
+      errors.push('chunking.overlap: seconds, at most half of max (audio only)');
   }
 
   const params = j.params === undefined ? {} : j.params;

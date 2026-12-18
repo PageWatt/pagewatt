@@ -222,6 +222,11 @@
         "max": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "overlap": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds shared by consecutive audio windows (at most half of max)."
         }
       }
     },
@@ -289,6 +294,12 @@
         "tolerance": {
           "type": "number",
           "minimum": 0
+        },
+        "crowd": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7,
+          "description": "Transcription only: independent results per task, combined by a weighted vote."
         }
       }
     },
@@ -313,6 +324,114 @@
     },
     "visibility": {
       "const": "public-content-only"
+    },
+    "alternates": {
+      "type": "array",
+      "maxItems": 6,
+      "description": "Model ladder: other hash-pinned models for the same task.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "source",
+              "revision",
+              "files",
+              "sha256",
+              "dtype",
+              "bytes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][\\w.-]*/[\\w.-]+$"
+              },
+              "source": {
+                "const": "huggingface"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "files": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {
+                  "pattern": "^(?!/)(?!.*\\.\\.)(?!.*:)[\\w.\\-/]+$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "dtype": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "webgpu": {
+                    "$ref": "#/$defs/dtype"
+                  },
+                  "wasm": {
+                    "$ref": "#/$defs/dtype"
+                  }
+                }
+              },
+              "bytes": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "webgpu": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "wasm": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "weight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1
+          }
+        }
+      }
     }
   },
   "$defs": {

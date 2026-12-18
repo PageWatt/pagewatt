@@ -34,7 +34,7 @@ async function range(url: string, from: number, to: number, fetcher: typeof fetc
  * are kept. MP3s are measured from their header; other formats need `seconds` from the owner,
  * else they stay one task (fine for clips of up to `max` seconds).
  */
-export async function expandAudio(inputs: Input[], max: number, fetcher: typeof fetch = fetch): Promise<{ inputs: Input[] } | { errors: string[] }> {
+export async function expandAudio(inputs: Input[], max: number, fetcher: typeof fetch = fetch, overlap = 0): Promise<{ inputs: Input[] } | { errors: string[] }> {
   const out: Input[] = [], errors: string[] = [];
   for (const x of inputs) {
     if (x.input.includes('#')) { out.push(x); continue; }
@@ -48,7 +48,7 @@ export async function expandAudio(inputs: Input[], max: number, fetcher: typeof 
       if (!duration) { out.push(x); continue; }
       if (duration > MAX_AUDIO_SECONDS) { errors.push(`${x.input}: longer than ${MAX_AUDIO_SECONDS / 3600} hours`); continue; }
       // Byte ranges only when the server honors them; otherwise each browser reads the whole file.
-      const windows = audioWindows(x.input, duration, max, info && head.ranged ? info : undefined);
+      const windows = audioWindows(x.input, duration, max, info && head.ranged ? info : undefined, overlap);
       for (const w of windows) out.push({ ...x, ref: `${x.ref}${w.slice(w.indexOf('#'), w.indexOf('&') > 0 ? w.indexOf('&') : undefined)}`, input: w });
     } catch (e) {
       errors.push((e as Error).message);

@@ -66,7 +66,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     try { audio = taskInfo(req.spec).input === 'audio'; } catch { /* invalid spec: createJob reports it */ }
     if (audio && Array.isArray(req.inputs)) {
       const max = req.spec.chunking?.unit === 'seconds' ? req.spec.chunking.max : 30;
-      const expanded = await expandAudio(req.inputs, max);
+      const expanded = await expandAudio(req.inputs, max, undefined, req.spec.chunking?.overlap ?? 0);
       if ('errors' in expanded) return expanded;
       req = { ...req, inputs: expanded.inputs };
     }
