@@ -123,7 +123,7 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
       'zero-shot-object-detection': { input: 'image', output: 'json', call: LABELS },
       'image-segmentation': { input: 'image', output: 'json' },
       'image-to-text': { input: 'image', output: 'text' },
-      // Florence-2 style models: an image plus a fixed task prompt (<CAPTION>, <OCR>…). Run by model class, not pipeline.
+      // Florence-2 style models: an image plus a fixed task prompt (<CAPTION>, <OCR>â€¦). Run by model class, not pipeline.
       'image-text-to-text': { input: 'image', output: 'text', call: ['$input', 'prompt'] },
       'document-question-answering': { input: 'image', output: 'json', call: ['$input', 'question'] },
       'depth-estimation': { input: 'image', output: 'json' },

@@ -118,7 +118,7 @@ export async function loadTask(
     async run(rawInputs) {
       checkInputs(rawInputs);
       if (rawInputs.length === 0) return [];
-      // Images are read here (once, credentials omitted) so unreadable ones fail as "skipped: …".
+      // Images are read here (once, credentials omitted) so unreadable ones fail as "skipped: â€¦".
       const images: RawImageLike[] | null = task.input === 'image' && (tf.RawImage || i2t || projected)
         ? await Promise.all((rawInputs as string[]).map(u => readImage(u, tf))) : null;
       if (i2t) { const out: unknown[] = []; for (const im of images ?? []) out.push(checkSize(await i2t.run(im))); return out; }
