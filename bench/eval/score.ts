@@ -179,6 +179,8 @@ async function main() {
   console.log('\n### Tiers (corpus WER over all clips of the language; LibriVox = clean + other)\n');
   console.log('| Tier | Lang | LibriVox | Calls | Meetings | All |');
   console.log('|---|---|---:|---:|---:|---:|');
+  // Crowd tiers vote with the preset weights: 0.05 / WER of each model over all clips of the language.
+  const allWeight = (m: string, lang: string) => Math.min(1, 0.05 / Math.max(1e-3, wer(clips.filter(c => c.lang === lang && hyp[m]?.[c.id]), c => hyp[m]![c.id]!.text)));
   const TIERS: Array<[string, 'en' | 'fr', string[], boolean]> = [
     ['Draft: moonshine-tiny', 'en', ['moonshine-tiny'], false],
     ['Draft+: moonshine-base', 'en', ['moonshine-base'], false],
@@ -186,15 +188,19 @@ async function main() {
     ['Ladder, large: whisper-turbo', 'en', ['whisper-turbo'], false],
     ['Crowd of 3, default budget', 'en', ['moonshine-base', 'whisper-base.en', 'whisper-small.en'], true],
     ['Crowd of 3 with turbo', 'en', ['moonshine-base', 'whisper-base.en', 'whisper-turbo'], true],
+    ['Crowd of 3 with turbo, weighted', 'en', ['whisper-small.en', 'moonshine-base', 'whisper-turbo'], true],
     ['Draft: whisper-small', 'fr', ['whisper-small'], false],
     ['Ladder, large: whisper-turbo', 'fr', ['whisper-turbo'], false]
   ];
   for (const [label, lang, g, crowd] of TIERS) {
     const pick = (f: (c: Clip) => boolean) => clips.filter(c => c.lang === lang && f(c));
     const score = (cs: Clip[]) => !cs.length || !g.every(m => has(m, cs)) ? '—'
-      : pct(crowd ? wer(cs, c => consensus(g.map(m => ({ text: hyp[m]![c.id]!.text }))).text) : wer(cs, c => hyp[g[0]!]![c.id]!.text));
+      : pct(crowd ? wer(cs, c => consensus(g.map(m => ({ text: hyp[m]![c.id]!.text, weight: allWeight(m, lang) }))).text) : wer(cs, c => hyp[g[0]!]![c.id]!.text));
     console.log(`| ${label} | ${lang} | ${score(pick(c => c.set.startsWith('en-clean') || c.set.startsWith('en-other') || c.set === 'fr'))} | ${score(pick(c => c.set === 'en-calls'))} | ${score(pick(c => c.set === 'en-meet'))} | ${score(pick(() => true))} |`);
   }
+
+  console.log('\nPreset vote weights (0.05 / WER over all clips of the language): ' + JSON.stringify(Object.fromEntries(
+    Object.keys(hyp).filter(m => !m.endsWith('-prompt')).flatMap(m => (['en', 'fr'] as const).filter(l => clips.some(c => c.lang === l && hyp[m]![c.id])).map(l => [`${m}/${l}`, Math.round(allWeight(m, l) * 100) / 100])))));
 
   // ---- 3. Page context on single models ----
   console.log('\n### Page context, single model\n');

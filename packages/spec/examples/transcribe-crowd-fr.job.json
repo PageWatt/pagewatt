@@ -79,7 +79,7 @@
         "language": "french",
         "task": "transcribe"
       },
-      "weight": 0.9
+      "weight": 1
     }
   ],
   "source": {
@@ -104,7 +104,8 @@
   "verification": {
     "duplicate_rate": 0,
     "known_answer_rate": 0.02,
-    "crowd": 3
+    "crowd": 3,
+    "main_weight": 0.48
   },
   "priority": "normal",
   "modes": [
