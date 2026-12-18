@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Write my own task in plain words (step by step) · PageWatt docs</title>
 <meta name="description" content="Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.">
+<meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -44,7 +45,7 @@
 <p class="lead">Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><span class="sbs-mut">Describe what you want</span><div class="sbs-row"><span class="sbs-in">Summarize each article in one sentence</span><span class="sbs-btn sbs-btn--p">Propose a job</span></div><span class="sbs-mut">Instruction · Output · Max tokens · Model</span></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Public pages only: anything a reader's browser processes, the reader can see</li></ul></div></div>
 
@@ -61,9 +62,9 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Results ramble or are wrong</strong></dt><dd>Make the instruction shorter and more exact, lower Max tokens, or switch to "One label from a list". Small models are good at drafts and labels, not facts.</dd><dt><strong>Never put private information in a prompt</strong></dt><dd>Prompts and results are public data: readers can see them.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/tag-articles/">Tag every article with a topic</a></li><li><a href="/docs/prompts/">Prompt jobs reference</a></li></ul>
+<ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Tag every article with a topic</a></li><!--@endif--><!--@if prompts--><li><a href="/docs/prompts/">Prompt jobs reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

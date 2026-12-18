@@ -14,10 +14,7 @@
       <span class="eyebrow reveal">For causes and open data</span>
       <h1 class="h1 reveal" style="--d:80">Spare reading time, turned into public goods.</h1>
       <p class="lead reveal" style="--d:160">When a site has no work left and no buyer takes its capacity, its owner can donate it. Readers are told before anything runs. The work goes to open-data causes, and the results go back to everyone.</p>
-      <div class="actions reveal" style="--d:240">
-        <a class="btn btn--primary btn--lg" href="https://overnight.pagewatt.com/">Donate a charging device overnight <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        <a class="link-arrow" href="/docs/step-by-step/overnight/">Step by step: overnight mode <span class="arrow" aria-hidden="true">&rarr;</span></a>
-      </div>
+      <p class="paper__links reveal" style="--d:240"><a href="https://overnight.pagewatt.com/">Overnight mode</a><a href="/docs/step-by-step/overnight/">Step by step: overnight mode</a></p>
     </div>
   </section>
 
@@ -32,9 +29,9 @@
       <div class="stack-6">
         <div class="stats reveal" style="grid-template-columns:1fr 1fr">
           <div class="stat"><span class="stat__label">Passages done <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="cause.done">3,080</span><span class="stat__note" data-live-field="cause.note">in the current open-books index.</span></div>
-          <div class="stat"><span class="stat__label">Planned so far</span><span class="stat__value">10,738</span><span class="stat__note">passages: 3,080 in batch 1 (five books) and 7,658 in batch 2 (twelve more).</span></div>
+          <div class="stat"><span class="stat__label">Index size</span><span class="stat__value">10,738</span><span class="stat__note">passages: 3,080 in batch 1 (five books) and 7,658 in batch 2 (twelve more).</span></div>
         </div>
-        <div class="card reveal"><h3>Who works on it</h3><p>Readers of sites whose owners chose "donate" or "bank" (exchange work comes first, then causes), sites with no owner account such as the demo, and overnight mode (after PageWatt's own public-data jobs).</p></div>
+        <div class="card reveal"><h3>Who works on it</h3><p>Readers of sites whose owners chose "donate" or "bank" (exchange work comes first, then causes), sites with no owner account such as the demo, and overnight mode.</p></div>
       </div>
     </div>
   </section>
@@ -43,8 +40,8 @@
     <div class="wrap">
       <div class="section__head"><span class="eyebrow reveal">What a cause gets, and what it doesn't</span><h2 class="h2 reveal">Honest about the fit.</h2></div>
       <div class="grid grid--2">
-        <div class="card reveal"><h3>Good fits today</h3><ul class="list-check"><li>Embeddings and search indexes of open text</li><li>Transcripts of public-domain or openly licensed audio</li><li>Labels and descriptions for open image collections</li><li>OCR of public-domain scans (Florence-2): drafts to proofread, not finished text. <a href="/docs/images/">Limits</a></li><li>Any task of the approved runtime, with a hash-pinned model</li></ul></div>
-        <div class="card reveal" style="--d:80"><h3>Not yet</h3><ul class="list-check list-x"><li>Science numeric jobs (custom WASM or WebGPU programs): they need a reviewed program runtime first. Planned.</li><li>Big models: the browser limits are about 1 GB at most, ideally under 100 MB.</li><li>Anything private, or anything that needs to be fast.</li></ul></div>
+        <div class="card reveal"><h3>Good fits</h3><ul class="list-check"><li>Embeddings and search indexes of open text</li><li>Transcripts of public-domain or openly licensed audio</li><!--@if images--><li>Labels and descriptions for open image collections</li><li>OCR of public-domain scans (Florence-2): drafts to proofread, not finished text. <a href="/docs/images/">Limits</a></li><!--@endif--></ul></div>
+        <div class="card reveal" style="--d:80"><h3>Poor fits</h3><ul class="list-check list-x"><li>Science numeric jobs that need custom WASM or WebGPU programs: programs run only after review into the runtime registry.</li><li>Big models: the browser limits are about 1 GB at most, ideally under 100 MB.</li><li>Anything private, or anything that needs to be fast.</li></ul></div>
       </div>
     </div>
   </section>
@@ -54,12 +51,12 @@
       <div class="section__head"><span class="eyebrow reveal">Beneficiaries</span><h2 class="h2 reveal">Propose a cause.</h2></div>
       <div class="prose reveal">
         <p>Causes are not part of the auction: they receive capacity that finds no bid above the sellers' reserves, when owners chose to donate. Each cause runs as its own queue with public inputs and publishes its results openly.</p>
-        <p>Today causes are set up by PageWatt (see <code>apps/causes</code> in the repository). A way to propose one is planned for launch. What a good proposal needs:</p>
+        <p>Causes are set up by PageWatt (see <code>apps/causes</code> in the repository). To propose one, write to us. What a good proposal needs:</p>
         <ul>
           <li>Inputs that are already public and openly licensed.</li>
           <li>A task the approved runtime supports, and a model pinned by hash.</li>
           <li>A commitment to publish results openly (CC0 for the open-books index).</li>
-          <li>Small tasks: a passage, 30 seconds of audio, one image.</li>
+          <li>Small tasks: a passage, 30 seconds of audio.</li>
         </ul>
       </div>
     </div>

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Add alt text to my images (step by step) · PageWatt docs</title>
 <meta name="description" content="A one-line description for every image that has none, so screen readers (and search engines) know what it shows.">
+<meta name="pagewatt-feature" content="images">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -44,7 +45,7 @@
 <p class="lead">A one-line description for every image that has none, so screen readers (and search engines) know what it shows.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Alt text, OCR and image search</h4><div class="sbs-row"><span class="sbs-mut">Job:</span><span class="sbs-in">Alt text, short (one line per image)</span></div><div class="sbs-row"><span class="sbs-mut">☑ Only images with no alt attribute</span><span class="sbs-btn sbs-btn--p">Describe the images</span></div></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>Images on https</li></ul></div></div>
 
@@ -60,9 +61,9 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Many images skipped</strong></dt><dd>Your image host does not allow cross-origin reads (CORS). Allow it for GET on images, or serve images from your own domain.</dd><dt><strong>Descriptions are vague</strong></dt><dd>Try the detailed job for complex images.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/ocr/">Get the text of scanned pages</a></li><li><a href="/docs/images/">Images reference</a></li></ul>
+<ul><!--@if images--><li><a href="/docs/step-by-step/ocr/">Get the text of scanned pages</a></li><!--@endif--><!--@if images--><li><a href="/docs/images/">Images reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Get the text of scanned pages (OCR)</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@if images--><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

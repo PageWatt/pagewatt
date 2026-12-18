@@ -14,10 +14,7 @@
       <span class="eyebrow reveal">For readers</span>
       <h1 class="h1 reveal" style="--d:80">Support the sites you read with a little computing power, not your attention.</h1>
       <p class="lead reveal" style="--d:160">When a site uses PageWatt, it asks you first. Say yes, and while you read, your browser does small AI jobs for that site. You see a meter the whole time and can stop with one click. Say no, and nothing runs.</p>
-      <div class="actions reveal" style="--d:240">
-        <a class="btn btn--primary btn--lg" href="https://demo.pagewatt.com/">Try it on the demo <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        <a class="btn btn--lg" href="https://impact.pagewatt.com/">See your impact</a>
-      </div>
+      <p class="paper__links reveal" style="--d:240"><a href="https://demo.pagewatt.com/">Try it on the demo site</a><a href="https://impact.pagewatt.com/">Your impact</a><a href="/docs/wipe/">Remove your data</a></p>
     </div>
   </section>
 
@@ -46,7 +43,7 @@
             <tr><td>CPU</td><td>Used only when your browser has no WebGPU, and always capped at 30%.</td></tr>
             <tr><td>Download</td><td>The AI model, once per site (browsers keep separate caches per site). The banner says how big, for example about 90 MB for search. Default limit 320 MB per model.</td></tr>
             <tr><td>Battery</td><td>Work uses power. Phones are off by default. Overnight mode runs only while charging.</td></tr>
-            <tr><td>Noise</td><td>In our tests the GPU stayed silent even at 100%. CPU work at high load is noisy, which is why it is capped.</td></tr>
+            <tr><td>Noise</td><td>GPU work is capped at 30%. CPU work at high load can be noisy, which is why it is capped too.</td></tr>
             <tr><td>Data about you</td><td>None. You're a random key kept in your browser; our servers only see a hash of it.</td></tr>
           </tbody>
         </table>
@@ -72,7 +69,7 @@
       <div>
         <span class="eyebrow reveal">Overnight mode</span>
         <h2 class="h2 reveal mt-6">Lend a charging computer while you sleep.</h2>
-        <p class="lead reveal mt-6">overnight.pagewatt.com is an installable app. Press Start, leave it on screen while the device charges, and it works for PageWatt's public-data jobs and open-data causes. Unplug and it stops within about a second. Not on mobile data or data saver.</p>
+        <p class="lead reveal mt-6">overnight.pagewatt.com is an installable app. Press Start, leave it on screen while the device charges, and it works for open-data causes. Unplug and it stops within about a second. Not on mobile data or data saver.</p>
         <div class="actions mt-8 reveal"><a class="btn btn--dark" href="https://overnight.pagewatt.com/">Open overnight mode <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/step-by-step/overnight/">Step by step: overnight mode <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
       </div>
       <div class="figure reveal" style="--d:120;margin:0;background:#0c0c0b;border-color:#2a2a27;color:#f1f1ec">
@@ -95,11 +92,10 @@
       <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions readers ask.</h2></div>
       <div class="faq reveal">
         <details><summary>Is this crypto mining?</summary><div class="faq__a"><p>No. There is no coin, no token and no mining. Jobs can only run approved AI runtimes with models pinned by hash, in a sandbox with no network of its own. A hashed program that isn't a model must be reviewed before it can ever run.</p></div></details>
-        <details><summary>What content will my browser see?</summary><div class="faq__a"><p>Public content: the site's own pages, public recordings and images. Some paying jobs are "fragmented": short pieces of text whose names, emails and numbers the customer replaced with placeholders such as [NAME_2]. Private work never reaches readers: it runs only on its own organization's devices. See <a href="/docs/privacy-levels/">privacy levels</a>.</p></div></details>
+        <details><summary>What content will my browser see?</summary><div class="faq__a"><p>Public content: the site's own pages and public recordings.<!--@if fragmented--> Some paying jobs are "fragmented": short pieces of text whose names, emails and numbers the customer replaced with placeholders such as [NAME_2].<!--@endif--> Private work never reaches readers. See <a href="/docs/privacy-levels/">privacy levels</a>.</p></div></details>
         <details><summary>Can the site see my files or what I type?</summary><div class="faq__a"><p>No. The work runs in a sandboxed Web Worker that only receives public content to process. On a search page, your query is turned into numbers in your own browser and never sent to PageWatt.</p></div></details>
         <details><summary>Do I earn money?</summary><div class="faq__a"><p>No, and that's deliberate. Contributor credits record what you did; they are non-transferable and never cash. When a site sells capacity, the site is paid, not individual readers.</p></div></details>
         <details><summary>Why does it download a model?</summary><div class="faq__a"><p>The AI runs on your device, so it needs the model file. It comes from public CDNs (Hugging Face, jsDelivr), is checked file by file against its hash, and is cached. The banner shows the size before you agree.</p></div></details>
-        <details><summary>What is the 5% for PageWatt?</summary><div class="faq__a"><p>One task in twenty goes to PageWatt's own public-data jobs. That keeps the servers running without charging sites for their own traffic. The banner says so before you agree, and the public costs page will show whether the share covers the bills.</p></div></details>
       </div>
     </div>
   </section>

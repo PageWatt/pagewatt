@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Tag every article with a topic (step by step) · PageWatt docs</title>
 <meta name="description" content="Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.">
+<meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -44,7 +45,7 @@
 <p class="lead">Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><div class="sbs-row"><span class="sbs-mut">Or start from</span><span class="sbs-in">Classify into your labels</span></div><div class="sbs-row"><span class="sbs-mut">Output: One label from a list</span></div><span class="sbs-in">recipes, travel, politics</span><div class="sbs-row"><span class="sbs-btn">Run preview</span><span class="sbs-btn sbs-btn--p">Start the prompt job</span></div></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>10 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>A short list of topics</li></ul></div></div>
 
@@ -63,9 +64,9 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Preview says no WebGPU</strong></dt><dd>Use a recent Chrome or Edge on a computer. Readers without WebGPU simply skip this job.</dd><dt><strong>Some pages get odd topics</strong></dt><dd>Small models make mistakes. Check a sample before publishing tags on your site.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><li><a href="/docs/step-by-step/keep-index-fresh/">Tag new articles automatically</a></li></ul>
+<ul><!--@if prompts--><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><!--@endif--><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Tag new articles automatically</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

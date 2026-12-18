@@ -1,4 +1,6 @@
-// Generates apps/site/docs/step-by-step/**. Run: node gen.mjs <apps/site path>
+// Generates apps/site/docs/step-by-step/**. Run from apps/site: node scripts/step-by-step.mjs .
+// A walkthrough with `feature` is only built when that flag is on in src/features.ts; links, cards and
+// previous/next to it are wrapped in <!--@if feature--> so flipping the flag needs no re-run.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -34,10 +36,6 @@ const STYLE = `<style>
 .sbs-cards .card h3{margin:6px 0}
 </style>`;
 
-const live = '<span class="badge badge--ok">Live</span>';
-const coming = '<span class="badge badge--plan">Coming</span>';
-const proto = '<span class="badge badge--plan">Prototype</span>';
-const badge = s => s === 'live' ? live : s === 'proto' ? proto : s === 'partial' ? `${live} <span class="badge badge--plan">Part coming</span>` : coming;
 
 // ---- figure helpers ----
 const shot = (url, body) => `<figure class="sbs-shot" aria-label="Mock screenshot of ${esc(url)}"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>${esc(url)}</span></div><div class="sbs-shot__body">${body}</div></figure>`;
@@ -56,7 +54,7 @@ const B = t => `<strong>${t}</strong>`;
 // ---- the walkthroughs ----
 // steps: [title, html]
 const W = [
-{ slug: 'search-box', aud: 'owners', status: 'live', title: 'Add a search box to my blog',
+{ slug: 'search-box', aud: 'owners', title: 'Add a search box to my blog',
   get: 'A search box that understands meaning ("a story about patience"), built by your own readers.',
   fig: shot(D + '/sites/your-site', card('3. Search box', mut('Put this where the search box should appear:') + row(inp('<pagewatt-search site="…" job="latest">'), btn('Copy', true)))),
   time: '10 minutes, then a few hours of reader visits', need: ['A blog or website you can edit', 'A sitemap (most blogs have one at /sitemap.xml)', 'An email address'],
@@ -73,7 +71,7 @@ const W = [
   problems: [['"Check now" says not verified', 'DNS changes can take up to an hour. Or use the file method: it works at once.'], ['Nobody sees the banner', 'The banner only shows when there is work. Start the index first, then open your site in a new tab.'], ['Search finds nothing', 'The index may still be "preparing" or have zero verified tasks. Keyword results still show.']],
   next: [['keep-index-fresh', 'Keep the index up to date'], ['ad-free-option', 'Give readers an ad-free option']] },
 
-{ slug: 'podcast-transcripts', aud: 'owners', status: 'live', title: 'Get transcripts of my podcast',
+{ slug: 'podcast-transcripts', aud: 'owners', title: 'Get transcripts of my podcast',
   get: 'The text of every episode, in English or French, written by your listeners\' browsers.',
   fig: shot(D + '/sites/your-site', card('Transcribe audio', row(mut('◉ My podcast feed (RSS)'), mut('○ A list of MP3 files')) + inp('https://mypodcast.com/feed.xml') + row(mut('Language: English (Moonshine tiny, 80 MB)'), btn('Transcribe', true)))),
   time: '5 minutes, then reader visits', need: ['A verified site (steps 1 to 5 of <a href="../search-box/">the search box walkthrough</a>)', 'Your podcast feed on your own domain, or MP3 files on your domain'],
@@ -88,7 +86,7 @@ const W = [
   problems: [['"feed: an https URL on …"', 'The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.'], ['"no episode audio is on a public https address"', 'Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).'], ['French is slow', 'The French model is 300 MB; readers on phones skip it. Use Speed up (paid) or Get outside help.']],
   next: [['tag-articles', 'Tag every episode page with a topic'], ['buy-compute', 'Pay for faster work']] },
 
-{ slug: 'alt-text', aud: 'owners', status: 'live', title: 'Add alt text to my images',
+{ slug: 'alt-text', aud: 'owners', feature: 'images', title: 'Add alt text to my images',
   get: 'A one-line description for every image that has none, so screen readers (and search engines) know what it shows.',
   fig: shot(D + '/sites/your-site', card('Alt text, OCR and image search', row(mut('Job:'), inp('Alt text, short (one line per image)')) + row(mut('☑ Only images with no alt attribute'), btn('Describe the images', true)))),
   time: '5 minutes, then reader visits', need: ['A verified site with the runner installed', 'Your sitemap', 'Images on https'],
@@ -103,7 +101,7 @@ const W = [
   problems: [['Many images skipped', 'Your image host does not allow cross-origin reads (CORS). Allow it for GET on images, or serve images from your own domain.'], ['Descriptions are vague', 'Try the detailed job for complex images.']],
   next: [['ocr', 'Get the text of scanned pages'], ['https://pagewatt.com/docs/images/', 'Images reference']] },
 
-{ slug: 'ocr', aud: 'owners', status: 'live', title: 'Get the text of scanned pages (OCR)',
+{ slug: 'ocr', aud: 'owners', feature: 'images', title: 'Get the text of scanned pages (OCR)',
   get: 'The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.',
   fig: flow('Scanned image on your page', 'Reader\'s browser reads the text (OCR)', 'Text per image, ready to publish or index'),
   time: '5 minutes, then reader visits', need: ['A verified site with the runner installed', 'Your sitemap', 'Scans published as images on your pages'],
@@ -117,7 +115,7 @@ const W = [
   problems: [['Text is jumbled', 'OCR works best on clean, straight scans at a readable size. Very small or handwritten text is hard.'], ['Scans are PDFs', 'Only images on your pages are read today; publish page images (JPEG, PNG, WebP) alongside the PDF.']],
   next: [['alt-text', 'Add alt text to my images'], ['search-box', 'Make the text searchable']] },
 
-{ slug: 'tag-articles', aud: 'owners', status: 'live', title: 'Tag every article with a topic',
+{ slug: 'tag-articles', aud: 'owners', feature: 'prompts', title: 'Tag every article with a topic',
   get: 'Each page gets one topic from your list ("recipes", "travel", "politics"), picked by a small AI model in readers\' browsers.',
   fig: shot(D + '/sites/your-site', card('Run a prompt over your pages', row(mut('Or start from'), inp('Classify into your labels')) + row(mut('Output: One label from a list')) + inp('recipes, travel, politics') + row(btn('Run preview'), btn('Start the prompt job', true)))),
   time: '10 minutes, then reader visits', need: ['A verified site with the runner installed', 'Your sitemap', 'A short list of topics'],
@@ -135,7 +133,7 @@ const W = [
   problems: [['Preview says no WebGPU', 'Use a recent Chrome or Edge on a computer. Readers without WebGPU simply skip this job.'], ['Some pages get odd topics', 'Small models make mistakes. Check a sample before publishing tags on your site.']],
   next: [['own-task', 'Write my own task in plain words'], ['keep-index-fresh', 'Tag new articles automatically']] },
 
-{ slug: 'own-task', aud: 'owners', status: 'live', title: 'Write my own task in plain words',
+{ slug: 'own-task', aud: 'owners', feature: 'prompts', title: 'Write my own task in plain words',
   get: 'Describe a job in a sentence ("rate how beginner-friendly each article is, 1 to 5, and say why") and run it on every page.',
   fig: shot(D + '/sites/your-site', card('Run a prompt over your pages', mut('Describe what you want') + row(inp('Summarize each article in one sentence'), btn('Propose a job', true)) + mut('Instruction · Output · Max tokens · Model'))),
   time: '10 minutes', need: ['A verified site with the runner installed', 'Public pages only: anything a reader\'s browser processes, the reader can see'],
@@ -151,11 +149,11 @@ const W = [
   problems: [['Results ramble or are wrong', 'Make the instruction shorter and more exact, lower Max tokens, or switch to "One label from a list". Small models are good at drafts and labels, not facts.'], ['Never put private information in a prompt', 'Prompts and results are public data: readers can see them.']],
   next: [['tag-articles', 'Tag every article with a topic'], ['https://pagewatt.com/docs/prompts/', 'Prompt jobs reference']] },
 
-{ slug: 'keep-index-fresh', aud: 'owners', status: 'live', title: 'Keep my site index up to date automatically',
+{ slug: 'keep-index-fresh', aud: 'owners', feature: 'perpetualJobs', title: 'Keep my site index up to date automatically',
   get: 'PageWatt checks your sitemap on a schedule and processes only new or changed pages. The search box uses the result by itself.',
   fig: flow('Every 24 hours', 'PageWatt reads your sitemap again', 'New and changed pages only', 'Search box and results stay current'),
   time: '5 minutes', need: ['A verified site', 'A sitemap with <code>&lt;lastmod&gt;</code> dates (most blogs have them)', 'For the search index: an API key'],
-  intro: '<p class="note">Prompt jobs (summaries, tags, your own task) have a dashboard checkbox. For the search index it is one API call today; the dashboard form for it is coming.</p>',
+  intro: '<p class="note">Prompt jobs (summaries, tags, your own task) have a dashboard checkbox. For the search index it is one API call.</p>',
   steps: [
    ['Prompt jobs: tick the box', `<p>Your site, ${B('2. Workload')}, ${B('Run a prompt')}. Before you press ${B('Start the prompt job')}, tick ${B('Keep it running')} and choose how often (every 6 to 720 hours; 24 is a good start).</p>` + check('the job stays "running" after it catches up, and grows when you publish.')],
    ['Search index: make an API key', `<p>Your site page, ${B('API keys')}, label <code>index</code>, ${B('Create API key')}. Copy it: it is shown once.</p>`],
@@ -166,15 +164,14 @@ const W = [
   problems: [['Pages are processed again every time', 'Your sitemap has no lastmod dates, so PageWatt cannot tell what changed. Add them (most CMS plugins can).'], ['401 error', 'The key is wrong or revoked. Keys only work on their own site.']],
   next: [['search-box', 'Back to the search box'], ['https://pagewatt.com/docs/perpetual-jobs/', 'Perpetual jobs reference']] },
 
-{ slug: 'buy-compute', aud: 'buyers', status: 'live', title: 'Buy compute for a public dataset',
+{ slug: 'buy-compute', aud: 'buyers', title: 'Buy compute for a public dataset',
   get: 'Thousands of browsers embed or transcribe public data for you, paid by the hour, with signed receipts.',
   fig: shot(D + '/buy', card('New order', row(mut('Job: Embed text'), inp('dickens-index')) + inp('{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best…"}') + row(mut('Max price · Budget $ · Deadline'), btn('Sign and send', true)))),
-  time: '20 minutes', need: ['Public data only (anyone can read it)', 'A card (test mode for now: use Stripe test card 4242 4242 4242 4242)'],
-  intro: '<div class="note note--warn"><p>Stripe test mode: orders fill and receipts are signed, but no real money moves yet.</p></div>',
+  time: '20 minutes', need: ['Public data only (anyone can read it)', 'A payment card'],
   steps: [
    ['Open Buy compute', `<p>Log in at ${dash}. In the top menu, press ${B('Buy compute')}.</p>`],
    ['Become a buyer', `<p>Type your name or organization. Press ${B('Become a buyer')}.</p>`],
-   ['Add a card', `<p>Top menu ${B('Billing')}, then ${B('Add a card on Stripe')}. Stripe keeps the card; PageWatt never sees it.</p>` + check('"Card: Visa ···4242".')],
+   ['Add a card', `<p>Top menu ${B('Billing')}, then ${B('Add a card on Stripe')}. Stripe keeps the card; PageWatt never sees it.</p>` + check('"Card:" with your card\'s brand and last four digits.')],
    ['Make a signing key', `<p>Back in ${B('Buy compute')}, under ${B('Signing keys')}, type a label like <code>laptop</code>, press ${B('Create a key')}. Your browser downloads a key file. Keep it safe: it places orders in your name.</p>`],
    ['Fill in the order', `<p>Under ${B('New order')}: pick the ${B('Job')} (embed or transcribe), give it a short name, paste your inputs (one JSON line per item, each with the public page it comes from).</p>` + code('json', '{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times, it was the worst of times..."}')],
    ['Set price and budget', `<p>${B('Max price')}: the most you pay per unit (look at ${B('Market')} for the last price). ${B('Budget $')}: the most you spend in total.</p>`],
@@ -184,7 +181,7 @@ const W = [
   problems: [['Order refused', 'A sample page could not be fetched anonymously, or the text is not on the page. Only public pages are allowed.'], ['Nothing fills', 'Your max price is under the sellers\' floor. Look at the order book on Market.']],
   next: [['verify-receipt', 'Verify a receipt'], ['https://pagewatt.com/docs/tutorials/first-order/', 'Order from a script']] },
 
-{ slug: 'sell-capacity', aud: 'owners', status: 'live', title: 'Sell my site\'s spare capacity',
+{ slug: 'sell-capacity', aud: 'owners', title: 'Sell my site\'s spare capacity',
   get: 'When your own jobs are done, readers who agreed work for paying buyers, and you earn the price.',
   fig: shot(D + '/sites/your-site', card('Sell idle capacity', `<span><span class="sbs-pill">not selling</span></span>` + row(mut('Lowest price'), inp('0.04'), mut('USD per reference hour'), btn('Start selling', true)))),
   time: '5 minutes', need: ['A verified site with the runner installed', 'Owner or admin role'],
@@ -198,11 +195,10 @@ const W = [
   problems: [['Earnings stay at zero', 'No buyer bid at your price, or few readers said yes. Lower the price or check the Market page.']],
   next: [['get-paid', 'Get paid with Stripe']] },
 
-{ slug: 'get-paid', aud: 'owners', status: 'live', title: 'Get paid (Stripe payouts)',
+{ slug: 'get-paid', aud: 'owners', title: 'Get paid (Stripe payouts)',
   get: 'Money from sold capacity lands in your bank every Monday, through Stripe.',
   fig: shot(D + '/billing', card('Getting paid', row(mut('Country'), inp('France'), btn('Set up payouts with Stripe', true)) + mut('Earned · Paid by buyers · Ready to send · Sent'))),
   time: '10 minutes', need: ['Selling switched on', 'Your bank details and ID, for Stripe'],
-  intro: '<div class="note note--warn"><p>Test mode for now: the setup works end to end, but no real money moves until launch.</p></div>',
   steps: [
    ['Open Billing', `<p>Top menu, ${B('Billing')}.</p>`],
    ['Pick your country', `<p>In ${B('Getting paid')}, choose your ${B('Country')}.</p>`],
@@ -213,7 +209,7 @@ const W = [
   problems: [['"Ready to send" stays at zero', 'Buyers are charged hourly; money waits out the dispute window before it is sent.']],
   next: [['verify-receipt', 'Check your receipts']] },
 
-{ slug: 'team', aud: 'companies', status: 'live', title: 'Invite my team and share a site',
+{ slug: 'team', aud: 'companies', title: 'Invite my team and share a site',
   get: 'Colleagues log in with their own email, with a role; a partner organization can work on one site.',
   fig: shot(D + '/org/members', card('Invite a member', inp('name@example.com') + row(mut('Role: Owner · Admin · Developer · Billing · Viewer'), btn('Send invitation', true)))),
   time: '5 minutes', need: ['Owner or admin role'],
@@ -227,7 +223,7 @@ const W = [
   problems: [['They see nothing', 'They must log in with the exact invited email.'], ['"none of your organizations has this name"', 'Names only find organizations you are a member of. For someone else\'s, use its ID or an email.']],
   next: [['keep-index-fresh', 'Automate jobs with API keys']] },
 
-{ slug: 'two-factor', aud: 'companies', status: 'live', title: 'Turn on two-factor authentication (and require it for my team)',
+{ slug: 'two-factor', aud: 'companies', title: 'Turn on two-factor authentication (and require it for my team)',
   get: 'Logging in also needs a 6-digit code from an app on your phone, so a stolen inbox is not enough.',
   fig: shot(D + '/security', card('Two-factor authentication', mut('Scan this QR code with your authenticator app, then type the 6-digit code.') + row(inp('123 456'), btn('Turn on', true)))),
   time: '5 minutes', need: ['Your phone with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy, Aegis…)'],
@@ -243,7 +239,7 @@ const W = [
   problems: [['I lost my phone', 'Log in with a recovery code, then turn 2FA off and on again with your new phone.'], ['I lost my phone and my codes', 'Ask an owner of your organization: Members → Reset 2FA. If you are the only owner, contact the platform admin.'], ['"Too many wrong codes"', 'Wait 10 minutes. After 5 wrong codes PageWatt pauses, to stop guessing.']],
   next: [['team', 'Invite my team'], ['delete-account', 'Delete my account or organization']] },
 
-{ slug: 'delete-account', aud: 'companies', status: 'live', title: 'Download my data, then delete my account or organization',
+{ slug: 'delete-account', aud: 'companies', title: 'Download my data, then delete my account or organization',
   get: 'A copy of everything PageWatt holds about you, then a clean exit. 30 days to change your mind.',
   fig: shot(D + '/security', card('Danger zone', row(mut('Delete my account: you leave every organization.'), btn('Delete account…')))),
   time: '5 minutes', need: ['Owner role (to delete an organization)', 'Your authenticator app, if 2FA is on'],
@@ -258,7 +254,7 @@ const W = [
   intro: '<p>After 30 days everything is erased, except money records the law makes us keep, under an anonymous id. Details: <a href="/privacy/">privacy</a> and <a href="/docs/delete/">Delete your account or organization</a>.</p>',
   next: [['two-factor', 'Turn on two-factor authentication']] },
 
-{ slug: 'ad-free-option', aud: 'owners', status: 'live', title: 'Give my readers an ad-free option by lending compute',
+{ slug: 'ad-free-option', aud: 'owners', title: 'Give my readers an ad-free option by lending compute',
   get: 'Readers choose: see ads, or lend a little GPU and read without ads. Your site is told which, and remembers it.',
   fig: shot('myblog.com', card('PageWatt', mut('Support myblog.com without ads? Lend a little of your graphics chip while you read. It stops when you leave.') + row(btn('No, show ads'), btn('Lend compute, hide ads', true)))),
   time: '15 minutes', need: ['A verified site with the runner', 'Access to your ad code (to switch it off for lenders)'],
@@ -274,7 +270,7 @@ const W = [
   problems: [['Ads flash before hiding', 'The head script must come before your ad code.'], ['Cached pages show ads to lenders', 'Use the CSS class (works on cached pages), or vary your cache on the pagewatt_lend cookie.'], ['No banner on my phone', 'On purpose: phones and browsers that cannot do the work never see it, and keep ads.']],
   next: [['search-box', 'Give the lent compute something to do']] },
 
-{ slug: 'verify-receipt', aud: 'buyers', status: 'live', title: 'Verify a receipt',
+{ slug: 'verify-receipt', aud: 'buyers', title: 'Verify a receipt',
   get: 'Proof, checked on your own computer, that the hours you paid or earned are what PageWatt signed.',
   fig: flow('Download receipts', 'Fetch PageWatt\'s public key', 'node verify-receipt.mjs', '"valid" per hour'),
   time: '5 minutes', need: ['Node 22 or later', 'Some receipts (sellers: your site, Earnings; buyers: an order)'],
@@ -286,11 +282,10 @@ const W = [
   problems: [['INVALID', 'The file was edited, or it is not from PageWatt. Download it again. If it stays invalid, write to us: that is serious.'], ['"not signed yet"', 'The current hour is signed when it closes.']],
   next: [['buy-compute', 'Buy compute']] },
 
-{ slug: 'mediawiki', aud: 'owners', status: 'live', title: 'Install on MediaWiki',
+{ slug: 'mediawiki', aud: 'owners', title: 'Install on MediaWiki',
   get: 'Your wiki gets a consent banner, a "Lend compute" footer link and a search by meaning.',
   fig: shot('your.wiki/Special:PageWattSearch', card('Search by meaning', row(inp('how do I reset my router?'), btn('Search', true)))),
   time: '15 minutes', need: ['Shell or FTP access to your MediaWiki server', 'A public wiki'],
-  intro: '<p class="note">Tested on a local wiki; a test on a live public wiki is still pending.</p>',
   steps: [
    ['Copy the extension', '<p>Copy the folder <code>integrations/mediawiki</code> from the PageWatt repository into your wiki as <code>extensions/PageWatt</code>.</p>'],
    ['Add the wiki in the dashboard', `<p>${dash}, ${B('Add site')} with your wiki domain, verify it (see the <a href="../search-box/">search box walkthrough</a>, step 4). Note the site id.</p>`],
@@ -301,7 +296,7 @@ const W = [
   problems: [['Sitemap refused', 'The address must be on the verified domain.']],
   next: [['keep-index-fresh', 'Keep the index fresh']] },
 
-{ slug: 'overnight', aud: 'readers', status: 'live', title: 'Run overnight mode',
+{ slug: 'overnight', aud: 'readers', title: 'Run overnight mode',
   get: 'Your charging phone or laptop helps open-data causes while you sleep.',
   fig: shot('overnight.pagewatt.com', card('Lend your device while it charges', row(mut('☐ This computer is plugged in.'), btn('Start overnight mode', true)))),
   time: '1 minute', need: ['A device on its charger', 'Chrome, Edge or another browser with WebGPU (or it falls back to the slower CPU path)'],
@@ -315,7 +310,7 @@ const W = [
   problems: [['It stops by itself', 'The tab was hidden or the device unplugged. That is on purpose.']],
   next: [['https://pagewatt.com/for/readers/', 'More for readers']] },
 
-{ slug: 'remove-my-data', aud: 'readers', status: 'live', title: 'Remove everything PageWatt stored on my computer',
+{ slug: 'remove-my-data', aud: 'readers', title: 'Remove everything PageWatt stored on my computer',
   get: 'Your choice, your random key and the downloaded AI models are gone, and your space comes back.',
   fig: shot('example.org', card('PageWatt · Paused', row(mut('Remove PageWatt data from this site'), btn('OK', true)))),
   time: '1 minute per website', need: ['The websites where you said yes to lending compute'],
@@ -328,11 +323,11 @@ const W = [
   problems: [['I can\'t find the meter', 'You never said yes there, or you pressed Stop. Remove the site\'s data by hand: see the docs page below.']],
   next: [['https://pagewatt.com/docs/wipe/', 'What PageWatt stores, and removing it by hand']] },
 
-{ slug: 'encrypted-scoring', aud: 'developers', status: 'proto', title: 'Encrypted scoring (Node example)',
+{ slug: 'encrypted-scoring', aud: 'developers', feature: 'encrypted', title: 'Encrypted scoring (Node example)',
   get: 'Score your private rows with a simple model, where the computer doing the math never sees the data.',
   fig: flow('Your rows (secret)', 'encryptRows', 'Browser computes on ciphertext', 'decryptScores', 'One score per row'),
   time: '20 minutes', need: ['Node 23.6 or later (runs TypeScript files directly)', 'The PageWatt repository (the <code>@pagewatt/fhe</code> package is not on npm yet)', 'A linear model: weights and a bias'],
-  intro: '<p class="sbs-coming">sending encrypted jobs to the live network. The library and the steps below run today on your own machine; it is a prototype.</p>',
+  intro: '<p class="note">The library and the steps below run on your own machine.</p>',
   steps: [
    ['Get the code', code('sh', 'git clone https://github.com/PageWatt/pagewatt && cd pagewatt\npnpm install')],
    ['Write the script', '<p>Create <code>score.ts</code> at the repo root. It makes keys, encrypts 3 rows, scores them as a contributor would, and decrypts.</p>' + code('ts', `import { loadSeal, blockFor, generateKeys, encryptRows, prepareEvaluation, evaluateLinear, decryptScores, sigmoid } from './packages/fhe/src/index.ts';
@@ -357,16 +352,16 @@ console.log(scores.map(s => sigmoid(s).toFixed(3)));`)],
   next: [['https://pagewatt.com/docs/encrypted-jobs/', 'What encrypted jobs can and cannot do']] },
 ];
 
-const AUD = [['owners', 'Website owners', '/for/site-owners/'], ['companies', 'Companies', '/for/enterprises/'], ['buyers', 'Buyers', '/for/buyers/'], ['readers', 'Readers and contributors', '/for/readers/'], ['developers', 'Developers', null]];
+const AUD = [['owners', 'Website owners', '/for/site-owners/'], ['companies', 'Organizations', '/for/enterprises/'], ['buyers', 'Buyers', '/for/buyers/'], ['readers', 'Readers and contributors', '/for/readers/'], ['developers', 'Developers', null]];
 const audName = k => AUD.find(a => a[0] === k)[1];
 
-const page = (title, desc, crumbs, body, pager = '') => `<!DOCTYPE html>
+const page = (title, desc, crumbs, body, pager = '', feature) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${esc(title)} · PageWatt docs</title>
 <meta name="description" content="${esc(desc)}">
-<!--@head-->
+${feature ? `<meta name="pagewatt-feature" content="${feature}">\n` : ''}<!--@head-->
 ${STYLE}
 </head>
 <body>
@@ -385,16 +380,22 @@ ${pager}
 `;
 const href = n => n.startsWith('http') ? n.replace('https://pagewatt.com', '') : `/docs/step-by-step/${n}/`;
 const title = n => n.startsWith('http') ? null : W.find(w => w.slug === n)?.title;
+// Docs pages that belong to a feature flag (their own <meta name="pagewatt-feature">).
+const DOC_FEATURE = { '/docs/images/': 'images', '/docs/prompts/': 'prompts', '/docs/perpetual-jobs/': 'perpetualJobs', '/docs/encrypted-jobs/': 'encrypted', '/docs/models/': 'anyModel', '/docs/tutorials/alt-text/': 'images', '/docs/tutorials/meta-descriptions/': 'prompts' };
+const featureOf = n => n.startsWith('http') ? DOC_FEATURE[href(n)] : W.find(w => w.slug === n)?.feature;
+/** Keeps `yes` only when the flag is on (resolved at build time by vite.config.ts). */
+const iff = (flag, yes, no = '') => flag ? `<!--@if ${flag}-->${yes}${no ? `<!--@else-->${no}` : ''}<!--@endif-->` : yes;
+/** The first of `list` whose flag is on, falling back down the list, then to `last`. */
+const firstShown = (list, link, last = '') => list.length ? iff(list[0].feature, link(list[0]), firstShown(list.slice(1), link, last)) : last;
 
 W.forEach((w, i) => {
-  const prev = W[i - 1], next = W[i + 1];
   const body = `<header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>${esc(w.title)}</h1>
 <p class="lead">${esc(w.get)}</p>
 </header>
 <article class="prose">
-<p>${badge(w.status)} <span class="muted small">For ${audName(w.aud).toLowerCase()}.</span></p>
+<p class="muted small">For ${audName(w.aud).toLowerCase()}.</p>
 ${w.fig}
 <div class="sbs-meta"><div><b>Time</b>${w.time}</div><div><b>You need</b><ul>${w.need.map(n => `<li>${n}</li>`).join('')}</ul></div></div>
 ${w.intro ?? ''}
@@ -405,11 +406,13 @@ ${w.steps.map(([t, h]) => `<li><h3>${esc(t)}</h3>${h.startsWith('<') ? h : `<p>$
 <h2>If something goes wrong</h2>
 <dl>${w.problems.map(([p, f]) => `<dt><strong>${p}</strong></dt><dd>${f}</dd>`).join('')}</dl>
 <h2>Next</h2>
-<ul>${w.next.map(([n, l]) => `<li><a href="${href(n)}">${esc(l)}</a></li>`).join('')}</ul>
+<ul>${w.next.map(([n, l]) => iff(featureOf(n), `<li><a href="${href(n)}">${esc(l)}</a></li>`)).join('')}</ul>
 </article>`;
-  const pager = `<nav class="pager" aria-label="Previous and next">${prev ? `<a class="prev" href="${href(prev.slug)}"><small>Previous</small>${esc(prev.title)}</a>` : '<a class="prev" href="/docs/step-by-step/"><small>Back</small>Step by step</a>'}${next ? `<a class="next" href="${href(next.slug)}"><small>Next</small>${esc(next.title)}</a>` : ''}</nav>`;
+  const prevLink = p => `<a class="prev" href="${href(p.slug)}"><small>Previous</small>${esc(p.title)}</a>`;
+  const nextLink = n => `<a class="next" href="${href(n.slug)}"><small>Next</small>${esc(n.title)}</a>`;
+  const pager = `<nav class="pager" aria-label="Previous and next">${firstShown(W.slice(0, i).reverse(), prevLink, '<a class="prev" href="/docs/step-by-step/"><small>Back</small>Step by step</a>')}${firstShown(W.slice(i + 1), nextLink)}</nav>`;
   mkdirSync(join(OUT, w.slug), { recursive: true });
-  writeFileSync(join(OUT, w.slug, 'index.html'), page(w.title + ' (step by step)', w.get, null, body, pager));
+  writeFileSync(join(OUT, w.slug, 'index.html'), page(w.title + ' (step by step)', w.get, null, body, pager, w.feature));
 });
 
 const index = `<header>
@@ -418,12 +421,13 @@ const index = `<header>
 <p class="lead">Real goals, tiny steps. Each walkthrough says how long it takes, what you need, which button to press, and what you should see after. No experience needed.</p>
 </header>
 <article class="prose">
-<p>${live} works today. ${coming} is being built: the page says which part. Payments run in Stripe test mode until launch.</p>
 ${AUD.map(([k, name, forUrl]) => {
   const ws = W.filter(w => w.aud === k);
   if (!ws.length) return '';
-  return `<h2 id="${k}">${name}</h2>${forUrl ? `<p class="muted small">Why it matters for you: <a href="${forUrl}">PageWatt for ${name.toLowerCase()}</a>.</p>` : ''}
-<div class="sbs-cards">${ws.map(w => `<a class="card card--link" href="${href(w.slug)}"><span class="card__kicker">${badge(w.status)} · ${esc(w.time.split(',')[0])}</span><h3>${esc(w.title)}</h3><p>${esc(w.get)}</p><span class="link-arrow">Start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>`).join('')}</div>`;
+  // A group whose walkthroughs all share one flag disappears with it.
+  const groupFlag = ws.every(w => w.feature && w.feature === ws[0].feature) ? ws[0].feature : undefined;
+  return iff(groupFlag, `<h2 id="${k}">${name}</h2>${forUrl ? `<p class="muted small">Why it matters for you: <a href="${forUrl}">PageWatt for ${name.toLowerCase()}</a>.</p>` : ''}
+<div class="sbs-cards">${ws.map(w => iff(w.feature, `<a class="card card--link" href="${href(w.slug)}"><span class="card__kicker">${esc(w.time.split(',')[0])}</span><h3>${esc(w.title)}</h3><p>${esc(w.get)}</p><span class="link-arrow">Start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>`)).join('')}</div>`);
 }).join('\n')}
 <p class="small muted">Already comfortable with APIs? The <a href="/docs/tutorials/search-box/">tutorials</a> and <a href="/docs/api/">API reference</a> are shorter.</p>
 </article>`;

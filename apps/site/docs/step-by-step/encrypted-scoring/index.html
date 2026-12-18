@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Encrypted scoring (Node example) (step by step) · PageWatt docs</title>
 <meta name="description" content="Score your private rows with a simple model, where the computer doing the math never sees the data.">
+<meta name="pagewatt-feature" content="encrypted">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -44,10 +45,10 @@
 <p class="lead">Score your private rows with a simple model, where the computer doing the math never sees the data.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--plan">Prototype</span> <span class="muted small">For developers.</span></p>
+<p class="muted small">For developers.</p>
 <figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Your rows (secret)</span><em aria-hidden="true">&rarr;</em><span>encryptRows</span><em aria-hidden="true">&rarr;</em><span>Browser computes on ciphertext</span><em aria-hidden="true">&rarr;</em><span>decryptScores</span><em aria-hidden="true">&rarr;</em><span>One score per row</span></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>You need</b><ul><li>Node 23.6 or later (runs TypeScript files directly)</li><li>The PageWatt repository (the <code>@pagewatt/fhe</code> package is not on npm yet)</li><li>A linear model: weights and a bias</li></ul></div></div>
-<p class="sbs-coming">sending encrypted jobs to the live network. The library and the steps below run today on your own machine; it is a prototype.</p>
+<p class="note">The library and the steps below run on your own machine.</p>
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Get the code</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>git clone https://github.com/PageWatt/pagewatt &amp;&amp; cd pagewatt
@@ -73,7 +74,7 @@ console.log(scores.map(s =&gt; sigmoid(s).toFixed(3)));</code></pre></div></li>
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Field name errors</strong></dt><dd>Field names in this prototype may change; check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.</dd><dt><strong>Too slow</strong></dt><dd>Use the smaller n4096 parameters: faster, less precise.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/encrypted-jobs/">What encrypted jobs can and cannot do</a></li></ul>
+<ul><!--@if encrypted--><li><a href="/docs/encrypted-jobs/">What encrypted jobs can and cannot do</a></li><!--@endif--></ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/remove-my-data/"><small>Previous</small>Remove everything PageWatt stored on my computer</a></nav>
 </main>

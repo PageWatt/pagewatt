@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Transcription · PageWatt docs</title>
-<meta name="description" content="Transcription: measured quality tiers, the model ladder, crowd-verified transcripts, formats (text, SRT, WebVTT, JSON) and the API.">
+<meta name="description" content="Transcription: quality, models, formats (text, SRT, WebVTT, JSON), podcast feeds and the API.">
 <!--@head-->
 </head>
 <body>
@@ -14,43 +14,48 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Transcription</h1>
-<p class="lead">Draft transcripts from one reader's browser, or crowd-verified ones where three readers vote word by word. Readers whose devices can take it run larger models. Every number below is measured.</p>
+<p class="lead">Transcripts of your public audio, written by your readers' browsers<!--@if crowdTranscription-->: drafts from one reader, or crowd-verified ones where three readers vote word by word<!--@endif-->. Text, subtitles (SRT, WebVTT) or JSON with a confidence per word.</p>
 </header>
 <article class="prose">
-<h2>Quality tiers</h2>
+<h2>Quality</h2>
 <p>Word error rate (WER: share of words wrong, lower is better), measured on 144 openly licensed clips the models were not trained on: audiobook readings, earnings calls and meetings.</p>
 <div class="table-wrap"><table><thead><tr><th>Tier</th><th class="num">Audiobooks</th><th class="num">Phone calls</th><th class="num">Meetings</th><th class="num">French</th></tr></thead><tbody>
 <tr><td>Draft (small models)</td><td class="num">8.5%</td><td class="num">26.3%</td><td class="num">17.5%</td><td class="num">10.4%</td></tr>
-<tr><td>Draft, on readers with the default download budget</td><td class="num">4.6%</td><td class="num">17.4%</td><td class="num">15.6%</td><td class="num">10.4%</td></tr>
-<tr><td>Crowd-verified (3 readers vote)</td><td class="num">4.6%</td><td class="num">14.2%</td><td class="num">15.4%</td><td class="num">—</td></tr>
-<tr><td>Large model (overnight and large-model devices)</td><td class="num">3.2%</td><td class="num">13.9%</td><td class="num">11.5%</td><td class="num">4.4%</td></tr>
+<!--@if largeTranscription--><tr><td>Draft, on readers with the default download budget</td><td class="num">4.6%</td><td class="num">17.4%</td><td class="num">15.6%</td><td class="num">10.4%</td></tr>
+<!--@endif--><!--@if crowdTranscription--><tr><td>Crowd-verified (3 readers vote)</td><td class="num">4.6%</td><td class="num">14.2%</td><td class="num">15.4%</td><td class="num">—</td></tr>
+<!--@endif--><!--@if largeTranscription--><tr><td>Large model (overnight and large-model devices)</td><td class="num">3.2%</td><td class="num">13.9%</td><td class="num">11.5%</td><td class="num">4.4%</td></tr><!--@endif-->
 </tbody></table></div>
-<p>In plain words: on clear speech, about one word in twenty wrong on a reader's device with the default download budget, one in twelve on the smallest. Hard audio (calls, people talking over each other) is three times worse. Good for search, captions and first drafts; review before publishing verbatim. Method, clips and licenses: <code>bench/RESULTS.md</code> in the repository.</p>
-<h2>The model ladder</h2>
+<p>In plain words: on clear speech, about one word in twelve wrong<!--@if largeTranscription--> on the smallest models, one in twenty on a reader's device with the default download budget<!--@endif-->. Hard audio (calls, people talking over each other) is three times worse. Good for search, captions and first drafts; review before publishing verbatim. Method, clips and licenses: <code>bench/RESULTS.md</code> in the repository.</p>
+<!--@if largeTranscription--><h2>The model ladder</h2>
 <p>A job names its main model and up to six alternates for the same task. Each reader's browser gets the best one it can load: within its download budget and memory, a model it already has cached first. Nobody downloads more than they agreed to.</p>
 <div class="table-wrap"><table><thead><tr><th>Language</th><th>Models, smallest first</th><th>Download (GPU)</th></tr></thead><tbody>
 <tr><td>English (<code>en</code>)</td><td>moonshine-tiny, moonshine-base, whisper-base.en, whisper-small.en, whisper-large-v3-turbo</td><td>79, 157, 210, 303, 763 MB</td></tr>
 <tr><td>French (<code>fr</code>)</td><td>whisper-small, whisper-large-v3-turbo</td><td>303, 763 MB</td></tr>
 </tbody></table></div>
-<p>The larger models have not been speed-tested in a browser yet, so they run on your own readers and causes but are not sold on the market until they are.</p>
-<h2>Crowd-verified transcripts</h2>
+<!--@else--><h2>Models</h2>
+<div class="table-wrap"><table><thead><tr><th>Language</th><th>Model</th><th>Download (GPU)</th></tr></thead><tbody>
+<tr><td>English (<code>en</code>)</td><td>moonshine-tiny</td><td>79 MB</td></tr>
+<tr><td>French (<code>fr</code>)</td><td>whisper-small</td><td>303 MB</td></tr>
+</tbody></table></div>
+<p>Each reader downloads the model once; the browser caches it. Readers on phones, or within a smaller download budget, skip the French job.</p><!--@endif-->
+<!--@if crowdTranscription--><h2>Crowd-verified transcripts</h2>
 <ol>
 <li>Each 30-second piece goes to three readers, on different models where possible.</li>
 <li>Their transcripts are aligned word by word, and each position is a weighted vote (better-measured models count more; a model much stronger than the others is never outvoted).</li>
 <li>A word only one reader heard is dropped; every kept word gets a confidence (its share of the vote).</li>
 <li>A transcript far from the others (wrong audio, half done, made up) is set aside and the piece is asked again. Measured: 92% of wrong-audio and 80% of half-done transcripts caught, 1% of honest ones set aside.</li>
 </ol>
-<p>It costs three times the compute, so on the market it is priced at three times a draft. It helps most on hard audio (calls: 14.2% vs 17.4%). On spontaneous meetings it can drop words only one model heard.</p>
+<p>It costs three times the compute, so on the market it is priced at three times a draft. It helps most on hard audio (calls: 14.2% vs 17.4%). On spontaneous meetings it can drop words only one model heard.</p><!--@endif-->
 <h2>Names from your page</h2>
-<p>When an audio file has a page, the transcript is checked against the names on that page: a word that is a near miss of exactly one name there ("Jorindell") becomes that name ("Jorindel"). It changes little (up to 0.3 points on calls) and never made results worse in our tests. Feeding the page text to the model as a prompt made results much worse, so PageWatt does not.</p>
+<p>When an audio file has a page, the transcript is checked against the names on that page: a word that is a near miss of exactly one name there ("Jorindell") becomes that name ("Jorindel"). It changes little (up to 0.3 points on calls) and never made results worse in testing. Feeding the page text to the model as a prompt made results much worse, so PageWatt does not.</p>
 <h2>Formats</h2>
 <div class="table-wrap"><table><thead><tr><th><code>?format=</code></th><th>What you get</th></tr></thead><tbody>
 <tr><td><code>text</code> (default)</td><td>Plain text, one block per file</td></tr>
-<tr><td><code>marked</code></td><td>Plain text with unsure words (under 60% of the vote) shown as <code>[word?]</code></td></tr>
+<tr><td><code>marked</code></td><td>Plain text with unsure words shown as <code>[word?]</code><!--@if crowdTranscription--> (under 60% of the vote)<!--@endif--></td></tr>
 <tr><td><code>json</code></td><td>Every word with its confidence, alternatives and approximate start and end times</td></tr>
 <tr><td><code>srt</code>, <code>vtt</code></td><td>Subtitles for a video or an HTML audio track (approximate times, spread within each piece)</td></tr>
 </tbody></table></div>
-<p>Add <code>&amp;file=</code> with an audio URL to get one file. Draft jobs have no votes: every word has confidence 1.</p>
+<p>Add <code>&amp;file=</code> with an audio URL to get one file.<!--@if crowdTranscription--> Draft jobs have no votes: every word has confidence 1.<!--@endif--></p>
 <h2>Long audio</h2>
 <ul>
 <li>MP3 files are cut into 30-second windows when the job is created (<code>#t=start,end&amp;bytes=a-b</code>); each browser fetches only its window by HTTP range, with a whole-file fallback when the server ignores ranges.</li>
@@ -74,8 +79,8 @@
 </ul>
 <h2>API</h2>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/sites/:site/jobs/transcribe
-{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, &quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
-{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, &quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, &quot;feed&quot;: url, &quot;max&quot;?: number }   episodes of your own podcast feed
+{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
+{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;feed&quot;: url, &quot;max&quot;?: number }   episodes of your own podcast feed
 
 GET  /v1/sites/:site/jobs/:id/transcript      ?format=text|marked|json|srt|vtt, ?file=audio url (public)</code></pre></div>
 <p>Audio is data-heavy: a visit's worth of transcription is about 5 to 10 MB of audio for the reader to download, counted in the meter.</p>
