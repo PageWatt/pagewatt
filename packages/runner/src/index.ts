@@ -36,6 +36,8 @@ export interface RunnerOptions {
   doneLabel?: string;
   /** Count this page view as a visit on the impact page (default true; the overnight app is not a page read). */
   countVisit?: boolean;
+  /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
+  largeModels?: boolean;
 }
 
 /** What the runner shows while consent is on. */
@@ -123,7 +125,7 @@ export class Runner {
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
-    this.device = await detectDevice();
+    this.device = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     if (this.device.mobile || this.device.backends.length === 0) return; // off on mobile by default
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
@@ -181,7 +183,7 @@ export class Runner {
     const given = consentScope(store.get('consent'));
     if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
-    this.device ??= await detectDevice();
+    this.device ??= { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
@@ -255,7 +257,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cachedModels: cachedModels() },
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
