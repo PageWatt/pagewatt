@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Transcription · PageWatt docs</title>
-<meta name="description" content="Transcription: quality, models, formats (text, SRT, WebVTT, JSON), podcast feeds and the API.">
+<meta name="description" content="Transcription: languages, quality, models, formats (text, SRT, WebVTT, JSON), podcast feeds and the API.">
 <!--@head-->
 </head>
 <body>
@@ -23,21 +23,46 @@
 <tr><td>Draft (small models)</td><td class="num">8.5%</td><td class="num">26.3%</td><td class="num">17.5%</td><td class="num">10.4%</td></tr>
 <!--@if largeTranscription--><tr><td>Draft, on readers with the default download budget</td><td class="num">4.6%</td><td class="num">17.4%</td><td class="num">15.6%</td><td class="num">10.4%</td></tr>
 <!--@endif--><!--@if crowdTranscription--><tr><td>Crowd-verified (3 readers vote)</td><td class="num">4.6%</td><td class="num">14.2%</td><td class="num">15.4%</td><td class="num">—</td></tr>
-<!--@endif--><!--@if largeTranscription--><tr><td>Large model (overnight and large-model devices)</td><td class="num">3.2%</td><td class="num">13.9%</td><td class="num">11.5%</td><td class="num">4.4%</td></tr><!--@endif-->
+<!--@endif--><!--@if largeTranscription--><tr><td>Large model (whisper-large-v3-turbo: fast discrete GPUs only, speed in a browser not measured yet)</td><td class="num">3.2%</td><td class="num">13.9%</td><td class="num">11.5%</td><td class="num">4.4%</td></tr><!--@endif-->
 </tbody></table></div>
 <p>In plain words: on clear speech, about one word in twelve wrong<!--@if largeTranscription--> on the smallest models, one in twenty on a reader's device with the default download budget<!--@endif-->. Hard audio (calls, people talking over each other) is three times worse. Good for search, captions and first drafts; review before publishing verbatim. Method, clips and licenses are published in the PageWatt repository.</p>
+<h2 id="languages">Languages</h2>
+<p>English runs on Moonshine, a small English-only model. Every other language runs on multilingual Whisper, which is always told the language and the task (transcribe, never translate). Quality below is measured on read speech: Google FLEURS test sentences (CC BY 4.0), the same for every language. Real podcasts and calls score worse, as the English table above shows.</p>
+<div class="table-wrap"><table><thead><tr><th>Language</th><th>Code</th><th>Default model</th><th class="num">Error rate</th><th>Quality</th><th class="num">Fast GPUs (turbo)</th></tr></thead><tbody>
+<tr><td>English</td><td><code>en</code></td><td>moonshine-tiny</td><td class="num">11.5%</td><td>usable</td><td class="num">3.4% (10 clips)</td></tr>
+<tr><td>Chinese (Mandarin)</td><td><code>zh</code></td><td>whisper-small</td><td class="num">26.3% CER</td><td>draft (often in traditional characters; 12.7% once converted to simplified)</td><td class="num">5.6% CER (10 clips)</td></tr>
+<tr><td>Hindi</td><td><code>hi</code></td><td>whisper-small</td><td class="num">71.7%</td><td>poor</td><td class="num">35.9% (5 clips)</td></tr>
+<tr><td>Spanish</td><td><code>es</code></td><td>whisper-small</td><td class="num">6.0%</td><td>good</td><td class="num">2.2% (5 clips)</td></tr>
+<tr><td>French</td><td><code>fr</code></td><td>whisper-small</td><td class="num">16.3%</td><td>usable</td><td class="num">9.9% (5 clips)</td></tr>
+<tr><td>Arabic</td><td><code>ar</code></td><td>whisper-small</td><td class="num">30.8%</td><td>draft</td><td class="num">27.2% (5 clips)</td></tr>
+<tr><td>Bengali</td><td><code>bn</code></td><td>whisper-small</td><td class="num">110.7%</td><td>poor</td><td class="num">86.9% (5 clips)</td></tr>
+<tr><td>Portuguese</td><td><code>pt</code></td><td>whisper-small</td><td class="num">8.6%</td><td>good</td><td class="num">4.8% (5 clips)</td></tr>
+<tr><td>Russian</td><td><code>ru</code></td><td>whisper-small</td><td class="num">11.6%</td><td>usable</td><td class="num">3.2% (5 clips)</td></tr>
+<tr><td>Urdu</td><td><code>ur</code></td><td>whisper-small</td><td class="num">37.1%</td><td>poor</td><td class="num">22.7% (5 clips)</td></tr>
+<tr><td>Indonesian</td><td><code>id</code></td><td>whisper-small</td><td class="num">15.5%</td><td>usable</td><td class="num">10.0% (5 clips)</td></tr>
+<tr><td>German</td><td><code>de</code></td><td>whisper-small</td><td class="num">6.5%</td><td>good</td><td class="num">3.5% (5 clips)</td></tr>
+<tr><td>Japanese</td><td><code>ja</code></td><td>whisper-small</td><td class="num">11.8% CER</td><td>usable</td><td class="num">7.8% CER (5 clips)</td></tr>
+<tr><td>Italian</td><td><code>it</code></td><td>whisper-small</td><td class="num">9.6%</td><td>good</td><td class="num">2.8% (5 clips)</td></tr>
+<tr><td>Korean</td><td><code>ko</code></td><td>whisper-small</td><td class="num">25.4%</td><td>draft</td><td class="num">19.7% (5 clips)</td></tr>
+<tr><td>Turkish</td><td><code>tr</code></td><td>whisper-small</td><td class="num">18.9%</td><td>usable</td><td class="num">12.2% (5 clips)</td></tr>
+<tr><td>Vietnamese</td><td><code>vi</code></td><td>whisper-small</td><td class="num">20.6%</td><td>draft</td><td class="num">9.7% (5 clips)</td></tr>
+</tbody></table></div>
+<p>Turbo (whisper-large-v3-turbo) runs only on fast discrete GPUs, measured on fewer clips; its speed in a browser is not measured yet. On integrated laptop GPUs every language but English runs whisper-small; whisper-base takes over on devices that cannot load small only for Spanish, Portuguese and Russian (elsewhere it was measured far worse, so those devices skip the job). Hindi, Bengali and Urdu are poor on whisper-small: offered, but not sold on the market.</p>
+<p>Quality words: good under 10% of words wrong, usable under 20%, draft under 35%, poor above (CER, characters, for Chinese and Japanese). Poor languages are still offered, labeled as such: expect a rough draft that needs rewriting.</p>
+<p><strong>Other languages:</strong> pass any Whisper language code (99 in all, for example <code>pl</code>, <code>nl</code>, <code>sv</code>, <code>ta</code>, <code>sw</code>); quality not measured yet. They run on your own readers; only measured languages are sold on the market. <code>GET /v1/transcribe/languages</code> lists every code.</p>
 <!--@if largeTranscription--><h2>The model ladder</h2>
 <p>A job names its main model and up to six alternates for the same task. Each reader's browser gets the best one it can load: within its download budget and memory, a model it already has cached first. Nobody downloads more than they agreed to.</p>
 <div class="table-wrap"><table><thead><tr><th>Language</th><th>Models, smallest first</th><th>Download (GPU)</th></tr></thead><tbody>
 <tr><td>English (<code>en</code>)</td><td>moonshine-tiny, moonshine-base, whisper-base.en, whisper-small.en, whisper-large-v3-turbo</td><td>79, 157, 210, 303, 763 MB</td></tr>
-<tr><td>French (<code>fr</code>)</td><td>whisper-small, whisper-large-v3-turbo</td><td>303, 763 MB</td></tr>
+<tr><td>Every other language</td><td>whisper-base (devices that cannot load small; Spanish, Portuguese, Russian only), whisper-small (default), whisper-large-v3-turbo (fast GPUs only)</td><td>210, 303, 763 MB</td></tr>
 </tbody></table></div>
+<p>whisper-large-v3-turbo is offered only to a device already measured fast on whisper-small (10 seconds of audio per second of work, five times an integrated laptop GPU). On an integrated laptop GPU (Intel Iris Xe) its first 30-second piece did not finish in six minutes, so it is for discrete GPUs only, and its browser speed is not measured yet. A device that cannot finish one piece of a model within a lease (3 minutes) is stopped and never given that model again.</p>
 <!--@else--><h2>Models</h2>
 <div class="table-wrap"><table><thead><tr><th>Language</th><th>Model</th><th>Download (GPU)</th></tr></thead><tbody>
 <tr><td>English (<code>en</code>)</td><td>moonshine-tiny</td><td>79 MB</td></tr>
-<tr><td>French (<code>fr</code>)</td><td>whisper-small</td><td>303 MB</td></tr>
+<tr><td>Every other language</td><td>whisper-small (whisper-base on devices that cannot load small, for Spanish, Portuguese and Russian)</td><td>303 MB (210 MB)</td></tr>
 </tbody></table></div>
-<p>Each reader downloads the model once; the browser caches it. Readers on phones, or within a smaller download budget, skip the French job.</p><!--@endif-->
+<p>Each reader downloads the model once; the browser caches it.</p><!--@endif-->
 <!--@if crowdTranscription--><h2>Crowd-verified transcripts</h2>
 <ol>
 <li>Each 30-second piece goes to three readers, on different models where possible.</li>
@@ -61,7 +86,8 @@
 <li>MP3 files are cut into 30-second windows when the job is created (<code>#t=start,end&amp;bytes=a-b</code>); each browser fetches only its window by HTTP range, with a whole-file fallback when the server ignores ranges.</li>
 <li>Other formats need a <code>seconds</code> value per input.</li>
 <li>Windows can overlap (<code>chunking.overlap</code>, seconds): the two transcripts are joined on the words they agree on. With Moonshine, 5 s of overlap cut errors on long recordings from 17.7% to 13.2% (hard speakers).</li>
-<li>Known limit: Whisper models sometimes stop early inside a window of continuous speech and lose text. French uses Whisper, so check long French recordings before publishing them.</li>
+<li>Chinese and Japanese are written without spaces: transcripts, votes, joins and subtitles treat each character as a word, and quality is a character error rate (CER).</li>
+<li>Known limit: Whisper models sometimes stop early inside a window of continuous speech and lose text. Every language but English uses Whisper, so check long recordings in those languages before publishing them.</li>
 </ul>
 <h2>Podcast feeds</h2>
 <p>Most podcasts host their audio with a podcast host or a CDN, not on the site's own domain. Give your feed instead of a file list: the feed, served from your verified domain, proves the episodes are yours, so their audio may be hosted anywhere public.</p>
@@ -79,9 +105,10 @@
 </ul>
 <h2>API</h2>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/sites/:site/jobs/transcribe
-{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
-{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;feed&quot;: url, &quot;max&quot;?: number }   episodes of your own podcast feed
+{ &quot;language&quot;: code, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
+{ &quot;language&quot;: code, <!--@if crowdTranscription-->&quot;quality&quot;?: &quot;draft&quot; | &quot;crowd&quot;, <!--@endif--> &quot;feed&quot;: url, &quot;max&quot;?: number }   episodes of your own podcast feed
 
+GET  /v1/transcribe/languages                  measured languages first, then every Whisper code (public)
 GET  /v1/sites/:site/jobs/:id/transcript      ?format=text|marked|json|srt|vtt, ?file=audio url (public)</code></pre></div>
 <p>Audio is data-heavy: a visit's worth of transcription is about 5 to 10 MB of audio for the reader to download, counted in the meter.</p>
 </article>

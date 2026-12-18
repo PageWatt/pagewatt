@@ -70,18 +70,18 @@ const W = [
   next: [['keep-index-fresh', 'Keep the index up to date'], ['ad-free-option', 'Give readers an ad-free option']] },
 
 { slug: 'podcast-transcripts', aud: 'owners', title: 'Get transcripts of my podcast',
-  get: 'The text of every episode, in English or French, written by your listeners\' browsers.',
+  get: 'The text of every episode, in your podcast\'s language, written by your listeners\' browsers.',
   fig: shot(D + '/sites/your-site', card('Transcribe audio', row(mut('◉ My podcast feed (RSS)'), mut('○ A list of MP3 files')) + inp('https://mypodcast.com/feed.xml') + row(mut('Language: English (Moonshine tiny, 80 MB)'), btn('Transcribe', true)))),
   time: '5 minutes, then reader visits', need: ['A verified site (steps 1 to 5 of <a href="../search-box/">the search box walkthrough</a>)', 'Your podcast feed on your own domain, or MP3 files on your domain'],
   steps: [
    ['Open your site', `<p>On ${dash}, in your sites list, press ${B('Open')}.</p>`],
    ['Pick the audio job', `<p>In ${B('2. Workload')}, press ${B('Transcribe audio')}.</p>`],
    ['Say where the episodes are', `<p>Leave ${B('My podcast feed (RSS)')} selected and paste your feed address. The audio can live on your podcast host: the feed, on your verified domain, proves the episodes are yours. Pick how many of the newest ${B('Episodes')} to do.</p>` + code('text', 'https://mypodcast.com/feed.xml') + `<p>No feed? Choose ${B('A list of MP3 files')}: one MP3 per line on your domain, then, after a space, the page where the episode is published.</p>`],
-   ['Pick the language', `<p>${B('Language')}: English (small, fast model) or French (bigger, slower).</p>`],
+   ['Pick the language', `<p>${B('Language')}: the menu lists the measured languages first, each with its quality: English (small, fast model), then Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Italian, Korean, Turkish and Vietnamese (Whisper small, bigger and slower). Quality per language: <a href="/docs/transcription/#languages">Transcription guide</a>.</p><p>Other languages: choose ${B('Other language (code)')} and type the language's Whisper code (for example <code>pl</code> for Polish, <code>nl</code> for Dutch). Any language Whisper supports works; quality not measured yet.</p>`],
    ['Press Transcribe', `<p>Press ${B('Transcribe')}. Long files are cut into 30-second pieces; each reader only downloads their piece.</p>` + check('a new job in the Workload table.')],
    ['Get the text', `<p>When pieces are done, press ${B('Transcript')} on the job. Or open this address (replace the two ids):</p>` + code('text', 'https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript') + check('the text of each episode, in order.')],
   ],
-  problems: [['"feed: an https URL on …"', 'The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.'], ['"no episode audio is on a public https address"', 'Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).'], ['French is slow', 'The French model is 300 MB; readers on phones skip it. Use Speed up (paid) or Get outside help.']],
+  problems: [['"feed: an https URL on …"', 'The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.'], ['"no episode audio is on a public https address"', 'Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).'], ['Languages other than English are slow', 'Whisper small is 300 MB and about a third as fast as the English model; readers on phones skip it. Use Speed up (paid) or Get outside help.'], ['The transcript is poor', 'Some languages are only drafts (see the quality column in the menu). Review before publishing.']],
   next: [['tag-articles', 'Tag every episode page with a topic'], ['buy-compute', 'Pay for faster work']] },
 
 { slug: 'alt-text', aud: 'owners', feature: 'images', title: 'Add alt text to my images',

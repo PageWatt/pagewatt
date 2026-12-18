@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Get transcripts of my podcast (step by step) · PageWatt docs</title>
-<meta name="description" content="The text of every episode, in English or French, written by your listeners' browsers.">
+<meta name="description" content="The text of every episode, in your podcast's language, written by your listeners' browsers.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -39,7 +39,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Get transcripts of my podcast</h1>
-<p class="lead">The text of every episode, in English or French, written by your listeners' browsers.</p>
+<p class="lead">The text of every episode, in your podcast's language, written by your listeners' browsers.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
@@ -51,12 +51,12 @@
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, in your sites list, press <strong>Open</strong>.</p></li>
 <li><h3>Pick the audio job</h3><p>In <strong>2. Workload</strong>, press <strong>Transcribe audio</strong>.</p></li>
 <li><h3>Say where the episodes are</h3><p>Leave <strong>My podcast feed (RSS)</strong> selected and paste your feed address. The audio can live on your podcast host: the feed, on your verified domain, proves the episodes are yours. Pick how many of the newest <strong>Episodes</strong> to do.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://mypodcast.com/feed.xml</code></pre></div><p>No feed? Choose <strong>A list of MP3 files</strong>: one MP3 per line on your domain, then, after a space, the page where the episode is published.</p></li>
-<li><h3>Pick the language</h3><p><strong>Language</strong>: English (small, fast model) or French (bigger, slower).</p></li>
+<li><h3>Pick the language</h3><p><strong>Language</strong>: the menu lists the measured languages first, each with its quality: English (small, fast model), then Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Italian, Korean, Turkish and Vietnamese (Whisper small, bigger and slower). Quality per language: <a href="/docs/transcription/#languages">Transcription guide</a>.</p><p>Other languages: choose <strong>Other language (code)</strong> and type the language's Whisper code (for example <code>pl</code> for Polish, <code>nl</code> for Dutch). Any language Whisper supports works; quality not measured yet.</p></li>
 <li><h3>Press Transcribe</h3><p>Press <strong>Transcribe</strong>. Long files are cut into 30-second pieces; each reader only downloads their piece.</p><p class="sbs-check">a new job in the Workload table.</p></li>
 <li><h3>Get the text</h3><p>When pieces are done, press <strong>Transcript</strong> on the job. Or open this address (replace the two ids):</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript</code></pre></div><p class="sbs-check">the text of each episode, in order.</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>"feed: an https URL on …"</strong></dt><dd>The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.</dd><dt><strong>"no episode audio is on a public https address"</strong></dt><dd>Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).</dd><dt><strong>French is slow</strong></dt><dd>The French model is 300 MB; readers on phones skip it. Use Speed up (paid) or Get outside help.</dd></dl>
+<dl><dt><strong>"feed: an https URL on …"</strong></dt><dd>The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.</dd><dt><strong>"no episode audio is on a public https address"</strong></dt><dd>Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).</dd><dt><strong>Languages other than English are slow</strong></dt><dd>Whisper small is 300 MB and about a third as fast as the English model; readers on phones skip it. Use Speed up (paid) or Get outside help.</dd><dt><strong>The transcript is poor</strong></dt><dd>Some languages are only drafts (see the quality column in the menu). Review before publishing.</dd></dl>
 <h2>Next</h2>
 <ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Tag every episode page with a topic</a></li><!--@endif--><li><a href="/docs/step-by-step/buy-compute/">Pay for faster work</a></li></ul>
 </article>
