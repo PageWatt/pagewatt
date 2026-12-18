@@ -9,6 +9,8 @@
 //   GET  /v1/sites/:site/jobs                       list
 //   POST /v1/sites/:site/jobs                       create from inputs {spec, inputs, knownAnswers?}
 //   POST /v1/sites/:site/jobs/from-sitemap          create a search index from the site's sitemap {sitemap?}
+//   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
+//   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 
@@ -17,6 +19,11 @@ import {
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
+import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
+import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
+
+/** Transcription presets by language, chosen by word error rate on LibriVox test sets (bench/RESULTS.md). */
+const TRANSCRIBE: Record<string, unknown> = { en: transcribeEn, fr: transcribeFr };
 import { handleAuth, providers } from './auth.ts';
 import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
@@ -293,6 +300,22 @@ export default {
         if (!Number.isInteger(after) || !Number.isInteger(limit) || limit < 1) return fail(400, 'after/limit: integers');
         return json({ results: await s.results(id, after, limit) });
       }
+      if (parts.length === 6 && parts[5] === 'transcript') {
+        // Windows in order, joined per audio file.
+        const files = new Map<string, string[]>();
+        for (let after = -1; ;) {
+          const page = (await s.results(id, after, 1000)) as Array<{ seq: number; ref: string; output: unknown }>;
+          for (const r of page) {
+            if (typeof r.output !== 'string') continue;
+            const file = r.ref.split('#')[0]!;
+            files.set(file, [...(files.get(file) ?? []), r.output.trim()]);
+          }
+          if (page.length < 1000) break;
+          after = page[page.length - 1]!.seq;
+        }
+        const text = [...files].map(([file, parts]) => `${file}\n\n${parts.filter(Boolean).join(' ')}\n`).join('\n');
+        return new Response(text || 'No transcript yet.\n', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
+      }
       return fail(404, 'not found');
     }
 
@@ -324,6 +347,24 @@ export default {
       spec.source = { type: 'sitemap', url: sitemap, extract: 'main-text' };
       spec.modes = ['own'];
       const out = await s.createSitemapJob(siteId, spec, sitemap, domain);
+      return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
+
+    if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
+      const r = (await body<{ language?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
+      const preset = TRANSCRIBE[r.language ?? ''];
+      if (!preset) return fail(400, 'language: en or fr');
+      if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
+      const spec = structuredClone(preset) as unknown as JobSpec;
+      spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${r.language}`;
+      spec.source = { type: 'urls', urls: r.files.map(f => String(f.audio ?? '')), extract: 'audio' };
+      spec.modes = ['own'];
+      const job: CreateJobRequest = { spec, inputs: r.files.map(f => ({ ref: String(f.page || f.audio || ''), input: String(f.audio ?? ''), title: f.title, url: f.page })) };
+      if (who.kind === 'owner') {
+        const problems = ownerJobProblems(job, who.site.domain);
+        if (problems.length) return json({ errors: problems }, 422);
+      }
+      const out = await s.createJob(siteId, job);
       return 'errors' in out ? json(out, 422) : json(out, 201);
     }
 

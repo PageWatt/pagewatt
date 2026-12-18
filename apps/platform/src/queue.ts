@@ -4,7 +4,7 @@
 
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice,
-  DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, fitsDevice, leaseRateKey, leaseSize,
+  DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
   sameResult, taskInfo, validateJob,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse
@@ -18,6 +18,8 @@ export interface Sql {
 
 /** Seconds a lease stays valid. Leases are ~5 s of work; the rest covers model loading and slow networks. */
 export const LEASE_TTL_SECONDS = 180;
+/** A task that fails this many times (on any browsers) is marked failed so its job can finish. */
+export const MAX_FAILURES = 5;
 /** Strikes before a contributor is refused work on this site. A failed known answer counts double. */
 export const BAN_AT_STRIKES = 2;
 /**
@@ -60,6 +62,8 @@ const SCHEMA = [
 /** Columns added after the first deployment (existing site databases get them on start). */
 const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tasks ADD COLUMN meta TEXT',
   // Outside leases: which site's visitor (via), why (mode), and credits reserved for it (cost).
+  // Failed attempts (errors, malformed or runaway output): after MAX_FAILURES a task is given up.
+  'ALTER TABLE tasks ADD COLUMN failures INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0'];
 
 /** What a submission settles: who did the work, for whom, and what it was worth. */
@@ -227,7 +231,7 @@ export class Queue {
     const meta = JSON.parse(job.meta ?? '{}') as JobMeta;
     const st: JobStatus = {
       id, name: (JSON.parse(job.spec) as JobSpec).name, state: job.state, created: job.created, tasks,
-      done: count('done'), verified: c.find(r => r.state === 'done')?.v ?? 0, leased: count('leased'), queued: count('queued')
+      done: count('done'), verified: c.find(r => r.state === 'done')?.v ?? 0, leased: count('leased'), queued: count('queued'), failed: count('failed')
     };
     if (meta.sitemap) {
       const p = this.sql.exec<{ state: string; n: number }>(`SELECT state, COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page' GROUP BY state`, id);
@@ -334,6 +338,8 @@ export class Queue {
     const tolerance = spec.verification.tolerance ?? DEFAULT_TOLERANCE[kind];
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
+    // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.
+    const runawayCheck = spec.task === 'automatic-speech-recognition';
     const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
     let accepted = 0, rejected = 0, worth = 0, workDone = 0;
 
@@ -341,11 +347,12 @@ export class Queue {
       const task = inLease.has(r.id) ? this.task(r.id) : undefined;
       inLease.delete(r.id);
       if (!task || (task.kind === 'work' && task.lease !== lease.id)) { rejected++; continue; }
-      if ('error' in r) { if (task.kind === 'work') this.requeue(task.id); rejected++; continue; }
+      if ('error' in r) { if (task.kind === 'work') this.failed(task.id); rejected++; continue; }
 
       const text = JSON.stringify(r.output);
-      if (text === undefined || text.length > maxBytes || !wellFormed(kind, r.output)) {
-        if (task.kind === 'work') this.requeue(task.id);
+      if (text === undefined || text.length > maxBytes || !wellFormed(kind, r.output)
+          || (runawayCheck && typeof r.output === 'string' && isRunaway(r.output))) {
+        if (task.kind === 'work') this.failed(task.id);
         rejected++; continue;
       }
 
@@ -517,11 +524,16 @@ export class Queue {
   private job(id: string) { return this.sql.exec<JobRow>('SELECT id, spec, state, created, meta FROM jobs WHERE id = ?', id)[0]; }
   private task(id: string) { return this.sql.exec<TaskRow>('SELECT * FROM tasks WHERE id = ?', id)[0]; }
   private requeue(id: string) { this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, id); }
+  /** A failed attempt: back in the queue, or given up after MAX_FAILURES (the job can then finish without it). */
+  private failed(id: string) {
+    this.sql.exec(`UPDATE tasks SET failures = failures + 1, lease = NULL,
+      state = CASE WHEN failures + 1 >= ? THEN 'failed' ELSE 'queued' END WHERE id = ?`, MAX_FAILURES, id);
+  }
   private expireLeases() {
     this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE state = 'leased' AND lease_expires < ?`, this.now());
   }
   private finishJobIfDone(job: string) {
-    const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work' AND state != 'done'`, job)[0]!.n;
+    const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work' AND state NOT IN ('done', 'failed')`, job)[0]!.n;
     if (left === 0 && this.job(job)?.state === 'active') {
       this.sql.exec(`UPDATE jobs SET state = 'done' WHERE id = ?`, job);
       this.onJobDone(this.status(job)!);

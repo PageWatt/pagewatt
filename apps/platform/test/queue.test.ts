@@ -225,3 +225,20 @@ describe('fresh keys buy a cheater nothing', () => {
       model: 'Xenova/all-MiniLM-L6-v2', tasks: 2, done: 0, dtype: { webgpu: 'fp32', wasm: 'q8' }, bytes: example('embed-minilm').model.bytes })]);
   });
 });
+
+describe('failing tasks', () => {
+  it('rejects runaway transcripts and gives a task up after repeated failures, so the job can finish', async () => {
+    const { MAX_FAILURES } = await import('../src/queue.ts');
+    const spec = JSON.parse(readFileSync(join(import.meta.dirname, '../../../packages/spec/examples/transcribe-whisper-tiny-en.job.json'), 'utf8'));
+    const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
+    const { id } = (await q.createJob({ spec, inputs: [{ ref: 'https://example.org/a.mp3', input: 'https://example.org/a.mp3' }] })) as { id: string };
+    const dev = { backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true };
+    for (let k = 0; k < MAX_FAILURES; k++) {
+      const l = q.lease({ site: 's', contributor: `c${k}`.padEnd(16, '0'), device: dev });
+      if (l.lease === null) throw new Error(`no lease at attempt ${k}`);
+      const out = q.submit({ site: 's', lease: l.lease, contributor: `c${k}`.padEnd(16, '0'), busySeconds: 1, results: [{ id: l.tasks[0]!.id, output: 'the the the the the the the the' }] });
+      expect(out.accepted).toBe(0);
+    }
+    expect(q.status(id)).toMatchObject({ state: 'done', failed: 1, done: 0 });
+  });
+});

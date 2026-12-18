@@ -5,7 +5,7 @@
 // whenever work may run; work stops while the tab is hidden; off on mobile by default.
 
 import {
-  fitsDevice, leaseRateKey, taskInfo,
+  fitsDevice, leaseRateKey, parseAudioRef, taskInfo,
   type Backend, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
 import { AUDIO_RATE } from '@pagewatt/recipes';
@@ -259,14 +259,37 @@ export class Runner {
     store.set('rates', JSON.stringify(rates));
   }
 
-  /** Audio inputs are public URLs, decoded here (workers have no audio decoder) to 16 kHz mono. */
+  /**
+   * Audio inputs are public URLs, decoded here (workers have no audio decoder) to 16 kHz mono.
+   * A window (#t=start,end) of a long file is fetched by byte range when the task names one
+   * (MP3: only this window is downloaded); otherwise the file is decoded once and sliced.
+   */
   private async prepare(job: JobSpec, input: string): Promise<SandboxInput> {
     if (taskInfo(job).input !== 'audio') return input;
-    const r = await fetch(input, { credentials: 'omit' });
-    if (!r.ok) throw new Error(`audio download failed (${r.status})`);
-    const ctx = new OfflineAudioContext(1, 1, AUDIO_RATE);
-    const audio = await ctx.decodeAudioData(await r.arrayBuffer());
-    return audio.getChannelData(0);
+    const ref = parseAudioRef(input);
+    const slice = (a: Float32Array) =>
+      ref.start === undefined || ref.end === undefined ? a : a.subarray(Math.round(ref.start * AUDIO_RATE), Math.round(ref.end * AUDIO_RATE));
+    if (ref.bytes) {
+      const r = await fetch(ref.url, { credentials: 'omit', headers: { range: `bytes=${ref.bytes[0]}-${ref.bytes[1] ?? ''}` } });
+      if (!r.ok) throw new Error(`audio download failed (${r.status})`);
+      if (r.status === 206) return decodeAudio(await r.arrayBuffer());
+      return slice(await this.wholeFile(ref.url, r)); // the server ignored the range: whole file
+    }
+    return slice(await this.wholeFile(ref.url));
+  }
+
+  /** The last whole audio file decoded on this page: consecutive windows of one episode reuse it. */
+  private lastFile: { url: string; audio: Promise<Float32Array> } | null = null;
+  private wholeFile(url: string, response?: Response): Promise<Float32Array> {
+    if (this.lastFile?.url === url) return this.lastFile.audio;
+    const audio = (async () => {
+      const r = response ?? await fetch(url, { credentials: 'omit' });
+      if (!r.ok) throw new Error(`audio download failed (${r.status})`);
+      return decodeAudio(await r.arrayBuffer());
+    })();
+    this.lastFile = { url, audio };
+    audio.catch(() => { if (this.lastFile?.audio === audio) this.lastFile = null; });
+    return audio;
   }
 
   private async api<T>(path: string, body: unknown): Promise<T> {
@@ -278,3 +301,7 @@ export class Runner {
   }
 }
 
+async function decodeAudio(buf: ArrayBuffer): Promise<Float32Array> {
+  const ctx = new OfflineAudioContext(1, 1, AUDIO_RATE);
+  return (await ctx.decodeAudioData(buf)).getChannelData(0);
+}

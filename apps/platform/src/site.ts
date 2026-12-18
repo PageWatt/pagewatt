@@ -7,6 +7,8 @@ import { DurableObject } from 'cloudflare:workers';
 import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
 import { d1, randomToken } from './db.ts';
 import type { Directory } from './directory.ts';
+import { taskInfo } from '@pagewatt/spec';
+import { expandAudio } from './audio.ts';
 import { Contributors, whoOf } from './impact.ts';
 import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
 import { LEASE_TTL_SECONDS, Queue, type Settlement } from './queue.ts';
@@ -58,6 +60,15 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   async createJob(site: string, req: CreateJobRequest) {
     this.seen(site);
+    // Long audio files become windows of chunking.max seconds (30 by default).
+    let audio = false;
+    try { audio = taskInfo(req.spec).input === 'audio'; } catch { /* invalid spec: createJob reports it */ }
+    if (audio && Array.isArray(req.inputs)) {
+      const max = req.spec.chunking?.unit === 'seconds' ? req.spec.chunking.max : 30;
+      const expanded = await expandAudio(req.inputs, max);
+      if ('errors' in expanded) return expanded;
+      req = { ...req, inputs: expanded.inputs };
+    }
     const out = await this.queue.createJob(req);
     if ('id' in out) await this.syncDirectory();
     return out;
