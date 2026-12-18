@@ -209,7 +209,11 @@
         "language": "english",
         "task": "transcribe"
       },
-      "weight": 0.62
+      "weight": 0.62,
+      "min_rate": {
+        "sha256": "4f012d07c37c49e26c4671e2fe4791c5da0e2b1f1bf247646082c5b17907ef3c",
+        "tasks_per_second": 0.3333
+      }
     }
   ],
   "source": {

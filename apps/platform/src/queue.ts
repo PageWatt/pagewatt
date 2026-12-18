@@ -138,9 +138,19 @@ interface LeaseRow { id: string; contributor: string; job: string; backend: Back
  * The model a device should run for a job: among the main model and its alternates that fit the
  * device, one it already has cached first, then the best (highest vote weight), then the smallest.
  */
-export function rankVariants(spec: JobSpec, backend: Backend, device: LeaseRequest['device']) {
+export function rankVariants(spec: JobSpec, backend: Backend, device: LeaseRequest['device'], rates: LeaseRequest['rates'] = {}) {
   const cached = new Set(device.cachedModels ?? []);
-  const fits = variants(spec).filter(v => fitsDevice(v.job, backend, device).ok);
+  // Rates come from the browser: only finite non-negative numbers count.
+  const rate = (sha: string) => { const r = rates && typeof rates === 'object' ? rates[leaseRateKey(sha, backend)] : undefined; return typeof r === 'number' && Number.isFinite(r) && r >= 0 ? r : undefined; };
+  const fits = variants(spec).filter(v => {
+    if (!fitsDevice(v.job, backend, device).ok) return false;
+    // A model this device could not finish one task of within a lease (the runner records it) is not given again.
+    const own = rate(v.job.model.sha256);
+    if (own !== undefined && own < 1 / LEASE_TTL_SECONDS) return false;
+    // Fast-device rungs (min_rate): only with a measured rate on the reference model at or above the floor.
+    const min = v.index > 0 ? spec.alternates?.[v.index - 1]?.min_rate : undefined;
+    return !min || (rate(min.sha256) ?? 0) >= min.tasks_per_second;
+  });
   return fits.sort((a, b) => Number(cached.has(b.job.model.id)) - Number(cached.has(a.job.model.id))
     || b.weight - a.weight || (a.job.model.bytes[backend] ?? 0) - (b.job.model.bytes[backend] ?? 0) || a.index - b.index);
 }
@@ -548,7 +558,7 @@ export class Queue {
       }
       if (outside?.mode === 'market') available = outside.limit;
       for (const backend of req.device.backends) {
-        const ranked = rankVariants(spec, backend, req.device);
+        const ranked = rankVariants(spec, backend, req.device, req.rates);
         if (!ranked.length) continue;
         const queued = (variant: number, n: number, fresh: boolean) => this.sql.exec<{ id: string; input: string }>(
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'

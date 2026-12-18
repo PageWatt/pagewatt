@@ -90,6 +90,12 @@ const consentScope = (answer: string | null): Set<Scope> | null =>
  */
 const CALLS_PER_LEASE = 4;
 const MAX_CHUNK = 8;
+/**
+ * A task that takes longer than this (seconds of work, like the platform's lease) is stopped, and the
+ * model's rate is recorded as that slow: the platform then never gives this device that model again
+ * (whisper-large-v3-turbo on an integrated GPU did not finish one 30 s window in 6 minutes).
+ */
+const SLOW_TASK_SECONDS = 180;
 const STORE = 'pagewatt:';
 const DECLINE_DAYS = 30;
 
@@ -371,7 +377,13 @@ export class Runner {
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
-      const r = await sandbox.run(inputs);
+      const t0 = performance.now(), limit = SLOW_TASK_SECONDS * chunk.length;
+      const timer = setTimeout(() => sandbox.kill(`too slow: no result after ${limit} s`), limit * 1000);
+      const r = await sandbox.run(inputs).catch(e => {
+        const s = (performance.now() - t0) / 1000;
+        if (s >= limit) this.learnRate(rateKey, chunk.length / s);
+        throw e;
+      }).finally(() => clearTimeout(timer));
       busy += r.busySeconds;
       const fleet = this.opt.fleet;
       for (const [k, o] of r.outcomes.entries()) {
