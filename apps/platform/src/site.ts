@@ -75,9 +75,9 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     return out;
   }
 
-  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string, watchHours?: number) {
+  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string, watchHours?: number, opts: { onlyMissingAlt?: boolean } = {}) {
     this.seen(site);
-    const out = await this.queue.createSitemapJob(spec, sitemap, domain, watchHours);
+    const out = await this.queue.createSitemapJob(spec, sitemap, domain, watchHours, opts);
     if ('id' in out) await this.ctx.storage.setAlarm(Date.now());
     return out;
   }
@@ -108,6 +108,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   latestSearch() { return this.queue.latestSearch(); }
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
+  sources(id: string, after: number, limit: number) { return this.queue.sources(id, after, limit); }
+  skipped(id: string) { return this.queue.skipped(id); }
   info() { return this.queue.info(); }
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
 

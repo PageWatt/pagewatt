@@ -22,6 +22,8 @@ export interface ReferenceSpeed {
 /**
  * Busy speeds from bench/RESULTS.md, keyed by model.sha256. Capped measurements are scaled to 100%
  * (busy = capped / 0.3). Models without an entry can run on own traffic but cannot buy outside capacity.
+ * A model that serves several presets with different prompts (Florence-2: caption, detailed caption, OCR)
+ * is keyed "<sha256>|<prompt>", since a page of OCR takes far longer than a one-line caption.
  */
 export const REFERENCE_SPEEDS: Record<string, ReferenceSpeed> = {
   // 9,692 tokens/s at 100% GPU × 5.20 characters per token on the bench corpus.
@@ -57,11 +59,17 @@ export const WELCOME_CREDITS = 3600;
 export const PLATFORM_SHARE = 0.01;
 export const PLATFORM_SITE = 'platform';
 
-export const hasReferenceSpeed = (job: JobSpec) => job.model.sha256 in REFERENCE_SPEEDS;
+/** The reference speed of a job's model (and prompt, when the speed depends on it). */
+export function referenceSpeed(job: Pick<JobSpec, 'model' | 'params'>): ReferenceSpeed | undefined {
+  const prompt = job.params?.prompt;
+  return (typeof prompt === 'string' ? REFERENCE_SPEEDS[`${job.model.sha256}|${prompt}`] : undefined) ?? REFERENCE_SPEEDS[job.model.sha256];
+}
+
+export const hasReferenceSpeed = (job: JobSpec) => referenceSpeed(job) !== undefined;
 
 /** Price of one task in millicredits (at least 1), or null when the model has no reference speed. */
 export function taskPrice(job: JobSpec, input: string): number | null {
-  const ref = REFERENCE_SPEEDS[job.model.sha256];
+  const ref = referenceSpeed(job);
   if (!ref) return null;
   const kind = taskInfo(job).input;
   if (job.preset === 'generate') {

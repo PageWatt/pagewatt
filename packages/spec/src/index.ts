@@ -4,6 +4,7 @@
 
 import { manifestText, sha256Hex } from './pin.ts';
 import { validateGenerateParams } from './generate.ts';
+import { imagePresetProblems } from './image.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -31,7 +32,8 @@ export interface ModelRef {
 }
 
 export type Source =
-  | { type: 'sitemap'; url: string; extract: 'main-text' }
+  /** extract: "main-text" (passages, text tasks) or "images" (each page's public <img>, image tasks). */
+  | { type: 'sitemap'; url: string; extract: 'main-text' | 'images' }
   | { type: 'urls'; urls: string[]; extract?: 'main-text' | 'audio' | 'image' }
   | { type: 'upload'; object: string };
 
@@ -122,6 +124,8 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
       'zero-shot-object-detection': { input: 'image', output: 'json', call: LABELS },
       'image-segmentation': { input: 'image', output: 'json' },
       'image-to-text': { input: 'image', output: 'text' },
+      // Florence-2 style models: an image plus a fixed task prompt (<CAPTION>, <OCR>…). Run by model class, not pipeline.
+      'image-text-to-text': { input: 'image', output: 'text', call: ['$input', 'prompt'] },
       'document-question-answering': { input: 'image', output: 'json', call: ['$input', 'question'] },
       'depth-estimation': { input: 'image', output: 'json' },
       'image-to-image': { input: 'image', output: 'image' },
@@ -146,7 +150,7 @@ export interface WorkUnit {
   marketUnitLabel: string;
 }
 
-export type PresetName = 'embed' | 'translate' | 'transcribe' | 'generate';
+export type PresetName = 'embed' | 'translate' | 'transcribe' | 'generate' | 'alt-text' | 'ocr' | 'image-embed';
 
 /** Tested presets (SPEC.md §10.2): a task plus its work unit. Not a limit on what can run. */
 export const PRESETS: Record<PresetName, { task: string } & WorkUnit> = {
@@ -154,7 +158,10 @@ export const PRESETS: Record<PresetName, { task: string } & WorkUnit> = {
   translate: { task: 'translation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
   transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' },
   // Prompt over pages (generate.ts): priced on input characters plus the job's max_new_tokens (credits.ts).
-  generate: { task: 'text-generation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' }
+  generate: { task: 'text-generation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
+  'alt-text': { task: 'image-text-to-text', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' },
+  ocr: { task: 'image-text-to-text', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' },
+  'image-embed': { task: 'image-feature-extraction', unit: 'image', marketUnit: 1000, marketUnitLabel: '1,000 images' }
 };
 
 /** Work unit of a plain task, by input kind. */
@@ -269,7 +276,8 @@ export function validateJob(input: unknown): ValidationResult {
   if (!isObj(s)) errors.push('source: required');
   else if (s.type === 'sitemap') {
     if (!isPublicUrl(s.url)) errors.push('source.url: must be a public http(s) URL');
-    if (s.extract !== 'main-text') errors.push('source.extract: must be "main-text"');
+    if (s.extract !== 'main-text' && s.extract !== 'images') errors.push('source.extract: "main-text" or "images"');
+    else if (task && s.extract === 'images' && task.input !== 'image') errors.push(`source.extract: "images" needs a task with image input, not "${task.input}"`);
   } else if (s.type === 'urls') {
     if (!Array.isArray(s.urls) || s.urls.length === 0) errors.push('source.urls: give at least one URL');
     else s.urls.forEach((u, i) => { if (!isPublicUrl(u)) errors.push(`source.urls[${i}]: must be a public http(s) URL`); });
@@ -291,6 +299,7 @@ export function validateJob(input: unknown): ValidationResult {
       if (!ok) errors.push(`params.${k}: only strings, numbers, booleans and lists of strings`);
     }
     for (const arg of task?.call ?? []) if (arg !== '$input' && !(arg in params)) errors.push(`params.${arg}: required by task "${String(j.task)}"`);
+    errors.push(...imagePresetProblems({ task: j.task, preset: j.preset as PresetName | undefined, params: params as JobSpec['params'], source: j.source as Source }));
   }
 
   const o = j.output;
@@ -348,3 +357,4 @@ export * from './prompts.ts';
 export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {
   return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
 }
+export * from './image.ts';

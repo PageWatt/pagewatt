@@ -27,11 +27,11 @@ describe('example job specs', () => {
 describe('validateJob accepts any runtime task', () => {
   it('every task in the registry has a consistent entry', () => {
     const tasks = RUNTIMES['transformers.js@3']!.tasks;
-    expect(Object.keys(tasks)).toHaveLength(25);
+    expect(Object.keys(tasks)).toHaveLength(26);
     for (const [name, t] of Object.entries(tasks)) {
       const j = named('sentiment');
       j.task = name; j.output.kind = t.output;
-      j.params = Object.fromEntries((t.call ?? []).filter(a => a !== '$input').map(a => [a, a === 'question' ? 'Who?' : ['a', 'b']]));
+      j.params = Object.fromEntries((t.call ?? []).filter(a => a !== '$input').map(a => [a, a === 'question' || a === 'prompt' ? 'Who?' : ['a', 'b']]));
       expect(validateJob(j).errors, name).toEqual([]);
     }
   });

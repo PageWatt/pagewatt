@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "PageWatt widgets: drop-in UI for results built by readers. First: <pagewatt-search>.",
   "type": "module",
-  "exports": { "./search": "./src/search.ts" },
+  "exports": { "./search": "./src/search.ts", "./similar": "./src/similar.ts" },
   "scripts": { "build": "vite build", "typecheck": "tsc -p ." },
   "dependencies": { "@pagewatt/spec": "workspace:*", "@pagewatt/runner": "workspace:*" },
   "devDependencies": { "vite": "^8.0.0" }

@@ -1,9 +1,9 @@
 // Bench worker: loads the approved runtime and the job's pinned model, then runs batches of any task.
 // Only one model stays loaded at a time (some are over 1 GB).
 
-import { RUNTIMES, checkModelHash, encodeGenerateInput, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { RUNTIMES, charErrorRate, checkModelHash, cosine, encodeGenerateInput, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import { loadTask, wordErrorRate, type LoadedTask, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
-import { AUDIO_SAMPLE, GENERATE_PAGES, IMAGE_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts } from './samples.ts';
+import { AUDIO_SAMPLE, GENERATE_PAGES, IMAGE_SAMPLES, OCR_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts, ocrComparable } from './samples.ts';
 
 const pageInputs = () => GENERATE_PAGES.map(p => encodeGenerateInput({ text: p.text, title: p.title, url: p.url }));
 /** Token counters kept by the generate preset's loaded task. */
@@ -71,15 +71,19 @@ async function getTask(job: JobSpec, backend: Backend): Promise<{ task: LoadedTa
 
 // Sample images are downloaded once and handed to the model as local blob URLs,
 // so the benchmark measures the model, not the network.
-let images: string[] | null = null;
-async function localImages(): Promise<string[]> {
-  if (images) return images;
+// OCR reads scanned book pages; the other image tasks read photos.
+const imageCache = new Map<string, string[]>();
+async function localImages(job: JobSpec): Promise<string[]> {
+  const ocr = job.preset === 'ocr';
+  const hit = imageCache.get(ocr ? 'ocr' : 'photos');
+  if (hit) return hit;
   phase('Downloading sample images…', 3);
-  images = await Promise.all(IMAGE_SAMPLES.map(async s => {
+  const images = await Promise.all((ocr ? OCR_SAMPLES : IMAGE_SAMPLES).map(async s => {
     const r = await fetch(s.url);
     if (!r.ok) throw new Error(`Sample image download failed (${r.status}).`);
     return URL.createObjectURL(await r.blob());
   }));
+  imageCache.set(ocr ? 'ocr' : 'photos', images);
   return images;
 }
 
@@ -89,7 +93,7 @@ async function benchInputs(job: JobSpec, audio?: Float32Array): Promise<TaskInpu
     if (!audio) throw new Error('No audio sample.');
     return audioChunks(audio);
   }
-  if (kind === 'image') { const imgs = await localImages(); return [...imgs, ...imgs]; }
+  if (kind === 'image') { const imgs = await localImages(job); return job.preset === 'ocr' ? [...imgs, ...imgs, ...imgs, ...imgs] : [...imgs, ...imgs]; }
   if (job.preset === 'generate') return [...pageInputs(), ...pageInputs()];
   return benchTexts(job.task);
 }
@@ -149,7 +153,7 @@ function display(out: unknown): string {
 
 async function quality(m: Extract<ToWorker, { type: 'quality' }>) {
   const kind = taskInfo(m.job).input;
-  const imgs = kind === 'image' ? await localImages() : [];
+  const imgs = kind === 'image' ? await localImages(m.job) : [];
   const { task } = await getTask(m.job, m.backend);
   phase('Running quality samples…', 50);
   const t0 = performance.now();
@@ -168,6 +172,20 @@ async function quality(m: Extract<ToWorker, { type: 'quality' }>) {
   } else if (kind === 'text') {
     const out = await task.run(TEXT_SAMPLES);
     rows = TEXT_SAMPLES.map((input, i) => ({ input, output: display(out[i]) }));
+  } else if (m.job.preset === 'ocr') {
+    const out = await task.run(imgs);
+    rows = OCR_SAMPLES.map((s, i) => {
+      const output = display(out[i]);
+      return { input: s.alt, image: s.url, output, reference: s.reference, cer: charErrorRate(ocrComparable(s.reference), ocrComparable(output)) };
+    });
+  } else if (m.job.preset === 'image-embed') {
+    // Vectors can't be read: show each photo's closest other photo, which a person can judge.
+    const out = (await task.run(imgs)) as number[][];
+    rows = IMAGE_SAMPLES.map((s, i) => {
+      let best = -1, score = -Infinity;
+      out.forEach((v, k) => { const c = cosine(out[i]!, v); if (k !== i && c > score) { best = k; score = c; } });
+      return { input: s.alt, image: s.url, output: `Closest sample: ${IMAGE_SAMPLES[best]?.alt ?? '—'} (cosine ${score.toFixed(2)})` };
+    });
   } else if (kind === 'image') {
     const out = await task.run(imgs);
     rows = IMAGE_SAMPLES.map((s, i) => ({ input: s.alt, image: s.url, output: display(out[i]) }));

@@ -28,7 +28,11 @@ const NOTES: Record<string, string> = {
   'classify-qwen2-5-0-5b': 'Prompt over pages, classify into 6 topics (label). Quality samples show the expected label: count matches.',
   'extract-qwen2-5-0-5b': 'Prompt over pages, extract fields (JSON schema). Answers that break the schema are refused, as on the platform.',
   'generate-smollm2-360m': 'Prompt over pages, summary (text). SmolLM2 360M Instruct, English, q4f16: 276 MB, GPU only. Faster, weaker.',
-  'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.'
+    'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.',
+  'alt-text-florence2': 'Alt text preset, short variant: Florence-2 base (230M) writes a one-line caption. About 219 MB on GPU, 279 MB on CPU (same model as OCR, downloaded once).',
+  'alt-text-florence2-detailed': 'Alt text preset, detailed variant: a paragraph describing the image (for long descriptions, not the alt attribute). Same 219 MB model.',
+  'ocr-florence2': 'OCR preset: Florence-2 reads the text of a scanned page. Quality is measured as character error rate on two 1895 book pages against Wikisource\'s proofread text. Same 219 MB model.',
+  'image-embed-clip': 'Image embeddings for visual search: CLIP ViT-B/32 image tower, 512 numbers per image. About 92 MB (8-bit) on both backends.'
 };
 const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural: string }> = {
   token: { per: 'Tokens per minute', short: 'tok', plural: 'tokens' },
@@ -267,9 +271,10 @@ function pricesFor(j: JobSpec): [number, number] {
 // ---- Rendering ----
 function qualitySummary(j: JobSpec): string {
   const q = quality[j.name];
-  if (taskInfo(j).output === 'embedding') return j.preset === 'embed' ? 'proven (first bench)' : '<span class="mute">no sample check</span>';
+  if (taskInfo(j).output === 'embedding' && j.preset !== 'image-embed') return j.preset === 'embed' ? 'proven (first bench)' : '<span class="mute">no sample check</span>';
   if (!q) return '<span class="mute">not checked</span>';
   if (q.rows[0]?.wer !== undefined) return `WER ${fmt(q.rows[0].wer * 100, 0)}%`;
+  if (q.rows[0]?.cer !== undefined) return `CER ${q.rows.map(r => fmt((r.cer ?? NaN) * 100, 1) + '%').join(' · ')}`;
   const c = { ok: 0, minor: 0, serious: 0 };
   for (const r of q.ratings) if (r) c[r]++;
   const rated = c.ok + c.minor + c.serious;
@@ -304,7 +309,11 @@ function renderQuality() {
   const j = job(), q = quality[j.name], t = taskInfo(j);
   $('qNote').textContent = j.preset === 'generate'
     ? 'Runs six short web pages (history, science, literature, travel, politics, a how-to). For labels, the expected label is shown: count matches. Rate each result: could it be used as is?'
-    : t.output === 'embedding'
+    : j.preset === 'ocr'
+    ? 'Reads two scanned pages of The Time Machine (1895) and measures the character error rate against Wikisource\'s proofread text (letters and digits only; the running head and page number count as small errors). Under 3% is good, over 10% needs review.'
+    : j.preset === 'image-embed'
+      ? 'Embeds the eight sample photos and shows, for each, the closest other photo. Rate each pairing: does it make sense? (The set has two cats and a tiger, two streets and a house, so some pairs are obvious.)'
+      : t.output === 'embedding'
     ? 'Embeddings are numbers, so there is nothing to read here; the embed preset was checked in the first bench.'
     : t.input === 'text'
       ? 'Runs ten varied English sentences (interface text, finance, an idiom, dates, a literary line). Rate each result: could it be used as is?'
@@ -313,7 +322,12 @@ function renderQuality() {
         : j.task === 'automatic-speech-recognition'
           ? `Transcribes an 11-second clip (${AUDIO_SAMPLE.credit}) and measures the word error rate against the known text. Under 10% is usable. The speech is famous and likely in the training data, so a perfect score is optimistic.`
           : `Runs an 11-second clip (${AUDIO_SAMPLE.credit}). Rate the result.`;
-  if (!q || t.output === 'embedding') { $('qOut').innerHTML = ''; return; }
+  if (!q || (t.output === 'embedding' && j.preset !== 'image-embed')) { $('qOut').innerHTML = ''; return; }
+  if (q.rows[0]?.cer !== undefined) {
+    $('qOut').innerHTML = `<table class="stack"><thead><tr><th class="wrap">Page</th><th class="wrap">Reference</th><th class="wrap">Model output</th><th>Character error rate</th></tr></thead><tbody>${q.rows.map(r =>
+      `<tr>${td('Page', `<a href="${esc(r.image)}">${esc(r.input)}</a>`, 'wrap')}${td('Reference', esc(r.reference), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Character error rate', fmt((r.cer ?? NaN) * 100, 1) + '%')}</tr>`).join('')}</tbody></table>`;
+    return;
+  }
   if (q.rows[0]?.wer !== undefined) {
     const r = q.rows[0];
     $('qOut').innerHTML = `<table class="stack"><thead><tr><th>Reference</th><th class="wrap">Model output</th><th>Word error rate</th></tr></thead><tbody><tr>${td('Reference', esc(r.reference), 'wrap')}${td('Model output', esc(r.output), 'wrap')}${td('Word error rate', fmt((r.wer ?? NaN) * 100, 0) + '%')}</tr></tbody></table>`;
