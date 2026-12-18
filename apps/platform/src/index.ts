@@ -718,7 +718,7 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
   const [, , what, id] = parts; // v1 market what id
   if (!what && req.method === 'GET') {
     const book = await m.book();
-    const last = book.recent.find(r => r.price !== null)?.price ?? null;
+    const last = book.last;
     // One market per (task, model): the clearing price per reference hour, in each market's unit.
     const markets = new Map<string, { market: string; model: string; task: string; unit: string; usdPerUnit: number | null; bids: number }>();
     for (const w of await m.openWork()) {
@@ -731,9 +731,12 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
     return json({
       interval: 10, fee: book.fee, usdPerReferenceHour: last === null ? null : last / 1e6,
       markets: [...markets.values()],
-      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
+      // standing: how many of a level's orders are PageWatt's own standing bids (house.ts), said as such.
+      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0 })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
       recent: book.recent.map(r => ({ interval: r.n, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / MILLI, demandSeconds: r.demand / MILLI, supplySeconds: r.supply / MILLI })),
-      last24h: { referenceHours: book.day.work / 3.6e6, usd: book.day.amount / 1e9 }
+      last24h: { referenceHours: book.day.work / 3.6e6, usd: book.day.amount / 1e9 },
+      // Real trades, one row per hour and market (from the sales that become signed receipts), newest first.
+      trades: book.trades.map(t => ({ hour: t.hour * 1000, market: t.market, referenceSeconds: t.work / MILLI, usd: t.amount / 1e9, usdPerHour: t.price / 1e6 }))
     }, 200, { 'cache-control': 'public, max-age=5' });
   }
   if (what === 'key' && req.method === 'GET') {

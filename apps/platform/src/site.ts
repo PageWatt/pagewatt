@@ -115,6 +115,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   skipped(id: string) { return this.queue.skipped(id); }
   info() { return this.queue.info(); }
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
+  /** A new round of a finished open job, for a house bid (market.ts). */
+  repeatJob(job: string) { return this.queue.repeatJob(job); }
 
   // ---- Private fleet (SPEC §6.5): one queue per organization, named by its fleet site id ----
 
