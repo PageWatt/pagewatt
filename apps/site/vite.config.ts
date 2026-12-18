@@ -127,7 +127,7 @@ export default defineConfig({
   publicDir: '../../brand/web',
   plugins: [layout(), wipePlugin('pagewatt.com')],
   build: {
-    target: 'es2022', outDir: 'dist', emptyOutDir: true,
+    target: 'es2022', outDir: 'dist', emptyOutDir: false, // keep the previous hashed assets: pages cached at the edge during a deploy still find their CSS
     rolldownOptions: { input: Object.fromEntries(pages().map(p => [relative(root, p).split(sep).join('/').replace(/\.html$/, ''), p])) }
   }
 });
