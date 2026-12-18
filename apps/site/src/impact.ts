@@ -13,7 +13,9 @@ interface Network {
   contributors: { last30Days: number };
   sites: { contributing30Days: number };
   causes: Array<{ site: string; name: string; what: string; license: string; tasks: number; done: number; verified: number;
-    jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }> }>;
+    jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }>;
+    documents: Array<{ title: string; url: string; total: number; done: number }>;
+    insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null } }>;
 }
 
 const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [
@@ -60,15 +62,38 @@ function render(n: Network) {
   }).join('');
   $('[data-causes]')!.innerHTML = n.causes.map(c => {
     const pct = c.tasks ? Math.round(c.done / c.tasks * 100) : 0;
-    return `<article class="card impact__cause">
-      <span class="card__kicker">Cause · ${esc(c.license)}</span>
-      <h3>${esc(c.name)}</h3>
-      <p>${esc(c.what)}</p>
-      <div class="impact__progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(c.name)} progress"><i style="width:${pct}%"></i></div>
-      <p class="impact__meta"><b>${fmt(c.done)}</b> of ${fmt(c.tasks)} passages done (${pct}%)${c.verified ? `, ${fmt(c.verified)} double-checked by a second browser` : ''}.</p>
-      ${c.jobs.length ? `<ul class="impact__jobs">${c.jobs.map(j => `<li><span>${esc(j.name)}</span> <span class="impact__muted">${fmt(j.done)} / ${fmt(j.tasks)}</span> <a href="${esc(j.results)}">Results</a> <a href="${esc(j.catalog)}">Passages</a></li>`).join('')}</ul>` : ''}
+    const ins = c.insights;
+    const books = [...c.documents].sort((a, b) => (b.done / b.total) - (a.done / a.total) || a.title.localeCompare(b.title));
+    const complete = books.filter(b => b.done >= b.total).length;
+    const mins = ins.referenceHours * 60;
+    const fact = (value: string, label: string) => `<div class="impact__fact"><b>${value}</b><span>${label}</span></div>`;
+    return `<article class="impact__cause">
+      <header class="impact__cause-head">
+        <div><span class="card__kicker">Cause · ${esc(c.license)}</span><h3>${esc(c.name)}</h3><p>${esc(c.what)}</p></div>
+        <div class="impact__big"><b>${pct}%</b><span>${fmt(c.done)} of ${fmt(c.tasks)} passages</span></div>
+      </header>
+      <div class="impact__progress impact__progress--big" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(c.name)}: ${pct}% done"><i style="width:${pct}%"></i></div>
+      <div class="impact__facts">
+        ${fact(`${fmt(complete)} / ${fmt(books.length)}`, 'books fully indexed')}
+        ${fact(fmt(c.verified), 'passages double-checked by a second browser')}
+        ${fact(fmt(ins.contributors30Days), 'browsers donated work in the last 30 days')}
+        ${fact(fmt(ins.donatingSites), `site${ins.donatingSites === 1 ? '' : 's'} donated their readers' idle time`)}
+        ${fact(mins < 60 ? `${fmt(mins, 1)} min` : `${hours(ins.referenceHours)} h`, 'of compute donated (reference device)')}
+        ${fact(ins.daysToFinish === null ? (c.done >= c.tasks ? 'Done' : '–') : `~${fmt(ins.daysToFinish)} days`, ins.perDay7 ? `to finish at the last 7 days' pace (${fmt(ins.perDay7)} passages a day)` : 'to finish: no donated work in the last 7 days')}
+      </div>
+      <h4 class="impact__h4">Passages donated per day, last 30 days</h4>
+      <div class="impact__chart impact__chart--small" data-cause-chart role="img" aria-label="Passages done per day for causes, last 30 days"></div>
+      <h4 class="impact__h4">Books</h4>
+      <ul class="impact__books">${books.map(b => {
+        const p = Math.round(b.done / b.total * 100);
+        return `<li><a href="${esc(b.url)}" rel="noopener">${esc(b.title)}</a><span class="impact__bar-mini" aria-hidden="true"><i style="width:${p}%"></i></span><span class="impact__muted">${p === 100 ? 'done' : `${fmt(b.done)} / ${fmt(b.total)}`}</span></li>`;
+      }).join('')}</ul>
+      <h4 class="impact__h4">Open data, free to reuse (${esc(c.license)})</h4>
+      ${c.jobs.length ? `<ul class="impact__jobs">${c.jobs.map(j => `<li><span>${esc(j.name)}</span> <span class="impact__muted">${fmt(j.done)} / ${fmt(j.tasks)}</span> <a href="${esc(j.results)}">Vectors (JSON)</a> <a href="${esc(j.catalog)}">Passages (JSON)</a></li>`).join('')}</ul>` : ''}
     </article>`;
   }).join('') || '<p>No cause is running right now.</p>';
+  const causeChart = $('[data-cause-chart]');
+  if (causeChart) chart(causeChart, n.days.map(d => ({ ...d, own: 0, exchange: 0, market: 0, platform: 0 })));
 }
 
 export async function start() {

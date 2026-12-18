@@ -94,6 +94,15 @@ async function copy(text: string, btn: HTMLButtonElement) {
 
 const ui = (): Ui => ({ app: $app, api, esc, when, go });
 
+/** The signed-in part of the top bar: organization picker, admin shortcut, email, log out. */
+function accountBar(me: MeInfo) {
+  // Platform admins only (the platform says so): a shortcut, not a permission. The console keeps its own Access login.
+  $who.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="admin-link" title="PageWatt admin console (Cloudflare Access login)">Admin console</a> ' : ''}<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
+  document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
+  $org.innerHTML = orgPicker(ui(), me);
+  bindOrgPicker(ui(), me);
+}
+
 // ---- Routes ----
 
 async function route() {
@@ -103,8 +112,12 @@ async function route() {
   markNav(path);
   try {
     if (path === '/login') { lastMe = null; $org.innerHTML = ''; return await loginPage(); }
-    if (path === '/market') { $who.textContent = ''; $org.innerHTML = ''; return await marketPage(ui()); }
     const me = lastMe = await api<MeInfo>('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
+    // The market page is public: signed out it has no account bar; signed in, the same bar as every other page.
+    if (path === '/market') {
+      if (me && !me.restricted) accountBar(me); else { $who.textContent = ''; $org.innerHTML = ''; }
+      return await marketPage(ui());
+    }
     if (!me) {
       // An invitation link opened before logging in: come back to it after the login.
       const token = new URLSearchParams(location.hash.slice(1)).get('token');
@@ -112,11 +125,7 @@ async function route() {
       return go('/login');
     }
     if (path !== '/invite' && sessionStorage.getItem('pw_invite')) return go('/invite');
-    // Platform admins only (the platform says so): a shortcut, not a permission. The console keeps its own Access login.
-    $who.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="admin-link" title="PageWatt admin console (Cloudflare Access login)">Admin console</a> ' : ''}<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
-    document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
-    $org.innerHTML = orgPicker(ui(), me);
-    bindOrgPicker(ui(), me);
+    accountBar(me);
     if (location.hash === '#restored') { history.replaceState(null, '', path); toast('Welcome back: your account was restored.'); }
     // An organization requires 2FA (or an owner reset it): only Account security until it is set up.
     if (me.restricted === 'enroll' && path !== '/security') return go('/security');

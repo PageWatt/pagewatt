@@ -366,3 +366,17 @@ describe('overview (dashboard)', () => {
     expect(q.overview().running.map(j => j.id)).toEqual([a.id]);
   });
 });
+
+describe('documents', () => {
+  it('groups a job\'s tasks by source document, in order', async () => {
+    const { q } = setup();
+    const out = await q.createJob({ spec: example('embed-minilm'), inputs: [
+      { ref: 'b1#0', input: 'one', url: 'https://example.org/b1', title: 'Book one' },
+      { ref: 'b1#1', input: 'two', url: 'https://example.org/b1', title: 'Book one' },
+      { ref: 'b2#0', input: 'three', url: 'https://example.org/b2', title: 'Book two' }
+    ] } as any);
+    expect(q.documents((out as { id: string }).id)).toEqual([
+      { url: 'https://example.org/b1', title: 'Book one', total: 2, done: 0 },
+      { url: 'https://example.org/b2', title: 'Book two', total: 1, done: 0 }]);
+  });
+});

@@ -101,9 +101,12 @@ async function live() {
       put('demo.done', fmt(j.done));
       put('demo.note', `of ${fmt(j.tasks)} passages of the demo site indexed by readers' browsers; ${fmt(j.verified)} double-checked by a second browser.`);
     }),
-    getJson('/v1/sites/cause-open-books/jobs/latest').then((j: { done: number; tasks: number }) => {
-      put('cause.done', fmt(j.done));
-      put('cause.note', `passages of public-domain books in the open-books index, done by donated capacity. Published under CC0.`);
+    getJson('/v1/network').then((n: { causes: Array<{ done: number; tasks: number; documents: Array<{ done: number; total: number }> }> }) => {
+      const c = n.causes[0];
+      if (!c) return;
+      const books = c.documents.length, full = c.documents.filter(d => d.done >= d.total).length;
+      put('cause.done', fmt(c.done));
+      put('cause.note', `of ${fmt(c.tasks)} passages of public-domain books indexed by donated capacity (${full} of ${books} books complete). Published under CC0.`);
     })
   ]);
   const ok = results.filter(r => r.status === 'fulfilled').length;

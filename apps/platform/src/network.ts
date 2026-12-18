@@ -33,7 +33,14 @@ export interface NetworkImpact {
   days: Array<{ day: string; own: number; cause: number; exchange: number; market: number; platform: number }>;
   contributors: { last30Days: number };
   sites: { contributing30Days: number };
-  causes: Array<(typeof CAUSES)[number] & { tasks: number; done: number; verified: number; jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }> }>;
+  causes: Array<(typeof CAUSES)[number] & {
+    tasks: number; done: number; verified: number;
+    jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }>;
+    /** Source documents (books), with their progress. */
+    documents: Array<{ title: string; url: string; total: number; done: number }>;
+    /** Insights: who gave, how much, how fast. Counts only. */
+    insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null };
+  }>;
 }
 
 export async function networkImpact(env: Env, now = Date.now()): Promise<NetworkImpact> {
@@ -64,14 +71,27 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
     db.first<{ n: number }>('SELECT COUNT(DISTINCT who) AS n FROM contributions WHERE day >= ?', since),
     db.first<{ n: number }>("SELECT COUNT(DISTINCT site) AS n FROM capacity WHERE day >= ? AND kind IN ('own', 'earned', 'donated', 'sold', 'platform')", since)
   ]) : [null, null];
+  const week = new Date(now - 6 * 86400_000).toISOString().slice(0, 10);
+  const [donatingSites, causeContributors] = db ? await Promise.all([
+    db.first<{ n: number }>("SELECT COUNT(DISTINCT site) AS n FROM capacity WHERE kind = 'donated'"),
+    db.first<{ n: number }>("SELECT COUNT(DISTINCT who) AS n FROM contributions WHERE mode = 'cause' AND day >= ?", since)
+  ]) : [null, null];
+  const causeTasks7 = rows.filter(r => r.kind === 'donated' && r.day >= week).reduce((a, r) => a + r.tasks, 0);
   const causes = await Promise.all(CAUSES.map(async c => {
-    const list = await env.SITES.get(env.SITES.idFromName(c.site)).jobs().catch(() => [] as JobStatus[]);
+    const stub = env.SITES.get(env.SITES.idFromName(c.site));
+    const list = await stub.jobs().catch(() => [] as JobStatus[]);
     const jobs = list.filter(j => j.state !== 'cancelled' && j.state !== 'failed').map(j => ({
       id: j.id, name: j.name, state: j.state, tasks: j.tasks, done: j.done,
       results: `https://api.pagewatt.com/v1/sites/${c.site}/jobs/${j.id}/results`,
       catalog: `https://api.pagewatt.com/v1/sites/${c.site}/jobs/${j.id}/catalog`
     }));
-    return { ...c, tasks: jobs.reduce((a, j) => a + j.tasks, 0), done: jobs.reduce((a, j) => a + j.done, 0), verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs };
+    const documents = (await Promise.all(jobs.map(j => stub.documents(j.id).catch(() => [])))).flat();
+    const tasks = jobs.reduce((a, j) => a + j.tasks, 0), done = jobs.reduce((a, j) => a + j.done, 0);
+    // One cause today: the donated capacity is all its own. With more causes, split by site.
+    const perDay7 = Math.round(causeTasks7 / 7);
+    return { ...c, tasks, done, verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs, documents,
+      insights: { donatingSites: donatingSites?.n ?? 0, contributors30Days: causeContributors?.n ?? 0, referenceHours: Math.round((byPurpose.cause?.referenceHours ?? 0) * 1000) / 1000,
+        tasksLast7Days: causeTasks7, perDay7, daysToFinish: perDay7 > 0 && tasks > done ? Math.ceil((tasks - done) / perDay7) : null } };
   }));
   const round = (x: number) => Math.round(x * 100) / 100;
   for (const b of Object.values(byPurpose)) b.referenceHours = round(b.referenceHours);

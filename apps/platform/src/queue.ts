@@ -455,6 +455,14 @@ export class Queue {
   }
 
   /** All jobs, newest first. */
+  /** Progress per source document (meta.url / meta.title, e.g. one book of a cause): reads the job's tasks through tasks_pick. */
+  documents(job: string): Array<{ url: string; title: string; total: number; done: number }> {
+    return this.sql.exec<{ url: string | null; title: string | null; total: number; done: number }>(
+      `SELECT json_extract(meta, '$.url') AS url, json_extract(meta, '$.title') AS title, COUNT(*) AS total, SUM(state = 'done') AS done
+       FROM tasks WHERE job = ? AND kind = 'work' GROUP BY url ORDER BY MIN(seq)`, job)
+      .filter(r => r.url).map(r => ({ url: r.url!, title: r.title ?? r.url!, total: r.total, done: r.done }));
+  }
+
   jobs(): JobStatus[] {
     return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
   }

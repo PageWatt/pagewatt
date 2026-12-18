@@ -104,6 +104,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   }
 
   jobs() { return this.queue.jobs(); }
+  documents(job: string) { return this.queue.documents(job); }
   /** Running and recently finished jobs, for the dashboard overview (index reads only). */
   overview() { return this.queue.overview(); }
   /** Private fleet: results per contributor key in the last 24 hours (dashboard overview, admins). */
