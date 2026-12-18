@@ -1,4 +1,4 @@
-// admin.pagewatt.com: the operator's console (SPEC §9). Serves the console's pages and forwards /api/x to
+// admin.pagewatt.com: the platform admin's console (SPEC §9). Serves the console's pages and forwards /api/x to
 // the platform's /v1/admin/x over a service binding, adding the admin token here: the browser never
 // sees it. Nothing is served without a valid Cloudflare Access token.
 

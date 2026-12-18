@@ -1,6 +1,6 @@
 # PageWatt admin console (admin.pagewatt.com)
 
-the operator's console (SPEC.md §9): live numbers, network, work and quality, market, money, review queue,
+the platform admin's console (SPEC.md §9): live numbers, network, work and quality, market, money, review queue,
 kill switches, alerts, audit log and history. A Worker serves the pages and forwards `/api/x` to the
 platform's `/v1/admin/x` over a service binding, adding the admin token itself: the browser never sees it.
 
@@ -19,7 +19,7 @@ Cloudflare Zero Trust is free for up to 50 users; you need one.
 3. **Access application.** Zero Trust → Access → Applications → **Add an application** → **Self-hosted**.
    - Application name: `PageWatt admin`. Session duration: 24 hours.
    - Application domain: subdomain `admin`, domain `pagewatt.com`, path empty.
-   - Policy: name `the operator only`, action **Allow**, include **Emails** → your email address (only that one).
+   - Policy: name `Platform admin only`, action **Allow**, include **Emails** → your email address (only that one).
    - Save. Open the application again and copy its **Application Audience (AUD) Tag**.
 4. **Deploy the Worker** (from the repo root): `pnpm --filter @pagewatt/admin run deploy`.
    This creates `pagewatt-admin` on `admin.pagewatt.com`. The platform must have migration 0005 applied

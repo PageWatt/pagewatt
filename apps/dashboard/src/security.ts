@@ -43,7 +43,7 @@ export async function securityPage(ui: Ui, me: { email: string; name?: string | 
     ${s.restricted === 'enroll' ? '' : `<div class="card">
       <h2>Name</h2>
       <p class="small muted">Shown at the top of the dashboard and in its greeting, instead of your email. Members of your organizations still see your email.</p>
-      <form class="row" id="name-form"><input type="text" name="name" class="w-name" maxlength="40" placeholder="e.g. the operator" value="${esc(me.name ?? '')}" autocomplete="nickname" aria-label="Your name"> <button>Save</button></form>
+      <form class="row" id="name-form"><input type="text" name="name" class="w-name" maxlength="40" placeholder="e.g. Ada" value="${esc(me.name ?? '')}" autocomplete="nickname" aria-label="Your name"> <button>Save</button></form>
     </div>`}
     <div class="card">
       <div class="toolbar"><div><h2>Two-factor authentication</h2>

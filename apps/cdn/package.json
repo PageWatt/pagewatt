@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/cdn",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "cdn.pagewatt.com: serves the built runner.js, manage.js and search.js.",
   "type": "module",

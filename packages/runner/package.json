@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/runner",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "PageWatt runner: consent banner, visible meter, and a sandboxed worker that runs leased tasks.",
   "type": "module",
   "exports": { ".": "./src/index.ts", "./sandbox": "./src/sandbox.ts", "./device": "./src/device.ts", "./manage": "./src/manage-ui.ts" },

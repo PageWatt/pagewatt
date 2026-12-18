@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/widgets",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "PageWatt widgets: drop-in UI for results built by readers. First: <pagewatt-search>.",
   "type": "module",
   "exports": { "./search": "./src/search.ts", "./similar": "./src/similar.ts" },

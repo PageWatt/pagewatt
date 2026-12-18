@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/admin",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "PageWatt admin console (admin.pagewatt.com), behind Cloudflare Access.",
   "type": "module",

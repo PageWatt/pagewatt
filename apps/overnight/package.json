@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/overnight",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "Overnight mode (overnight.pagewatt.com): an installable app that lends a device's GPU while it charges.",
   "type": "module",

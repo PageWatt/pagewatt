@@ -102,7 +102,7 @@ AssemblyAI Universal-2 $0.15/h; OpenAI Whisper API $0.006/min.
 
 - **Transcription:** all three models: 0% word error rate on the 11 s JFK clip (only punctuation differs).
   The clip is famous and probably in the training data, so this proves the pipeline, not accuracy.
-- **opus-mt (re-rated by the operator):** 6 OK, 1 minor, **3 serious**: cause/consequence reversed (#3),
+- **opus-mt (re-rated by hand):** 6 OK, 1 minor, **3 serious**: cause/consequence reversed (#3),
   idiom translated literally (#6), "retries" left in English (#10). Same output as the first bench, so
   pinning reproduces results. Still draft-only.
 
@@ -363,7 +363,7 @@ Findings:
 
 ## Plain tasks in the browser (GPU, 30% cap, 17 December 2026)
 
-| Job | Download (GPU) | Load | Speed | Per 3-min visit | Quality (the operator) |
+| Job | Download (GPU) | Load | Speed | Per 3-min visit | Quality (rated by hand) |
 |---|---|---|---|---|---|
 | sentiment-distilbert | 269 MB | 22.5 s | 7.2 texts/s (4,749 chars/s) | ~1,300 texts | 9 OK, 1 minor |
 | classify-image-mobilevit (fp32) | 23 MB | 2.7 s | 3.4 images/s | ~610 images | 7 OK, 1 minor |

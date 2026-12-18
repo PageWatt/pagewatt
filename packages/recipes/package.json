@@ -1,6 +1,7 @@
 {
   "name": "@pagewatt/recipes",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "description": "PageWatt recipes: run a job spec's tasks on an approved runtime.",
   "type": "module",
   "exports": { ".": "./src/index.ts" },

@@ -20,7 +20,7 @@ async function token(claims: Record<string, unknown>, key: CryptoKey = pair.priv
   const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${head}.${body}`)));
   return `${head}.${body}.${b64(sig)}`;
 }
-const now = Date.now(), good = { aud: [AUD], iss: `https://${TEAM}`, exp: now / 1000 + 600, iat: now / 1000, email: 'the operator@example.org' };
+const now = Date.now(), good = { aud: [AUD], iss: `https://${TEAM}`, exp: now / 1000 + 600, iat: now / 1000, email: 'Ada@example.org' };
 const req = (jwt?: string, path = '/', init: RequestInit = {}) =>
   new Request(`https://admin.pagewatt.com${path}`, { ...init, headers: { ...(jwt ? { 'cf-access-jwt-assertion': jwt } : {}), ...(init.headers as Record<string, string> ?? {}) } });
 

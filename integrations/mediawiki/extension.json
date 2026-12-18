@@ -1,5 +1,6 @@
 {
 	"name": "PageWatt",
+	"license-name": "Apache-2.0",
 	"version": "0.1.0",
 	"author": [ "PageWatt" ],
 	"url": "https://github.com/PageWatt/pagewatt/tree/main/integrations/mediawiki",

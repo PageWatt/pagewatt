@@ -6,7 +6,7 @@ import { busyRate, fitsDevice, leaseSize, loadedFiles, memoryLimitMB, type JobSp
 const job = (name: string): JobSpec =>
   JSON.parse(readFileSync(join(import.meta.dirname, '..', 'examples', name + '.job.json'), 'utf8'));
 
-/** the operator's laptop in the M1 bench: Intel Gen12LP, shader-f16, 16 GB (browsers report 8). */
+/** The M1 bench laptop: Intel Gen12LP, shader-f16, 16 GB (browsers report 8). */
 const laptop = { memoryGB: 8, shaderF16: true };
 
 describe('loadedFiles', () => {

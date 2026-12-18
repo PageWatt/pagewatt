@@ -1,0 +1,29 @@
+# Builds the desktop worker from this repository's source, on a clean Windows machine:
+# pagewatt-worker.exe (C# 5, the csc.exe that ships with Windows' .NET Framework 4.x) and the Linux script.
+# The files and their SHA-256 sums are kept as the run's artifact. Code signing (SignPath Foundation,
+# free for open source) plugs in here once the project is accepted.
+name: Desktop worker
+on:
+  push:
+    branches: [main]
+    paths: ['apps/desktop/**', 'brand/web/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node apps/desktop/build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagewatt-worker
+          path: |
+            apps/site/public/downloads/pagewatt-worker.exe
+            apps/site/public/downloads/pagewatt-worker
+            apps/site/public/downloads/SHA256SUMS.txt
+          if-no-files-found: error

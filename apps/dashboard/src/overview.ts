@@ -1,5 +1,5 @@
 // Overview: the dashboard's home page. The admin console's overview, scoped to the current organization
-// (GET /v1/me/overview): a greeting ("Good morning, the operator", greeting.ts) for the personal organization, "Organization: <name>" otherwise.
+// (GET /v1/me/overview): a greeting ("Good morning, Ada", greeting.ts) for the personal organization, "Organization: <name>" otherwise.
 // It follows the organization picker. Read-only; money tiles only for roles with billing.view, the
 // per-member table only for owners and admins. The platform decides both; this page shows what it gets.
 

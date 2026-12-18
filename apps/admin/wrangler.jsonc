@@ -1,4 +1,4 @@
-// admin.pagewatt.com: the operator's console. Static pages + /api/* forwarded to the platform's /v1/admin/*.
+// admin.pagewatt.com: the platform admin's console. Static pages + /api/* forwarded to the platform's /v1/admin/*.
 // Every request must carry a valid Cloudflare Access token (see README.md).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",

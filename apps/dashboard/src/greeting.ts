@@ -1,4 +1,4 @@
-// The overview's greeting ("Good morning, the operator"): by the time of day on this device, sometimes
+// The overview's greeting ("Good morning, Ada"): by the time of day on this device, sometimes
 // "Welcome back" or "Hello" instead. Picked once per page load, so it doesn't change while the page refreshes.
 
 const roll = Math.random();
