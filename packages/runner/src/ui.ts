@@ -1,48 +1,65 @@
 // Consent banner and meter. Everything a visitor sees is plain and honest: what runs, how much,
 // how to stop. Shadow DOM keeps the site's styles out and ours in.
+// Colors: light or dark from prefers-color-scheme (no theme switch: this runs on other people's
+// sites). A site can match its theme with --pagewatt-bg, -text, -muted, -border, -accent, -on-accent,
+// -link, -focus, -bar, -font and -radius on :root (documented in pagewatt.com/docs/consent/).
 
 export interface JobSummary { what: string; model: string; downloadMB: number }
 export interface ElsewhereSummary { exchange: boolean; cause: boolean; market?: boolean; models: string[]; downloadMB: number }
 
 const CSS = `
 :host { all: initial; }
-* { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-.card { position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: 420px; background: #fff; color: #1d2430;
-  border: 1px solid #d5dae2; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 14px; line-height: 1.45; }
+.card { --b: var(--pagewatt-bg, #fff); --t: var(--pagewatt-text, #141413); --m: var(--pagewatt-muted, #6b6b66); --l: var(--pagewatt-border, #d6d6d1);
+  --a: var(--pagewatt-accent, #ffcc1f); --o: var(--pagewatt-on-accent, #0c0c0b); --k: var(--pagewatt-link, #2453c9); --f: var(--pagewatt-focus, #2453c9);
+  --g: var(--pagewatt-bar, #f2b600); --s: 0 2px 4px rgba(20,20,19,.06), 0 12px 32px rgba(20,20,19,.16); color-scheme: light;
+  position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: min(420px, calc(100vw - 32px)); background: var(--b); color: var(--t);
+  border: 1px solid var(--l); border-radius: var(--pagewatt-radius, 12px); box-shadow: var(--s); font: 14px/1.45 var(--pagewatt-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+  -webkit-font-smoothing: antialiased; }
+@media (prefers-color-scheme: dark) {
+  .card { --b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
+    --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark; }
+}
+* { box-sizing: border-box; font-family: inherit; }
 .banner { padding: 16px 18px; }
-.banner h2 { font-size: 16px; margin: 0 0 6px; }
+.banner h2 { font-size: 16px; line-height: 1.3; margin: 0 0 6px; color: var(--t); }
 .banner p { margin: 0 0 8px; }
 .banner ul { margin: 0 0 12px; padding-left: 18px; }
 .banner li { margin: 2px 0; }
+.banner li::marker { color: var(--m); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-button { font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; cursor: pointer; border: 1px solid #c3cad6; background: #f4f6f9; color: #1d2430; }
-button.primary { background: #1f6f43; border-color: #1f6f43; color: #fff; font-weight: 600; }
-button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
+button { font: inherit; font-size: 14px; font-weight: 500; min-height: 36px; border-radius: 6px; padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--l); background: color-mix(in srgb, var(--t) 4%, var(--b)); color: var(--t); }
+button:hover { background: color-mix(in srgb, var(--t) 9%, var(--b)); }
+button.primary { background: var(--a); border-color: transparent; color: var(--o); font-weight: 600; }
+button.primary:hover { background: color-mix(in srgb, var(--a) 88%, #000); }
+button:focus-visible, .text:focus-visible, .impact:focus-visible { outline: 2px solid var(--f); outline-offset: 2px; }
+@media (pointer: coarse) { button { min-height: 40px; } }
 .meter { padding: 9px 12px; display: flex; gap: 10px; align-items: center; width: min(410px, calc(100vw - 56px)); box-sizing: border-box; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: #9aa3b0; flex: none; }
-.dot.on { background: #2e9b5b; animation: pulse 1.6s ease-in-out infinite; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--m); opacity: .6; flex: none; }
+.dot.on { background: var(--g); opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
 .text { flex: 1; min-width: 0; }
 .line, .text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .text { cursor: pointer; border-radius: 6px; }
-.text:hover .more { color: #1d2430; }
-.more { float: right; margin-left: 6px; color: #5a6474; font-size: 11px; line-height: 20px; }
+.text:hover .more { color: var(--t); }
+.more { float: right; margin-left: 6px; color: var(--m); font-size: 11px; line-height: 20px; }
 .meter.open { align-items: flex-start; }
 .meter.open .line, .meter.open .text small { white-space: normal; overflow: visible; }
 .text b { font-weight: 600; }
 .logo { vertical-align: -2px; flex: none; }
-.brandline { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #5a6474; margin-bottom: 6px; }
-.brandline .logo { color: #1d2430; }
-.text small { display: block; color: #5a6474; font-size: 12px; }
-.bar { height: 3px; background: #e6e9ee; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.brandline { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--m); margin-bottom: 6px; }
+.brandline .logo { color: var(--t); }
+.text small { display: block; color: var(--m); font-size: 12px; }
+.bar { height: 3px; background: color-mix(in srgb, var(--t) 12%, transparent); border-radius: 2px; margin-top: 4px; overflow: hidden; }
 .bar.off { visibility: hidden; }
-.bar i { display: block; height: 100%; background: #2e9b5b; width: 0; }
-.meter button { padding: 4px 9px; font-size: 13px; flex: none; }
+.bar i { display: block; height: 100%; background: var(--g); width: 0; }
+.meter button { min-height: 30px; padding: 0 10px; font-size: 13px; flex: none; }
+@media (pointer: coarse) { .meter button { min-height: 40px; } }
 .meter button[data-a=pause] { min-width: 68px; }
-.impact { flex: none; font-size: 13px; color: #2f6fd6; text-decoration: none; }
+.impact { flex: none; font-size: 13px; color: var(--k); text-decoration: none; border-radius: 4px; }
 .impact:hover { text-decoration: underline; }
-.fine { color: #5a6474; font-size: 12px; margin-top: 10px; }
+.fine { color: var(--m); font-size: 12px; margin-top: 10px; }
 `;
 
 export class UI {

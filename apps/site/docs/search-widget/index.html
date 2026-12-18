@@ -35,7 +35,22 @@
 <li>Until the model is ready, and for passages not indexed yet, keyword matching fills in.</li>
 </ul>
 <h2>Styling</h2>
-<p>The widget renders in a shadow root with neutral styles and inherits your text color. Theme tokens for the widget are part of the coming design pass.</p>
+<p>The widget renders in a shadow root. With no styling from you it fits most pages on its own: it inherits your text color and font size, draws its borders and secondary text from that color, keeps the input background transparent, and picks link and focus colors for light or dark from the device setting (<code>prefers-color-scheme</code>).</p>
+<p>To match your site exactly, set any of these custom properties on the element or on a parent (for example <code>:root</code>):</p>
+<div class="table-wrap"><table><thead><tr><th>Property</th><th>Default</th><th>Used for</th></tr></thead><tbody>
+<tr><td><code>--pagewatt-font</code></td><td>system font</td><td>All text.</td></tr>
+<tr><td><code>--pagewatt-text</code></td><td>inherited</td><td>Text color.</td></tr>
+<tr><td><code>--pagewatt-muted</code></td><td>text at 66%</td><td>Status line, placeholder, result kind.</td></tr>
+<tr><td><code>--pagewatt-border</code></td><td>text at 28%</td><td>Input border.</td></tr>
+<tr><td><code>--pagewatt-bg</code></td><td>transparent</td><td>Input background.</td></tr>
+<tr><td><code>--pagewatt-link</code></td><td>blue, lighter in dark mode</td><td>Result titles.</td></tr>
+<tr><td><code>--pagewatt-focus</code></td><td>same as link</td><td>Keyboard focus ring.</td></tr>
+<tr><td><code>--pagewatt-bar</code></td><td>PageWatt volt</td><td>The index progress bar.</td></tr>
+<tr><td><code>--pagewatt-radius</code></td><td><code>8px</code></td><td>Input corners.</td></tr>
+</tbody></table></div>
+<p>A site with its own dark mode switch can tie them to its theme:</p>
+<div class="code"><div class="code__head"><span>css</span></div><pre><code>:root { --pagewatt-text: var(--my-text); --pagewatt-link: var(--my-link); --pagewatt-bg: var(--my-surface); }</code></pre></div>
+<p>The same properties style the consent banner and meter (see <a href="/docs/consent/">Consent</a>), so one rule covers both.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/verify-receipt/"><small>Previous</small>Verify a receipt</a><a class="next" href="/docs/transcription/"><small>Next</small>Transcription</a></nav>
 </main>

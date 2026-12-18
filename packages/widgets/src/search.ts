@@ -10,6 +10,10 @@
 //
 // The query is embedded in the visitor's browser with the job's own pinned model (CPU build,
 // loaded on first focus); until then, and for passages not indexed yet, keyword matching fills in.
+//
+// Styling: inherits the page's text color; link and focus colors follow prefers-color-scheme. A site
+// can set --pagewatt-font, -text, -muted, -border, -bg, -link, -focus, -bar and -radius (documented in
+// pagewatt.com/docs/search-widget/).
 
 import type { JobSpec, JobStatus } from '@pagewatt/spec';
 import { Sandbox } from '@pagewatt/runner/sandbox';
@@ -18,18 +22,24 @@ interface Passage { ref: string; title: string; url: string; text: string }
 interface Hit { title: string; url: string; snippet: string; score: number }
 
 const CSS = `
-:host { display: block; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: inherit; }
+:host { display: block; font-family: var(--pagewatt-font, system-ui, -apple-system, "Segoe UI", sans-serif); color: var(--pagewatt-text, inherit);
+  --k: var(--pagewatt-link, #2453c9); --f: var(--pagewatt-focus, #2453c9); --g: var(--pagewatt-bar, #f2b600);
+  --m: var(--pagewatt-muted, color-mix(in srgb, currentColor 66%, transparent)); --l: var(--pagewatt-border, color-mix(in srgb, currentColor 28%, transparent)); }
+@media (prefers-color-scheme: dark) { :host { --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); } }
 * { box-sizing: border-box; }
-input { width: 100%; font: inherit; font-size: 17px; padding: 10px 12px; border: 1px solid #b9c1cd; border-radius: 8px; }
-input:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 1px; }
-.status { font-size: 13px; color: #5a6474; margin: 6px 2px 10px; min-height: 1.2em; }
-.bar { height: 4px; background: #e6e9ee; border-radius: 2px; overflow: hidden; margin-top: 4px; max-width: 260px; }
-.bar i { display: block; height: 100%; background: #2e9b5b; }
+input { width: 100%; font: inherit; font-size: 17px; min-height: 44px; padding: 10px 12px; color: inherit; background: var(--pagewatt-bg, transparent);
+  border: 1px solid var(--l); border-radius: var(--pagewatt-radius, 8px); }
+input::placeholder { color: var(--m); opacity: 1; }
+input:focus-visible { outline: 2px solid var(--f); outline-offset: 1px; }
+.status { font-size: 13px; color: var(--m); margin: 6px 2px 10px; min-height: 1.2em; }
+.bar { height: 4px; background: color-mix(in srgb, currentColor 12%, transparent); border-radius: 2px; overflow: hidden; margin-top: 4px; max-width: 260px; }
+.bar i { display: block; height: 100%; background: var(--g); }
 ol { list-style: none; padding: 0; margin: 0; }
-li { padding: 10px 2px; border-top: 1px solid #e6e9ee; }
-li a { font-weight: 600; font-size: 16px; }
-li p { margin: 4px 0 0; font-size: 14px; color: #3c4554; }
-.kind { font-size: 12px; color: #5a6474; margin: 0 2px 4px; }
+li { padding: 10px 2px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+li a { font-weight: 600; font-size: 16px; color: var(--k); text-underline-offset: 2px; }
+li a:focus-visible { outline: 2px solid var(--f); outline-offset: 2px; border-radius: 2px; }
+li p { margin: 4px 0 0; font-size: 14px; color: color-mix(in srgb, currentColor 82%, transparent); }
+.kind { font-size: 12px; color: var(--m); margin: 0 2px 4px; }
 `;
 
 const tokens = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w => w.length > 2 && !STOP.has(w)) ?? [];
