@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Verify a receipt · PageWatt docs</title>
+<meta name="description" content="Tutorial: check PageWatt&#x27;s signed hourly receipts against the published Ed25519 public key, with a short Node script.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
+<h1>Verify a receipt</h1>
+<p class="lead">Every hour of trading between a bid and a seller ends in a receipt signed by the platform. You don't have to trust our numbers: check them.</p>
+</header>
+<article class="prose">
+<h2>Get receipts and the key</h2>
+<ul>
+<li><strong>Sellers:</strong> dashboard → your site → Earnings → <strong>Download as JSON</strong>.</li>
+<li><strong>Buyers:</strong> <code>GET /v1/buy/orders/:id</code> (field <code>receipts</code>) or <code>GET /v1/market/bids/:id</code>.</li>
+<li><strong>Public key:</strong> <code>GET https://api.pagewatt.com/v1/market/key</code> (a JWK, <code>OKP</code> / <code>Ed25519</code>).</li>
+</ul>
+<h2>The script</h2>
+<p>Node 22 or later (WebCrypto Ed25519, global <code>fetch</code>). No dependencies.</p>
+<div class="code"><div class="code__head"><span>js</span></div><pre><code>// verify-receipt.mjs: node verify-receipt.mjs receipts.json
+// receipts.json: [{ &quot;receipt&quot;: {...}, &quot;signature&quot;: &quot;...&quot; }, ...]
+// (the dashboard&#x27;s &quot;Download as JSON&quot;, or &quot;receipts&quot; from GET /v1/buy/orders/:id)
+import { readFileSync } from &#x27;node:fs&#x27;;
+
+const jwk = await (await fetch(&#x27;https://api.pagewatt.com/v1/market/key&#x27;)).json();
+const key = await crypto.subtle.importKey(&#x27;jwk&#x27;, jwk, { name: &#x27;Ed25519&#x27; }, false, [&#x27;verify&#x27;]);
+
+// The signed bytes: the receipt&#x27;s fields, in this exact order, as JSON.
+const bytes = ({ v, hour, market, bid, buyer, seller, work, amount, fee }) =&gt;
+  new TextEncoder().encode(JSON.stringify({ v, hour, market, bid, buyer, seller, work, amount, fee }));
+const fromB64url = s =&gt; Uint8Array.from(atob(s.replace(/-/g, &#x27;+&#x27;).replace(/_/g, &#x27;/&#x27;)), c =&gt; c.charCodeAt(0));
+
+for (const { receipt, signature } of JSON.parse(readFileSync(process.argv[2], &#x27;utf8&#x27;))) {
+  if (!signature) { console.log(new Date(receipt.hour * 1000).toISOString(), &#x27;not signed yet&#x27;); continue; }
+  const ok = await crypto.subtle.verify(&#x27;Ed25519&#x27;, key, fromB64url(signature), bytes(receipt));
+  console.log(new Date(receipt.hour * 1000).toISOString(), ok ? &#x27;valid&#x27; : &#x27;INVALID&#x27;,
+    `$${(receipt.amount / 1e9).toFixed(6)} (fee $${(receipt.fee / 1e9).toFixed(6)}), ${receipt.work / 1000} reference s`);
+}</code></pre></div>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>node verify-receipt.mjs pagewatt-receipts-your-site.json</code></pre></div>
+<h2>What a valid receipt proves</h2>
+<ul>
+<li>The platform committed to exactly this market, hour, bid, buyer, seller, amount of accepted work, amount paid and fee.</li>
+<li>Change one digit and verification fails.</li>
+<li>The buyer's charges and the seller's earnings are sums of these receipts: in the 24-hour market simulation, charges equalled fills equalled receipts to the nano-dollar.</li>
+</ul>
+<p>Units: <code>work</code> in thousandths of a reference second, <code>amount</code> and <code>fee</code> in nano-dollars, <code>hour</code> in Unix seconds. See <a href="/docs/receipts/">Receipts</a>.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/first-order/"><small>Previous</small>Place your first market order</a><a class="next" href="/docs/search-widget/"><small>Next</small>Search widget</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

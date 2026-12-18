@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search widget · PageWatt docs</title>
+<meta name="description" content="Reference for &lt;pagewatt-search&gt;: attributes, catalog format, how queries are embedded locally.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Search widget</h1>
+<p class="lead"><code>&lt;pagewatt-search&gt;</code> is a drop-in search by meaning over an index your readers built. One script, one element.</p>
+</header>
+<article class="prose">
+<h2>Install</h2>
+<div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/search.js&quot; defer&gt;&lt;/script&gt;
+&lt;pagewatt-search site=&quot;your-site-id&quot; job=&quot;latest&quot;&gt;&lt;/pagewatt-search&gt;</code></pre></div>
+<h2>Attributes</h2>
+<div class="table-wrap"><table><thead><tr><th>Attribute</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>site</code></td><td>required</td><td>Your site id.</td></tr>
+<tr><td><code>job</code></td><td><code>latest</code></td><td>A job id, or <code>latest</code>: the site's newest finished search index, else the one being built.</td></tr>
+<tr><td><code>catalog</code></td><td>the job's catalog</td><td>URL of a JSON array <code>[{ref, title, url, text}]</code>, one entry per indexed passage. <code>ref</code> is the task ref (<code>&lt;article&gt;#&lt;n&gt;</code>).</td></tr>
+<tr><td><code>placeholder</code></td><td>"Search by meaning…"</td><td>Input placeholder.</td></tr>
+<tr><td><code>api</code></td><td><code>https://api.pagewatt.com</code></td><td>Platform URL, for a self-hosted collector.</td></tr>
+</tbody></table></div>
+<h2>How it searches</h2>
+<ul>
+<li>It loads the catalog and the vectors from <code>GET /v1/sites/:site/jobs/:id/catalog</code> and <code>/results</code>.</li>
+<li>On first focus it loads the job's own pinned model (CPU build) in the same sandboxed worker the runner uses, and embeds the query <strong>in the searcher's browser</strong>. The query is never sent to PageWatt.</li>
+<li>Until the model is ready, and for passages not indexed yet, keyword matching fills in.</li>
+</ul>
+<h2>Styling</h2>
+<p>The widget renders in a shadow root with neutral styles and inherits your text color. Theme tokens for the widget are part of the coming design pass.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/verify-receipt/"><small>Previous</small>Verify a receipt</a><a class="next" href="/docs/transcription/"><small>Next</small>Transcription</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

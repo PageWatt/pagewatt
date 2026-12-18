@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job spec · PageWatt docs</title>
+<meta name="description" content="PageWatt job spec v0.2: fields, approved runtimes and tasks, model pinning, presets and work units.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
+<h1>Job spec v0.2</h1>
+<p class="lead">A job is declarative and task-agnostic: any task the approved runtime supports, with any model whose every file is pinned by hash. No arbitrary code.</p>
+</header>
+<article class="prose">
+<h2>Example</h2>
+<div class="code"><div class="code__head"><span>json</span></div><pre><code>{
+  &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
+  &quot;name&quot;: &quot;embed-minilm&quot;,
+  &quot;runtime&quot;: &quot;transformers.js@3&quot;,
+  &quot;task&quot;: &quot;feature-extraction&quot;,
+  &quot;preset&quot;: &quot;embed&quot;,
+  &quot;model&quot;: {
+    &quot;id&quot;: &quot;Xenova/all-MiniLM-L6-v2&quot;,
+    &quot;source&quot;: &quot;huggingface&quot;,
+    &quot;revision&quot;: &quot;751bff37182d3f1213fa05d7196b954e230abad9&quot;,
+    &quot;files&quot;: {
+      &quot;config.json&quot;: &quot;7135149f7cffa1a573466c6e4d8423ed73b62fd2332c575bf738a0d033f70df7&quot;,
+      &quot;onnx/model.onnx&quot;: &quot;759c3cd2b7fe7e93933ad23c4c9181b7396442a2ed746ec7c1d46192c469c46e&quot;,
+      &quot;onnx/model_quantized.onnx&quot;: &quot;afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1&quot;,
+      &quot;special_tokens_map.json&quot;: &quot;b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3&quot;,
+      &quot;tokenizer.json&quot;: &quot;da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0&quot;,
+      &quot;tokenizer_config.json&quot;: &quot;9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3&quot;
+    },
+    &quot;sha256&quot;: &quot;b7265138b11ea94973b05d5ac5b655a6414c98e9ad84ad26c34a2c3296a03313&quot;,
+    &quot;dtype&quot;: {
+      &quot;webgpu&quot;: &quot;fp32&quot;,
+      &quot;wasm&quot;: &quot;q8&quot;
+    },
+    &quot;bytes&quot;: {
+      &quot;webgpu&quot;: 91100408,
+      &quot;wasm&quot;: 23685172
+    }
+  },
+  &quot;source&quot;: {
+    &quot;type&quot;: &quot;sitemap&quot;,
+    &quot;url&quot;: &quot;https://example.org/sitemap.xml&quot;,
+    &quot;extract&quot;: &quot;main-text&quot;
+  },
+  &quot;chunking&quot;: {
+    &quot;unit&quot;: &quot;tokens&quot;,
+    &quot;max&quot;: 256
+  },
+  &quot;params&quot;: {
+    &quot;pooling&quot;: &quot;mean&quot;,
+    &quot;normalize&quot;: true
+  },
+  &quot;output&quot;: {
+    &quot;kind&quot;: &quot;embedding&quot;
+  },
+  &quot;verification&quot;: {
+    &quot;duplicate_rate&quot;: 0.05,
+    &quot;known_answer_rate&quot;: 0.02,
+    &quot;tolerance&quot;: 0.05
+  },
+  &quot;priority&quot;: &quot;normal&quot;,
+  &quot;modes&quot;: [
+    &quot;own&quot;,
+    &quot;exchange&quot;
+  ],
+  &quot;visibility&quot;: &quot;public-content-only&quot;
+}</code></pre></div>
+<h2>Fields</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>spec</code></td><td>Always <code>pagewatt/job@0.2</code>.</td></tr>
+<tr><td><code>name</code></td><td>Your label.</td></tr>
+<tr><td><code>runtime</code></td><td>On the approved list. Today: <code>transformers.js@3</code> (pinned to 3.8.1, every runtime file hash-checked).</td></tr>
+<tr><td><code>task</code></td><td>A task the runtime supports (table below).</td></tr>
+<tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code> (or <code>translate</code>, postponed). Its unit, prices and quality checks apply.</td></tr>
+<tr><td><code>model.id</code>, <code>source</code>, <code>revision</code></td><td>Hugging Face model and its 40-character commit.</td></tr>
+<tr><td><code>model.files</code></td><td>Every file the runtime may fetch, with its sha256. Anything not listed, or not matching, is refused.</td></tr>
+<tr><td><code>model.sha256</code></td><td>Hash of that list (one <code>sha256sum</code> line per file). Identifies the model and its market.</td></tr>
+<tr><td><code>model.dtype</code>, <code>model.bytes</code></td><td>Build and download size per backend (<code>webgpu</code>, <code>wasm</code>), so only devices that can hold it get it.</td></tr>
+<tr><td><code>source</code></td><td><code>sitemap</code> (with <code>extract: "main-text"</code>), <code>urls</code> (with <code>extract</code>: main-text, audio or image), or <code>upload</code>. Must be publicly reachable.</td></tr>
+<tr><td><code>chunking</code></td><td><code>{unit: tokens | characters | seconds, max}</code>.</td></tr>
+<tr><td><code>params</code></td><td>Strings, numbers, booleans and lists of strings only (e.g. <code>candidate_labels</code>).</td></tr>
+<tr><td><code>output</code></td><td><code>kind</code> (embedding, text, json, image, audio) and <code>max_bytes</code> (default 1,000,000, at most 10,000,000).</td></tr>
+<tr><td><code>verification</code></td><td><code>duplicate_rate</code> (about 0.05), <code>known_answer_rate</code> (about 0.02), <code>tolerance</code>.</td></tr>
+<tr><td><code>priority</code></td><td><code>low</code>, <code>normal</code>, <code>high</code>.</td></tr>
+<tr><td><code>modes</code></td><td>Who may work on it: <code>own</code>, <code>exchange</code>, <code>speedrun</code>, <code>market</code>, <code>cause</code>.</td></tr>
+<tr><td><code>visibility</code></td><td>Always <code>public-content-only</code>.</td></tr>
+</tbody></table></div>
+<p>The JSON Schema ships in <code>@pagewatt/spec</code> (<code>schema/job-0.2.schema.json</code>); validation is strict: unknown runtimes, tasks and fields are rejected. Pin a model's files with <code>pnpm pin-model</code>.</p>
+<h2>What a hash allows</h2>
+<p>A hashed <strong>model</strong> runs without review: it is data, executed only by the approved runtime. A hashed <strong>program</strong> (a custom WASM module for science jobs) needs review before it joins the registry: a hash proves which code runs, not what it does.</p>
+<h2>Tasks of transformers.js@3</h2>
+<div class="table-wrap"><table><thead><tr><th>Task</th><th>Input</th><th>Output</th></tr></thead><tbody><tr><td><code>feature-extraction</code></td><td>text</td><td>embedding</td></tr><tr><td><code>text-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>token-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>zero-shot-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>question-answering</code></td><td>text</td><td>json</td></tr><tr><td><code>fill-mask</code></td><td>text</td><td>json</td></tr><tr><td><code>summarization</code></td><td>text</td><td>text</td></tr><tr><td><code>translation</code></td><td>text</td><td>text</td></tr><tr><td><code>text2text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-to-audio</code></td><td>text</td><td>audio</td></tr><tr><td><code>automatic-speech-recognition</code></td><td>audio</td><td>text</td></tr><tr><td><code>audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>zero-shot-audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>image-feature-extraction</code></td><td>image</td><td>embedding</td></tr><tr><td><code>image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>image-segmentation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-text</code></td><td>image</td><td>text</td></tr><tr><td><code>document-question-answering</code></td><td>image</td><td>json</td></tr><tr><td><code>depth-estimation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-image</code></td><td>image</td><td>image</td></tr><tr><td><code>background-removal</code></td><td>image</td><td>image</td></tr></tbody></table></div>
+<h2>Presets and work units</h2>
+<div class="table-wrap"><table><thead><tr><th>Preset or input</th><th>Task</th><th>Market unit</th></tr></thead><tbody>
+<tr><td><code>embed</code></td><td>feature-extraction</td><td>1M tokens</td></tr>
+<tr><td><code>transcribe</code></td><td>automatic-speech-recognition</td><td>1 hour of audio</td></tr>
+<tr><td><code>translate</code> (postponed)</td><td>translation</td><td>1M characters</td></tr>
+<tr><td>any text task</td><td>&mdash;</td><td>1M characters</td></tr>
+<tr><td>any audio task</td><td>&mdash;</td><td>1 hour of audio</td></tr>
+<tr><td>any image task</td><td>&mdash;</td><td>1,000 images</td></tr>
+</tbody></table></div>
+<p>Credits and the market measure work in <strong>reference seconds</strong>: the input units divided by the model's measured reference speed (MiniLM: 50,400 characters per second). Models without a reference speed run on own traffic but can't buy outside capacity or be traded.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/self-hosting/"><small>Previous</small>Self-hosting</a><a class="next" href="/docs/api/"><small>Next</small>API reference</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

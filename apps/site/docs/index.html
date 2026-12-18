@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Documentation · PageWatt docs</title>
+<meta name="description" content="PageWatt documentation: quick start, tutorials, guides, the job spec, the API, buyer orders and receipts.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
+<h1>PageWatt documentation</h1>
+<p class="lead">Everything to add PageWatt to a site, run jobs, buy compute and check the receipts. Start with the quick start; the reference pages are for when you write code.</p>
+</header>
+<article class="prose">
+<div class="grid grid--2" style="margin-top:0">
+  <a class="card card--link" href="/docs/quick-start/"><span class="card__kicker">Start here</span><h3>Quick start</h3><p>Script tag, domain verification, first search index. Under ten minutes.</p><span class="link-arrow">Quick start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/how-it-works/"><span class="card__kicker">Concepts</span><h3>How it works</h3><p>Runner, sandbox, leases, verification, credits, auction, receipts.</p><span class="link-arrow">Architecture <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/docs/job-spec/"><span class="card__kicker">Reference</span><h3>Job spec v0.2</h3><p>Every field of a declarative job, runtimes, tasks, presets and work units.</p><span class="link-arrow">Job spec <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/docs/api/"><span class="card__kicker">Reference</span><h3>API</h3><p>Every route of api.pagewatt.com: runner, jobs, market, buyers, money, impact.</p><span class="link-arrow">API reference <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+</div>
+<h2>Tutorials</h2>
+<ul>
+  <li><a href="/docs/tutorials/search-box/">Add a search box to your site in 10 minutes</a>: a search by meaning, built by your readers.</li>
+  <li><a href="/docs/tutorials/podcast/">Transcribe your podcast</a>: English or French audio, 30-second windows, text per episode.</li>
+  <li><a href="/docs/tutorials/first-order/">Place your first market order</a>: a signing key, a signed order, review, fills.</li>
+  <li><a href="/docs/tutorials/verify-receipt/">Verify a receipt</a>: check a signed hourly receipt against the published key.</li>
+</ul>
+<h2>What is live and what is planned</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Piece</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Runner, consent banner, meter (<code>cdn.pagewatt.com/runner.js</code>)</td><td><span class="badge badge--ok">Live</span></td></tr>
+<tr><td>Search widget (<code>cdn.pagewatt.com/search.js</code>), embed preset</td><td><span class="badge badge--ok">Live</span></td></tr>
+<tr><td>Transcription presets (English, French)</td><td><span class="badge badge--ok">Live</span> French speed in browsers not yet measured</td></tr>
+<tr><td>Dashboard: sites, jobs, API keys, webhooks, capacity, selling, earnings</td><td><span class="badge badge--ok">Live</span></td></tr>
+<tr><td>Exchange credits, causes, platform share</td><td><span class="badge badge--ok">Live</span></td></tr>
+<tr><td>Market, buyer orders, receipts</td><td><span class="badge badge--ok">Live</span> Stripe test mode</td></tr>
+<tr><td>MediaWiki extension</td><td><span class="badge">Beta</span> not yet run on a real wiki</td></tr>
+<tr><td>Self-hostable collector (one site)</td><td><span class="badge">Manual</span> "Deploy to Cloudflare" button planned</td></tr>
+<tr><td>npm packages, public repository, open-source license</td><td><span class="badge badge--plan">At launch</span></td></tr>
+<tr><td>Browser extension (shared model cache, global opt-in), WordPress plugin</td><td><span class="badge badge--plan">Planned</span></td></tr>
+</tbody></table></div>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="next" href="/docs/quick-start/"><small>Next</small>Quick start</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Self-hosting · PageWatt docs</title>
+<meta name="description" content="Run your own PageWatt collector for one site on your Cloudflare account: what exists today and what is planned.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Self-hosting</h1>
+<p class="lead">You can run the collector yourself for a single site, on your own Cloudflare account. Self-hosters get own-traffic mode: no exchange, no market, no accounts.</p>
+</header>
+<article class="prose">
+<div class="note note--warn"><p>The repository is private during the build and opens at launch, with a license (MIT or Apache-2.0, to be decided). A one-click "Deploy to Cloudflare" template is planned. What follows is the manual path that works today.</p></div>
+<h2>What you run</h2>
+<ul>
+<li>The platform Worker with its per-site queue Durable Object (jobs, tasks, leases, results, strikes, webhook), from <code>apps/platform</code>.</li>
+<li>No D1 database: accounts, the ledger and the market are off; an admin token manages jobs.</li>
+<li>The runner and widget still come from <code>cdn.pagewatt.com</code>, or build them from <code>packages/runner</code> and <code>packages/widgets</code>.</li>
+</ul>
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Prepare the config</h3><p>In <code>apps/platform/wrangler.jsonc</code>, remove the <code>routes</code> and <code>d1_databases</code> entries.</p></li>
+<li><h3>Deploy</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>npx wrangler deploy
+npx wrangler secret put ADMIN_TOKEN</code></pre></div></li>
+<li><h3>Point the runner at it</h3><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;my-site&quot; data-api=&quot;https://your-worker.workers.dev&quot; defer&gt;&lt;/script&gt;</code></pre></div></li>
+<li><h3>Create jobs with the token</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://your-worker.workers.dev/v1/sites/my-site/jobs/from-sitemap \
+  -H &quot;Authorization: Bearer $ADMIN_TOKEN&quot; -H &quot;content-type: application/json&quot; \
+  -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;}&#x27;</code></pre></div></li>
+</ol>
+<h2>Run locally</h2>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>echo &quot;ADMIN_TOKEN=&lt;any long random string&gt;&quot; &gt; apps/platform/.dev.vars
+pnpm --filter @pagewatt/platform dev        # http://localhost:8787</code></pre></div>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/job-spec/"><small>Next</small>Job spec</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

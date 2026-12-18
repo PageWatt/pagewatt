@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PageWatt for buyers: batch AI compute on public data</title>
+<meta name="description" content="Buy batch AI work on public data from readers' idle browsers: signed orders, a uniform-price batch auction, payment only for verified work, signed receipts.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap page-hero__inner">
+      <span class="eyebrow reveal">For buyers</span>
+      <h1 class="h1 reveal" style="--d:80">Batch AI work on public data, priced by a fair auction.</h1>
+      <p class="lead reveal" style="--d:160">Embeddings, transcription, image labels and any other task the approved runtime supports, run on the idle GPUs of readers who said yes. You sign an order, set a limit price and a budget, and pay only for verified work.</p>
+      <div class="actions reveal" style="--d:240">
+        <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/buy">Buy compute <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn--lg" href="https://dashboard.pagewatt.com/market">See the live market</a>
+      </div>
+      <p class="small muted reveal" style="--d:300">Payments run in Stripe test mode until a legal check: you can place and fill orders, no real money moves.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section__head"><span class="eyebrow reveal">What you get</span><h2 class="h2 reveal">Cheap, verifiable, latency-tolerant compute.</h2></div>
+      <div class="grid grid--3">
+        <div class="card reveal"><h3>Finished results</h3><p>Results per input, through the API or the buyer console, with progress and spend as they happen.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Signed receipts</h3><p>One receipt per hour for each seller that worked on your order, signed with Ed25519. Verify it yourself against the published key.</p></div>
+        <div class="card reveal" style="--d:160"><h3>Pay for verified work only</h3><p>Rejected tasks are re-queued at no charge. Duplicate checks are paid work too: you pay for the verification that protects you.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--sunken">
+    <div class="wrap split">
+      <div class="split__sticky">
+        <span class="eyebrow reveal">The auction</span>
+        <h2 class="h2 reveal">One price for everyone who trades.</h2>
+        <p class="lead reveal">At most every 10 seconds, while there are bids and idle readers, a sealed batch auction finds the price where the most work trades. Every winning bid pays that price, every winning seller receives it, minus the fee.</p>
+        <p class="small muted reveal">Why: fair, no sniping or bid shading, simple to explain. <a class="link-arrow" href="/how-it-works/#market">Details <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+      </div>
+      <figure class="figure reveal" style="margin:0">
+        <svg class="diagram draw" viewBox="0 0 480 300" role="img" aria-label="Demand falls and supply rises with price; they cross at the uniform clearing price.">
+          <path d="M50 20V260H460" class="line" />
+          <text x="40" y="16" class="t-small t-muted" text-anchor="end">$/h</text>
+          <text x="460" y="280" class="t-small t-muted" text-anchor="end">work (reference hours)</text>
+          <polyline class="d line-accent" pathLength="1" points="60,40 140,40 140,90 230,90 230,140 300,140 300,200 400,200 400,240 450,240" style="--d:100"/>
+          <polyline class="d line-ok" pathLength="1" points="60,235 120,235 120,190 200,190 200,160 290,160 290,110 380,110 380,60 450,60" style="--d:300"/>
+          <path class="d dash line" pathLength="1" d="M50 150H265" style="--d:900"/>
+          <circle cx="265" cy="150" r="6" class="fill-accent f" style="--d:1100"/>
+          <text x="275" y="146" class="t-bold f" style="--d:1200">clearing price</text>
+          <text x="150" y="34" class="t-small t-muted f" style="--d:400">bids (demand)</text>
+          <text x="384" y="52" class="t-small t-muted f" style="--d:600">reserves (supply)</text>
+        </svg>
+        <figcaption>Bids sorted high to low meet sellers' reserves sorted low to high. Illustration.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div class="split__sticky"><span class="eyebrow reveal">What it costs</span><h2 class="h2 reveal">Your limit price, never more.</h2></div>
+      <div class="stack-6 reveal">
+        <ul class="list-check">
+          <li><b>Units.</b> One market per task and model. Prices per market unit: 1M tokens for embeddings, 1 hour of audio for transcription, otherwise 1M characters, 1 hour of audio or 1,000 images. Behind the scenes every market trades the same thing: seconds of work on the reference device.</li>
+          <li><b>Limits.</b> New buyers: up to $100 open in total. Trusted buyers: up to $10,000 per order.</li>
+          <li><b>Charges.</b> Verified work is charged in hourly batches, capped by your order's budget. No large prepaid balance.</li>
+          <li><b>Invoices and cards on Stripe.</b> You save a card on a Stripe-hosted page; invoices and payment methods are handled on Stripe's side. PageWatt never sees card details.</li>
+          <li><b>Disputes.</b> Contest a batch within the window, with evidence. Refunds go back through Stripe.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--sunken">
+    <div class="wrap">
+      <div class="section__head"><span class="eyebrow reveal">How to buy</span><h2 class="h2 reveal">Signed orders, reviewed once.</h2></div>
+      <ol class="grid grid--4" style="list-style:none">
+        <li class="card reveal"><span class="card__kicker">1</span><h3>Make a key</h3><p>An Ed25519 key, made in your browser or with the command line. Only the public half is registered.</p></li>
+        <li class="card reveal" style="--d:80"><span class="card__kicker">2</span><h3>Sign an order</h3><p>Job spec, public inputs and bid, signed over the exact JSON text. The signature is the authentication.</p></li>
+        <li class="card reveal" style="--d:160"><span class="card__kicker">3</span><h3>Automated checks</h3><p>Approved runtime, pinned model, public https sources, sample pages fetched, personal-data patterns flagged.</p></li>
+        <li class="card reveal" style="--d:240"><span class="card__kicker">4</span><h3>Review, then trade</h3><p>First orders from a new buyer, or flagged ones, wait for review. Approved, the bid goes on the public book.</p></li>
+      </ol>
+      <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/docs/tutorials/first-order/">Place your first order <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/orders/">Order format <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap wrap--narrow">
+      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions buyers ask.</h2></div>
+      <div class="faq reveal">
+        <details><summary>What can't I buy?</summary><div class="faq__a"><p>Anything on non-public data, anything that needs login to fetch, and any code. Inputs must name public https pages (up to 50 URLs per order). Models must be pinned by hash and have a measured reference speed to be traded.</p></div></details>
+        <details><summary>How fast will my order fill?</summary><div class="faq__a"><p>It depends on the price you offer and how many selling sites have idle readers. Batch work, not real-time. Unfilled bids stay open until their budget, deadline or cancellation.</p></div></details>
+        <details><summary>How good is the output?</summary><div class="faq__a"><p>It's the output of small models, verified for honesty, not for model quality: two honest browsers running the same model reproduce the same wrong answer. Check sample results for new task and model pairs before relying on them.</p></div></details>
+        <details><summary>Can PageWatt place orders in my name?</summary><div class="faq__a"><p>No. Orders are authenticated by your own signing key; PageWatt only holds the public half. The same signed text can't be sent twice and orders older than 24 hours are refused.</p></div></details>
+        <details><summary>What is the fee?</summary><div class="faq__a"><p>1% of each sale by default, taken from the seller's side as the Stripe application fee. You pay the clearing price; sellers receive it minus the fee.</p></div></details>
+      </div>
+    </div>
+  </section>
+</main>
+<!--@footer-->
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MediaWiki extension · PageWatt docs</title>
+<meta name="description" content="Install the PageWatt MediaWiki extension: runner on article views, Lend compute footer link, sitemap and search special pages.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>MediaWiki extension</h1>
+<p class="lead">For public wikis on MediaWiki 1.41 or later: readers build a search by meaning while they read. <span class="badge">Beta</span> The PHP is syntax-checked but has not yet run on a real wiki.</p>
+</header>
+<article class="prose">
+<h2>What it adds</h2>
+<ul>
+<li>The runner on public article views (consent first, meter, Pause and Stop; off on phones by default).</li>
+<li><strong>Lend compute</strong> in the footer, so readers who said no can change their mind.</li>
+<li><code>Special:PageWattSitemap</code>: the 1,000 most recently changed public articles.</li>
+<li><code>Special:PageWattSearch</code>: search by meaning with <code>&lt;pagewatt-search job="latest"&gt;</code>.</li>
+</ul>
+<p>Only public wikis: if anonymous users can't read the wiki, the extension does nothing, and pages hidden from anonymous readers are never listed or given the runner. The wiki must be served over https.</p>
+<h2>Install</h2>
+<ol class="steps">
+<li><h3>Copy the extension</h3><p>Copy <code>integrations/mediawiki</code> into your wiki as <code>extensions/PageWatt</code>.</p></li>
+<li><h3>Add and verify the wiki</h3><p>At <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, add the wiki's domain and verify it. Note the site id.</p></li>
+<li><h3>Enable it</h3><div class="code"><div class="code__head"><span>php</span></div><pre><code>wfLoadExtension( &#x27;PageWatt&#x27; );
+$wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
+<li><h3>Build the index</h3><p>In the dashboard, Search index from sitemap: <code>https://your.wiki/index.php?title=Special:PageWattSitemap</code>.</p></li>
+<li><h3>Link the search</h3><p>Edit <code>MediaWiki:Sidebar</code> and add <code>** Special:PageWattSearch|Search by meaning</code>.</p></li>
+</ol>
+<h2>Settings</h2>
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>$wgPageWattSiteId</code></td><td><code>''</code></td><td>Site id. Empty: the extension does nothing.</td></tr>
+<tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Largest share of a reader's GPU, percent (5–100). CPU always capped at 30%.</td></tr>
+<tr><td><code>$wgPageWattSearchJob</code></td><td><code>'latest'</code></td><td>Index used by the search page.</td></tr>
+<tr><td><code>$wgPageWattFooterLink</code></td><td><code>true</code></td><td>Show Lend compute in the footer.</td></tr>
+<tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Change only for a self-hosted collector.</td></tr>
+<tr><td><code>$wgPageWattCdn</code></td><td><code>https://cdn.pagewatt.com</code></td><td>Where runner.js and search.js come from.</td></tr>
+</tbody></table></div>
+<p>To refresh after many edits, run the sitemap job again; the search page switches when the new index is finished. The crawler reads an article's text only (no edit links, references, contents box or navboxes).</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/consent/"><small>Next</small>Consent banner and meter</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a search box to your site in 10 minutes · PageWatt docs</title>
+<meta name="description" content="Tutorial: a search by meaning for your site, with an index built by your own readers.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
+<h1>Add a search box to your site in 10 minutes</h1>
+<p class="lead">A search box that finds passages by meaning, not just keywords. Your readers build the index; the query is embedded in the searcher's own browser.</p>
+</header>
+<article class="prose">
+<div class="note"><p>You need a verified site with the runner on its pages. If not yet, do steps 1 to 3 of the <a href="/docs/quick-start/">quick start</a> first.</p></div>
+<ol class="steps">
+<li><h3>Start the index (1 minute)</h3>
+<p>Dashboard → your site → <strong>Search index from sitemap</strong>. Leave the default <code>https://your-domain/sitemap.xml</code> or give another sitemap on your domain. Or with an API key:</p>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
+  -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
+  -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;, &quot;name&quot;: &quot;search-index&quot;}&#x27;</code></pre></div>
+<p>The job starts as <code>preparing</code> while the platform reads pages (up to 1,000, the main text only), then becomes <code>active</code>.</p></li>
+<li><h3>Let readers build it</h3>
+<p>Every reader who says yes embeds a few passages per lease with MiniLM (about 90 MB on GPU, 24 MB on CPU, downloaded once per site). Watch <em>tasks done</em> and <em>verified</em> climb in the Workload tab. Short of readers? Set credits aside with <strong>Get outside help</strong>, or speed it up with a cash bid.</p></li>
+<li><h3>Add the search box (2 minutes)</h3>
+<p>On your search page:</p>
+<div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/search.js&quot; defer&gt;&lt;/script&gt;
+&lt;pagewatt-search site=&quot;your-site-id&quot; job=&quot;latest&quot;&gt;&lt;/pagewatt-search&gt;</code></pre></div>
+<p><code>job="latest"</code> always uses your newest finished index (or the one being built), so re-indexing later needs no page change.</p></li>
+<li><h3>Try it</h3>
+<p>Type a question, not a keyword: "a story about patience". Until the model has loaded in the searcher's browser (on first focus), and for passages not indexed yet, keyword matching fills in.</p></li>
+</ol>
+<h2>Keep it fresh</h2>
+<p>After many changes, start a new sitemap job. The widget keeps using the current index until the new one is finished, then switches.</p>
+<h2>See it live</h2>
+<p><a href="https://demo.pagewatt.com/">demo.pagewatt.com</a>: 284 fables, 339 passages, indexed entirely by readers' browsers.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/quick-start/"><small>Previous</small>Quick start</a><a class="next" href="/docs/tutorials/podcast/"><small>Next</small>Transcribe your podcast</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

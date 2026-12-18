@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receipts · PageWatt docs</title>
+<meta name="description" content="PageWatt work receipts: fields, units, when they are signed, how to verify them, and how charges and payouts derive from them.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
+<h1>Receipts</h1>
+<p class="lead">One receipt per hour for each bid and seller that traded, signed with Ed25519. Charges and payouts are sums of receipts.</p>
+</header>
+<article class="prose">
+<h2>Fields (v2)</h2>
+<div class="code"><div class="code__head"><span>ts</span></div><pre><code>interface Receipt {
+  v: 2;
+  hour: number;     // start of the hour, Unix seconds
+  market: string;   // &quot;&lt;task&gt;@&lt;model sha256&gt;&quot;
+  bid: string;
+  buyer: string;
+  seller: string;   // site id
+  work: number;     // accepted work, millicredits (thousandths of a reference second)
+  amount: number;   // paid by the buyer, nano-dollars
+  fee: number;      // platform fee, nano-dollars (the seller gets amount - fee)
+}</code></pre></div>
+<p>Each part of the hour is priced at its own auction's clearing price; the average price is <code>amount ÷ work</code>.</p>
+<h2>Signing</h2>
+<ul>
+<li>The signed bytes are <code>JSON.stringify({v, hour, market, bid, buyer, seller, work, amount, fee})</code>, fields in that order.</li>
+<li>A receipt is written once the hour's leases can no longer settle (about 1 hour 4 minutes after the hour starts) and signed by the market's hourly alarm. Until then its <code>signature</code> is <code>null</code>.</li>
+<li>Public key: <code>GET /v1/market/key</code>. Verify with <code>verifyReceipt</code> from <code>@pagewatt/spec</code>, or the <a href="/docs/tutorials/verify-receipt/">stand-alone script</a>.</li>
+</ul>
+<h2>From receipts to money</h2>
+<ul>
+<li><strong>Buyers</strong> are charged hourly from imported receipts, capped by the order's budget. Invoices and saved payment methods live on Stripe's side.</li>
+<li><strong>Sellers</strong> are paid weekly through Stripe Connect, amount minus fee, after the dispute window. They follow payouts in Stripe's Express dashboard.</li>
+<li>Payment is only for verified work; rejected tasks are re-queued at no charge.</li>
+<li>All amounts are integers (nano-dollars, millicredits) so sums are exact.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/orders/"><small>Previous</small>Buyer orders and signing</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "@pagewatt/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PageWatt design tokens: colors, type, spacing, radii, shadows and motion as CSS custom properties.",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./theme-switch.css": "./theme-switch.css",
+    "./theme": "./theme.ts",
+    "./theme-head.js": "./theme-head.js"
+  },
+  "files": [
+    "tokens.css",
+    "theme-switch.css",
+    "theme.ts",
+    "theme-head.js"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

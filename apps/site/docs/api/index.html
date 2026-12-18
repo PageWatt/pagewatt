@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>API reference · PageWatt docs</title>
+<meta name="description" content="Every route of the PageWatt platform API at api.pagewatt.com: runner, sites and jobs, owner account, market, buyers, money, impact, webhooks.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
+<h1>API reference</h1>
+<p class="lead">Base URL <code>https://api.pagewatt.com</code>. JSON in and out. Public reads are CORS-open. Indicative v1: routes may change before launch.</p>
+</header>
+<article class="prose">
+<h2>Authentication</h2>
+<ul>
+<li><strong>Public</strong>: runner calls and reads derived from public content. No key.</li>
+<li><strong>Site API key</strong>: <code>Authorization: Bearer pw_…</code>, created in the dashboard (stored hashed).</li>
+<li><strong>Owner session</strong>: through the dashboard (<code>/api/…</code> → <code>/v1/…</code>). Changes need the header <code>x-pagewatt: dashboard</code>.</li>
+<li><strong>Signed order</strong>: buyer orders authenticate with the buyer's Ed25519 signature.</li>
+<li><strong>Admin token</strong>: platform operations and self-hosted collectors.</li>
+</ul>
+<h2>Runner</h2>
+<div class="api"><div><span class="verb verb--post">POST</span><span class="path">/v1/lease</span><p>Get tasks: <code>{site, contributor, device: {backends, cap, …}, rates?, accept?}</code> → a lease with the job spec and N tasks, or <code>{lease: null, retryAfter, reason}</code>.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/submit</span><p>Return results: <code>{site, lease, contributor, busySeconds, visit?, results: [{id, output} | {id, error}]}</code> → <code>{accepted, rejected}</code>.</p></div></div>
+<h2>Sites and jobs</h2>
+<div class="api"><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/info</span><p>Public: what runs here now and where idle capacity may go (feeds the consent banner).</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs/:id</span><p>Public: status: state, tasks, done, verified, leased, queued, failed, pages read. <code>:id</code> may be <code>latest</code> (newest search index).</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs/:id/spec</span><p>Public: the job spec.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs/:id/results</span><p>Public: results, paged with <code>after</code> and <code>limit</code> (default 500).</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs/:id/catalog</span><p>Public: passages of a search index.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs/:id/transcript</span><p>Public: a transcription job's text per file.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/sites/:site/jobs</span><p>Key: list jobs.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/sites/:site/jobs</span><p>Key: create from inputs <code>{spec, inputs: [{ref, input, title?, url?, seconds?}]}</code>. Owner jobs may only name pages on the verified domain.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/sites/:site/jobs/from-sitemap</span><p>Key: search index from a sitemap <code>{sitemap?, name?}</code>, up to 1,000 pages.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/sites/:site/jobs/transcribe</span><p>Key: <code>{language: en | fr, name?, files: [{audio, page?, title?}]}</code>.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/sites/:site/jobs/:id/pause</span><p>Key: also <code>resume</code> and <code>cancel</code>.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/sites/:site/jobs/:id/exchange</span><p>Owner: set credits aside for outside help <code>{credits}</code>.</p></div></div>
+<h2>Owner account</h2>
+<div class="api"><div><span class="verb verb--get">GET</span><span class="path">/v1/me</span><p>Your email and sites.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/sites</span><p>Add a site <code>{domain}</code>; returns verification record, file and snippet.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/sites/:id/verify</span><p>Check the DNS TXT record or the well-known file.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/me/sites/:id/capacity</span><p>Idle choice, credit balance, 14 days of capacity, ledger entries.</p></div><div><span class="verb verb--put">PUT</span><span class="path">/v1/me/sites/:id/idle</span><p><code>{choice: bank | donate | off}</code>.</p></div><div><span class="verb verb--put">PUT</span><span class="path">/v1/me/sites/:id/sell</span><p>Reserve <code>{usdPerHour}</code> (0 to 100) or <code>null</code> to stop selling.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/me/sites/:id/market</span><p>Reserve, last price, open markets, earnings, receipts, speedrun bids.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/sites/:id/jobs/:job/speedrun</span><p>Cash bid on your own job <code>{usdPerHour | usdPerUnit, budgetUsd, deadline?}</code>; <code>DELETE</code> stops it. $100 open per site in test mode.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/sites/:id/api-keys</span><p><code>{label}</code>; <code>DELETE …/api-keys/:key</code> revokes.</p></div><div><span class="verb verb--put">PUT</span><span class="path">/v1/me/sites/:id/webhook</span><p><code>{url}</code> (public https); <code>DELETE</code> removes; <code>POST …/webhook/test</code> sends a test.</p></div></div>
+<h2>Market</h2>
+<div class="api"><div><span class="verb verb--get">GET</span><span class="path">/v1/market</span><p>Public: interval, fee, last price per reference hour, open markets, aggregated book, recent auctions, last 24 h.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/market/key</span><p>Public: the receipt signing key (JWK, Ed25519).</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/market/bids/:id</span><p>A bid and its receipts (the id is the capability).</p></div></div>
+<h2>Buyers</h2>
+<div class="api"><div><span class="verb verb--get">GET</span><span class="path">/v1/buy/presets</span><p>Public: job templates with market unit and last price.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/buy/orders</span><p><code>{order, signature}</code>: the exact signed JSON text and its Ed25519 signature. See <a href="/docs/orders/">orders</a>.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/buy/orders/:id</span><p>State, spend, progress, receipts, results URL (the id is the capability).</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/me/buyer</span><p>Session: profile, keys, orders. <code>POST</code> <code>{name}</code> becomes a buyer.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/buyer/keys</span><p>Register a public key <code>{x, label}</code>; <code>DELETE …/keys/:kid</code>.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/buyer/orders/:id/cancel</span><p>Cancel an order.</p></div></div>
+<h2>Money (Stripe test mode)</h2>
+<div class="api"><div><span class="verb verb--get">GET</span><span class="path">/v1/me/money</span><p>Card, usage, charges, disputes; Connect account, earnings, transfers.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/money/card</span><p>→ <code>{url}</code>: Stripe-hosted page to save a card. <code>…/card/confirm</code> after return; <code>DELETE</code> removes.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/money/payouts</span><p><code>{country}</code> → Stripe Connect (Express) onboarding URL. <code>…/payouts/refresh</code> re-reads status.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/me/money/disputes</span><p><code>{charge, reason}</code>.</p></div></div>
+<p>Billing runs hourly; payouts on Mondays (UTC), after the dispute window.</p>
+<h2>Contributor impact</h2>
+<div class="api"><div><span class="verb verb--post">POST</span><span class="path">/v1/impact</span><p><code>{keys}</code>: private totals for the keys a browser made on each site.</p></div><div><span class="verb verb--post">POST</span><span class="path">/v1/impact/share</span><p>Make a public page; <code>DELETE</code> removes it.</p></div><div><span class="verb verb--get">GET</span><span class="path">/v1/impact/public/:id</span><p>Totals of a public page.</p></div></div>
+<h2>Webhooks</h2>
+<p>Set a URL per site. When a job finishes, PageWatt POSTs a JSON event (<code>job.done</code>) with the header:</p>
+<div class="code"><div class="code__head"><span>http</span></div><pre><code>PageWatt-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex HMAC-SHA256(secret, &quot;&lt;t&gt;.&lt;body&gt;&quot;)&gt;</code></pre></div>
+<p>Recompute the HMAC over <code>t</code>, a dot and the raw body with your webhook secret, compare in constant time, and reject old timestamps.</p>
+<h2>Errors</h2>
+<p>Errors are JSON with a plain message: <code>400</code> bad input, <code>401</code> not authenticated, <code>403</code> not allowed (for example: verify the domain first), <code>404</code>, <code>409</code> conflict (replayed order, finished job), <code>422</code> invalid job spec (<code>{errors: [...]}</code>).</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/job-spec/"><small>Previous</small>Job spec</a><a class="next" href="/docs/orders/"><small>Next</small>Buyer orders and signing</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

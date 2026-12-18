@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GPU, not ads: the PageWatt manifesto</title>
+<meta name="description" content="Ads rent readers' attention, privacy and patience. A capped, visible, opt-in slice of their GPU can do useful work for the site and the commons instead. Honest about the limits.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main" class="manifesto">
+
+  <section class="manifesto__intro">
+    <div class="wrap wrap--narrow">
+      <span class="eyebrow reveal">Manifesto</span>
+      <h1 class="display reveal mt-6" style="--d:80">GPU, not ads.</h1>
+      <p class="lead reveal mt-6" style="--d:160">The web pays for itself by watching you. We think there is a better deal: a reader lends a little computing power, out in the open, and gets a page with nothing following them.</p>
+    </div>
+  </section>
+
+  <div class="wrap wrap--narrow">
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Ads are a bad deal, and everyone knows it.</h2>
+        <div class="thesis__body">
+          <p>Readers pay three times. With their <strong>attention</strong>: the banner between paragraph two and three. With their <strong>privacy</strong>: trackers that follow them to the next site. With their <strong>time</strong>: scripts that make the page slower than the story.</p>
+          <p>Publishers don't win either. Ad blockers already strip revenue from a large share of visitors, and AI answers are replacing the clicks ads depended on.</p>
+          <p class="punch">The reader pays a lot. The site earns a little. The middlemen keep the rest.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Your laptop is idle while you read.</h2>
+        <div class="thesis__body">
+          <p>Every modern browser now ships WebGPU. A tab can run a small AI model with nothing to install. While you read an article, the graphics chip in your laptop is mostly doing nothing.</p>
+          <p>Meanwhile every website has AI chores it can't afford: a search box that understands meaning, transcripts for its podcast, alt text, tags. Small jobs, endless, easy to cut into pieces.</p>
+          <p class="punch">Idle chips on one side. Unfunded work on the other. Put them together.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Ask first. Show everything. Stop on a click.</h2>
+        <div class="thesis__body">
+          <p>Browser compute has a past. one script put crypto miners in people's tabs, often without asking, and got blocked by every antivirus on earth. It deserved it.</p>
+          <p>So the rules are simple and they are in the code: <strong>nothing runs without a yes</strong>. A meter stays on screen the whole time. At most 30% of the GPU by default. Hide the tab and the work stops. Phones are off by default. "No thanks" is one click and is remembered.</p>
+          <p class="punch">If you have to hide it, you shouldn't run it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Useful work, or no work.</h2>
+        <div class="thesis__body">
+          <p>Mining burns electricity to prove that electricity was burned. PageWatt runs AI models that produce something a person will use: a search index for the site you are reading, a transcript of a public recording, a free index of public-domain books.</p>
+          <p>Jobs can't ship code. A job names an approved runtime and a model pinned by its hash, and runs in a sandbox with no network of its own. That's the line between "useful compute" and "a botnet with good manners".</p>
+          <p class="punch">Data, not code. Hashes, not trust.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Public data only. Because it has to be.</h2>
+        <div class="thesis__body">
+          <p>Anything sent to your browser, you can read. So PageWatt only processes content that is already public: the site's own pages, public recordings, public-domain books. No personal data, no drafts, no paywalled text.</p>
+          <p>Readers are not users. They have no account. They are a random key in their own browser, and only a hash of that key ever reaches our servers.</p>
+          <p class="punch">We don't want your data. We can't use it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>No token. No coin. No "earn".</h2>
+        <div class="thesis__body">
+          <p>Every compute network eventually invents a token, and then it is a token project with a compute problem. Not this one.</p>
+          <p>Contributor credits are a record of what you did, not money: non-transferable, never cash. Sites can bank credits to get other sites' help. When real money moves, it goes from a buyer to a site through Stripe, with a 1% fee that is shown everywhere.</p>
+          <p class="punch">Compute is the product. Not a coin.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Nothing wasted.</h2>
+        <div class="thesis__body">
+          <p>One visit can do far more work than one site needs: on our test laptop, a three-minute visit at full speed embeds about 1,160 pages. So a site's spare capacity can help other sites, be sold to buyers of batch work, or be <strong>donated</strong> to open-data causes. The site owner chooses; the reader is told before anything runs.</p>
+          <p class="punch">Your reading time can build something for everyone.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>Here is what it is not.</h2>
+        <div class="thesis__body">
+          <p>We would rather you hear the limits from us.</p>
+          <ul class="list-check list-x">
+            <li><b>It's not free energy.</b> Work uses power and, on a laptop off the charger, battery. That's why the cap is low, phones are off by default, and overnight mode only runs while plugged in.</li>
+            <li><b>It's not magic money.</b> Measured on one laptop, a visit's transcription work is worth about 1.7 to 1.8 times an ad impression at self-hosted prices. Search embeddings alone: about 19% of one. They pay for your search box, not your rent.</li>
+            <li><b>It needs readers to say yes.</b> Opt-in rates are unknown until real sites run it. Some readers will say no. That is the point.</li>
+            <li><b>Small models make mistakes.</b> Tiny transcription models get about one word in ten wrong on clear speech. Good for search and first drafts, not for publishing without review. Machine translation is postponed until quality is good enough.</li>
+            <li><b>It's young.</b> The market runs in Stripe test mode until a legal check. Numbers come from one test laptop so far; more devices before launch.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis reveal">
+      <div>
+        <h2>The deal.</h2>
+        <div class="thesis__body">
+          <div class="versus">
+            <div>
+              <h3>An ad</h3>
+              <ul class="list-check list-x">
+                <li>Takes your attention</li>
+                <li>Follows you to other sites</li>
+                <li>Slows the page</li>
+                <li>Runs whether you like it or not</li>
+                <li>Pays the site a fraction of a cent</li>
+              </ul>
+            </div>
+            <div>
+              <h3>PageWatt</h3>
+              <ul class="list-check">
+                <li>Borrows a capped slice of an idle chip</li>
+                <li>Knows you only as a random key</li>
+                <li>Works in a background sandbox</li>
+                <li>Runs only after your yes, stops on a click</li>
+                <li>Builds something the site and the commons use</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="cta-band reveal">
+        <div>
+          <h2>Readerpower. Ask for it.</h2>
+          <p>Add PageWatt to your site, try the demo as a reader, or read exactly how it works before you trust it.</p>
+        </div>
+        <div class="actions">
+          <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Add your site <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          <a class="btn btn--ghost btn--lg" href="/how-it-works/">How it works</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<!--@footer-->
+</body>
+</html>

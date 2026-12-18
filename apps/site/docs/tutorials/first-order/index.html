@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Place your first market order · PageWatt docs</title>
+<meta name="description" content="Tutorial: become a buyer, make a signing key, sign an order, pass review and follow fills and receipts.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
+<h1>Place your first market order</h1>
+<p class="lead">Buy batch work on public data. Your order is signed with your own key, checked automatically, reviewed once, then put on the public order book.</p>
+</header>
+<article class="prose">
+<div class="note note--warn"><p>The market runs in Stripe test mode: orders fill and receipts are signed, but no real money moves.</p></div>
+<ol class="steps">
+<li><h3>Become a buyer</h3>
+<p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> (same login as site owners) and create a buyer profile. Save a card on the Stripe-hosted page under Billing: verified work is charged in hourly batches.</p></li>
+<li><h3>Make a signing key</h3>
+<p>In the console (Signing keys), or on your machine with the command line from the repository:</p>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts key my-laptop
+# Wrote pagewatt-buyer-key-&lt;kid&gt;.json (secret).
+# Register this public key in the dashboard: &lt;x&gt;</code></pre></div>
+<p>Register the printed public key. The private file never leaves your machine; it places orders in your name.</p></li>
+<li><h3>Write the order</h3>
+<p>Start from a preset (<code>GET /v1/buy/presets</code> returns the embed and transcription job templates with their unit and last price). Sources are up to 50 public https URLs; each input names the public page it comes from.</p>
+<div class="code"><div class="code__head"><span>json</span></div><pre><code>{
+  &quot;v&quot;: 1,
+  &quot;job&quot;: {
+    &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
+    &quot;name&quot;: &quot;embed-public-book&quot;,
+    &quot;runtime&quot;: &quot;transformers.js@3&quot;,
+    &quot;task&quot;: &quot;feature-extraction&quot;,
+    &quot;preset&quot;: &quot;embed&quot;,
+    &quot;model&quot;: { &quot;...&quot;: &quot;copy from GET /v1/buy/presets (embed)&quot; },
+    &quot;source&quot;: { &quot;type&quot;: &quot;urls&quot;, &quot;urls&quot;: [&quot;https://www.gutenberg.org/files/1342/1342-h/1342-h.htm&quot;] },
+    &quot;output&quot;: { &quot;kind&quot;: &quot;embedding&quot; },
+    &quot;verification&quot;: { &quot;duplicate_rate&quot;: 0.05, &quot;known_answer_rate&quot;: 0.02, &quot;tolerance&quot;: 0.05 },
+    &quot;visibility&quot;: &quot;public-content-only&quot;
+  },
+  &quot;inputs&quot;: [
+    { &quot;ref&quot;: &quot;https://www.gutenberg.org/files/1342/1342-h/1342-h.htm#1&quot;, &quot;input&quot;: &quot;It is a truth universally acknowledged...&quot; }
+  ],
+  &quot;bid&quot;: { &quot;usdPerUnit&quot;: 0.02, &quot;budgetUsd&quot;: 5, &quot;deadline&quot;: &quot;2027-01-31T00:00:00Z&quot; }
+}</code></pre></div>
+<p>Price: <code>usdPerUnit</code> in the market's unit (here 1M tokens), or <code>usdPerHour</code> per reference hour.</p></li>
+<li><h3>Sign and send</h3>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts order order.json pagewatt-buyer-key-&lt;kid&gt;.json</code></pre></div>
+<p>The script adds <code>kid</code> and <code>created</code>, signs the exact text with Ed25519 and posts it to <code>POST /v1/buy/orders</code>. The console does the same in the browser from your key file.</p></li>
+<li><h3>Checks and review</h3>
+<p>Automated checks: approved runtime, hash-pinned model with a reference speed, public sources, three sample pages fetched anonymously (unreachable: refused; text not found: flagged), personal-data patterns flagged. A new buyer's first orders wait for review with the job created and paused. Approved, the bid joins the public book.</p></li>
+<li><h3>Follow fills</h3>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts status &lt;order-id&gt;
+# or: curl https://api.pagewatt.com/v1/buy/orders/&lt;order-id&gt;</code></pre></div>
+<p>State, spend against budget, tasks done, receipts and the results URL. Then <a href="/docs/tutorials/verify-receipt/">verify a receipt</a>.</p></li>
+</ol>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/podcast/"><small>Previous</small>Transcribe your podcast</a><a class="next" href="/docs/tutorials/verify-receipt/"><small>Next</small>Verify a receipt</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

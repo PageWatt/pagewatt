@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How PageWatt works: runner, sandbox, verification, market</title>
+<meta name="description" content="The architecture of PageWatt: the runner and consent, the sandboxed worker, declarative job specs, fractional leases, verification by duplicates and known answers, credits, the batch auction, signed receipts and payouts.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap page-hero__inner">
+      <span class="eyebrow reveal">How it works</span>
+      <h1 class="h1 reveal" style="--d:80">From a reader's yes to a signed receipt.</h1>
+      <p class="lead reveal" style="--d:160">Every piece of PageWatt, in the order work flows through it. Each part is small on purpose: a script, a sandbox, a queue, an auction.</p>
+    </div>
+  </section>
+
+  <div class="wrap wrap--narrow" data-doc>
+    <article class="prose" style="padding-bottom: var(--pw-space-24)">
+
+      <h2 id="overview">The whole system</h2>
+      <p>Two halves. In the reader's browser: the <strong>runner</strong> (consent, meter, device checks) and a <strong>sandboxed worker</strong> that runs the models. On Cloudflare: the <strong>platform API</strong>, one <strong>queue per site</strong> (a Durable Object with its own SQLite), one <strong>market</strong> object, and a D1 database for accounts, the credits ledger and contributions. Models never come from PageWatt: they load from public CDNs, checked against their hashes.</p>
+      <figure class="figure reveal">
+        <svg class="diagram draw" viewBox="0 0 720 400" role="img" aria-label="Architecture: the reader's browser with the page, runner and sandboxed worker; the worker fetches the runtime and model from public CDNs; the runner leases tasks and submits results to the platform API, which uses per-site queues, a market object and a D1 database.">
+          <rect x="10" y="10" width="300" height="380" rx="14" class="box-soft"/>
+          <text x="30" y="38" class="t-small t-muted t-bold">READER'S BROWSER</text>
+          <rect x="30" y="56" width="260" height="70" rx="10" class="box"/>
+          <text x="48" y="84" class="t-bold">Page + runner.js</text>
+          <text x="48" y="104" class="t-small t-muted">consent · meter · device profile · cap</text>
+          <rect x="30" y="160" width="260" height="96" rx="10" class="box-ink"/>
+          <text x="48" y="188" class="t-bold on-ink">Sandboxed Web Worker</text>
+          <text x="48" y="208" class="t-small on-ink" opacity=".75">approved runtime (transformers.js 3.8.1)</text>
+          <text x="48" y="226" class="t-small on-ink" opacity=".75">hash-pinned model · no network of its own</text>
+          <text x="48" y="244" class="t-small on-ink" opacity=".75">only computes: never talks to the queue</text>
+          <path class="d line" pathLength="1" d="M160 126V160" style="--d:200"/>
+          <rect x="30" y="290" width="260" height="76" rx="10" class="box"/>
+          <text x="48" y="318" class="t-bold">Hugging Face · jsDelivr</text>
+          <text x="48" y="338" class="t-small t-muted">runtime and model files, each checked</text>
+          <text x="48" y="354" class="t-small t-muted">against its sha256 before use</text>
+          <path class="d line dash" pathLength="1" d="M160 290V256" style="--d:400"/>
+
+          <rect x="410" y="10" width="300" height="380" rx="14" class="box-soft"/>
+          <text x="430" y="38" class="t-small t-muted t-bold">PLATFORM (CLOUDFLARE)</text>
+          <rect x="430" y="56" width="260" height="56" rx="10" class="box-accent"/>
+          <text x="448" y="80" class="t-bold">api.pagewatt.com</text>
+          <text x="448" y="98" class="t-small t-muted">Worker: routes, checks, auth</text>
+          <rect x="430" y="136" width="124" height="80" rx="10" class="box"/>
+          <text x="446" y="162" class="t-bold">Site queues</text>
+          <text x="446" y="180" class="t-small t-muted">one Durable</text>
+          <text x="446" y="196" class="t-small t-muted">Object per site</text>
+          <rect x="566" y="136" width="124" height="80" rx="10" class="box"/>
+          <text x="582" y="162" class="t-bold">Market</text>
+          <text x="582" y="180" class="t-small t-muted">batch auction,</text>
+          <text x="582" y="196" class="t-small t-muted">signed receipts</text>
+          <rect x="430" y="240" width="260" height="56" rx="10" class="box"/>
+          <text x="448" y="264" class="t-bold">D1</text>
+          <text x="448" y="282" class="t-small t-muted">accounts · credits ledger · contributions</text>
+          <rect x="430" y="316" width="260" height="56" rx="10" class="box"/>
+          <text x="448" y="340" class="t-bold">Stripe Connect (test mode)</text>
+          <text x="448" y="358" class="t-small t-muted">buyer charges · site payouts · fee</text>
+          <path class="d line" pathLength="1" d="M492 112V136M628 112V136M560 216V240" style="--d:700"/>
+
+          <path class="d line-accent" pathLength="1" d="M290 80 C 350 80, 360 70, 430 76" style="--d:500"/>
+          <text x="318" y="64" class="t-mono t-accent f" style="--d:900">POST /v1/lease</text>
+          <path class="d line-ok" pathLength="1" d="M430 96 C 360 110, 350 110, 290 106" style="--d:800"/>
+          <text x="318" y="130" class="t-mono f" style="--d:1100">POST /v1/submit</text>
+        </svg>
+        <figcaption>The worker computes; only the page talks to the platform. Results live in each site's Durable Object; R2 is reserved for large outputs.</figcaption>
+      </figure>
+
+      <h2 id="runner">1. The runner and the consent banner</h2>
+      <p>A site adds one tag: <code data-long>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="…" defer&gt;&lt;/script&gt;</code>. The runner (11.9 KB gzipped) first asks the platform what would run here (<code>GET /v1/sites/:site/info</code>) and checks what this device can do: WebGPU or CPU, a coarse memory class, 16-bit GPU math. Nothing that identifies the visitor leaves the page.</p>
+      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, where idle capacity may go (other sites, causes, paying customers), and that 1 task in 20 goes to PageWatt's own public-data jobs. Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
+      <p>Then the meter stays on screen: status, a progress bar, an Impact link, Pause and Stop. Work runs only while the tab is visible, at the cap (30% by default: the runner rests between tasks), CPU at most 30%, and not on phones unless the reader turns it on.</p>
+
+      <h2 id="sandbox">2. The sandbox</h2>
+      <p>Jobs run in a Web Worker whose first lines replace <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>EventSource</code> and <code>importScripts</code> before any other code runs. After that it can load only:</p>
+      <ul>
+        <li>the approved runtime's files, each checked against its sha256 before it runs;</li>
+        <li>the model files listed in the job, each checked against its sha256, cached or not;</li>
+        <li>public image or audio URLs that are inputs of the batch being run.</li>
+      </ul>
+      <p>It never talks to the job queue: the page leases and submits, the worker only computes. That is why a job can't mine, phone home or read the page.</p>
+
+      <h2 id="jobs">3. Declarative jobs</h2>
+      <p>A job is JSON, not code: an approved <strong>runtime</strong>, a <strong>task</strong> that runtime supports (25 in transformers.js 3, across text, audio and images), a <strong>model</strong> whose every file is pinned by hash, a public <strong>source</strong>, chunking, parameters (plain values only), an output cap and verification rates. A hashed <em>model</em> runs without review because it is data. A hashed <em>program</em> needs review before it joins the registry: a hash proves which code runs, not what it does. <a href="/docs/job-spec/">Job spec reference</a>.</p>
+
+      <h2 id="leases">4. Fractional work, sized to each browser</h2>
+      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio, an image. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
+      <figure class="figure reveal">
+        <svg class="diagram draw" viewBox="0 0 720 220" role="img" aria-label="Lease sizes on the reference laptop at 30%: 32 images for image labelling, 5 audio chunks for Whisper tiny, 1 image for object detection.">
+          <text x="10" y="24" class="t-small t-muted t-bold">TASKS PER LEASE, REFERENCE LAPTOP AT 30% CAP</text>
+          <text x="10" y="70" class="t-bold">Image labels</text><text x="10" y="88" class="t-small t-muted">MobileViT</text>
+          <g class="f" style="--d:200"><rect x="160" y="58" width="512" height="24" rx="4" class="fill-accent"/></g><text x="680" y="76" class="t-bold">32</text>
+          <text x="10" y="130" class="t-bold">Transcription</text><text x="10" y="148" class="t-small t-muted">Whisper tiny</text>
+          <g class="f" style="--d:400"><rect x="160" y="118" width="80" height="24" rx="4" class="fill-accent"/></g><text x="250" y="136" class="t-bold">5</text>
+          <text x="10" y="190" class="t-bold">Object detection</text><text x="10" y="208" class="t-small t-muted">YOLOS tiny</text>
+          <g class="f" style="--d:600"><rect x="160" y="178" width="16" height="24" rx="4" class="fill-accent"/></g><text x="186" y="196" class="t-bold">1</text>
+        </svg>
+        <figcaption>Throughput spans 40&times; between image tasks on one laptop, so leases follow measured speed, not a fixed size.</figcaption>
+      </figure>
+
+      <h2 id="verification">5. Verification</h2>
+      <p>Public data means confidentiality is not the risk. <strong>Integrity</strong> is: a poisoned embedding to game a search. So:</p>
+      <ul>
+        <li><strong>Duplicates.</strong> About 5% of tasks go to two browsers and must agree within tolerance. If they disagree, a third breaks the tie and whoever is outside the agreeing pair gets a strike. Embeddings compare across GPU and CPU (honest fp32 and q8 MiniLM agree at a cosine of 0.977 or more); text, images and audio compare within one backend.</li>
+        <li><strong>Known answers.</strong> About 2% of tasks have an answer computed by a trusted run, mixed in unseen. A wrong known answer is two strikes. For owner jobs, known answers grow from results two browsers agreed on.</li>
+        <li><strong>Bans.</strong> Two strikes and a contributor key gets no more work; every result it gave that no one confirmed goes back to the queue. New keys need confirmation until 20 accepted results.</li>
+        <li><strong>Output limits.</strong> Malformed or oversized outputs are refused before storage; runaway transcripts (the same words looping) are rejected.</li>
+      </ul>
+      <figure class="figure reveal">
+        <svg class="diagram draw" viewBox="0 0 720 200" role="img" aria-label="A task goes to two browsers; their results are compared; agreement marks it verified, disagreement goes to a third browser and the outlier gets a strike.">
+          <rect x="10" y="80" width="110" height="44" rx="8" class="box-accent"/><text x="65" y="107" text-anchor="middle" class="t-bold">Task</text>
+          <path class="d line" pathLength="1" d="M120 92 C 170 92, 170 40, 220 40M120 112 C 170 112, 170 160, 220 160" style="--d:100"/>
+          <rect x="220" y="18" width="140" height="44" rx="8" class="box"/><text x="290" y="45" text-anchor="middle">Browser A</text>
+          <rect x="220" y="138" width="140" height="44" rx="8" class="box"/><text x="290" y="165" text-anchor="middle">Browser B</text>
+          <path class="d line" pathLength="1" d="M360 40 C 410 40, 410 92, 450 92M360 160 C 410 160, 410 112, 450 112" style="--d:500"/>
+          <rect x="450" y="80" width="110" height="44" rx="8" class="box-ink"/><text x="505" y="107" text-anchor="middle" class="on-ink t-bold">Compare</text>
+          <path class="d line-ok" pathLength="1" d="M560 92 C 600 92, 600 50, 640 50" style="--d:900"/>
+          <text x="600" y="38" class="t-small t-bold f" style="--d:1100">agree → verified</text>
+          <path class="d line-accent" pathLength="1" d="M560 112 C 600 112, 600 150, 640 150" style="--d:1000"/>
+          <text x="580" y="178" class="t-small t-bold f" style="--d:1200">differ → 3rd browser,</text>
+          <text x="580" y="194" class="t-small t-bold f" style="--d:1200">outlier gets a strike</text>
+        </svg>
+      </figure>
+      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why presets are measured for quality in the bench before they ship.</p></div>
+
+      <h2 id="credits">6. Credits and the exchange</h2>
+      <p><strong>1 credit = 1 second of work on the reference device</strong> (the bench laptop's GPU). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>
+      <p>Each browser's capacity goes, in order:</p>
+      <ol>
+        <li>to the <strong>platform share</strong>: 1 lease in 20, for PageWatt's own public-data jobs, when the reader's consent named it;</li>
+        <li>to the <strong>site being read</strong>, its own queue;</li>
+        <li>if it is selling, to <strong>buyers' bids</strong> the site won in the current auction;</li>
+        <li>then to the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits, then causes), donate (causes only) or off.</li>
+      </ol>
+      <p>A site sets credits aside for a job ("Get outside help"); outside leases reserve their price, so a job never pays more than it set aside, and unspent credits come back when it ends. Readers' work is also recorded as contributor credits, keyed by a hash of their random key: a non-transferable record, never cash.</p>
+
+      <h2 id="market">7. The market</h2>
+      <p>Sites that sell set one <strong>reserve price in USD per reference hour</strong>. Buyers (and sites in speedrun mode) place <strong>limit bids</strong> on a market, one per task and model. Every tradable model has a reference speed, so all bids convert to a price per reference hour and meet in <strong>one sealed batch auction, at most every 10 seconds</strong>. It runs only on demand: when a selling site's idle reader asks for work while bids are open. No bids or no readers, nothing runs.</p>
+      <p>The clearing price is where the most work trades (the midpoint when several prices trade the same). All winners pay or receive that one price; best orders fill first, the marginal level pro rata. Payment is only for verified work, and rejected tasks are re-queued at no charge. The order book, recent auctions and last price are public at <a href="https://dashboard.pagewatt.com/market">dashboard.pagewatt.com/market</a> and <code>GET /v1/market</code>.</p>
+      <p>Storage keeps only the order book and real transactions: about five rows written per market lease, zero when nothing trades.</p>
+      <figure class="figure reveal">
+        <svg class="diagram draw" viewBox="0 0 720 170" role="img" aria-label="Every 10 seconds at most: forecast idle supply, collect open bids, clear at one price, allocate work to winning sellers' idle readers.">
+          <g class="f" style="--d:100"><rect x="10" y="50" width="150" height="70" rx="10" class="box"/><text x="85" y="80" text-anchor="middle" class="t-bold">Supply</text><text x="85" y="100" text-anchor="middle" class="t-small t-muted">idle readers, by reserve</text></g>
+          <g class="f" style="--d:300"><rect x="190" y="50" width="150" height="70" rx="10" class="box"/><text x="265" y="80" text-anchor="middle" class="t-bold">Demand</text><text x="265" y="100" text-anchor="middle" class="t-small t-muted">open bids, by price</text></g>
+          <g class="f" style="--d:500"><rect x="370" y="50" width="150" height="70" rx="10" class="box-ink"/><text x="445" y="80" text-anchor="middle" class="t-bold on-ink">Clear</text><text x="445" y="100" text-anchor="middle" class="t-small on-ink" opacity=".75">one uniform price</text></g>
+          <g class="f" style="--d:700"><rect x="550" y="50" width="160" height="70" rx="10" class="box-accent"/><text x="630" y="80" text-anchor="middle" class="t-bold">Allocate</text><text x="630" y="100" text-anchor="middle" class="t-small t-muted">leases to winners</text></g>
+          <path class="d line" pathLength="1" d="M160 85H190M340 85H370M520 85H550" style="--d:300"/>
+          <path class="d line-accent dash" pathLength="1" d="M630 120 C 630 160, 85 160, 85 120" style="--d:1000"/>
+          <text x="360" y="160" text-anchor="middle" class="t-small t-muted f" style="--d:1200">at most every 10 s, only while there are bids and idle readers</text>
+        </svg>
+      </figure>
+
+      <h2 id="receipts">8. Receipts, charges and payouts</h2>
+      <ul>
+        <li><strong>Receipts.</strong> One per hour for each bid and seller that traded: market, hour, accepted work, amount and fee. Written once the hour's leases can no longer settle, signed with Ed25519, verifiable with the key at <code>GET /v1/market/key</code>. Both sides can download them. <a href="/docs/tutorials/verify-receipt/">Verify one</a>.</li>
+        <li><strong>Charges.</strong> Buyers save a card on a Stripe-hosted page. Verified work is charged in hourly batches, capped by the order budget. Invoices and payment methods are handled on Stripe's side.</li>
+        <li><strong>Payouts.</strong> Selling sites connect a Stripe Express account; transfers go out weekly from settled batches, minus the fee, after a short dispute window. Sites follow payouts in Stripe's Express dashboard.</li>
+        <li><strong>Fee.</strong> 1% of settled market value by default, taken as the Stripe application fee. PageWatt never holds money directly and never sees card or bank details.</li>
+      </ul>
+      <div class="note note--warn"><p>Real money is off. Everything runs in Stripe test mode until a legal check (money transmission, operating entity, tax reporting for payouts).</p></div>
+
+      <h2 id="numbers">9. The numbers, and where they come from</h2>
+      <p>All measured on one laptop (Intel Iris Xe class integrated GPU, 16 GB, Chrome, Windows, plugged in), December 2026. Value per visit assumes a three-minute visit and an ad worth $2 per thousand impressions.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Job (GPU, 30% cap)</th><th>Download</th><th class="num">Speed</th><th class="num">Per visit</th><th class="num">vs one ad</th></tr></thead>
+          <tbody>
+            <tr><td>Embeddings (MiniLM)</td><td>90 MB</td><td class="num">2,153 tokens/s</td><td class="num">388k tokens</td><td class="num">19%</td></tr>
+            <tr><td>Transcription (Whisper tiny.en)</td><td>122 MB</td><td class="num">7.3 audio s/s</td><td class="num">22 min of audio</td><td class="num">1.8&times;</td></tr>
+            <tr><td>Transcription (Moonshine tiny)</td><td>79 MB</td><td class="num">6.9 audio s/s</td><td class="num">21 min of audio</td><td class="num">1.7&times;</td></tr>
+            <tr><td>Image labels (MobileViT)</td><td>23 MB</td><td class="num">3.4 images/s</td><td class="num">~610 images</td><td class="num">&mdash;</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>At self-hosted GPU prices ($0.001 per 1M tokens, $0.01 per audio hour). At cheap API prices embeddings reach about 97% of an ad. Translation is postponed: the fast model made serious errors in 3 of 10 sentences, and the good one doesn't fit in a browser.</p>
+
+      <div class="cta-band mt-12">
+        <div><h2>Read the spec, then try it.</h2><p>The docs cover the job spec, every API route, and step-by-step tutorials.</p></div>
+        <div class="actions"><a class="btn btn--primary btn--lg" href="/docs/">Open the docs <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+      </div>
+    </article>
+  </div>
+</main>
+<!--@footer-->
+</body>
+</html>

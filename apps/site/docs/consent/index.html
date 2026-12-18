@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consent banner and meter · PageWatt docs</title>
+<meta name="description" content="The exact wording of PageWatt&#x27;s consent banner and meter, what a stored consent covers, and the rules the runner follows.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Consent banner and meter</h1>
+<p class="lead">Every user-facing string must be honest and plain: what runs and why. This is what your readers see.</p>
+</header>
+<article class="prose">
+<h2>The banner</h2>
+<div class="figure" style="margin-top:var(--pw-space-4)">
+<div style="max-width:30rem;display:grid;gap:.6rem;font-size:.95rem">
+<span class="small muted"><strong>PageWatt</strong></span>
+<strong style="font-size:1.15rem">Support example.org without ads?</strong>
+<p>Instead of showing you ads, this site can borrow a small slice of your computer's graphics chip while you read. It builds <strong>a search index</strong> from this site's public pages. When this site has nothing to do, the same slice helps other sites' public pages (they pay this site in credits), or open-data causes, such as a free search index of public-domain books.</p>
+<ul class="small" style="padding-left:1.1rem">
+<li>Uses at most 30% of your GPU, only while this tab is open and in view.</li>
+<li>Downloads an AI model once (about 91 MB, from Hugging Face).</li>
+<li>Runs only approved, sandboxed AI models. No mining, no personal data.</li>
+<li>1 task in 20 (5%) goes to PageWatt's own public-data jobs, which keep its servers running.</li>
+<li>You see a meter the whole time and can stop with one click.</li>
+</ul>
+<div class="actions"><span class="btn btn--primary btn--sm">Lend compute</span><span class="btn btn--sm">No thanks</span></div>
+<p class="small muted">Model: Xenova/all-MiniLM-L6-v2. Only public content is processed. Powered by PageWatt.</p>
+</div></div>
+<p>The parts in bold and the list of destinations are filled from what would actually run: the site's own jobs, and where its idle capacity may go (other sites, causes, or "paying customers' jobs on public data (this site is paid)" when the site sells). The banner only appears if this device can run something.</p>
+<h2>What a yes covers</h2>
+<ul>
+<li>The answer is stored in the site's local storage, never in a cookie: <code>yes:own,exchange,cause</code> lists exactly what the reader was told about.</li>
+<li>If the site later adds a new kind of destination, the reader is asked again.</li>
+<li><strong>No thanks</strong> is stored too, and nothing runs.</li>
+<li>Sites can add a "Lend compute" link calling <code>PageWatt.start()</code>, and <code>PageWatt.stop()</code>.</li>
+</ul>
+<h2>The meter</h2>
+<p>Visible the whole time consent is on: a status dot (pulsing while computing), what is running ("Working: search index", "Helping another site", "Donating to an open-data cause", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private impact page, <strong>Pause</strong>, and <strong>Stop</strong> ("stop and don't ask again on this site").</p>
+<h2>Rules the runner enforces</h2>
+<ul>
+<li>Runs only while the tab is visible; pauses when hidden.</li>
+<li>GPU cap 30% by default (<code>data-cap</code>, 5 to 100); CPU fallback at most 30%.</li>
+<li>Off on phones by default.</li>
+<li>Model download within the site's budget (320 MB per model by default) and the device's memory class.</li>
+</ul>
+<div class="note"><p>A browser extension with one global opt-in and a shared model cache is planned.</p></div>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/mediawiki/"><small>Previous</small>MediaWiki extension</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

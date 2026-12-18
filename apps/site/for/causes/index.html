@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PageWatt for causes and open data</title>
+<meta name="description" content="Donated compute from readers' idle browsers for open-data and science causes. First cause: a free CC0 search index of public-domain books.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap page-hero__inner">
+      <span class="eyebrow reveal">For causes and open data</span>
+      <h1 class="h1 reveal" style="--d:80">Spare reading time, turned into public goods.</h1>
+      <p class="lead reveal" style="--d:160">When a site has no work left and no buyer takes its capacity, its owner can donate it. Readers are told before anything runs. The work goes to open-data causes, and the results go back to everyone.</p>
+      <div class="actions reveal" style="--d:240">
+        <a class="btn btn--primary btn--lg" href="https://overnight.pagewatt.com/">Donate a charging device overnight <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" data-live>
+    <div class="wrap split">
+      <div class="split__sticky">
+        <span class="eyebrow reveal">First cause</span>
+        <h2 class="h2 reveal">Open books: a semantic index of public-domain classics.</h2>
+        <p class="lead reveal">Passages from Project Gutenberg books, embedded by donated capacity so anyone can search them by meaning. Seventeen books so far, in two batches. Results published under CC0.</p>
+        <p class="small muted reveal" data-live-status>Live numbers load from api.pagewatt.com.</p>
+      </div>
+      <div class="stack-6">
+        <div class="stats reveal" style="grid-template-columns:1fr 1fr">
+          <div class="stat"><span class="stat__label">Passages done <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="cause.done">3,080</span><span class="stat__note" data-live-field="cause.note">in the current open-books index.</span></div>
+          <div class="stat"><span class="stat__label">Planned so far</span><span class="stat__value">10,738</span><span class="stat__note">passages: 3,080 in batch 1 (five books) and 7,658 in batch 2 (twelve more).</span></div>
+        </div>
+        <div class="card reveal"><h3>Who works on it</h3><p>Readers of sites whose owners chose "donate" or "bank" (exchange work comes first, then causes), sites with no owner account such as the demo, and overnight mode (after PageWatt's own public-data jobs).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--sunken">
+    <div class="wrap">
+      <div class="section__head"><span class="eyebrow reveal">What a cause gets, and what it doesn't</span><h2 class="h2 reveal">Honest about the fit.</h2></div>
+      <div class="grid grid--2">
+        <div class="card reveal"><h3>Good fits today</h3><ul class="list-check"><li>Embeddings and search indexes of open text</li><li>Transcripts of public-domain or openly licensed audio</li><li>Labels and descriptions for open image collections</li><li>Any task of the approved runtime, with a hash-pinned model</li></ul></div>
+        <div class="card reveal" style="--d:80"><h3>Not yet</h3><ul class="list-check list-x"><li>Science numeric jobs (custom WASM or WebGPU programs): they need a reviewed program runtime first. Planned.</li><li>Big models: the browser limits are about 1 GB at most, ideally under 100 MB.</li><li>Anything private, or anything that needs to be fast.</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap wrap--narrow">
+      <div class="section__head"><span class="eyebrow reveal">Beneficiaries</span><h2 class="h2 reveal">Propose a cause.</h2></div>
+      <div class="prose reveal">
+        <p>Causes are not part of the auction: they receive capacity that finds no bid above the sellers' reserves, when owners chose to donate. Each cause runs as its own queue with public inputs and publishes its results openly.</p>
+        <p>Today causes are set up by PageWatt (see <code>apps/causes</code> in the repository). A way to propose one is planned for launch. What a good proposal needs:</p>
+        <ul>
+          <li>Inputs that are already public and openly licensed.</li>
+          <li>A task the approved runtime supports, and a model pinned by hash.</li>
+          <li>A commitment to publish results openly (CC0 for the open-books index).</li>
+          <li>Small tasks: a passage, 30 seconds of audio, one image.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<!--@footer-->
+</body>
+</html>

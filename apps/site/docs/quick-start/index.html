@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick start · PageWatt docs</title>
+<meta name="description" content="Add PageWatt to a site: sign in, verify the domain, paste the snippet, build a search index.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Get started</span></nav>
+<h1>Quick start</h1>
+<p class="lead">Four steps from nothing to readers building a search index of your site. A test site did it end to end in well under ten minutes.</p>
+</header>
+<article class="prose">
+<h2>Before you start</h2>
+<ul>
+<li>A public website over https, with a sitemap (<code>/sitemap.xml</code>) if you want a search index.</li>
+<li>Access to its DNS, or the ability to put a file at <code>/.well-known/pagewatt-verify.txt</code>.</li>
+<li>The ability to add a script tag to every page (or the <a href="/docs/mediawiki/">MediaWiki extension</a>).</li>
+</ul>
+<ol class="steps">
+<li><h3>Sign in and add your site</h3>
+<p>Open <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> and log in with an email link, GitHub or Google. Only the verified email is kept. Add your domain, for example <code>example.org</code>.</p></li>
+<li><h3>Verify the domain</h3>
+<p>The dashboard shows a token. Either add a DNS TXT record:</p>
+<div class="code"><div class="code__head"><span>dns</span></div><pre><code>_pagewatt.example.org.  TXT  &quot;pagewatt-verify=&lt;token&gt;&quot;</code></pre></div>
+<p>or serve the same value as a file:</p>
+<div class="code"><div class="code__head"><span>text</span></div><pre><code>https://example.org/.well-known/pagewatt-verify.txt
+
+pagewatt-verify=&lt;token&gt;</code></pre></div>
+<p>Press <strong>Verify</strong>. DNS changes can take a few minutes. A verified site gets 3,600 welcome credits (one hour of reference work) to try the exchange.</p></li>
+<li><h3>Paste the snippet on every page</h3>
+<p>The dashboard gives you the tag with your site id:</p>
+<div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;your-site-id&quot; defer&gt;&lt;/script&gt;</code></pre></div>
+<p>Optional attributes: <code>data-name</code> (the site name in the banner; default: the host name), <code>data-cap</code> (GPU cap in percent, default 30), <code>data-api</code> (only for a self-hosted collector), <code>data-impact</code>. A registered site only gets work on pages of its own domain.</p></li>
+<li><h3>Build a search index</h3>
+<p>In the dashboard, under <strong>Search index from sitemap</strong>, give your sitemap URL and start the job. The platform reads up to 1,000 pages in steps, cuts them into passages, and readers who say yes embed them while they read. Follow progress in the Workload tab.</p>
+<p>Then add the search box: see <a href="/docs/tutorials/search-box/">the tutorial</a>.</p></li>
+</ol>
+<h2>What your readers see</h2>
+<p>The first time a reader has work their device can run, a banner asks them. Nothing runs before they press <strong>Lend compute</strong>. Then a small meter shows the work, with Pause and Stop. <a href="/docs/consent/">Exact wording</a>.</p>
+<h2>Next</h2>
+<ul>
+<li>Decide what idle capacity does: bank, donate or off; or sell it with a reserve price (Capacity and Sell cards on your site's page).</li>
+<li>Create an API key and a webhook for your own code: <a href="/docs/api/">API reference</a>.</li>
+<li>Transcribe audio: <a href="/docs/transcription/">Transcription</a>.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/"><small>Previous</small>Overview</a><a class="next" href="/docs/tutorials/search-box/"><small>Next</small>Add a search box in 10 minutes</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

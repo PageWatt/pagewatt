@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transcription · PageWatt docs</title>
+<meta name="description" content="Transcription presets: models, quality, how long audio is cut, limits and the transcript endpoint.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Transcription</h1>
+<p class="lead">Two presets, chosen by measured word error rate on public-domain recordings the models were not trained on.</p>
+</header>
+<article class="prose">
+<h2>Presets</h2>
+<div class="table-wrap"><table><thead><tr><th>Language</th><th>Model</th><th>Download (GPU)</th><th class="num">WER</th></tr></thead><tbody>
+<tr><td>English (<code>en</code>)</td><td>moonshine-tiny</td><td>79 MB</td><td class="num">9.9%</td></tr>
+<tr><td>French (<code>fr</code>)</td><td>whisper-small (q4)</td><td>303 MB (253 MB CPU)</td><td class="num">11.5%</td></tr>
+</tbody></table></div>
+<p>WER measured on LibriSpeech and Multilingual LibriSpeech test clips (LibriVox readings, 42 speakers). Harder speech: about 17 to 23%. The French model's speed in a browser has not been benchmarked on a GPU yet.</p>
+<h2>Long audio</h2>
+<ul>
+<li>MP3 files are cut into 30-second windows when the job is created (<code>#t=start,end&amp;bytes=a-b</code>); each browser fetches only its window by HTTP range, with a whole-file fallback when the server ignores ranges.</li>
+<li>Other formats need a <code>seconds</code> value per input.</li>
+<li>Cutting at fixed marks costs little: 9.9% → 11.6% WER on the joined English clips.</li>
+</ul>
+<h2>Safeguards</h2>
+<ul>
+<li>Runaway transcripts (Whisper loops) are rejected.</li>
+<li>An empty result for more than 10 s of audio is re-transcribed as two halves.</li>
+<li>A task that fails five times is given up so the job can finish.</li>
+</ul>
+<h2>API</h2>
+<div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/sites/:site/jobs/transcribe
+{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
+
+GET  /v1/sites/:site/jobs/:id/transcript      text per file, windows in order (public)</code></pre></div>
+<p>Audio is data-heavy: a visit's worth of transcription is about 5 to 10 MB of audio for the reader to download, counted in the meter.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/search-widget/"><small>Previous</small>Search widget</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
