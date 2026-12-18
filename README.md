@@ -5,7 +5,7 @@ ads. That compute runs small AI jobs (search indexes, transcripts, alt text, tag
 reading. Spare capacity can help other sites or be sold to buyers.
 
 Website: [pagewatt.com](https://pagewatt.com) · Docs: [pagewatt.com/docs](https://pagewatt.com/docs/) ·
-Live market: [pagewatt.com/market](https://pagewatt.com/market/) · Spec: [SPEC.md](SPEC.md)
+Live market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [pagewatt.com/docs/job-spec](https://pagewatt.com/docs/job-spec/)
 
 ## Principles
 
