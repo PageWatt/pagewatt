@@ -1,0 +1,223 @@
+// Buyer routes (SPEC §8.1, M5 part 2).
+//
+// Signed orders (the signature is the authentication; no session or API key needed):
+//   POST /v1/buy/orders          {order, signature}   order = the exact JSON text that was signed
+//   GET  /v1/buy/orders/:id      an order's state, spend, progress and receipts (the id is the capability)
+//   GET  /v1/buy/presets         job templates buyers can start from, with their market unit and price
+// Buyer account (dashboard session):
+//   GET  /v1/me/buyer            profile, keys, orders
+//   POST /v1/me/buyer            {name} become a buyer
+//   POST /v1/me/buyer/keys       {x, label} register a public key;  DELETE /v1/me/buyer/keys/:kid
+//   POST /v1/me/buyer/orders/:id/cancel
+// Admin (admin token): review queue and kill switches
+//   GET  /v1/admin/review        orders waiting for review, with their checks and a sample of inputs
+//   GET  /v1/admin/buyers        PUT /v1/admin/buyers/:owner {state: new|trusted|blocked} (blocked kills their orders)
+//   POST /v1/admin/orders/:id/(approve|reject|kill) {note?}
+
+import { marketId, perUnitFromHour, unitSeconds, verifyOrder, workUnit, type JobSpec, type BuyOrder } from '@pagewatt/spec';
+import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
+import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
+import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
+import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
+import { body, cookie, fail, json, sameSecret, SESSION_COOKIE, type Env } from './http.ts';
+import { d1 } from './db.ts';
+import type { Owners } from './owners.ts';
+
+const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
+const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
+
+const PRESETS: Array<{ id: string; label: string; job: JobSpec }> = [
+  { id: 'embed', label: 'Search embeddings (text, MiniLM)', job: embedJob as unknown as JobSpec },
+  { id: 'transcribe-en', label: 'Transcription, English audio (Moonshine tiny)', job: transcribeEn as unknown as JobSpec },
+  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec }
+];
+
+const isAdmin = async (req: Request, env: Env) =>
+  !!env.ADMIN_TOKEN && (await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN));
+
+/** What the market sees of an order's job. */
+const bidInfo = (spec: JobSpec) => ({ runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } });
+
+async function placeBid(env: Env, o: OrderRow, buyer: Buyer): Promise<string | null> {
+  const spec = await queue(env, buyer.site).spec(o.job);
+  if (!spec) return null;
+  await queue(env, buyer.site).setJobState(o.job, 'active');
+  return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, site: buyer.site, job: o.job, market: o.market, price: o.price, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
+}
+
+/** Stops an order: its bid (if any) and its job. */
+async function stopOrder(env: Env, buyers: Buyers, o: OrderRow, state: OrderState, note?: string) {
+  const b = await buyers.buyer(o.owner);
+  if (o.bid) await marketDO(env).cancelBid(o.bid);
+  if (b) await queue(env, b.site).setJobState(o.job, 'cancelled');
+  await buyers.decide(o.id, state, { note: note ?? null });
+}
+
+/** An order for its buyer (or anyone holding its id): state, spend, progress, receipts. */
+async function orderView(env: Env, buyers: Buyers, o: OrderRow, full = false) {
+  const buyer = await buyers.buyer(o.owner);
+  const [bid, status] = await Promise.all([
+    o.bid ? marketDO(env).bid(o.bid) : Promise.resolve(null),
+    buyer ? queue(env, buyer.site).status(o.job) : Promise.resolve(null)
+  ]);
+  const checks = JSON.parse(o.checks) as { flags: string[]; pages: unknown[]; personalData: unknown[] };
+  return {
+    id: o.id, name: o.name, state: o.state, note: o.note, created: o.created, decided: o.decided,
+    market: o.market, usdPerHour: o.price / 1e6, budgetUsd: o.budget / 1e9, deadline: o.deadline, inputs: o.inputs,
+    bid: bid ? { id: bid.id, state: bid.state, spentUsd: bid.spent / 1e9 } : null,
+    job: { site: buyer?.site, id: o.job, status, results: buyer ? `/v1/sites/${buyer.site}/jobs/${o.job}/results` : null },
+    flags: checks.flags,
+    receipts: bid?.receipts ?? [],
+    ...(full ? { checks, sample: JSON.parse(o.sample) } : {})
+  };
+}
+
+export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: string[], fetchText: FetchPage = fetchPage): Promise<Response> {
+  if (!env.DB) return fail(501, 'Buying is not enabled on this platform.');
+  const buyers = new Buyers(d1(env.DB));
+  const [, area, what, id, action] = parts;
+
+  // ---- Signed orders ----
+  if (area === 'buy') {
+    if (what === 'presets' && req.method === 'GET') {
+      const book = await marketDO(env).book();
+      const last = book.recent.find(r => r.price !== null)?.price ?? null;
+      return json({
+        presets: PRESETS.map(p => {
+          const s = unitSeconds(p.job);
+          return { id: p.id, label: p.label, job: p.job, market: marketId(p.job), unit: workUnit(p.job).marketUnitLabel, unitSeconds: s,
+            lastUsdPerUnit: s === null || last === null ? null : perUnitFromHour(last, s) };
+        }),
+        lastUsdPerHour: last === null ? null : last / 1e6
+      }, 200, { 'cache-control': 'public, max-age=30' });
+    }
+    if (what === 'orders' && id && req.method === 'GET') {
+      const o = await buyers.order(id);
+      return o ? json(await orderView(env, buyers, o)) : fail(404, 'order not found');
+    }
+    if (what === 'orders' && !id && req.method === 'POST') {
+      const r = await body<{ order?: string; signature?: string }>(req);
+      if (!r || typeof r.order !== 'string' || typeof r.signature !== 'string') return fail(400, 'Send {order: "<the signed JSON text>", signature: "<base64url>"}.');
+      let o: BuyOrder;
+      try { o = JSON.parse(r.order) as BuyOrder; } catch { return fail(400, 'order: not valid JSON'); }
+      const key = typeof o?.kid === 'string' ? await buyers.key(o.kid) : null;
+      if (!key) return fail(401, 'kid: no registered key with this id (register its public half in the dashboard, Buy compute)');
+      if (!(await verifyOrder({ order: r.order, signature: r.signature }, key.x))) return fail(401, 'The signature does not match this order and key.');
+      const buyer = await buyers.buyer(key.owner);
+      if (!buyer || buyer.state === 'blocked') return fail(403, 'This buyer account cannot place orders.');
+      if (await buyers.seen(r.order)) return fail(409, 'This signed order was already sent.');
+
+      const checks = await checkOrder(o, buyer.state, Date.now(), fetchText);
+      if (buyer.state !== 'trusted' && (await buyers.openBudget(buyer.owner)) + o.bid.budgetUsd * 1e9 > BUDGET_LIMIT.new * 1e9)
+        checks.errors.push(`bid.budgetUsd: orders open in review or live may total at most $${BUDGET_LIMIT.new} until your account is trusted`);
+      if (checks.errors.length || checks.price === null) return json({ errors: checks.errors.slice(0, 20) }, 422);
+
+      // The job is created now (its inputs are kept there) but runs only once a bid is placed.
+      const spec: JobSpec = { ...o.job, modes: ['market'] };
+      const created = await queue(env, buyer.site).createJob(buyer.site, { spec, inputs: o.inputs });
+      if ('errors' in created) return json(created, 422);
+      await queue(env, buyer.site).setJobState(created.id, 'paused');
+      const review = buyer.state !== 'trusted' || checks.flags.length > 0;
+      const row: OrderRow & { text: string } = {
+        id: crypto.randomUUID(), owner: buyer.owner, kid: key.kid, sha256: '', signature: r.signature, text: r.order, job: created.id, bid: null,
+        market: marketId(spec), name: spec.name, price: checks.price, budget: Math.round(o.bid.budgetUsd * 1e9),
+        deadline: o.bid.deadline ? Date.parse(o.bid.deadline) : null, inputs: o.inputs.length, state: review ? 'review' : 'live',
+        checks: JSON.stringify({ flags: checks.flags, pages: checks.pages, personalData: checks.personalData }),
+        sample: JSON.stringify(o.inputs.slice(0, 5).map(x => ({ ref: x.ref, input: x.input.slice(0, 400) }))),
+        note: null, created: 0, decided: null
+      };
+      if (!(await buyers.addOrder(row))) {
+        await queue(env, buyer.site).setJobState(created.id, 'cancelled');
+        return fail(409, 'This signed order was already sent.');
+      }
+      if (!review) {
+        const bid = await placeBid(env, row, buyer);
+        await buyers.decide(row.id, 'live', { bid });
+      }
+      return json({
+        id: row.id, state: row.state, job: created.id, flags: checks.flags,
+        message: review ? (buyer.state === 'trusted' ? 'Waiting for review: something was flagged.' : 'Waiting for review: first orders of a new buyer are checked by a person.') : 'Live: your bid is in the market.'
+      }, 201);
+    }
+    return fail(404, 'not found');
+  }
+
+  // ---- Buyer account ----
+  if (area === 'me') {
+    if (req.method !== 'GET' && req.headers.get('x-pagewatt') !== 'dashboard') return fail(401, 'Log in first.');
+    const owner = await owners.sessionOwner(cookie(req, SESSION_COOKIE));
+    if (!owner) return fail(401, 'Log in first.');
+    // parts: v1 me buyer [what] [id] [action]
+    const sub = parts[3], ref = parts[4], act = parts[5];
+    const buyer = await buyers.buyer(owner.id);
+    if (!sub && req.method === 'GET') {
+      if (!buyer) return json({ buyer: null });
+      const orders = await buyers.orders(owner.id, 50);
+      return json({
+        buyer: { name: buyer.name, state: buyer.state, site: buyer.site, created: buyer.created },
+        limits: { openBudgetUsd: (await buyers.openBudget(owner.id)) / 1e9, maxOpenUsd: buyer.state === 'trusted' ? null : BUDGET_LIMIT.new, maxOrderUsd: BUDGET_LIMIT[buyer.state === 'trusted' ? 'trusted' : 'new'] },
+        keys: (await buyers.keys(owner.id)).map(k => ({ kid: k.kid, label: k.label, created: k.created, revoked: k.revoked })),
+        orders: await Promise.all(orders.map(o => orderView(env, buyers, o)))
+      });
+    }
+    if (!sub && req.method === 'POST') {
+      const out = await buyers.create(owner.id, (await body<{ name?: string }>(req))?.name);
+      return 'error' in out ? fail(400, out.error) : json({ ok: true }, 201);
+    }
+    if (!buyer) return fail(404, 'Become a buyer first.');
+    if (sub === 'keys' && !ref && req.method === 'POST') {
+      const r = await body<{ x?: string; label?: string }>(req);
+      const out = await buyers.addKey(owner.id, r?.x, r?.label);
+      return 'error' in out ? fail(400, out.error) : json(out, 201);
+    }
+    if (sub === 'keys' && ref && req.method === 'DELETE') { await buyers.revokeKey(owner.id, ref); return json({ ok: true }); }
+    if (sub === 'orders' && ref && act === 'cancel' && req.method === 'POST') {
+      const o = await buyers.order(ref);
+      if (!o || o.owner !== owner.id) return fail(404, 'order not found');
+      if (o.state !== 'review' && o.state !== 'live') return fail(409, 'This order is already closed.');
+      await stopOrder(env, buyers, o, 'cancelled');
+      return json({ ok: true });
+    }
+    if (sub === 'orders' && ref && !act && req.method === 'GET') {
+      const o = await buyers.order(ref);
+      return o && o.owner === owner.id ? json(await orderView(env, buyers, o, true)) : fail(404, 'order not found');
+    }
+    return fail(404, 'not found');
+  }
+
+  // ---- Admin: review queue and kill switches ----
+  if (!(await isAdmin(req, env))) return fail(401, 'admin token required');
+  if (what === 'review' && req.method === 'GET')
+    return json({ orders: await Promise.all((await buyers.inState('review')).map(async o => ({ buyer: { name: o.buyer, email: o.email, state: o.buyerState, owner: o.owner }, ...(await orderView(env, buyers, o, true)) }))) });
+  if (what === 'buyers' && !id && req.method === 'GET') return json({ buyers: await buyers.all() });
+  if (what === 'buyers' && id && req.method === 'PUT') {
+    const state = (await body<{ state?: string }>(req))?.state;
+    if (state !== 'new' && state !== 'trusted' && state !== 'blocked') return fail(400, 'state: new, trusted or blocked');
+    if (!(await buyers.buyer(id))) return fail(404, 'buyer not found');
+    await buyers.setState(id, state);
+    let killed = 0;
+    if (state === 'blocked') for (const o of await buyers.orders(id, 1000)) if (o.state === 'review' || o.state === 'live') { await stopOrder(env, buyers, o, 'killed', 'buyer blocked'); killed++; }
+    return json({ ok: true, state, killed });
+  }
+  if (what === 'orders' && id && action) {
+    const o = await buyers.order(id);
+    if (!o) return fail(404, 'order not found');
+    const note = (await body<{ note?: string }>(req))?.note?.slice(0, 500);
+    if (action === 'approve' && req.method === 'POST') {
+      if (o.state !== 'review') return fail(409, `The order is ${o.state}, not waiting for review.`);
+      const buyer = await buyers.buyer(o.owner);
+      if (!buyer || buyer.state === 'blocked') return fail(409, 'The buyer is blocked.');
+      const bid = await placeBid(env, o, buyer);
+      if (!bid) return fail(409, 'The job is gone.');
+      await buyers.decide(o.id, 'live', { bid, note });
+      return json({ ok: true, state: 'live', bid });
+    }
+    if ((action === 'reject' || action === 'kill') && req.method === 'POST') {
+      if (action === 'reject' && o.state !== 'review') return fail(409, `The order is ${o.state}, not waiting for review.`);
+      if (o.state !== 'review' && o.state !== 'live') return fail(409, 'The order is already closed.');
+      await stopOrder(env, buyers, o, action === 'reject' ? 'rejected' : 'killed', note);
+      return json({ ok: true, state: action === 'reject' ? 'rejected' : 'killed' });
+    }
+  }
+  return fail(404, 'not found');
+}

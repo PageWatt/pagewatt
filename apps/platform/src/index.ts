@@ -14,7 +14,8 @@
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
-//   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin until buyer accounts exist).
+//   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
+// Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 
 import {
@@ -36,6 +37,8 @@ import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
+import { buyRoutes } from './buy.ts';
+import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
 export { Directory } from './directory.ts';
@@ -284,6 +287,8 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
       if (!(await originAllowed(req, owners, r.site))) return fail(403, 'This site id only works on its own domain.');
+      // A buyer's queue has no visitors of its own: its jobs run only through market claims.
+      if (isBuyerSite(r.site)) return json({ lease: null, retryAfter: 3600, reason: 'Not a website.' } satisfies LeaseResponse);
       const agreed = Array.isArray(r.accept) ? r.accept : [];
       // Platform share (§3.4): 1 task in 20 for PageWatt's own public-data jobs, when the visitor was told.
       if (agreed.includes('platform') && r.site !== PLATFORM_SITE && Math.random() < PLATFORM_SHARE) {
@@ -317,6 +322,8 @@ export default {
       if (!owners) return parts[2] === 'providers' ? json({ email: false, github: false, google: false }) : fail(501, 'Accounts are not enabled on this platform.');
       return handleAuth(req, env, owners, parts);
     }
+    if (parts[1] === 'buy' || (parts[1] === 'me' && parts[2] === 'buyer') || (parts[1] === 'admin' && ['review', 'buyers', 'orders'].includes(parts[2] ?? '')))
+      return owners ? buyRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
@@ -333,6 +340,7 @@ export default {
     if (parts[1] !== 'sites' || !parts[2] || !SITE_ID.test(parts[2])) return fail(404, 'not found');
     const siteId = parts[2], s = queue(env, siteId);
 
+    if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info' && isBuyerSite(siteId)) return json({ jobs: [], elsewhere: [] });
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') {
       // What a visitor's consent covers: this site's jobs, and what its idle capacity may go to.
       const seen = new Set<string>();
@@ -355,6 +363,7 @@ export default {
 
     // Public reads. Job "latest": the site's current search index, for widgets that don't pin a job.
     if (req.method === 'GET' && id === 'latest') {
+      if (isBuyerSite(siteId)) return fail(404, 'no search index here');
       const found = await s.latestSearch();
       if (!found) return fail(404, 'no search index yet');
       id = found;

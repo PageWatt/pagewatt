@@ -26,6 +26,10 @@ importers:
   apps/cdn: {}
 
   apps/dashboard:
+    dependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../../packages/spec
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1
