@@ -1,0 +1,9 @@
+{
+  "name": "@pagewatt/brand",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PageWatt logo, favicons and app icons. PNGs are rendered from the SVGs.",
+  "type": "module",
+  "scripts": { "render": "node render.ts" },
+  "devDependencies": { "@resvg/resvg-js": "^2.6.2" }
+}
