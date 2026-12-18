@@ -200,3 +200,21 @@ as it does in ~5 s, only for models within its download budget and memory class 
 `leaseSize` in `@pagewatt/spec`, SPEC §4.3). With this laptop's numbers: 32 images per lease for
 MobileViT, 5 audio chunks for Whisper tiny, 1 image for YOLOS; NLLB and the 961 MB captioning build
 are never sent to it (the 249 MB CPU captioning build is).
+
+## Image presets (alt text, OCR, image embeddings) — to measure
+
+Added 18 December 2026, **not measured yet**. Run on the reference laptop (Iris Xe, Chrome or Edge):
+`pnpm bench`, then for each of `alt-text-florence2`, `alt-text-florence2-detailed`, `ocr-florence2`,
+`image-embed-clip`: one run on GPU and one on CPU at the 30% cap (batch 4), then "Check quality" and rate.
+
+| Job | Model | Download (GPU / CPU) | Images/s (GPU 30%) | Images/s (CPU 30%) | Quality |
+|---|---|---|---|---|---|
+| alt-text-florence2 | Florence-2 base ft (q4 + 8-bit embeddings) | 219 MB / 279 MB | — | — | — / 8 OK |
+| alt-text-florence2-detailed | same model | same | — | — | — / 8 OK |
+| ocr-florence2 | same model | same | — | — | CER — (2 pages) |
+| image-embed-clip | CLIP ViT-B/32 image tower, 8-bit | 92 MB / 92 MB | — | — | — / 8 sensible |
+
+Questions the run answers: does Florence-2 load on the Iris Xe GPU with q4 graphs (if not, try
+`vision_encoder: fp16` with shader-f16)? Is OCR of a full 1280-px book page usable (Florence-2 resizes
+to 768 px; expect worse on small print)? Do GPU and CPU embeddings agree within cosine 0.05?
+Value per visit follows from images/s × 180 s ÷ 1,000 × price (prices in `bench/src/value.ts`).

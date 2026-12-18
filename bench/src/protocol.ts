@@ -50,6 +50,8 @@ export interface QualityRow {
   output: string;
   reference?: string;
   wer?: number;
+  /** Character error rate (OCR), on letters and digits only. */
+  cer?: number;
 }
 
 export type FromWorker =

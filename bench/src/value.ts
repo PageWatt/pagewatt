@@ -33,6 +33,29 @@ export const PRICES: Record<PresetName, { realistic: string; presets: PricePrese
       { id: 'cheapapi', label: 'AssemblyAI Universal-2', price: 0.15, note: 'list price per audio hour' },
       { id: 'premium', label: 'OpenAI Whisper API', price: 0.36, note: '$0.006 per minute' }
     ]
+  },
+  // Image presets: prices per 1,000 images. Cloud list prices are approximate (check before quoting);
+  // self-hosted figures are estimates from a rented GPU at about $1 an hour, not measurements.
+  'alt-text': {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted Florence-2 on a rented GPU', price: 0.05, note: 'estimate: ~6 images/s at $1/h' },
+      { id: 'cloud', label: 'Cloud vision API captions', price: 1.5, note: 'approximate list price (Azure AI Vision caption)' }
+    ]
+  },
+  ocr: {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted OCR on a rented GPU', price: 0.1, note: 'estimate: ~3 pages/s at $1/h' },
+      { id: 'cloud', label: 'Cloud OCR API', price: 1.5, note: 'approximate list price (Google Vision text detection, AWS Textract)' }
+    ]
+  },
+  'image-embed': {
+    realistic: 'selfhost',
+    presets: [
+      { id: 'selfhost', label: 'Self-hosted CLIP on a rented GPU', price: 0.002, note: 'estimate: ~150 images/s at $1/h' },
+      { id: 'cloud', label: 'Cloud multimodal embeddings API', price: 0.1, note: 'approximate list price (Vertex AI multimodal embeddings)' }
+    ]
   }
 };
 
