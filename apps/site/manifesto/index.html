@@ -25,6 +25,8 @@
         <h2>Ads are a bad deal, and everyone knows it.</h2>
         <div class="thesis__body">
           <p>Readers pay three times. With their <strong>attention</strong>: the banner between paragraph two and three. With their <strong>privacy</strong>: trackers that follow them to the next site. With their <strong>time</strong>: scripts that make the page slower than the story.</p>
+          <p>Of the three, attention costs the most. An ad is built to pull your eyes and your thoughts away from what you came to read, again and again, for a fraction of a cent. That is the real price of a "free" page, and it is paid in the one thing a reader cannot get back.</p>
+          <p class="punch">Do you think your readers value their brain cells less than their GPU? We don't.</p>
           <p>Publishers don't win either. Ad blockers already strip revenue from a large share of visitors, and AI answers are replacing the clicks ads depended on.</p>
           <p class="punch">The reader pays a lot. The site earns a little. The middlemen keep the rest.</p>
         </div>
@@ -36,7 +38,7 @@
         <h2>Your laptop is idle while you read.</h2>
         <div class="thesis__body">
           <p>Every modern browser now ships WebGPU. A tab can run a small AI model with nothing to install. While you read an article, the graphics chip in your laptop is mostly doing nothing.</p>
-          <p>Meanwhile every website has AI chores it can't afford: a search box that understands meaning, transcripts for its podcast, alt text, tags. Small jobs, endless, easy to cut into pieces.</p>
+          <p>Meanwhile every website has AI chores it can't afford: a search box that understands meaning, transcripts and subtitles for its podcast. Small jobs, endless, easy to cut into pieces.</p>
           <p class="punch">Idle chips on one side. Unfunded work on the other. Put them together.</p>
         </div>
       </div>
@@ -69,9 +71,8 @@
         <h2>Readers only see public data. Because it has to be.</h2>
         <div class="thesis__body">
           <p>Anything sent to your browser, you can read. So the open network, where readers lend their browsers, only processes content that is already public: the site's own pages, public recordings, public-domain books. No personal data, no drafts, no paywalled text.</p>
-          <p>Private work exists, and it stays with its owners: an organization's own colleagues' devices, end-to-end encrypted, never a stranger's browser. Pseudonymized fragments are a middle ground, and we call them that: partial privacy, not encryption. Real homomorphic encryption lets a stranger's browser compute on data it cannot read, but only for tiny models (classification, scoring), and we say so.</p>
+          <p>Private work exists, and it stays with its owners: on an organization's own coordinator and its own colleagues' devices, never a stranger's browser.<!--@if fragmented--> Pseudonymized fragments are a middle ground, and we call them that: partial privacy, not encryption.<!--@endif--><!--@if encrypted--> Real homomorphic encryption lets a stranger's browser compute on data it cannot read, but only for tiny models (classification, scoring), and we say so.<!--@endif--></p>
           <p>Readers are not users. They have no account. They are a random key in their own browser, and only a hash of that key ever reaches our servers.</p>
-          <p>Companies are the one exception, and only inside their own walls: their private data goes only to their own staff's devices, which could already read it.</p>
           <p class="punch">We don't want your data. We can't use it.</p>
         </div>
       </div>
@@ -92,7 +93,7 @@
       <div>
         <h2>Nothing wasted.</h2>
         <div class="thesis__body">
-          <p>One visit can do far more work than one site needs: on our test laptop, a three-minute visit at full speed embeds about 1,160 pages. So a site's spare capacity can help other sites, be sold to buyers of batch work, or be <strong>donated</strong> to open-data causes. The site owner chooses; the reader is told before anything runs.</p>
+          <p>One visit can do far more work than one site needs: on a typical laptop GPU, a three-minute visit can embed about a thousand pages. So a site's spare capacity can help other sites, be sold to buyers of batch work, or be <strong>donated</strong> to open-data causes. The site owner chooses; the reader is told before anything runs.</p>
           <p class="punch">Your reading time can build something for everyone.</p>
         </div>
       </div>
@@ -100,10 +101,10 @@
 
     <section class="thesis reveal">
       <div>
-        <h2>Companies already own the cluster.</h2>
+        <h2>Organizations already own the cluster.</h2>
         <div class="thesis__body">
           <p>Every office is full of laptops with a graphics chip that idles all day, while the same company rents GPUs by the hour to transcribe its meetings and summarize its documents. That is paying twice for compute.</p>
-          <p>Inside a company, nobody needs ads or payouts. Staff who opt in lend a slice of their own machine to their own employer's work, under the same rules: asked first, a visible meter, stopped on a click. The data stays with people who can already see it, and never leaves the network unless it is encrypted with the company's own key. That part is being built now.</p>
+          <p>Inside an organization, nobody needs ads or payouts. It runs the coordinator itself, and colleagues who opt in lend a slice of their own machine to their own organization's work, under the same rules: asked first, a visible meter, stopped on a click. The data stays inside the network, with people who can already see it.</p>
           <p class="punch">Idle compute you already paid for. Private by default.</p>
         </div>
       </div>
@@ -116,10 +117,9 @@
           <p>We would rather you hear the limits from us.</p>
           <ul class="list-check list-x">
             <li><b>It's not free energy.</b> Work uses power and, on a laptop off the charger, battery. That's why the cap is low, phones are off by default, and overnight mode only runs while plugged in.</li>
-            <li><b>It's not magic money.</b> Measured on one laptop, a visit's transcription work is worth about 1.7 to 1.8 times an ad impression at self-hosted prices. Search embeddings alone: about 19% of one. They pay for your search box, not your rent.</li>
-            <li><b>It needs readers to say yes.</b> Opt-in rates are unknown until real sites run it. Some readers will say no. That is the point.</li>
-            <li><b>Small models make mistakes.</b> Tiny transcription models get about one word in twelve wrong on clear speech, and far more on phone calls. Larger models on capable devices and three readers voting help (about one in twenty), but transcripts are for search and first drafts, not for publishing without review. Machine translation is postponed until quality is good enough.</li>
-            <li><b>It's young.</b> The market runs in Stripe test mode until a legal check. Numbers come from one test laptop so far; more devices before launch.</li>
+            <li><b>It's not magic money.</b> A visit's work is worth roughly what an ad impression earns: more for transcription, far less for a search index. It pays for your search box and your transcripts, not your rent.</li>
+            <li><b>It needs readers to say yes.</b> Some readers will say no. That is the point.</li>
+            <li><b>Small models make mistakes.</b> Browser-sized transcription models get about one word in twelve wrong on clear speech, and far more on phone calls. Transcripts are for search, captions and first drafts, not for publishing without review.</li>
           </ul>
         </div>
       </div>
@@ -162,10 +162,10 @@
       <div class="cta-band reveal">
         <div>
           <h2>Readerpower. Ask for it.</h2>
-          <p>Add PageWatt to your site, try the demo as a reader, or read exactly how it works before you trust it.</p>
+          <p>Add PageWatt to a website, run it inside your organization, or read exactly how it works before you trust it.</p>
         </div>
         <div class="actions">
-          <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Add your site <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Get started <span class="arrow" aria-hidden="true">&rarr;</span></a>
           <a class="btn btn--ghost btn--lg" href="/how-it-works/">How it works</a>
         </div>
       </div>

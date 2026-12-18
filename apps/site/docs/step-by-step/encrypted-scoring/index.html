@@ -25,8 +25,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -72,7 +70,7 @@ console.log(scores.map(s =&gt; sigmoid(s).toFixed(3)));</code></pre></div></li>
 <li><h3>Run it</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>node --experimental-wasm-exnref score.ts</code></pre></div><p>The flag turns on a WebAssembly feature the encryption library needs.</p><p class="sbs-check">[ '0.818', '0.310', '0.332' ]: one score per row. Compare with the plain formula: they match to about 4 decimals.</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>Field name errors</strong></dt><dd>Field names in this prototype may change; check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.</dd><dt><strong>Too slow</strong></dt><dd>Use the smaller n4096 parameters: faster, less precise.</dd></dl>
+<dl><dt><strong>Field name errors</strong></dt><dd>Check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.</dd><dt><strong>Too slow</strong></dt><dd>Use the smaller n4096 parameters: faster, less precise.</dd></dl>
 <h2>Next</h2>
 <ul><!--@if encrypted--><li><a href="/docs/encrypted-jobs/">What encrypted jobs can and cannot do</a></li><!--@endif--></ul>
 </article>

@@ -15,7 +15,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Encrypted jobs</h1>
-<p class="lead">Real homomorphic encryption: a reader's browser computes on your data without being able to read it. It works today for linear models and nothing bigger. <span class="badge">Prototype</span></p>
+<p class="lead">Real homomorphic encryption: a reader's browser computes on your data without being able to read it. It works today for linear models and nothing bigger.</p>
 </header>
 <article class="prose">
 <h2>What it is</h2>
@@ -30,7 +30,7 @@
 <p>Not trees, not neural networks, not language models. Those need many encrypted multiplications or bootstrapping, which is thousands to millions of times slower and needs keys of tens to hundreds of MB. We will not pretend otherwise.</p>
 
 <h2>Measured</h2>
-<p>Laptop (Intel i7-1355U), public breast-cancer dataset, 30 features, 169 test items:</p>
+<p>On a typical laptop CPU (Intel i7-1355U), public breast-cancer dataset, 30 features, 169 test items:</p>
 <div class="table-wrap"><table><thead><tr><th></th><th class="num">n8192</th><th class="num">n4096</th></tr></thead><tbody>
 <tr><td>Items per ciphertext</td><td class="num">128</td><td class="num">64</td></tr>
 <tr><td>Evaluation in Chrome, per ciphertext</td><td class="num">46 ms</td><td class="num">15 ms</td></tr>
@@ -38,7 +38,7 @@
 <tr><td>Evaluation key (once per contributor)</td><td class="num">1.8 MB</td><td class="num">0.6 MB</td></tr>
 <tr><td>Accuracy, encrypted vs plaintext</td><td class="num">97.6% / 97.6%</td><td class="num">97.6% / 97.6%</td></tr>
 </tbody></table></div>
-<p>With 384-dimension embeddings, 8 items fit in a ciphertext: about 30 KB of traffic per item. Bandwidth, not compute, is the cost. Details: <code>bench/FHE.md</code>.</p>
+<p>With 384-dimension embeddings, 8 items fit in a ciphertext: about 30 KB of traffic per item. Bandwidth, not compute, is the cost.</p>
 
 <h2>What is hidden and what is not</h2>
 <div class="table-wrap"><table><thead><tr><th>Hidden from contributors</th><th>Visible to contributors</th></tr></thead><tbody>
@@ -68,11 +68,10 @@
 
 <h2>Limits and cautions</h2>
 <ul>
-  <li>Prototype: built into the job queue, on your own site's visitors only (no exchange, causes or market yet); not yet switched on at api.pagewatt.com.</li>
+  <li>Encrypted jobs run on your own site's visitors only: no exchange, causes or market.</li>
   <li>Only browsers that pass a WebAssembly exception-handling check get encrypted tasks; the others never see them.</li>
   <li>Browsers need WebAssembly exception handling: Chrome and Edge 137+, Firefox 131+, Safari 18.4+.</li>
   <li>Never publish decrypted raw results together with the ciphertexts: approximate schemes like CKKS have a known key-recovery attack in that case.</li>
-  <li>A legal freedom-to-operate check on CKKS patents is pending before commercial use.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>

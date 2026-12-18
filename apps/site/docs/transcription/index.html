@@ -25,7 +25,7 @@
 <!--@endif--><!--@if crowdTranscription--><tr><td>Crowd-verified (3 readers vote)</td><td class="num">4.6%</td><td class="num">14.2%</td><td class="num">15.4%</td><td class="num">—</td></tr>
 <!--@endif--><!--@if largeTranscription--><tr><td>Large model (overnight and large-model devices)</td><td class="num">3.2%</td><td class="num">13.9%</td><td class="num">11.5%</td><td class="num">4.4%</td></tr><!--@endif-->
 </tbody></table></div>
-<p>In plain words: on clear speech, about one word in twelve wrong<!--@if largeTranscription--> on the smallest models, one in twenty on a reader's device with the default download budget<!--@endif-->. Hard audio (calls, people talking over each other) is three times worse. Good for search, captions and first drafts; review before publishing verbatim. Method, clips and licenses: <code>bench/RESULTS.md</code> in the repository.</p>
+<p>In plain words: on clear speech, about one word in twelve wrong<!--@if largeTranscription--> on the smallest models, one in twenty on a reader's device with the default download budget<!--@endif-->. Hard audio (calls, people talking over each other) is three times worse. Good for search, captions and first drafts; review before publishing verbatim. Method, clips and licenses are published in the PageWatt repository.</p>
 <!--@if largeTranscription--><h2>The model ladder</h2>
 <p>A job names its main model and up to six alternates for the same task. Each reader's browser gets the best one it can load: within its download budget and memory, a model it already has cached first. Nobody downloads more than they agreed to.</p>
 <div class="table-wrap"><table><thead><tr><th>Language</th><th>Models, smallest first</th><th>Download (GPU)</th></tr></thead><tbody>

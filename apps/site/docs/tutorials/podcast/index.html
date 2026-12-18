@@ -30,24 +30,24 @@
   -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
   -d &#x27;{
     &quot;language&quot;: &quot;en&quot;,
-    &quot;quality&quot;: &quot;crowd&quot;,
-    &quot;name&quot;: &quot;podcast-season-1&quot;,
+<!--@if crowdTranscription-->    &quot;quality&quot;: &quot;crowd&quot;,
+<!--@endif-->    &quot;name&quot;: &quot;podcast-season-1&quot;,
     &quot;files&quot;: [
       { &quot;audio&quot;: &quot;https://example.org/audio/ep1.mp3&quot;, &quot;page&quot;: &quot;https://example.org/ep1&quot;, &quot;title&quot;: &quot;Episode 1&quot; },
       { &quot;audio&quot;: &quot;https://example.org/audio/ep2.mp3&quot;, &quot;page&quot;: &quot;https://example.org/ep2&quot;, &quot;title&quot;: &quot;Episode 2&quot; }
     ]
   }&#x27;</code></pre></div>
 <p>MP3s are measured and cut into 30-second windows at job creation. Each reader's browser fetches only its window by HTTP range.</p>
-<p><code>&quot;quality&quot;: &quot;crowd&quot;</code> asks for crowd-verified transcripts: each window goes to three readers, on the best models their devices can load, and they vote word by word. Three times the compute, fewer errors on hard audio, and a confidence for every word. Leave it out (or <code>&quot;draft&quot;</code>) for one reader per window. In the dashboard: the <strong>Quality</strong> menu next to Language.</p></li>
+<!--@if crowdTranscription--><p><code>&quot;quality&quot;: &quot;crowd&quot;</code> asks for crowd-verified transcripts: each window goes to three readers, on the best models their devices can load, and they vote word by word. Three times the compute, fewer errors on hard audio, and a confidence for every word. Leave it out (or <code>&quot;draft&quot;</code>) for one reader per window. In the dashboard: the <strong>Quality</strong> menu next to Language.</p><!--@endif--></li>
 <li><h3>Readers transcribe</h3>
-<p>A reader on a laptop GPU transcribes roughly 20 minutes of audio per three-minute visit with the English preset. Runaway transcripts are rejected; a window that fails five times is given up so the job can finish.</p></li>
+<p>A reader on a typical laptop GPU transcribes roughly 20 minutes of audio per three-minute visit with the English preset. Runaway transcripts are rejected; a window that fails five times is given up so the job can finish.</p></li>
 <li><h3>Get the text</h3>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/transcript</code></pre></div>
 <p>Plain text, one block per audio file, windows in order. Public, because the audio is public.</p>
-<p>Add <code>?format=</code> for other forms: <code>marked</code> (unsure words shown as <code>[word?]</code>, to review those first), <code>srt</code> or <code>vtt</code> (subtitles for your episode player), <code>json</code> (every word with its confidence and times). <code>&amp;file=</code> picks one episode:</p>
+<p>Add <code>?format=</code> for other forms: <code>marked</code> (unsure words shown as <code>[word?]</code>), <code>srt</code> or <code>vtt</code> (subtitles for your episode player), <code>json</code> (every word with its confidence and times). <code>&amp;file=</code> picks one episode:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl &quot;https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/transcript?format=vtt&amp;file=https://example.org/audio/ep1.mp3&quot; &gt; ep1.vtt</code></pre></div></li>
 </ol>
-<div class="note note--warn"><p>Measured error rates (share of words wrong): clear English speech 8.5% with the smallest model, 4.6% on a reader's device with the default download budget; phone-quality calls 26% draft, 14% crowd-verified; French 10.4%, 4.4% on devices that take the large model. Good for search, captions and first drafts; review before publishing verbatim (start with the <code>marked</code> words). All tiers: <a href="/docs/transcription/">Transcription guide</a>.</p></div>
+<div class="note"><p>On clear English speech, about one word in twelve is wrong; phone-quality audio is harder. Good for search, captions and first drafts; review before publishing verbatim. Details: <a href="/docs/transcription/">Transcription guide</a>.</p></div>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/search-box/"><small>Previous</small>Add a search box in 10 minutes</a><a class="next" href="/docs/tutorials/alt-text/"><small>Next</small>Add alt text to your images</a></nav>
 </main>

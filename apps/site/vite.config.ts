@@ -52,9 +52,9 @@ const hiddenUrls = () => new Set(allPages().filter(p => !flagsOn(pageFlags(p), r
 function applyFlags(html: string, where: string): string {
   const block = /<!--@if ([^>]*?)-->((?:(?!<!--@if )[\s\S])*?)<!--@endif-->/;
   for (let m = block.exec(html); m; m = block.exec(html)) {
-    const [yes, no = '', extra] = m[2].split('<!--@else-->');
+    const [yes, no = '', extra] = m[2]!.split('<!--@else-->');
     if (extra !== undefined) throw new Error(`${where}: two @else in one @if ${m[1]}`);
-    html = html.slice(0, m.index) + (flagsOn(m[1], where) ? yes : no) + html.slice(m.index + m[0].length);
+    html = html.slice(0, m.index) + (flagsOn(m[1]!, where) ? yes : no) + html.slice(m.index + m[0].length);
   }
   if (/<!--@(if|else|endif)\b/.test(html)) throw new Error(`${where}: unbalanced @if/@else/@endif`);
   return html;

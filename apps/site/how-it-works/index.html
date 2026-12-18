@@ -80,7 +80,7 @@
       <ul>
         <li>the approved runtime's files, each checked against its sha256 before it runs;</li>
         <li>the model files listed in the job, each checked against its sha256, cached or not;</li>
-        <li>public image or audio URLs that are inputs of the batch being run.</li>
+        <li>public audio URLs that are inputs of the batch being run.</li>
       </ul>
       <p>It never talks to the job queue: the page leases and submits, the worker only computes. That is why a job can't mine, phone home or read the page.</p>
 
@@ -88,7 +88,7 @@
       <p>A job is JSON, not code: an approved <strong>runtime</strong>, a <strong>task</strong> that runtime supports (25 in transformers.js 3, across text, audio and images), a <strong>model</strong> whose every file is pinned by hash, a public <strong>source</strong>, chunking, parameters (plain values only), an output cap and verification rates. A hashed <em>model</em> runs without review because it is data. A hashed <em>program</em> needs review before it joins the registry: a hash proves which code runs, not what it does. <a href="/docs/job-spec/">Job spec reference</a>.</p>
 
       <h2 id="leases">4. Fractional work, sized to each browser</h2>
-      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio, an image. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
+      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
 
       <h2 id="verification">5. Verification</h2>
       <p>On the open network, data is public, so confidentiality is not the risk. <strong>Integrity</strong> is: a poisoned embedding to game a search. <!--@if privateFleet-->(Private work has its own levels and runs only on its organization's devices: see <a href="/docs/privacy-levels/">Privacy levels</a>.)<!--@endif--> So:</p>

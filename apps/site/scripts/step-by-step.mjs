@@ -27,8 +27,6 @@ const STYLE = `<style>
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -348,7 +346,7 @@ const scores = decryptScores(seal, keys, results, rows.length);
 console.log(scores.map(s => sigmoid(s).toFixed(3)));`)],
    ['Run it', code('sh', 'node --experimental-wasm-exnref score.ts') + '<p>The flag turns on a WebAssembly feature the encryption library needs.</p>' + check('[ \'0.818\', \'0.310\', \'0.332\' ]: one score per row. Compare with the plain formula: they match to about 4 decimals.')],
   ],
-  problems: [['Field name errors', 'Field names in this prototype may change; check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.'], ['Too slow', 'Use the smaller n4096 parameters: faster, less precise.']],
+  problems: [['Field name errors', 'Check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.'], ['Too slow', 'Use the smaller n4096 parameters: faster, less precise.']],
   next: [['https://pagewatt.com/docs/encrypted-jobs/', 'What encrypted jobs can and cannot do']] },
 ];
 
