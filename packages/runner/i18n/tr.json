@@ -3,7 +3,7 @@
  "adsHeading": "Reklam görmek yerine işlem gücü ödünç vermek ister misiniz?",
  "leadGpu": "Bu site size reklam göstermek yerine, siz okurken bilgisayarınızın grafik çipinin küçük bir kısmını ödünç alabilir.",
  "leadCpu": "Bu site size reklam göstermek yerine, siz okurken bilgisayarınızın işlemcisinin küçük bir kısmını ödünç alabilir.",
- "builds": "Bu kısım, sitenin herkese açık sayfalarından {what} oluşturmak için kullanılır.",
+ "builds": "Bu kısım, sitenin kendi yapay zekâ işi için kullanılır: {what}.",
  "buildsWhere": "Sitenin yapacak işi olmadığında aynı kısım şunlara yardım eder: {where}.",
  "gives": "Bu site bu kısmı şunlara verir: {where}.",
  "market": "herkese açık veriler veya takma adlandırılmış metin parçaları üzerinde çalışan ücretli müşteriler (site ücret alır)",

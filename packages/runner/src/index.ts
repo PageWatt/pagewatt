@@ -134,7 +134,7 @@ export function describeJob(j: { task: string; preset?: string }): string {
   if (j.preset === 'embed') return 'a search index';
   if (j.preset === 'transcribe') return 'transcripts of its audio';
   if (j.preset === 'translate') return 'draft translations';
-  if (j.preset === 'generate') return 'AI-written summaries, labels or fields from its public pages';
+  if (j.preset === 'generate') return 'AI-written summaries, labels or fields';
   const words: Record<string, string> = {
     'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
     'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',

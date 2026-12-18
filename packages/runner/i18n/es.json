@@ -3,7 +3,7 @@
  "adsHeading": "¿Prestar capacidad de cálculo en lugar de ver anuncios?",
  "leadGpu": "En lugar de mostrarte anuncios, este sitio puede tomar prestada una pequeña parte del chip gráfico de tu ordenador mientras lees.",
  "leadCpu": "En lugar de mostrarte anuncios, este sitio puede tomar prestada una pequeña parte del procesador de tu ordenador mientras lees.",
- "builds": "Sirve para crear {what} a partir de las páginas públicas de este sitio.",
+ "builds": "Sirve para el propio trabajo de IA de este sitio: {what}.",
  "buildsWhere": "Cuando el sitio no tiene nada que hacer, esa misma parte ayuda a {where}.",
  "gives": "Este sitio cede esa parte a {where}.",
  "market": "clientes de pago, con datos públicos o fragmentos de texto seudonimizados (el sitio recibe un pago)",

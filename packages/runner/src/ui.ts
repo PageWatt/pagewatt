@@ -225,7 +225,7 @@ const EN: Words = {
   heading: s => `Support ${s} without ads?`,
   adsHeading: 'Lend compute instead of seeing ads?',
   lead: gpu => `Instead of showing you ads, this site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
-  builds: (what, where) => `It builds <b>${what}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
+  builds: (what, where) => `It does this site's own AI work: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   gives: where => `This site gives that slice to ${where}.`,
   market: "paying customers' jobs on public data or pseudonymized text fragments (this site is paid)", exchange: "other sites' public pages (they pay this site in credits)",
   or: ', or ',

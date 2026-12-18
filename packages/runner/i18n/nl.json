@@ -3,7 +3,7 @@
  "adsHeading": "Rekenkracht uitlenen in plaats van advertenties zien?",
  "leadGpu": "In plaats van advertenties te tonen, kan deze site tijdens het lezen een klein deel van de grafische chip van je computer lenen.",
  "leadCpu": "In plaats van advertenties te tonen, kan deze site tijdens het lezen een klein deel van de processor van je computer lenen.",
- "builds": "Daarmee wordt {what} gemaakt van de openbare pagina's van deze site.",
+ "builds": "Daarmee doet deze site haar eigen AI-werk: {what}.",
  "buildsWhere": "Als de site niets te doen heeft, helpt hetzelfde deel {where}.",
  "gives": "Deze site geeft dat deel aan {where}.",
  "market": "betalende klanten, met openbare gegevens of gepseudonimiseerde tekstfragmenten (de site wordt betaald)",

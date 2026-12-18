@@ -3,7 +3,7 @@
  "adsHeading": "Cho mượn sức mạnh tính toán thay vì xem quảng cáo?",
  "leadGpu": "Thay vì hiển thị quảng cáo, trang này có thể mượn một phần nhỏ chip đồ họa của máy tính bạn trong lúc bạn đọc.",
  "leadCpu": "Thay vì hiển thị quảng cáo, trang này có thể mượn một phần nhỏ bộ xử lý của máy tính bạn trong lúc bạn đọc.",
- "builds": "Phần này được dùng để tạo {what} từ các trang công khai của trang web.",
+ "builds": "Phần này được dùng cho công việc AI của chính trang web: {what}.",
  "buildsWhere": "Khi trang web không có việc gì, chính phần đó giúp {where}.",
  "gives": "Trang web này dành phần đó cho {where}.",
  "market": "khách hàng trả phí, với dữ liệu công khai hoặc các đoạn văn bản đã được ẩn danh hóa (trang web được trả tiền)",

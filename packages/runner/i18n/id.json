@@ -3,7 +3,7 @@
  "adsHeading": "Pinjamkan daya komputasi alih-alih melihat iklan?",
  "leadGpu": "Alih-alih menampilkan iklan, situs ini dapat meminjam sebagian kecil chip grafis komputer Anda selama Anda membaca.",
  "leadCpu": "Alih-alih menampilkan iklan, situs ini dapat meminjam sebagian kecil prosesor komputer Anda selama Anda membaca.",
- "builds": "Bagian itu dipakai untuk membuat {what} dari halaman publik situs ini.",
+ "builds": "Bagian itu dipakai untuk pekerjaan AI situs ini sendiri: {what}.",
  "buildsWhere": "Saat situs tidak punya pekerjaan, bagian yang sama membantu {where}.",
  "gives": "Situs ini memberikan bagian itu kepada {where}.",
  "market": "pelanggan berbayar, dengan data publik atau potongan teks yang disamarkan (situs dibayar)",
