@@ -11,8 +11,9 @@ import { dtypeOfFile } from './pin.ts';
 export const LEASE_TARGET_SECONDS = 5;
 /** Most tasks in one lease, however fast the device. */
 export const LEASE_MAX_TASKS = 32;
-/** Default download budget for one model on one site (browsers re-download per site). */
-export const DEFAULT_DOWNLOAD_BUDGET_MB = 250;
+/** Default download budget for one model on one site (browsers re-download per site). 320 MB fits
+ *  the French transcription preset (whisper-small, 303 MB on GPU); the banner shows the size first. */
+export const DEFAULT_DOWNLOAD_BUDGET_MB = 320;
 
 /** dtypes that need 16-bit float support on the GPU (WebGPU "shader-f16"). */
 const F16 = new Set(['fp16', 'q4f16']);

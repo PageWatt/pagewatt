@@ -164,8 +164,8 @@ Findings:
    empty result longer than 10 s as two halves (recursively); that recovered the lost text.
 4. **8-bit builds can break a model in one language and not another:** whisper-tiny q8 is fine in
    English, garbage in French. Quality must be measured per (model, dtype, language).
-5. Whisper small is over the 250 MB default download budget (303 MB GPU, 253 MB CPU), and its speed
-   in a browser is not measured yet: it needs a bench run on the GPU before it ships.
+5. Whisper small was over the 250 MB default download budget (303 MB GPU, 253 MB CPU); the default is now
+   320 MB. Its speed in a browser is not measured yet: it needs a bench run on the GPU before it ships.
 6. These are tiny models: 6–10% WER on clear reading, ~17–23% on harder speech. Good for search,
    captions drafts and accessibility starting points, not for verbatim publication without review.
 

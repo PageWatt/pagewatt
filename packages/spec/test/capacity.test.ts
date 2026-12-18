@@ -31,8 +31,14 @@ describe('fitsDevice, against what happened in the M1 bench', () => {
     expect(fitsDevice(job('translate-nllb-en-fr'), 'wasm', laptop)).toMatchObject({ ok: false });
   });
   it('refuses a ~1 GB GPU download (captions took 84 s to load) but allows the 249 MB CPU build', () => {
-    expect(fitsDevice(job('alt-text-vit-gpt2'), 'webgpu', laptop).reason).toMatch(/961 MB download is over this site's 250 MB budget/);
+    expect(fitsDevice(job('alt-text-vit-gpt2'), 'webgpu', laptop).reason).toMatch(/961 MB download is over this site's 320 MB budget/);
     expect(fitsDevice(job('alt-text-vit-gpt2'), 'wasm', laptop)).toMatchObject({ ok: true });
+  });
+  it('fits the French transcription preset (whisper-small, 303 MB GPU / 253 MB CPU) in the default budget', () => {
+    expect(fitsDevice(job('transcribe-whisper-small-fr'), 'webgpu', laptop)).toMatchObject({ ok: true });
+    expect(fitsDevice(job('transcribe-whisper-small-fr'), 'wasm', laptop)).toMatchObject({ ok: true });
+    expect(fitsDevice(job('transcribe-whisper-small-fr'), 'webgpu', { memoryGB: 4, shaderF16: true })).toMatchObject({ ok: true });
+    expect(fitsDevice(job('transcribe-whisper-small-fr'), 'wasm', { memoryGB: 4 }).reason).toMatch(/too big for this device/);
   });
   it('lets a contributor raise their download budget, within device memory', () => {
     expect(fitsDevice(job('alt-text-vit-gpt2'), 'webgpu', { ...laptop, downloadBudgetMB: 2000 })).toMatchObject({ ok: true });

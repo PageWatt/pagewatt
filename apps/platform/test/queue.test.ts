@@ -103,7 +103,7 @@ describe('fractional leases', () => {
     const { q } = setup();
     await q.createJob({ spec: example('alt-text-vit-gpt2'), inputs: [{ ref: 'i', input: 'https://example.org/a.jpg' }] });
     const l = q.lease(laptop('a'));
-    expect(l.lease && l.backend).toBe('wasm'); // the 961 MB GPU build is over the 250 MB budget
+    expect(l.lease && l.backend).toBe('wasm'); // the 961 MB GPU build is over the 320 MB budget
   });
 
   it('expired leases go back to the queue, and late results are refused', async () => {
