@@ -106,7 +106,7 @@ hr { border: 0; border-top: 1px solid var(--pw-border); margin: var(--pw-space-1
 @media (max-width: 960px) {
   .site-header__inner { gap: var(--pw-space-4); }
   .js .menu-toggle { display: grid; }
-  .js .site-nav { display: none; position: fixed; inset: var(--pw-header-h) 0 0 0; background: var(--pw-bg); padding: var(--pw-space-6) var(--pw-gutter); flex-direction: column; align-items: stretch; justify-content: flex-start; overflow-y: auto; border-top: 1px solid var(--pw-border); }
+  .js .site-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--pw-header-h)); /* not fixed: the header's backdrop-filter makes it the containing block */ background: var(--pw-bg); padding: var(--pw-space-6) var(--pw-gutter); flex-direction: column; align-items: stretch; justify-content: flex-start; overflow-y: auto; border-top: 1px solid var(--pw-border); }
   .js .site-nav[data-open] { display: flex; animation: pop var(--pw-duration) var(--pw-ease-out); }
   .site-nav__list { flex-direction: column; align-items: stretch; }
   .site-nav__link { font-size: var(--pw-text-lg); padding: var(--pw-space-3); width: 100%; }
