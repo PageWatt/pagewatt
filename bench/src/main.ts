@@ -29,7 +29,7 @@ const NOTES: Record<string, string> = {
   'classify-qwen2-5-0-5b': 'Prompt over pages, classify into 6 topics (label). WebLLM, Qwen2.5 0.5B. Quality samples show the expected label: count matches.',
   'extract-qwen2-5-0-5b': 'Prompt over pages, extract fields (JSON schema). WebLLM, Qwen2.5 0.5B. Answers that break the schema are refused, as on the platform.',
     'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.',
-  'alt-text-florence2': 'Alt text preset, short variant: Florence-2 base (230M) writes a one-line caption. About 219 MB on GPU, 279 MB on CPU (same model as OCR, downloaded once).',
+  'alt-text-florence2': 'Alt text preset, short variant: Florence-2 base (230M) writes a one-line caption. About 258 MB on GPU, 279 MB on CPU (same model as OCR, downloaded once).',
   'alt-text-florence2-detailed': 'Alt text preset, detailed variant: a paragraph describing the image (for long descriptions, not the alt attribute). Same 219 MB model.',
   'ocr-florence2': 'OCR preset: Florence-2 reads the text of a scanned page. Quality is measured as character error rate on two 1895 book pages against Wikisource\'s proofread text. Same 219 MB model.',
   'image-embed-clip': 'Image embeddings for visual search: CLIP ViT-B/32 image tower, 512 numbers per image. About 92 MB (8-bit) on both backends.'

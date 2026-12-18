@@ -588,3 +588,15 @@ pre, table { overflow-wrap: normal; }
 .paper__refs a { font-weight: var(--pw-weight-semibold); }
 .paper__refs span { color: var(--pw-text-muted); }
 @media (max-width: 560px) { .paper__refs li { grid-template-columns: 1fr; gap: var(--pw-space-1); } }
+
+/* "The deal": each ad point sits beside its PageWatt counterpart, row by row (subgrid), at every width. */
+.versus { grid-template-rows: auto; grid-auto-rows: auto; }
+.versus > div { grid-row: span 6; grid-template-rows: subgrid; row-gap: var(--pw-space-4); }
+.versus > div > ul { display: contents; }
+.versus > div > ul > li { align-self: start; }
+@media (max-width: 700px) {
+  .versus { grid-template-columns: 1fr 1fr; }
+  .versus > div + div { border-left: 1px solid var(--pw-border); border-top: 0; }
+  .versus > div { padding: var(--pw-space-4); row-gap: var(--pw-space-3); }
+  .versus > div > ul > li { font-size: var(--pw-text-sm); }
+}
