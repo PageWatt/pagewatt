@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PageWatt: readerpower for your website</title>
-<meta name="description" content="Website visitors who say yes lend a capped, visible slice of their browser's GPU instead of seeing ads. It runs small AI jobs on your own public pages: search, transcripts, tags.">
+<meta name="description" content="People who say yes lend a capped, visible slice of their browser's GPU. On a public site it replaces ads and builds AI features for your pages; in a company it turns idle staff laptops into a private AI cluster.">
 <!--@head-->
 </head>
 <body>
@@ -16,7 +16,7 @@
       <div class="hero__copy">
         <span class="eyebrow reveal">Readerpower for your website</span>
         <h1 class="display reveal" style="--d:80">Swap ads for a slice of your readers' GPU.</h1>
-        <p class="lead reveal" style="--d:160">Visitors who say yes lend a capped, visible slice of their browser's graphics chip while they read. It runs small AI jobs on your own public pages: a search box that understands meaning, podcast transcripts, tags. Spare capacity helps other sites, open-data causes, or paying buyers.</p>
+        <p class="lead reveal" style="--d:160">People who say yes lend a capped, visible slice of their browser's graphics chip. On a public website, readers do it instead of seeing ads, and it builds AI features for your pages: search by meaning, transcripts, tags. In a company, idle staff laptops run your own AI batch work, privately, instead of a cloud GPU bill.</p>
         <div class="actions reveal" style="--d:240">
           <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Add your site <span class="arrow" aria-hidden="true">&rarr;</span></a>
           <a class="btn btn--lg" href="https://demo.pagewatt.com/">Try the demo</a>
@@ -26,7 +26,7 @@
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Opt-in only</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>30% cap by default</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Stops when the tab is hidden</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Public data only</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>No arbitrary code</li>
         </ul>
       </div>
 
@@ -58,6 +58,27 @@
     </div>
   </section>
 
+  <!-- ===== Two audiences ===== -->
+  <section class="section--tight" aria-labelledby="audiences">
+    <div class="wrap">
+      <h2 id="audiences" class="sr-only">Two ways to use PageWatt</h2>
+      <div class="grid grid--2 audiences">
+        <a class="card card--link reveal" href="/for/site-owners/">
+          <span class="card__kicker">For public websites &middot; blogs, media, wikis, nonprofits</span>
+          <h3>Replace ads with readerpower.</h3>
+          <p>Readers lend a slice of their GPU instead of seeing ads. Your site gets free AI features (search, alt text, transcripts, summaries) and can bank, donate or sell what's left.</p>
+          <span class="link-arrow">For site owners <span class="arrow" aria-hidden="true">&rarr;</span></span>
+        </a>
+        <a class="card card--link reveal" style="--d:80" href="/for/enterprises/">
+          <span class="card__kicker">For companies &middot; intranets and internal tools <span class="badge badge--plan">In development</span></span>
+          <h3>Turn idle laptops into a private AI cluster.</h3>
+          <p>Staff who opt in run your own AI batch work on hardware you already paid for: meeting transcripts, summaries, classification, search over internal docs. Data never leaves your network, or leaves it only encrypted with your key.</p>
+          <span class="link-arrow">For companies <span class="arrow" aria-hidden="true">&rarr;</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== Running now ===== -->
   <section class="section--tight" aria-labelledby="running">
     <div class="wrap">
@@ -76,8 +97,8 @@
     <div class="wrap">
       <div class="section__head">
         <span class="eyebrow reveal">Who it's for</span>
-        <h2 id="for" class="h2 reveal">One page view, four winners.</h2>
-        <p class="lead reveal">Readers stop paying with their attention. Sites get useful work done. Buyers get cheap batch compute on public data. Causes get what's left.</p>
+        <h2 id="for" class="h2 reveal">One page view, four winners. Plus your own fleet.</h2>
+        <p class="lead reveal">Readers stop paying with their attention. Sites get useful work done. Buyers get cheap batch compute on public data. Causes get what's left. And companies can keep all of it in-house: <a class="link-arrow" href="/for/enterprises/">PageWatt for companies <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
       <div class="grid grid--4">
         <a class="card card--link reveal" href="/for/site-owners/">
@@ -280,7 +301,7 @@
       </div>
       <div class="principles reveal">
         <div class="principle"><span class="principle__n">01</span><h3>Opt-in, visible, stoppable</h3><p>No compute without an explicit yes. A meter the whole time. Stops when the tab is hidden. Off on phones by default.</p></div>
-        <div class="principle"><span class="principle__n">02</span><h3>Public data only</h3><p>Anything sent to a browser can be read by its owner, so jobs only process content that is already public. No personal data, no drafts, no paywalls.</p></div>
+        <div class="principle"><span class="principle__n">02</span><h3>Only what they may see</h3><p>Anything sent to a browser can be read by its owner. On the open network, jobs only process content that is already public. Private data goes only to a company's own enrolled devices (in development).</p></div>
         <div class="principle"><span class="principle__n">03</span><h3>No arbitrary code</h3><p>Jobs name an approved runtime and a model pinned by hash. They run in a sandboxed worker with no network of its own. That's what keeps miners out.</p></div>
         <div class="principle"><span class="principle__n">04</span><h3>No token, no crypto</h3><p>Contributor credits are a record, not money: non-transferable, never cash. Real payments go buyer to site through Stripe.</p></div>
         <div class="principle"><span class="principle__n">05</span><h3>Open-source core</h3><p>Runner, job spec, presets, widgets and a self-hostable collector are open source (published at launch). Own-traffic use is free.</p></div>
