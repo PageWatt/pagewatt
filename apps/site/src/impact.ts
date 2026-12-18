@@ -109,7 +109,7 @@ function render(n: Network) {
         const p = Math.round(b.done / b.total * 100);
         return `<li><a href="${esc(b.url)}" rel="noopener">${esc(b.title)}</a><span class="impact__bar-mini" aria-hidden="true"><i style="width:${p}%"></i></span><span class="impact__muted">${p === 100 ? 'done' : `${fmt(b.done)} / ${fmt(b.total)}`}</span></li>`;
       }).join('')}</ul>
-      <h4 class="impact__h4">Where the results go</h4>
+      <h4 class="impact__h4">Who uses the results</h4>
       ${publishedBlock(c)}
       <details class="impact__raw"><summary class="small">Live data on PageWatt (${esc(c.license)})</summary>
       ${c.jobs.length ? `<ul class="impact__jobs">${c.jobs.map(j => `<li><span>${esc(j.name)}</span> <span class="impact__muted">${fmt(j.done)} / ${fmt(j.tasks)}</span> <a href="${esc(j.results)}">Vectors (JSON)</a> <a href="${esc(j.catalog)}">Passages (JSON)</a></li>`).join('')}</ul>` : ''}
@@ -143,20 +143,9 @@ export async function start() {
   }
 }
 
-/** Where a cause's results are kept outside PageWatt, said plainly: published, about to be, or not yet. */
+/** What a cause's results are for today, said plainly: a demonstration until an outside project takes them in. */
 function publishedBlock(c: Network['causes'][number]): string {
-  const p = c.published;
-  if (p && p.files.length) {
-    const total = p.files.reduce((a, f) => a + f.done, 0);
-    const last = Math.max(...p.files.map(f => f.at));
-    return `<div class="impact__dest">
-      <p><b>Kept by the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a></b>: ${fmt(total)} passages with their vectors, ${esc(c.license)}, updated ${new Date(last).toLocaleDateString([], { dateStyle: 'medium' })}. Each day with new work, the files are uploaded again. The archive keeps them whether or not PageWatt keeps running.</p>
-      <ul class="impact__jobs">${p.files.map(f => `<li><span>${esc(f.name)}</span> <span class="impact__muted">${fmt(f.done)} passages · ${fmt(f.bytes / 1048576, 1)} MB</span> <a href="${esc(f.url)}" rel="noopener">Download</a></li>`).join('')}</ul>
-      <p class="impact__muted small">Who uses it: anyone. Project Gutenberg has not adopted it; nothing on their side depends on PageWatt.</p>
-    </div>`;
-  }
   return `<div class="impact__dest">
-    <p>${p?.configured ? `<b>First upload to the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a> tonight.</b>` : '<b>Not published outside PageWatt yet.</b>'} The results will be kept by the Internet Archive, uploaded automatically each day with new work, under ${esc(c.license)}. Until then they are only on PageWatt's servers (see "Live data on PageWatt" below).</p>
+    <p><b>A demonstration, not yet used by anyone outside PageWatt.</b> No library or project has asked for this ${c.name === 'Open books index' ? 'index' : 'data'} or takes it in yet. It shows that readers' browsers can do this kind of work for a cause, and check each other's results. The data stays open to anyone under ${esc(c.license)} (see "Live data on PageWatt" below).</p>
   </div>`;
 }
-
