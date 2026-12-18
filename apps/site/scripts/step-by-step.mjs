@@ -24,7 +24,7 @@ const STYLE = `<style>
 .sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
 .sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
-.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}

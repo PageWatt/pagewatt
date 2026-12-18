@@ -19,12 +19,12 @@
 <article class="prose">
 <h2>The deal, precisely</h2>
 <p><strong>"Lending" means the visitor said yes on this device, and this device can do the work.</strong> Treat that choice as the deal. Work itself runs only when it can: while the tab is in view, not paused, and when there is work. On a phone, or a browser without WebGPU or WASM support, the banner never shows and <code>lending</code> stays <code>false</code>. If you want to be stricter, read <code>mode</code>.</p>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>lending</code></td><td><code>true</code> from the yes (or a returning lender's page load) until <strong>Stop</strong></td></tr>
 <tr><td><code>since</code></td><td>When they chose to lend (ms since 1970), or <code>null</code></td></tr>
 <tr><td><code>mode</code></td><td><code>active</code> (working now), <code>idle</code> (lending, nothing runs right now: hidden tab, resting under the cap, no work), <code>paused</code> (the visitor pressed Pause), <code>off</code></td></tr>
-</table>
+</table></div>
 <h2>1. CSS class</h2>
 <p>The runner adds <code>pagewatt-lending</code> to <code>&lt;html&gt;</code>. Hide ad slots with pure CSS:</p>
 <pre><code>.pagewatt-lending .ad-slot { display: none; }</code></pre>

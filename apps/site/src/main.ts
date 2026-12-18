@@ -49,16 +49,33 @@ function reveal() {
 // ---- Scrollytelling: the step nearest the middle of the screen drives the sticky figure ----
 function scrolly() {
   for (const box of $$('[data-scrolly]')) {
-    const fig = $('[data-scrolly-figure]', box), steps = $$('[data-step]', box);
-    if (!fig || !steps.length) continue;
+    // One figure per layout (wide and narrow); CSS shows the one that fits, both follow the step.
+    const figs = $$<SVGElement>('[data-scrolly-figure]', box), steps = $$('[data-step]:not([data-scrolly-figure])', box);
+    if (!figs.length || !steps.length) continue;
     const set = (step: HTMLElement) => {
       steps.forEach(s => s.toggleAttribute('data-current', s === step));
-      fig.dataset.step = step.dataset.step ?? '1';
+      figs.forEach(f => { f.dataset.step = step.dataset.step ?? '1'; });
     };
     set(steps[0]!);
     const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) set(e.target as HTMLElement); }),
       { rootMargin: '-45% 0px -45% 0px' });
     steps.forEach(s => io.observe(s));
+  }
+}
+
+// ---- Tables: on narrow screens, rows of three or more columns read as cards labeled by the header ----
+function tables() {
+  for (const t of $$<HTMLTableElement>('.table-wrap > table:not(.compare)')) {
+    const first = t.rows[0];
+    const head = t.tHead?.rows[0] ?? (first && [...first.cells].every(c => c.tagName === 'TH') ? first : undefined);
+    if (!head || head.cells.length < 3) continue;
+    const labels = [...head.cells].map(c => (c.textContent ?? '').trim());
+    head.toggleAttribute('data-head', true);
+    for (const row of t.rows) {
+      if (row === head || row.parentElement === t.tHead) continue;
+      [...row.cells].forEach((c, i) => { if (labels[i]) c.dataset.label = labels[i]; });
+    }
+    t.toggleAttribute('data-cards', true);
   }
 }
 
@@ -111,6 +128,7 @@ initThemeSwitch();
 header();
 reveal();
 scrolly();
+tables();
 code();
 docs();
 

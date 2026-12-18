@@ -19,13 +19,13 @@
 <article class="prose">
 <p>Anything sent to a browser can be read by the person using it. So the real question is always <em>whose</em> browser. The level answers it.</p>
 
-<table>
+<div class="table-wrap"><table>
 <tr><th>Level</th><th>Who runs it</th><th>What it may contain</th><th>Honest limits</th></tr>
 <tr><td><b>Open</b> (default)</td><td>Any visitor who agreed, on any site; the market</td><td>Public content only: pages, audio, images anyone can already read</td><td>Contributors can read every input. Never for anything that is not already public.</td></tr>
 <!--@if privateFleet--><tr><td><b>Private fleet</b></td><td>Only your organization's members, on devices they enrolled themselves</td><td>Any content those members may see</td><td>Members can read what their device processes (they are insiders). Throughput is your own devices'. Never on the market.</td></tr><!--@endif-->
 <!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any visitor who agreed; the market</td><td>Text you pseudonymized on your side, cut into small shuffled fragments</td><td>Partial privacy, <b>not encryption</b>. Words around placeholders stay readable; detection misses some names. For low-sensitivity text.</td></tr><!--@endif-->
 <!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any visitor who agreed, whose browser can run the encryption runtime</td><td>Numbers you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results</td><td>Small linear models only (classification, scoring). Contributors see the model weights and item counts. See <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr><!--@endif-->
-</table>
+</table></div>
 
 <p>In the job spec it is one field, <code>privacy</code> (see the <a href="/docs/job-spec/">job spec</a>). Jobs without it are open.</p>
 <h2 id="self-hosted">Private content: self-host</h2>
@@ -47,14 +47,14 @@
 <li><b>Self-hosted</b>: run the platform inside your network (see <a href="/docs/self-hosting/">Self-hosting</a>) and point devices at it. For air-gapped sites, mirror the models and the runtime internally: <code>data-model-mirror</code> and <code>data-runtime-mirror</code> on the runner script. Every file is still checked against its pinned sha256, so a mirror can't change what runs.</li>
 </ol>
 <h3>What it protects, and what it doesn't</h3>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Who</th><th>Can they read private inputs?</th></tr>
 <tr><td>Anonymous visitors, other organizations, buyers</td><td>No: they are never leased private work.</td></tr>
 <tr><td>PageWatt (e2e mode)</td><td>No: it stores ciphertext and wrapped keys only. It could stop serving work, not read it.</td></tr>
 <tr><td>PageWatt (hybrid mode)</td><td>No: it never receives the content, only URLs and acks. The URLs themselves are visible to it.</td></tr>
 <tr><td>An enrolled member's device</td><td><b>Yes</b>, what it processes. Members are insiders; approve devices accordingly.</td></tr>
 <tr><td>A removed device</td><td>Old ciphertext it already had, yes; new work after the key rotation, no.</td></tr>
-</table>
+</table></div>
 <p>Results are not cross-checked by duplicates (the platform can't compare ciphertext). Your members are trusted; spot-check results on your side if needed.</p>
 <h3>When there is no private work</h3>
 <p>By default fleet devices stay idle. An admin may choose to <b>sell</b> idle time on the market (open-level public jobs only, earnings to the organization through Stripe payouts) or <b>donate</b> it to open-data causes. A device never mixes contexts: the runner drops private inputs and restarts its sandbox before it runs open work.</p>

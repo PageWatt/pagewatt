@@ -39,8 +39,8 @@
         <p class="small"><a class="link-arrow" href="/docs/self-hosting/">Step-by-step self-hosting <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
       <div class="stack-6">
-        <figure class="figure reveal">
-          <svg class="diagram draw" viewBox="0 0 480 300" role="img" aria-label="Self-hosted: inside your network, the coordinator, an internal model mirror, your data and your colleagues' browsers. Nothing crosses the network boundary.">
+        <figure class="figure figure--sm reveal">
+          <svg class="diagram diagram--wide draw" viewBox="0 0 480 300" role="img" aria-label="Self-hosted: inside your network, the coordinator, an internal model mirror, your data and your colleagues' browsers. Nothing crosses the network boundary.">
             <rect x="10" y="10" width="460" height="280" rx="16" class="box-soft"/>
             <text x="30" y="38" class="t-small t-muted t-bold">YOUR NETWORK</text>
             <g class="f" style="--d:100"><rect x="160" y="56" width="160" height="50" rx="10" class="box-ink"/><text x="240" y="86" text-anchor="middle" class="t-bold on-ink">Your coordinator</text></g>
@@ -52,6 +52,19 @@
             <path class="d line" pathLength="1" d="M300 225H330" style="--d:800"/>
             <text x="250" y="160" class="t-mono t-accent f" style="--d:900">lease / submit</text>
             <text x="240" y="278" text-anchor="middle" class="t-small t-muted f" style="--d:1000">nothing leaves the network</text>
+          </svg>
+          <svg class="diagram diagram--narrow draw" viewBox="0 0 300 330" role="img" aria-label="Self-hosted: inside your network, the coordinator, an internal model mirror, your data and your colleagues' browsers. Nothing crosses the network boundary.">
+            <rect x="4" y="4" width="292" height="322" rx="16" class="box-soft"/>
+            <text x="20" y="30" class="t-small t-muted t-bold">YOUR NETWORK</text>
+            <g class="f" style="--d:100"><rect x="60" y="46" width="180" height="46" rx="10" class="box-ink"/><text x="150" y="74" text-anchor="middle" class="t-bold on-ink">Your coordinator</text></g>
+            <g class="f" style="--d:300"><rect x="80" y="152" width="140" height="52" rx="10" class="box-accent"/><text x="150" y="174" text-anchor="middle" class="t-small t-bold">Browsers</text><text x="150" y="192" text-anchor="middle" class="t-small t-muted">said yes</text>
+            <rect x="16" y="244" width="126" height="46" rx="10" class="box"/><text x="79" y="272" text-anchor="middle" class="t-small">Model mirror</text>
+            <rect x="158" y="244" width="126" height="46" rx="10" class="box"/><text x="221" y="272" text-anchor="middle" class="t-small">Your data</text></g>
+            <path class="d line-accent" pathLength="1" d="M150 92V152" style="--d:500"/>
+            <text x="160" y="127" class="t-mono t-accent f" style="--d:900">lease / submit</text>
+            <path class="d line dash" pathLength="1" d="M108 204 79 244" style="--d:700"/>
+            <path class="d line" pathLength="1" d="M192 204 221 244" style="--d:800"/>
+            <text x="150" y="314" text-anchor="middle" class="t-small t-muted f" style="--d:1000">nothing leaves the network</text>
           </svg>
         </figure>
         <ul class="list-check reveal">
@@ -71,43 +84,44 @@
         <h2 class="h2 reveal">Why would internal work go through the internet? It doesn't have to.</h2>
         <p class="lead reveal">Your data never leaves your network, or leaves it only encrypted with your key.</p>
       </div>
-      <figure class="reveal diagram-scroll">
-        <svg class="diagram" viewBox="0 0 960 300" role="img" aria-label="Three deployment modes. Hosted: devices exchange encrypted data through PageWatt, which cannot read it. Hybrid: devices fetch and post data inside the company network; only task ids go to PageWatt. Self-hosted: the coordinator and model mirror run inside the company network; nothing goes out.">
-          <!-- 1 Hosted -->
-          <rect x="10" y="10" width="300" height="280" rx="16" class="box-soft"/>
-          <text x="30" y="40" class="t-bold">1 · Hosted, end-to-end encrypted</text>
-          <rect x="85" y="64" width="150" height="44" rx="10" class="box"/>
-          <text x="160" y="91" text-anchor="middle" class="t-small">PageWatt (cloud)</text>
-          <path d="M30 140h260" class="line" stroke-dasharray="5 5"/>
-          <text x="30" y="160" class="t-small t-muted">your network</text>
-          <rect x="40" y="200" width="100" height="44" rx="10" class="box"/><text x="90" y="227" text-anchor="middle" class="t-small">Your data</text>
-          <rect x="180" y="200" width="100" height="44" rx="10" class="box"/><text x="230" y="227" text-anchor="middle" class="t-small">Laptops</text>
-          <path d="M100 200 140 108M220 200 180 108" class="line"/>
-          <text x="160" y="275" text-anchor="middle" class="t-small t-muted">relayed only encrypted with your key</text>
-          <!-- 2 Hybrid -->
-          <rect x="330" y="10" width="300" height="280" rx="16" class="box-soft"/>
-          <text x="350" y="40" class="t-bold">2 · Hybrid</text>
-          <rect x="405" y="64" width="150" height="44" rx="10" class="box"/>
-          <text x="480" y="91" text-anchor="middle" class="t-small">PageWatt (cloud)</text>
-          <path d="M350 140h260" class="line" stroke-dasharray="5 5"/>
-          <text x="350" y="160" class="t-small t-muted">your network</text>
-          <rect x="360" y="200" width="100" height="44" rx="10" class="box"/><text x="410" y="227" text-anchor="middle" class="t-small">Your data</text>
-          <rect x="500" y="200" width="100" height="44" rx="10" class="box"/><text x="550" y="227" text-anchor="middle" class="t-small">Laptops</text>
-          <path d="M460 222h40" class="line"/>
-          <path d="M540 200 500 108" class="line" stroke-dasharray="2 4"/>
-          <text x="480" y="275" text-anchor="middle" class="t-small t-muted">only task ids leave the network</text>
-          <!-- 3 Self-hosted -->
-          <rect x="650" y="10" width="300" height="280" rx="16" class="box-soft"/>
-          <text x="670" y="40" class="t-bold">3 · Self-hosted, air-gapped</text>
-          <path d="M670 140h260" class="line" stroke-dasharray="5 5"/>
-          <text x="670" y="160" class="t-small t-muted">your network (nothing above)</text>
-          <rect x="725" y="76" width="150" height="44" rx="10" class="fill-accent"/>
-          <text x="800" y="103" text-anchor="middle" class="t-small t-bold" style="fill:#141413">Your coordinator</text>
-          <rect x="680" y="200" width="100" height="44" rx="10" class="box"/><text x="730" y="227" text-anchor="middle" class="t-small">Data + models</text>
-          <rect x="820" y="200" width="100" height="44" rx="10" class="box"/><text x="870" y="227" text-anchor="middle" class="t-small">Laptops</text>
-          <path d="M780 222h40M860 200 820 120" class="line"/>
-          <text x="800" y="275" text-anchor="middle" class="t-small t-muted">nothing leaves</text>
-        </svg>
+      <figure class="reveal modes" role="group" aria-label="Three deployment modes. Hosted: devices exchange encrypted data through PageWatt, which cannot read it. Hybrid: devices fetch and post data inside the company network; only task ids go to PageWatt. Self-hosted: the coordinator and model mirror run inside the company network; nothing goes out.">
+          <svg class="diagram diagram--lg" viewBox="-1 9 302 282" role="img" aria-label="Hosted: devices exchange encrypted data through PageWatt, which cannot read it.">
+            <rect x="0" y="10" width="300" height="280" rx="16" class="box-soft"/>
+            <text x="20" y="40" class="t-bold">1 · Hosted, end-to-end encrypted</text>
+            <rect x="75" y="64" width="150" height="44" rx="10" class="box"/>
+            <text x="150" y="91" text-anchor="middle" class="t-small">PageWatt (cloud)</text>
+            <path d="M20 140h260" class="line" stroke-dasharray="5 5"/>
+            <text x="20" y="160" class="t-small t-muted">your network</text>
+            <rect x="30" y="200" width="100" height="44" rx="10" class="box"/><text x="80" y="227" text-anchor="middle" class="t-small">Your data</text>
+            <rect x="170" y="200" width="100" height="44" rx="10" class="box"/><text x="220" y="227" text-anchor="middle" class="t-small">Laptops</text>
+            <path d="M90 200 130 108M210 200 170 108" class="line"/>
+            <text x="150" y="275" text-anchor="middle" class="t-small t-muted">relayed only encrypted with your key</text>
+          </svg>
+          <svg class="diagram diagram--lg" viewBox="-1 9 302 282" role="img" aria-label="Hybrid: devices fetch and post data inside the company network; only task ids go to PageWatt.">
+            <rect x="0" y="10" width="300" height="280" rx="16" class="box-soft"/>
+            <text x="20" y="40" class="t-bold">2 · Hybrid</text>
+            <rect x="75" y="64" width="150" height="44" rx="10" class="box"/>
+            <text x="150" y="91" text-anchor="middle" class="t-small">PageWatt (cloud)</text>
+            <path d="M20 140h260" class="line" stroke-dasharray="5 5"/>
+            <text x="20" y="160" class="t-small t-muted">your network</text>
+            <rect x="30" y="200" width="100" height="44" rx="10" class="box"/><text x="80" y="227" text-anchor="middle" class="t-small">Your data</text>
+            <rect x="170" y="200" width="100" height="44" rx="10" class="box"/><text x="220" y="227" text-anchor="middle" class="t-small">Laptops</text>
+            <path d="M130 222h40" class="line"/>
+            <path d="M210 200 170 108" class="line" stroke-dasharray="2 4"/>
+            <text x="150" y="275" text-anchor="middle" class="t-small t-muted">only task ids leave the network</text>
+          </svg>
+          <svg class="diagram diagram--lg" viewBox="-1 9 302 282" role="img" aria-label="Self-hosted: the coordinator and model mirror run inside the company network; nothing goes out.">
+            <rect x="0" y="10" width="300" height="280" rx="16" class="box-soft"/>
+            <text x="20" y="40" class="t-bold">3 · Self-hosted, air-gapped</text>
+            <path d="M20 140h260" class="line" stroke-dasharray="5 5"/>
+            <text x="20" y="160" class="t-small t-muted">your network (nothing above)</text>
+            <rect x="75" y="76" width="150" height="44" rx="10" class="fill-accent"/>
+            <text x="150" y="103" text-anchor="middle" class="t-small t-bold" style="fill:var(--pw-on-accent)">Your coordinator</text>
+            <rect x="30" y="200" width="100" height="44" rx="10" class="box"/><text x="80" y="227" text-anchor="middle" class="t-small">Data + models</text>
+            <rect x="170" y="200" width="100" height="44" rx="10" class="box"/><text x="220" y="227" text-anchor="middle" class="t-small">Laptops</text>
+            <path d="M130 222h40M216 200V120" class="line"/>
+            <text x="150" y="275" text-anchor="middle" class="t-small t-muted">nothing leaves</text>
+          </svg>
       </figure>
       <div class="grid grid--3 mt-8">
         <div class="card reveal"><span class="card__kicker">1 · Nothing to install</span><h3>Hosted, end-to-end encrypted</h3><p>PageWatt coordinates the queue but only relays data encrypted with your organization's own key, shared only among your enrolled devices. PageWatt can't read it. What we do see: task ids, sizes, timing, which devices worked.</p></div>
