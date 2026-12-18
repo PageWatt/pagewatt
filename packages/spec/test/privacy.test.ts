@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { canLease, fragmentInputProblems, levelOf, LEVEL_RULES, validateJob, VISIBILITY } from '../src/index.ts';
+import { canLease, fleetInputProblems, fleetOutputOk, fragmentInputProblems, levelOf, LEVEL_RULES, validateJob, VISIBILITY } from '../src/index.ts';
 
 const embed = () => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'examples', 'embed-minilm.job.json'), 'utf8'));
 
@@ -20,12 +20,13 @@ describe('privacy levels in the job spec', () => {
   it('open jobs still refuse private URLs; private-fleet jobs accept intranet URLs, not credentials', () => {
     const urls = { type: 'urls', urls: ['https://intranet.local/report.html'] };
     expect(validateJob({ ...embed(), source: urls }).ok).toBe(false);
-    const fleet = { ...embed(), privacy: 'private-fleet', visibility: VISIBILITY['private-fleet'], source: urls, modes: ['own'] };
+    const fleet = { ...embed(), privacy: 'private-fleet', visibility: VISIBILITY['private-fleet'], source: urls, modes: ['own'], fleet: { data: 'hybrid', results_url: 'https://intranet.local/results' } };
     expect(validateJob(fleet).errors).toEqual([]);
     expect(validateJob({ ...fleet, source: { type: 'urls', urls: ['https://me:pw@intranet.local/x'] } }).ok).toBe(false);
   });
   it('private-fleet work never goes to the market, exchange or causes', () => {
-    const fleet = { ...embed(), privacy: 'private-fleet', visibility: 'org-private', source: { type: 'upload', object: 'x' } };
+    const fleet = { ...embed(), privacy: 'private-fleet', visibility: 'org-private', source: { type: 'upload', object: 'x' }, fleet: { data: 'e2e' }, modes: ['own'] };
+    expect(validateJob(fleet).errors).toEqual([]);
     for (const m of ['market', 'exchange', 'cause', 'speedrun']) expect(validateJob({ ...fleet, modes: ['own', m] }).ok).toBe(false);
   });
   it('fragmented jobs need the fragment format and uploaded inputs', () => {
@@ -50,6 +51,22 @@ describe('fragment input checks', () => {
     expect(fragmentInputProblems([{ input: 'x'.repeat(101) }], f)).toHaveLength(1);
     expect(fragmentInputProblems([{ input: 'see https://example.org/a' }], f)).toHaveLength(1);
     expect(fragmentInputProblems([{ input: 'write to jane.doe@example.org' }], f).join()).toMatch(/email/);
+  });
+});
+
+describe('private-fleet data checks', () => {
+  it('e2e accepts only ciphertext inputs and results; hybrid only URLs and acks', () => {
+    const enc = 'pwenc:v1:1:QUJDRA==';
+    expect(fleetInputProblems([{ input: enc }], { data: 'e2e' })).toEqual([]);
+    expect(fleetInputProblems([{ input: 'salary of Jane' }], { data: 'e2e' })).toHaveLength(1);
+    expect(fleetInputProblems([{ input: enc, title: 'Q3 layoffs' }], { data: 'e2e' })).toHaveLength(1);
+    expect(fleetInputProblems([{ input: 'https://intranet.local/doc/1' }], { data: 'hybrid', results_url: 'https://x.local/r' })).toEqual([]);
+    expect(fleetInputProblems([{ input: 'plain text' }], { data: 'hybrid', results_url: 'https://x.local/r' })).toHaveLength(1);
+    expect(fleetOutputOk({ enc }, { data: 'e2e' })).toBe(true);
+    expect(fleetOutputOk({ enc, text: 'leak' }, { data: 'e2e' })).toBe(false);
+    expect(fleetOutputOk('plain', { data: 'e2e' })).toBe(false);
+    expect(fleetOutputOk({ ack: true }, { data: 'hybrid' })).toBe(true);
+    expect(fleetOutputOk({ ack: true, text: 'x' }, { data: 'hybrid' })).toBe(false);
   });
 });
 

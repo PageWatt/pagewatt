@@ -82,6 +82,13 @@ type Rule = (j: Record<string, unknown>, errors: string[]) => void;
 export const LEVEL_RULES: Record<PrivacyLevel, Rule> = {
   open: () => {},
   'private-fleet': (j, errors) => {
+    const f = j.fleet;
+    if (!isObj(f) || (f.data !== 'e2e' && f.data !== 'hybrid')) errors.push('fleet.data: "e2e" (encrypted inputs through PageWatt) or "hybrid" (devices fetch inputs and post results inside your network)');
+    else {
+      if (f.data === 'hybrid' && !isFetchableUrl(f.results_url)) errors.push('fleet.results_url: your own endpoint (http(s) URL) where devices post results');
+      if (f.data === 'e2e' && f.results_url !== undefined) errors.push('fleet.results_url: only for hybrid jobs');
+      for (const k of Object.keys(f)) if (k !== 'data' && k !== 'results_url') errors.push(`fleet: unknown field "${k}"`);
+    }
     const s = j.source as Record<string, unknown> | undefined;
     if (s?.type === 'sitemap') errors.push('source: private-fleet jobs use uploaded files or URLs (the platform never crawls private sites)');
     if (Array.isArray(j.modes) && j.modes.some(m => m !== 'own')) errors.push('modes: private-fleet work runs only on your own fleet ("own"): never exchange, causes or the market');
@@ -111,6 +118,7 @@ export function privacyProblems(j: Record<string, unknown>): string[] {
   const level = levelOf(j);
   if (j.visibility !== VISIBILITY[level]) errors.push(`visibility: must be "${VISIBILITY[level]}" for privacy "${level}"`);
   if (level !== 'fragmented' && j.fragment !== undefined) errors.push('fragment: only for fragmented jobs');
+  if (level !== 'private-fleet' && j.fleet !== undefined) errors.push('fleet: only for private-fleet jobs');
   LEVEL_RULES[level](j, errors);
   return errors;
 }
@@ -128,6 +136,38 @@ export function fragmentInputProblems(inputs: Array<{ input: string }>, format: 
   const found = personalData(inputs, 10);
   for (const f of found) p.push(`inputs[${f.input}]: looks like ${f.kind} (${f.sample}): pseudonymize before sending`);
   return p.slice(0, 20);
+}
+
+/** How a private-fleet job's data travels (SPEC §6.5 deployment modes). */
+export interface FleetData {
+  /** e2e: inputs and results go through PageWatt encrypted with the organization's key. hybrid: tasks carry only URLs; results go to results_url. */
+  data: 'e2e' | 'hybrid';
+  results_url?: string;
+}
+
+export const ENC_INPUT = /^pwenc:v1:\d{1,6}:[A-Za-z0-9+/]+=*$/;
+
+/**
+ * Checks a private-fleet job's inputs and results so the platform never holds private content in
+ * clear: e2e inputs must be ciphertext, hybrid inputs only URLs.
+ */
+export function fleetInputProblems(inputs: Array<{ input: string; title?: string; url?: string }>, f: FleetData): string[] {
+  const p: string[] = [];
+  inputs.forEach((x, i) => {
+    if (f.data === 'e2e' && !ENC_INPUT.test(x.input)) p.push(`inputs[${i}]: must be encrypted with your organization's key (pwenc:v1:…)`);
+    if (f.data === 'hybrid' && !isFetchableUrl(x.input)) p.push(`inputs[${i}]: hybrid jobs send only URLs your devices fetch inside your network`);
+    if (x.title !== undefined || x.url !== undefined) p.push(`inputs[${i}]: no title or url on private-fleet inputs (they would be stored in clear)`);
+  });
+  return p.slice(0, 20);
+}
+
+/** A private-fleet result as the platform accepts it: ciphertext (e2e) or a bare acknowledgment (hybrid). */
+export function fleetOutputOk(output: unknown, f: FleetData): boolean {
+  if (typeof output !== 'object' || output === null) return false;
+  const o = output as Record<string, unknown>;
+  const keys = Object.keys(o);
+  if (f.data === 'hybrid') return keys.length === 1 && o.ack === true;
+  return keys.length === 1 && typeof o.enc === 'string' && ENC_INPUT.test(o.enc);
 }
 
 /** Who asks for work, as far as privacy goes. */

@@ -36,6 +36,25 @@ export interface RunnerOptions {
   doneLabel?: string;
   /** Count this page view as a visit on the impact page (default true; the overnight app is not a page read). */
   countVisit?: boolean;
+  /** Private fleet (SPEC §6.5): set only by the dashboard and the overnight app, never on public sites. */
+  fleet?: FleetHooks;
+}
+
+/**
+ * How a fleet device talks to its organization's queue. The fleet code (keys, decryption, intranet
+ * fetches) lives in @pagewatt/fleet and is loaded only by the pages that enroll a device.
+ */
+export interface FleetHooks {
+  /** Lease and submit paths, e.g. /v1/fleet/lease. */
+  paths: { lease: string; submit: string };
+  /** Headers proving membership (the short-lived fleet token). */
+  headers(): Promise<Record<string, string>>;
+  /** A leased input → what the sandbox runs (decrypted text, or a data: URL for media). */
+  input(job: JobSpec, input: string): Promise<string>;
+  /** A result → what is submitted (encrypted, or posted to the organization's own endpoint). */
+  output(job: JobSpec, taskId: string, output: unknown): Promise<unknown>;
+  /** Called before work of another privacy level runs: forget every private input and key in memory. */
+  clear(): void;
 }
 
 /** What the runner shows while consent is on. */
@@ -229,7 +248,7 @@ export class Runner {
         continue;
       }
       try {
-        const lease = await this.api<LeaseResponse>('/v1/lease', this.leaseRequest());
+        const lease = await this.api<LeaseResponse>(this.opt.fleet?.paths.lease ?? '/v1/lease', this.leaseRequest());
         if (lease.lease === null) {
           this.status('waiting', 'Nothing to do right now', `${this.doneText(this.done)}. Checking again soon.`, false);
           await this.idle(Math.min(lease.retryAfter, 300) * 1000);
@@ -255,8 +274,17 @@ export class Runner {
     };
   }
 
+  /** Privacy level of the last lease: a fleet device never mixes contexts (SPEC §6.5). */
+  private lastLevel = '';
+
+  /** The local contributor key (fleet tokens are bound to it). */
+  get contributor() { return this.key; }
+
   private async work(lease: Extract<LeaseResponse, { lease: string }>) {
     const { job, backend, tasks } = lease;
+    const level = job.privacy ?? 'open';
+    if (this.lastLevel && level !== this.lastLevel) { this.opt.fleet?.clear(); this.lastFile = null; this.sandbox?.kill('context change'); this.sandbox = null; }
+    this.lastLevel = level;
     const where = backend === 'webgpu' ? 'GPU' : 'CPU';
     const cap = this.capFor(backend);
     if (!this.sandbox?.alive) this.sandbox = new Sandbox();
@@ -273,14 +301,19 @@ export class Runner {
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
-      const doing = lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
+      const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
         : lease.mode === 'market' ? `Working for a paying customer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
       const r = await sandbox.run(inputs);
       busy += r.busySeconds;
-      r.outcomes.forEach((o, k) => results.push('output' in o ? { id: chunk[k]!.id, output: o.output } : { id: chunk[k]!.id, error: o.error }));
+      const fleet = this.opt.fleet;
+      for (const [k, o] of r.outcomes.entries()) {
+        const id = chunk[k]!.id;
+        if (!('output' in o)) { results.push({ id, error: o.error }); continue; }
+        results.push({ id, output: fleet && level === 'private-fleet' ? await fleet.output(job, id, o.output) : o.output });
+      }
       this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
       // The cap: rest so that work is at most cap% of the time.
       if (this.canWork) {
@@ -289,7 +322,7 @@ export class Runner {
       }
     }
     if (results.length === 0 && this.stopped) return;
-    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited && this.opt.countVisit !== false, results } satisfies SubmitRequest);
+    const s = await this.api<SubmitResponse>(this.opt.fleet?.paths.submit ?? '/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited && this.opt.countVisit !== false, results } satisfies SubmitRequest);
     this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));
@@ -307,6 +340,7 @@ export class Runner {
    * (MP3: only this window is downloaded); otherwise the file is decoded once and sliced.
    */
   private async prepare(job: JobSpec, input: string): Promise<SandboxInput> {
+    if (this.opt.fleet && job.privacy === 'private-fleet') input = await this.opt.fleet.input(job, input);
     if (taskInfo(job).input !== 'audio') return input;
     const ref = parseAudioRef(input);
     const slice = (a: Float32Array) =>
@@ -336,7 +370,7 @@ export class Runner {
 
   private async api<T>(path: string, body: unknown): Promise<T> {
     const r = await fetch(this.opt.api + path, {
-      method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body)
+      method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json', ...(await this.opt.fleet?.headers()) }, body: JSON.stringify(body)
     });
     if (!r.ok) throw new Error(`${path} ${r.status}`);
     return r.json() as Promise<T>;

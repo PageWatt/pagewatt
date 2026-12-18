@@ -3,7 +3,7 @@
 // pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
 import { manifestText, sha256Hex } from './pin.ts';
-import { isFetchableUrl, levelOf, privacyProblems, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
+import { isFetchableUrl, levelOf, privacyProblems, type FleetData, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -55,6 +55,8 @@ export interface JobSpec {
   privacy?: PrivacyLevel;
   /** Fragmented jobs only: the fragment format of the inputs. */
   fragment?: FragmentFormat;
+  /** Private-fleet jobs only: how inputs and results travel (e2e or hybrid). */
+  fleet?: FleetData;
   /** Must match the privacy level: "public-content-only" for open jobs (see VISIBILITY). */
   visibility: 'public-content-only' | 'org-private' | 'pseudonymized' | 'encrypted';
 }
@@ -225,7 +227,7 @@ export function validateJob(input: unknown): ValidationResult {
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
 
-  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment', 'fleet']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);

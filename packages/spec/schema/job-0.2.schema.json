@@ -320,6 +320,16 @@
       "enum": ["open", "private-fleet", "fragmented", "encrypted"],
       "default": "open"
     },
+    "fleet": {
+      "description": "Private-fleet jobs only: e2e (inputs and results encrypted with the organization's key) or hybrid (devices fetch inputs and post results inside the organization's network).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["data"],
+      "properties": {
+        "data": { "enum": ["e2e", "hybrid"] },
+        "results_url": { "type": "string", "format": "uri" }
+      }
+    },
     "fragment": {
       "description": "Fragmented jobs only: format of the pseudonymized fragments sent as inputs.",
       "type": "object",
