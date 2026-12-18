@@ -10,7 +10,7 @@
 //   POST /v1/sites/:site/jobs                       create from inputs {spec, inputs, knownAnswers?}
 //   POST /v1/sites/:site/jobs/from-sitemap          create a search index from the site's sitemap {sitemap?}
 //   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
-//   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public)
+//   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public); ?format=text|marked|json|srt|vtt, ?file=
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
@@ -38,6 +38,7 @@ import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
 import type { DirectoryEntry } from './directory.ts';
 import { onDomain } from './extract.ts';
+import { renderTranscript, TRANSCRIPT_FORMATS, type TranscriptFormat, type WindowResult } from './transcript.ts';
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
@@ -443,20 +444,18 @@ export default {
         return json({ results: await s.results(id, after, limit) });
       }
       if (parts.length === 6 && parts[5] === 'transcript') {
-        // Windows in order, joined per audio file.
-        const files = new Map<string, string[]>();
+        // Windows in order, joined per audio file. ?format=text|marked|json|srt|vtt, ?file= one file.
+        const format = (url.searchParams.get('format') ?? 'text') as TranscriptFormat;
+        if (!TRANSCRIPT_FORMATS.includes(format)) return fail(400, `format: ${TRANSCRIPT_FORMATS.join(', ')}`);
+        const all: WindowResult[] = [];
         for (let after = -1; ;) {
-          const page = (await s.results(id, after, 1000)) as Array<{ seq: number; ref: string; output: unknown }>;
-          for (const r of page) {
-            if (typeof r.output !== 'string') continue;
-            const file = r.ref.split('#')[0]!;
-            files.set(file, [...(files.get(file) ?? []), r.output.trim()]);
-          }
+          const page = (await s.results(id, after, 1000)) as Array<WindowResult & { seq: number }>;
+          all.push(...page);
           if (page.length < 1000) break;
           after = page[page.length - 1]!.seq;
         }
-        const text = [...files].map(([file, parts]) => `${file}\n\n${parts.filter(Boolean).join(' ')}\n`).join('\n');
-        return new Response(text || 'No transcript yet.\n', { headers: { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' } });
+        const out = renderTranscript(all, format, url.searchParams.get('file') ?? undefined);
+        return new Response(out.body, { headers: { 'content-type': out.type, 'access-control-allow-origin': '*' } });
       }
       return fail(404, 'not found');
     }

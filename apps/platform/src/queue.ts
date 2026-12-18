@@ -282,11 +282,11 @@ export class Queue {
   spec(id: string): JobSpec | null { const j = this.job(id); return j ? JSON.parse(j.spec) as JobSpec : null; }
 
   /** Finished results in input order. */
-  results(id: string, after = -1, limit = 500): Array<{ seq: number; ref: string; output: unknown; verified: boolean }> {
-    return this.sql.exec<{ seq: number; ref: string; result: string; verified: number }>(
-      `SELECT seq, ref, result, verified FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq > ? ORDER BY seq LIMIT ?`,
+  results(id: string, after = -1, limit = 500): Array<{ seq: number; ref: string; output: unknown; verified: boolean; words?: Array<[string, number]> }> {
+    return this.sql.exec<{ seq: number; ref: string; result: string; verified: number; detail: string | null }>(
+      `SELECT seq, ref, result, verified, detail FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq > ? ORDER BY seq LIMIT ?`,
       id, after, Math.min(limit, 1000)
-    ).map(r => ({ seq: r.seq, ref: r.ref, output: JSON.parse(r.result), verified: r.verified === 1 }));
+    ).map(r => ({ seq: r.seq, ref: r.ref, output: JSON.parse(r.result), verified: r.verified === 1, ...(r.detail ? { words: JSON.parse(r.detail) } : {}) }));
   }
 
   /** What runs on this site now, for the consent banner. Public. */
