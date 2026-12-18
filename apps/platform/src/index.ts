@@ -13,6 +13,7 @@
 //                                                    (watchHours: perpetual job, the sitemap is checked again every N hours)
 // Prompt templates and recipes (prompts.ts): GET /v1/prompts, POST /v1/prompts/propose, /v1/me/recipes…
 //   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
+//                                                   or {language, feed, max?}: episodes of the site's own RSS/Atom feed
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public)
 //   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
 //   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
@@ -28,6 +29,7 @@
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
+import { feedEpisodes } from './feed.ts';
 import {
   fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
@@ -175,11 +177,12 @@ async function originAllowed(req: Request, owners: Owners | null, siteId: string
 }
 
 /** Owners may only send their own public pages: refs and media inputs on the verified domain. */
-function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
+/** `feedAudio`: audio URLs listed in the site's own feed, accepted off the domain (the feed proves ownership). */
+function ownerJobProblems(req: CreateJobRequest, domain: string, feedAudio: ReadonlySet<string> = new Set()): string[] {
   const problems: string[] = [];
   const src = req.spec?.source as JobSpec['source'] | undefined;
   if (src?.type === 'sitemap' && !onDomain(src.url, domain)) problems.push(`source.url must be on ${domain}`);
-  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain))) problems.push(`source.urls must be on ${domain}`);
+  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain) && !feedAudio.has(u))) problems.push(`source.urls must be on ${domain}`);
   if (src?.type === 'upload') problems.push('upload sources are not open to site owners yet');
   if (!Array.isArray(req.inputs)) return problems;
   if (req.inputs.length > MAX_INPUTS) problems.push(`at most ${MAX_INPUTS} inputs per job`);
@@ -187,7 +190,7 @@ function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
   try { media = taskInfo(req.spec).input !== 'text'; } catch { /* validated later */ }
   req.inputs.slice(0, MAX_INPUTS).forEach((x, i) => {
     if (typeof x?.ref !== 'string' || !onDomain(x.ref.split('#')[0]!, domain)) problems.push(`inputs[${i}].ref: the https URL of the public page it comes from, on ${domain}`);
-    else if (media && (typeof x.input !== 'string' || !onDomain(x.input, domain))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
+    else if (media && (typeof x.input !== 'string' || !(onDomain(x.input, domain) || feedAudio.has(x.input)))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
   });
   return problems.slice(0, 20);
 }
@@ -579,9 +582,19 @@ export default {
     }
 
     if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
-      const r = (await body<{ language?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
+      const r = (await body<{ language?: string; name?: string; feed?: string; max?: number; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
       const preset = TRANSCRIBE[r.language ?? ''];
       if (!preset) return fail(400, 'language: en or fr');
+      // A podcast feed on the verified domain: its episodes' audio may be hosted anywhere public.
+      let feedAudio = new Set<string>();
+      if (typeof r.feed === 'string' && r.feed.trim()) {
+        const domain = who.kind === 'owner' ? who.site.domain : '';
+        if (!domain) return fail(400, 'feed: only for a verified site');
+        const out = await feedEpisodes(r.feed.trim(), domain, Math.min(Math.max(Number(r.max) || 50, 1), 200));
+        if ('error' in out) return fail(400, out.error);
+        r.files = out.episodes.map((e, n) => ({ audio: e.audio, page: e.page ?? `${r.feed!.trim()}#episode-${n + 1}`, title: e.title }));
+        feedAudio = new Set(out.episodes.map(e => e.audio));
+      }
       if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
       const spec = structuredClone(preset) as unknown as JobSpec;
       spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${r.language}`;
@@ -589,7 +602,7 @@ export default {
       spec.modes = ['own'];
       const job: CreateJobRequest = { spec, inputs: r.files.map(f => ({ ref: String(f.page || f.audio || ''), input: String(f.audio ?? ''), title: f.title, url: f.page })) };
       if (who.kind === 'owner') {
-        const problems = ownerJobProblems(job, who.site.domain);
+        const problems = ownerJobProblems(job, who.site.domain, feedAudio);
         if (problems.length) return json({ errors: problems }, 422);
       }
       const out = await s.createJob(siteId, job);
