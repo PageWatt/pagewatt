@@ -47,5 +47,25 @@ export function stripeFor(env: StripeEnv): StripeCall | null {
   };
 }
 
+/** Stripe's v2 API (JSON): connected accounts are created with Accounts v2 (/v2/core/accounts). */
+export type StripeV2Call = (method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, idempotencyKey?: string) => Promise<any>;
+export function stripeV2For(env: StripeEnv): StripeV2Call | null {
+  if (!stripeFor(env)) return null;
+  return async (method, path, payload, idempotencyKey) => {
+    const r = await fetch(`https://api.stripe.com${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, 'stripe-version': '2026-12-16.endive',
+        ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
+        ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {})
+      },
+      body: method === 'POST' ? JSON.stringify(payload ?? {}) : undefined
+    });
+    const data = await r.json() as any;
+    if (!r.ok) throw new StripeError(r.status, data?.error?.message ?? `Stripe error ${r.status}`, data?.error?.code);
+    return data;
+  };
+}
+
 /** True when this platform uses Stripe test mode (no real money). */
 export const testMode = (env: StripeEnv) => !!env.STRIPE_SECRET_KEY?.startsWith('sk_test_');

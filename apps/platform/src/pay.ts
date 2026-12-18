@@ -20,7 +20,7 @@ import { body, cookie, fail, json, sameSecret, SESSION_COOKIE, type Env } from '
 import { d1 } from './db.ts';
 import { Money, NANO_PER_CENT, MIN_CHARGE_CENTS, DISPUTE_DAYS } from './money.ts';
 import type { Owners } from './owners.ts';
-import { stripeFor, testMode, type StripeCall } from './stripe.ts';
+import { stripeFor, stripeV2For, testMode, type StripeCall } from './stripe.ts';
 
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
 const dashboard = (env: Env) => (env.DASHBOARD_ORIGIN ?? 'https://dashboard.pagewatt.com').replace(/\/$/, '');
@@ -47,7 +47,7 @@ export async function runBilling(env: Env, opts: { payouts?: boolean } = {}) {
   return { imported, charged: charged.length, chargedCents: charged.reduce((s, c) => s + c.cents, 0), failed: failed.length, bidsStopped: stopped, transfers: transfers.length, transferredCents: transfers.filter(t => t.state === 'succeeded').reduce((s, t) => s + t.cents, 0) };
 }
 
-/** Countries Stripe Connect Express can pay out to from a US platform (the common ones; Stripe has the full list). */
+/** Countries Stripe Connect recipient accounts can be paid in from a US platform (the common ones; Stripe has the full list). */
 const COUNTRIES = new Set(['US', 'FR', 'DE', 'GB', 'ES', 'IT', 'NL', 'BE', 'CH', 'AT', 'IE', 'PT', 'LU', 'SE', 'DK', 'FI', 'NO', 'PL', 'CZ', 'CA', 'AU', 'NZ', 'JP', 'SG', 'HK']);
 
 async function cardLabel(stripe: StripeCall, pm: string): Promise<string> {
@@ -139,30 +139,33 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
   }
 
   if (what === 'payouts' && !step && req.method === 'POST') {
+    // Accounts v2: a "recipient" account that receives transfers, with Stripe's Express dashboard.
+    const v2 = stripeV2For(env)!;
     let account = me.stripe_account;
     if (!account) {
       const country = String((await body<{ country?: string }>(req))?.country ?? '').toUpperCase();
       if (!COUNTRIES.has(country)) return fail(400, `country: one of ${[...COUNTRIES].join(', ')}`);
-      const a = await stripe('POST', '/accounts', {
-        type: 'express', country, capabilities: { transfers: { requested: true } },
-        ...(country === 'US' ? {} : { tos_acceptance: { service_agreement: 'recipient' } }),
+      const a = await v2('POST', '/v2/core/accounts', {
+        contact_email: owner.email, identity: { country }, dashboard: 'express',
+        defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+        configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
         metadata: { pagewatt_owner: owner.id }
       }, `account-${owner.id}-${country}`);
       account = a.id as string;
       await money.setAccount(owner.id, account, false);
     }
-    const link = await stripe('POST', '/account_links', {
-      account, type: 'account_onboarding',
-      refresh_url: `${dashboard(env)}/billing?payouts=retry`, return_url: `${dashboard(env)}/billing?payouts=done`
+    const link = await v2('POST', '/v2/core/account_links', {
+      account, use_case: { type: 'account_onboarding', account_onboarding: { refresh_url: `${dashboard(env)}/billing?payouts=retry`, return_url: `${dashboard(env)}/billing?payouts=done` } }
     });
     return json({ url: link.url });
   }
   if (what === 'payouts' && step === 'refresh' && req.method === 'POST') {
     if (!me.stripe_account) return fail(404, 'No payout account yet.');
-    const a = await stripe('GET', `/accounts/${me.stripe_account}`);
-    const enabled = a.capabilities?.transfers === 'active';
+    const a = await stripeV2For(env)!('GET', `/v2/core/accounts/${me.stripe_account}?include=configuration.recipient&include=requirements`);
+    const enabled = a.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status === 'active';
     await money.setAccount(owner.id, me.stripe_account, enabled);
-    return json({ payoutsEnabled: enabled, detailsSubmitted: !!a.details_submitted, due: a.requirements?.currently_due ?? [] });
+    const due = (a.requirements?.entries ?? []).filter((e: any) => e.awaiting_action_from === 'user').map((e: any) => e.description);
+    return json({ payoutsEnabled: enabled, due });
   }
 
   if (what === 'disputes' && !step && req.method === 'POST') {
