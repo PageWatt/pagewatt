@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Remove everything PageWatt stored · PageWatt docs</title>
-<meta name="description" content="What PageWatt stores in your browser and on its servers, and how to remove all of it: one click on PageWatt's sites, the Remove PageWatt data button on other websites, and by hand in Chrome, Edge, Firefox and Safari.">
+<meta name="description" content="What PageWatt stores in your browser and on its servers, and how to remove it: Manage downloads to pick models and jobs, one click on PageWatt's sites, the Remove PageWatt data button on other websites, and by hand in Chrome, Edge, Firefox and Safari.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Remove everything PageWatt stored</h1>
-<p class="lead">PageWatt keeps very little: a choice, a random key and the AI models it downloaded. Here is all of it, where it lives, and how to remove it in one click or by hand.</p>
+<p class="lead">PageWatt keeps very little: a choice, a random key, a short list of the jobs it worked on and the AI models it downloaded. Here is all of it, where it lives, and how to remove some or all of it, in a few clicks or by hand.</p>
 </header>
 <article class="prose">
 <h2>First, one thing to know</h2>
@@ -26,6 +26,7 @@
 <tr><th>Item</th><th>Where</th><th>Size</th><th>Why</th><th>How long</th></tr>
 <tr><td>Your answer (<code>pagewatt:consent</code>)</td><td>Local storage of the website you read</td><td>A few bytes</td><td>So the banner doesn't ask on every page</td><td>Until removed (a "no" is forgotten after 30 days)</td></tr>
 <tr><td>Random contributor key (<code>pagewatt:key</code>)</td><td>Same</td><td>24 characters</td><td>Groups your work for the Impact page. Not linked to you</td><td>Until removed</td></tr>
+<tr><td>Jobs this browser worked on (<code>pagewatt:jobs</code>): name, kind, tasks done, last used, the model it used</td><td>Same</td><td>Under 10 KB (the 50 most recent jobs)</td><td>The Jobs list in <a href="#manage">Manage downloads</a></td><td>Until removed</td></tr>
 <tr><td>Counters and speed (<code>pagewatt:done</code>, <code>:since</code>, <code>:rates</code>, <code>:cached</code>)</td><td>Same</td><td>Under 1 KB</td><td>The meter's task count; sizing work to your device</td><td>Until removed</td></tr>
 <tr><td><code>pagewatt_lend</code> cookie</td><td>Cookie of the website you read (never sent to PageWatt)</td><td>1 byte</td><td>Lets the site hide ads while you lend</td><td>180 days, or until you press Stop</td></tr>
 <tr><td>Downloaded AI models (<code>pagewatt-files</code>)</td><td>Cache storage of the website you read</td><td>20 to 320 MB per model</td><td>So a model downloads only once</td><td>Until removed, or the browser clears it when space runs low</td></tr>
@@ -36,6 +37,22 @@
 <tr><td>Theme choice (<code>pw-theme</code>)</td><td>Each PageWatt site</td><td>A few bytes</td><td>Light, dark or system</td><td>Until removed</td></tr>
 </table></div>
 <p>PageWatt never touches the website's own storage: the remove buttons delete only names that start with <code>pagewatt</code>.</p>
+
+<h2 id="manage">See and pick what to delete: Manage downloads</h2>
+<p>To keep some things and delete others, open the list of what PageWatt stored on a website:</p>
+<ol>
+<li>Open that website.</li>
+<li>Click the text of the PageWatt meter to open it (or look at the banner's small print), then click <strong>Manage downloads</strong>. On <a href="https://overnight.pagewatt.com/">overnight mode</a> and on the dashboard's <strong>Private fleet</strong> page, the same button is on the page.</li>
+<li>A panel titled <strong>PageWatt data on</strong> <em>the website's name</em> opens, with two columns:
+<ul>
+<li><strong>Models</strong>: each AI model downloaded for that website, with its runtime (transformers.js, wllama or WebLLM), its number of files, its size on disk and when it was last used. Files of one model are grouped together, wherever the browser keeps them (cache storage, or IndexedDB for WebLLM). The AI runtime itself (the engine shared by several models) has its own row.</li>
+<li><strong>Jobs</strong>: each job this browser worked on for that website (its name, kind, who it was for, tasks done, last used) with its speed measurements; then other local data: a fragmented job's name-restore key, a private fleet device key, and your answer to the banner with the random key and counters.</li>
+</ul></li>
+<li>Tick one or several rows, or <strong>Select all</strong> in a column, or <strong>Select everything</strong>. Press <strong>Delete selected</strong>. The panel says what will go and asks you to confirm, right there. Then it shows how much space came back.</li>
+</ol>
+<p>A deleted model downloads again the next time a job needs it (and only if you still lend compute). <strong>Delete everything</strong> in the panel does the same as the button below: PageWatt stops and every trace of it on that website is removed.</p>
+<p><strong>Why one website at a time?</strong> Browsers keep each website's storage apart: a page can see and delete only its own website's data. So the panel on <code>example.org</code> lists only what PageWatt stored for <code>example.org</code>, and the same model downloaded on two websites is stored, and deleted, twice. To clear everything on one of PageWatt's own sites at once, use its <a href="#pagewatt-sites">Remove all my data page</a>, which also sends the browser's <code>Clear-Site-Data</code> header.</p>
+<p>Websites can open the panel from their own button: load <code>https://cdn.pagewatt.com/manage.js</code> as a module and call <code>openManager()</code>.</p>
 
 <h2 id="other-sites">Remove it from a website where you lent compute</h2>
 <ol>

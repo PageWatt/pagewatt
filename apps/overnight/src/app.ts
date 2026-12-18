@@ -125,6 +125,8 @@ async function setup() {
   $('plugged').querySelector('input')!.addEventListener('change', renderChecks);
   $('start').addEventListener('click', () => void start());
   $('org-in').addEventListener('click', () => void signIn());
+  // "Manage downloads": the same panel as on websites (models and job data on this device), loaded on demand.
+  $('manage').addEventListener('click', () => void import('@pagewatt/runner/manage').then(m => m.openManager({ own: { webllm: true } })));
   $('org-out').addEventListener('click', () => { localStorage.removeItem(PAIRED); renderOrg(); void renderWork(); });
   renderOrg();
 }
