@@ -7,6 +7,7 @@
 .chart-plot { position: relative; }
 .chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .chart .grid { stroke: var(--pw-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart .proj { stroke: var(--pw-accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .7; }
 .chart .line { fill: none; stroke: var(--pw-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .chart-x { grid-column: 2; position: relative; height: 22px; }
 .chart-x span { position: absolute; top: 6px; transform: translateX(-50%); font-size: 11px; color: var(--pw-text-muted); white-space: nowrap; }

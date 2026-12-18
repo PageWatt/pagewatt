@@ -35,12 +35,13 @@ export function priceChart(trades: Trade[], now = Date.now()): string {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         ${ticks.map(v => `<line x1="0" x2="100" y1="${fy(v)}" y2="${fy(v)}" class="grid"/>`).join('')}
         ${pts.length > 1 ? `<path d="${path}" class="line"/>` : ''}
+        <line x1="${fx(last.hour).toFixed(2)}" x2="100" y1="${fy(last.usdPerHour).toFixed(2)}" y2="${fy(last.usdPerHour).toFixed(2)}" class="proj"/>
       </svg>
       ${pts.map(p => `<button type="button" class="dot" style="left:${fx(p.hour).toFixed(2)}%;top:${fy(p.usdPerHour).toFixed(2)}%"
       aria-label="${esc(new Date(p.hour).toLocaleString())}: ${usd(p.usdPerHour)} per reference hour"><span class="tip"><b>${esc(new Date(p.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</b>${usd(p.usdPerHour)} per reference hour<br><small>${p.referenceSeconds.toFixed(1)} s of work · ${usd(p.usd, 6)} paid</small></span></button>`).join('')}
     </div>
     <div class="chart-x" aria-hidden="true">${days.filter((_, i) => i % 2 === 1 || i === 7).map(d => `<span style="left:${fx(d)}%"${d === days[7] ? ' class="end"' : ''}>${day(d)}</span>`).join('')}</div>
-    <figcaption class="small muted">Last: <b>${usd(last.usdPerHour)}</b> per reference hour. One point per hour that traded (average price paid that hour).</figcaption>
+    <figcaption class="small muted">Last: <b>${usd(last.usdPerHour)}</b> per reference hour. One point per hour that traded (average price paid that hour); the dotted line carries the last price to now.</figcaption>
   </figure>`;
 }
 
