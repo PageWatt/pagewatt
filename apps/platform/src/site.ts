@@ -110,11 +110,19 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   info() { return this.queue.info(); }
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
 
+  // ---- Private fleet (SPEC §6.5): one queue per organization, named by its fleet site id ----
+
+  /** Makes this object an organization's fleet queue (idempotent). */
+  setFleet(site: string, org: string) { this.seen(site); this.queue.setFleetOrg(org); return this.queue.fleetOrg() === org; }
+  fleetOrg() { return this.queue.fleetOrg(); }
+  /** Devices seen in the last 10 minutes (by contributor key hash) and tasks done in the last hour. Reads, no writes. */
+  fleetStats() { return this.queue.fleetStats(Date.now()); }
+
   // ---- Work ----
 
-  lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
+  lease(req: LeaseRequest, outside?: Outside, fleetOrg: string | null = null): LeaseResponse & { cost?: number } {
     if (!outside) this.seen(req.site);
-    const out = this.queue.lease(req, outside);
+    const out = this.queue.lease(req, outside, fleetOrg);
     return out.lease === null ? out : { ...out, site: this.siteId() };
   }
 

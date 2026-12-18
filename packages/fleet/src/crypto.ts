@@ -56,12 +56,12 @@ export function isWrappedKey(w: unknown): w is WrappedKey {
 }
 
 export async function newDataKey(): Promise<CryptoKey> {
-  return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']) as Promise<CryptoKey>;
 }
 
-async function kek(privateKey: CryptoKey, publicJwk: JsonWebKey, version: number, usage: KeyUsage): Promise<CryptoKey> {
+async function kek(privateKey: CryptoKey, publicJwk: JsonWebKey, version: number, usage: 'wrapKey' | 'unwrapKey'): Promise<CryptoKey> {
   const pub = await crypto.subtle.importKey('jwk', publicJwk, ECDH, false, []);
-  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, privateKey, 256);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub } as unknown as Parameters<SubtleCrypto['deriveBits']>[0], privateKey, 256);
   const hk = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: utf8.encode(`${WRAP_INFO}|${version}`) },
     hk, { name: 'AES-KW', length: 256 }, false, [usage]);

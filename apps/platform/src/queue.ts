@@ -73,7 +73,7 @@ export interface Settlement {
   contributor: string; busySeconds: number; visit: boolean;
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
-export type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number };
+export type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -141,7 +141,7 @@ export class Queue {
       req.inputs.forEach((x, i) => { if (x.ref !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(String(x.ref))) p.push(`inputs[${i}].ref: an opaque id (letters, digits, - and _), it is stored in clear`); });
       return p.slice(0, 20);
     }
-    if (this.fleetOrg() && level !== 'private-fleet') return ['privacy: a private fleet queue only takes private-fleet jobs'];
+    if (this.fleetOrg()) return ['privacy: a private fleet queue only takes private-fleet jobs'];
     if (level === 'fragmented') return fragmentInputProblems(req.inputs, req.spec.fragment!);
     return [];
   }
@@ -149,6 +149,13 @@ export class Queue {
   /** The organization whose private fleet this queue is, or null for a site's queue. */
   fleetOrg(): string | null { return this.fleetOrgCache === undefined ? (this.fleetOrgCache = this.getConfig('fleet-org')) : this.fleetOrgCache; }
   private fleetOrgCache: string | null | undefined;
+  /** For the Private fleet page: contributor keys with a lease in the last 10 minutes, tasks done in the last hour. */
+  fleetStats(now: number): { online: string[]; doneLastHour: number } {
+    const online = this.sql.exec<{ contributor: string }>(`SELECT DISTINCT contributor FROM leases WHERE expires > ?`, now - 10 * 60_000 + LEASE_TTL_SECONDS * 1000).map(r => r.contributor);
+    const doneLastHour = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM results WHERE at > ?`, now - 3600_000)[0]!.n;
+    return { online, doneLastHour };
+  }
+
   /** Makes this queue an organization's private fleet queue (once, when the fleet is first used). */
   setFleetOrg(org: string) { if (!this.fleetOrg()) { this.setConfig('fleet-org', org); this.fleetOrgCache = org; } }
 
@@ -321,6 +328,8 @@ export class Queue {
       const spec = JSON.parse(row.spec) as JobSpec;
       // The privacy lease filter (SPEC §6.5): private-fleet work only to a device proven to be in this queue's organization.
       if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg })) continue;
+      // Fleet devices and capacity providers selling idle time take open-level work only.
+      if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
       if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
       let available = Infinity;

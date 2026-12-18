@@ -50,6 +50,7 @@ import { sellRoutes } from './sell.ts';
 import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
+import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 export { SiteQueue } from './site.ts';
 export { Directory } from './directory.ts';
 export { MarketDO } from './market-do.ts';
@@ -74,13 +75,13 @@ async function sellReserve(env: Env, site: string): Promise<number | null> {
 }
 
 /** A selling site's idle visitor: work from a bid this site won in the current auction, if any. */
-async function marketLease(env: Env, r: LeaseRequest): Promise<LeaseResponse | null> {
+async function marketLease(env: Env, r: LeaseRequest, openOnly = false): Promise<LeaseResponse | null> {
   if ((await sellReserve(env, r.site)) === null) return null;
   const m = marketDO(env), skip: string[] = [];
   for (let i = 0; i < 3; i++) {
     const c = await m.claim(r.site, skip);
     if (!c) return null;
-    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit });
+    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit, openOnly });
     if (got.lease !== null) { await m.confirm(c.id, got.lease, cost ?? 0); return got; }
     await m.confirm(c.id, null, 0); // no task of that job fits this device: try another bid
     skip.push(c.bid);
@@ -199,6 +200,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (!me) return fail(401, 'Log in first.');
   const org = await orgRoutes(req, env, owners, me, parts);
   if (org) return org;
+  if (parts[2] === 'fleet' && env.DB) return fleetMemberRoutes(req, env, d1(env.DB), me, parts);
   const [, , sub, siteId, what, extra] = parts; // v1 me sites :id what extra
   const orgs = orgsFor(env);
 
@@ -371,6 +373,21 @@ export default {
         if (got.lease !== null) return json(got);
       }
       return json(own);
+    }
+    // Private fleet devices (fleet.ts): a fleet token instead of a site id.
+    if (req.method === 'POST' && parts.length === 3 && parts[1] === 'fleet') {
+      const held = await leaseHold(env, 'fleet');
+      if (held && parts[2] === 'lease') return json(held);
+      return fleetDeviceRoutes(req, env, env.DB ? d1(env.DB) : null, parts, {
+        market: r => marketLease(env, r, true),
+        cause: async r => {
+          for (const c of (await elsewhere(env, owners, r.site, ['cause'], r.device)).slice(0, 4)) {
+            const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: 'cause' });
+            if (got.lease !== null) return got;
+          }
+          return null;
+        }
+      });
     }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {
       const r = await body<SubmitRequest>(req);

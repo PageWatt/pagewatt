@@ -29,6 +29,8 @@ export interface Env {
   STRIPE_SECRET_KEY?: string;
   /** "1" allows a live Stripe key. Never set before the legal check (CLAUDE.md principle 6). */
   STRIPE_LIVE?: string;
+  /** HMAC secret for private fleet tokens (fleet.ts). Without it the private fleet is off. */
+  FLEET_SECRET?: string;
 }
 
 export const MAX_BODY = 8_000_000;

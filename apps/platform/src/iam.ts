@@ -42,7 +42,11 @@ export const PERMISSIONS = {
   'keys.manage': BUILDERS,    // site API keys
   'market.spend': ADMINS,     // speed-up bids, buyer profile, buyer signing keys, cancelling orders
   'billing.view': PAYERS,     // card, charges, earnings, transfers
-  'billing.manage': PAYERS    // save or remove a card, payouts onboarding, disputes
+  'billing.manage': PAYERS,   // save or remove a card, payouts onboarding, disputes
+  'fleet.view': ALL,          // private fleet: devices, jobs, results (results are ciphertext the member's own key opens)
+  'fleet.enroll': ALL,        // lend one's own device to the organization's private jobs
+  'fleet.jobs': BUILDERS,     // create, pause, cancel private-fleet jobs
+  'fleet.admin': ADMINS       // approve devices (wrap the key), remove devices, rotate the key, idle choice
 } satisfies Record<string, Role[]>;
 export type Action = keyof typeof PERMISSIONS;
 
