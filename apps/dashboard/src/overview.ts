@@ -59,7 +59,7 @@ export async function overviewPage(ui: Ui, name?: string | null) {
       : `Numbers for this organization only. Switch organization in the picker at the top to see another.`}
       ${o.sites.total ? `${int(o.sites.verified)} of ${int(o.sites.total)} site${o.sites.total > 1 ? 's' : ''} verified.` : ''}
       <span title="${esc(new Date(o.at).toISOString())}">Updated ${esc(new Date(o.at).toLocaleTimeString())}${o.cached ? ' (refreshes every minute)' : ''}.</span></p>
-    <div class="actions" aria-label="Start here">
+    <div class="ov-actions" aria-label="Start here">
       <a class="action" href="/sites" data-nav><b>Run a task on my site</b><span>${o.sites.total ? 'Open a site, then <i>Workloads</i>: search index, transcripts, alt text…' : 'Add your site, verify it, then pick a task. Your readers do the work.'}</span><em>Sites →</em></a>
       <a class="action" href="/buy" data-nav><b>Buy compute</b><span>Run a job on public data with readers' idle capacity. You set the max price; you pay for accepted work only.</span><em>Buy compute →</em></a>
       <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Let a site's idle readers, or your own devices, work for buyers. Paid out with Stripe.</span><em>Sell capacity →</em></a>
