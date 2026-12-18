@@ -3,7 +3,7 @@
 // (plain text with uncertain words marked, JSON with word confidence and times, SRT and WebVTT).
 
 import type { ConsensusWord } from './consensus.ts';
-import { normalizeWords } from './verify.ts';
+import { joinWords, normalizeWords } from './verify.ts';
 
 /** What a page's public text tells about the words in its audio. */
 export interface PageVocabulary {
@@ -89,13 +89,13 @@ export type TranscriptCorrector = (words: ConsensusWord[], pageText: string) => 
 /** Plain text. Words below `threshold` confidence are marked as [word?] when mark is true. */
 export function toPlainText(words: ConsensusWord[], options: { mark?: boolean; threshold?: number } = {}): string {
   const t = options.threshold ?? 0.5;
-  return words.map(w => (options.mark && w.confidence < t ? `[${w.word}?]` : w.word)).join(' ');
+  return joinWords(words.map(w => (options.mark && w.confidence < t ? `[${w.word}?]` : w.word)));
 }
 
 /** JSON: one entry per word with its confidence, alternatives and times (seconds). */
 export function toJsonTranscript(words: ConsensusWord[]): { text: string; words: Array<{ word: string; confidence: number; start?: number; end?: number; alternatives?: string[] }> } {
   return {
-    text: words.map(w => w.word).join(' '),
+    text: joinWords(words.map(w => w.word)),
     words: words.map(w => ({
       word: w.word, confidence: w.confidence,
       ...(w.start !== undefined ? { start: w.start, end: w.end } : {}),
@@ -111,14 +111,14 @@ export function cues(words: ConsensusWord[], maxChars = 42, maxSeconds = 6): Cue
   const out: Cue[] = [];
   let cur: ConsensusWord[] = [];
   const flush = () => {
-    if (cur.length) out.push({ start: cur[0]!.start ?? 0, end: cur[cur.length - 1]!.end ?? 0, text: cur.map(w => w.word).join(' ') });
+    if (cur.length) out.push({ start: cur[0]!.start ?? 0, end: cur[cur.length - 1]!.end ?? 0, text: joinWords(cur.map(w => w.word)) });
     cur = [];
   };
   for (const w of words) {
     const len = cur.reduce((s, x) => s + x.word.length + 1, 0) + w.word.length;
     if (cur.length && (len > maxChars || (w.end ?? 0) - (cur[0]!.start ?? 0) > maxSeconds)) flush();
     cur.push(w);
-    if (/[.!?]$/.test(w.word)) flush();
+    if (/[.!?。！？]$/.test(w.word)) flush();
   }
   flush();
   return out;

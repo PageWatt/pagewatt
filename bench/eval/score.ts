@@ -12,8 +12,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeWords, consensus, outliers, mergeOverlap, contextVocabulary, correctWithContext, type Hypothesis } from '@pagewatt/spec';
 
-const DATA = join(dirname(fileURLToPath(import.meta.url)), 'data');
-interface Clip { id: string; set: string; lang: 'en' | 'fr'; seconds: number; reference: string; context: string }
+/** EVAL_DATA: another data folder (manifest.json + hyp/), e.g. hypotheses post-processed for a side table. */
+const DATA = process.env.EVAL_DATA || join(dirname(fileURLToPath(import.meta.url)), 'data');
+/** lang: a Whisper language code. */
+interface Clip { id: string; set: string; lang: string; seconds: number; reference: string; context: string }
 
 const FILLERS = new Set(['um', 'uh', 'uhm', 'umm', 'hmm', 'mm', 'mhm', 'mmhmm', 'er', 'erm', 'ah', 'eh', 'euh', 'hm']);
 // Spoken forms that are the same words (Whisper's English normalizer does the same).
@@ -46,8 +48,9 @@ function frNumber(n: number): string {
  * Scoring words. STRICT=1: the platform's normalizeWords only (how the M4 numbers were scored).
  * Default: also tags and fillers out, numbers as words, common spoken contractions, spelled letters joined.
  */
-function words(s: string, lang: 'en' | 'fr' = 'en'): string[] {
-  if (process.env.STRICT) return normalizeWords(s);
+function words(s: string, lang = 'en'): string[] {
+  // Other languages: the platform's normalizeWords only (Chinese and Japanese: one word per character, so this is CER).
+  if (process.env.STRICT || (lang !== 'en' && lang !== 'fr')) return normalizeWords(s);
   let t = s.replace(/<[^>]*>/g, ' ').replace(/(\d),(\d{3})/g, '$1$2').replace(/(\d)\.(\d)/g, '$1 point $2').replace(/%/g, ' percent ');
   t = t.replace(/\d+/g, d => ' ' + (lang === 'fr' ? frNumber(Number(d)) : enNumber(Number(d))) + ' ');
   if (lang === 'fr') t = t.replace(/\bpoint\b/g, 'virgule');
@@ -94,7 +97,9 @@ async function main() {
     if (f.startsWith('long-')) continue;
     hyp[f.replace(/\.json$/, '')] = JSON.parse(await readFile(join(DATA, 'hyp', f), 'utf8'));
   }
-  const sets = [...new Set(clips.map(c => c.set))];
+  // FLEURS language sets have their own table (section 6); the sections below keep the English/French sets.
+  if (process.argv.includes('--languages')) return languages(clips, hyp);
+  const sets = [...new Set(clips.map(c => c.set))].filter(s => !s.startsWith('fleurs-'));
   const has = (m: string, cs: Clip[]) => cs.every(c => hyp[m]?.[c.id] !== undefined);
   const modelsFor = (cs: Clip[]) => Object.keys(hyp).filter(m => !m.endsWith('-prompt') && has(m, cs)).sort();
 
@@ -253,6 +258,41 @@ async function main() {
     }
   }
   if (!existsSync(join(DATA, 'hyp'))) console.log('No hypotheses yet.');
+}
+
+/**
+ * 6. Languages (node bench/eval/score.ts --languages): FLEURS read speech, up to 20 clips per language.
+ * Corpus WER; for Chinese and Japanese the same count over characters (CER). Each model is scored on the
+ * clips it transcribed (count in brackets); larger models ran on fewer clips (CPU time), so the table
+ * also gives whisper-small on exactly the clips turbo ran, for a like-for-like comparison.
+ * CPU speed: audio seconds per second of compute on this computer (8-bit builds, not a browser's GPU).
+ */
+function languages(clips: Clip[], hyp: Record<string, Record<string, { text: string; ms: number }>>) {
+  const fleurs = clips.filter(c => c.set.startsWith('fleurs-'));
+  const langs = [...new Set(fleurs.map(c => c.lang))];
+  const models = ['moonshine-tiny', 'whisper-base', 'whisper-small', 'whisper-turbo'].filter(m => hyp[m]);
+  console.log('\n### Languages (FLEURS test, corpus WER; CER for zh, ja; clips in brackets)\n');
+  console.log('| Language | ' + models.join(' | ') + ' | whisper-small on turbo\'s clips |');
+  console.log('|---|' + models.map(() => '---:|').join('') + '---:|');
+  const speed: Record<string, [number, number]> = {};
+  const out: Record<string, Record<string, number>> = {};
+  const cell = (cs: Clip[], m: string) => (cs.length ? `${pct(wer(cs, c => hyp[m]![c.id]!.text))} (${cs.length})` : '—');
+  for (const lang of langs) {
+    const all = fleurs.filter(c => c.lang === lang);
+    const row = models.map(m => {
+      const cs = all.filter(c => hyp[m]![c.id]);
+      if (!cs.length) return '—';
+      (out[lang] ??= {})[m] = Math.round(wer(cs, c => hyp[m]![c.id]!.text) * 1000) / 1000;
+      out[lang]![`n:${m}`] = cs.length;
+      const sp = (speed[m] ??= [0, 0]); for (const c of cs) { sp[0] += c.seconds; sp[1] += hyp[m]![c.id]!.ms / 1000; }
+      return cell(cs, m);
+    });
+    const both = all.filter(c => hyp['whisper-turbo']?.[c.id] && hyp['whisper-small']?.[c.id]);
+    if (both.length) (out[lang] ??= {})['whisper-small@turbo'] = Math.round(wer(both, c => hyp['whisper-small']![c.id]!.text) * 1000) / 1000;
+    console.log(`| ${lang}${lang === 'zh' || lang === 'ja' ? ' (CER)' : ''} | ${row.join(' | ')} | ${both.length ? cell(both, 'whisper-small') : '—'} |`);
+  }
+  console.log('\nCPU speed (audio s per compute s): ' + Object.entries(speed).map(([m, [a, t]]) => `${m} ${(a / t).toFixed(2)}`).join(', '));
+  console.log('\n' + JSON.stringify(out));
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

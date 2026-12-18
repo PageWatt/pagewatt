@@ -79,7 +79,11 @@
         "language": "french",
         "task": "transcribe"
       },
-      "weight": 1
+      "weight": 1,
+      "min_rate": {
+        "sha256": "26b6b9926c036719a460c52e29f7461861ea5fc5ad2e7b8e9d260c468b0d05a0",
+        "tasks_per_second": 0.3333
+      }
     }
   ],
   "source": {

@@ -85,6 +85,13 @@ export interface Alternate {
   params?: Record<string, ParamValue>;
   /** Vote weight, (0, 1]. Default 1. */
   weight?: number;
+  /**
+   * A rung for fast devices only: offered only to a device whose measured busy rate (tasks per second,
+   * LeaseRequest.rates, same backend) for the model `sha256` is at least `tasks_per_second`. A device
+   * with no measurement runs a lower rung first, which measures it. Used to keep whisper-large-v3-turbo
+   * off integrated GPUs, where its first window did not finish in 6 minutes (bench/RESULTS.md).
+   */
+  min_rate?: { sha256: string; tasks_per_second: number };
 }
 
 export const MAX_ALTERNATES = 6;
@@ -366,9 +373,11 @@ export function validateJob(input: unknown): ValidationResult {
     if (!Array.isArray(j.alternates) || j.alternates.length > MAX_ALTERNATES) errors.push(`alternates: a list of at most ${MAX_ALTERNATES} models`);
     else j.alternates.forEach((a, i) => {
       // Each alternate must make a valid job on its own (same checks as the main model and params).
-      const ok = isObj(a) && Object.keys(a).every(k => ['model', 'params', 'weight'].includes(k))
-        && (a.weight === undefined || (typeof a.weight === 'number' && a.weight > 0 && a.weight <= 1));
-      if (!ok) errors.push(`alternates[${i}]: {model, params?, weight? in (0, 1]}`);
+      const ok = isObj(a) && Object.keys(a).every(k => ['model', 'params', 'weight', 'min_rate'].includes(k))
+        && (a.weight === undefined || (typeof a.weight === 'number' && a.weight > 0 && a.weight <= 1))
+        && (a.min_rate === undefined || (isObj(a.min_rate) && Object.keys(a.min_rate).length === 2 && typeof a.min_rate.sha256 === 'string' && /^[0-9a-f]{64}$/.test(a.min_rate.sha256)
+          && typeof a.min_rate.tasks_per_second === 'number' && a.min_rate.tasks_per_second > 0));
+      if (!ok) errors.push(`alternates[${i}]: {model, params?, weight? in (0, 1], min_rate?: {sha256, tasks_per_second > 0}}`);
       else for (const e of validateJob({ ...j, model: a.model, params: a.params ?? j.params, alternates: undefined }).errors) errors.push(`alternates[${i}].${e}`);
     });
   }
@@ -469,6 +478,7 @@ export * from './market.ts';
 export * from './order.ts';
 export * from './consensus.ts';
 export * from './transcript.ts';
+export * from './languages.ts';
 export * from './privacy.ts';
 export * from './encrypted.ts';
 export * from './generate.ts';

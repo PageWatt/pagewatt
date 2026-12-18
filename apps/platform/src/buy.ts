@@ -17,8 +17,7 @@
 
 import { marketId, perUnitFromHour, referenceSpeed, unitSeconds, verifyOrder, workUnit, type JobSpec, type BuyOrder } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
-import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
-import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
+import { marketTranscribePresets } from './transcribe-presets.ts';
 import crowdEn from '../../../packages/spec/examples/transcribe-crowd-en.job.json';
 import { IMAGE_PRESETS } from './images.ts';
 import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
@@ -37,8 +36,8 @@ const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
 
 const PRESETS: Array<{ id: string; label: string; job: JobSpec }> = [
   { id: 'embed', label: 'Search embeddings (text, MiniLM)', job: embedJob as unknown as JobSpec },
-  { id: 'transcribe-en', label: 'Transcription, English audio (Moonshine tiny)', job: transcribeEn as unknown as JobSpec },
-  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec },
+  // One per measured language (bench/RESULTS.md, "Languages"); other languages run on a site's own traffic only.
+  ...marketTranscribePresets(),
   // Prompt over pages (preset "generate"): the built-in templates; the console lets buyers write their own prompt.
   ...PROMPT_TEMPLATES.map(t => ({ id: `prompt-${t.id}`, label: `Prompt: ${t.label} (Qwen2.5 0.5B, 1.5B on devices that fit)`, job: promptSpec(t.draft, { type: 'urls', urls: ['https://example.org/'] }).spec })),
   { id: 'alt-text', label: 'Alt text, short captions for public images (Florence-2)', job: IMAGE_PRESETS['alt-text']! },

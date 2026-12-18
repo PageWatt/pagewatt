@@ -282,6 +282,85 @@ Findings:
    whisper-base.en, whisper-small.en. Until the GPU bench measures them they have no reference speed,
    so they run for a site's own and cause traffic but cannot be sold on the market.
 
+## Transcription ladder in the browser (Iris Xe laptop, Chrome, WebGPU, 30% cap, 18 December 2026)
+
+Measured on the reference laptop (Intel Iris Xe class integrated GPU), on the owner's machine:
+
+| Model | Download | Load | Speed (audio s per s, 30% cap) | Busy (100%) |
+|---|---:|---:|---:|---:|
+| moonshine-base | 157 MB | 27 s | 1.95 | 6.5 |
+| whisper-small.en | 303 MB | 54 s | 0.61 | 2.0 |
+| whisper-large-v3-turbo | 727 MB downloaded in ~4 min | — | first 30 s window not finished after 6 min ("warming up") | unusable |
+
+Consequences (built the same day):
+- **Turbo is a fast-device rung** (`alternates[].min_rate`, SPEC §5): offered only to a browser whose
+  measured busy rate on whisper-small is at least 1/3 window per second (10 audio s/s, 5× this laptop).
+  A browser with no measurement runs whisper-small first. Turbo = discrete GPUs only, not yet measured
+  in a browser.
+- **Slow-task stop:** the runner stops a task that has not finished after 180 s of work (the lease
+  length) and records that rate; the platform never gives a model to a browser whose recorded rate is
+  under one task per lease.
+- Multilingual default stays whisper-small; whisper-base (210 MB) is the rung for devices that cannot
+  load small.
+
+## Languages: Whisper beyond English and French (FLEURS, 18 December 2026)
+
+Question: how good is each language PageWatt now offers? Harness as above (`bench/eval/`):
+`python bench/eval/fetch_clips.py fleurs` streams the **Google FLEURS** test split
+(huggingface.co/datasets/google/fleurs, CC BY 4.0; Conneau et al. 2022, "FLEURS: Few-shot Learning
+Evaluation of Universal Representations of Speech") and keeps 20 distinct sentences per language (read
+Wikipedia sentences, several speakers); `node bench/eval/transcribe.ts <model> --sets 'fleurs-*'
+[--per-set N]`; `node bench/eval/score.ts --languages`. Node CPU (i7-1355U laptop, shared with other
+work), transformers.js 3.8.1, 8-bit whisper-small / turbo, whisper-base fp32 encoder + q4 decoder.
+Multilingual Whisper is always told the language (`language: <code>`, `task: "transcribe"`).
+Scoring: corpus WER with the platform's `normalizeWords` (no number spelling outside EN/FR); Chinese and
+Japanese are one token per character, so their figure is a CER. Clips per cell in brackets: CPU time
+limited turbo and base to 5 to 10 clips, and whisper-small to 10 to 12 for de, it, ko, tr, vi. Treat the
+5-clip figures as indications (±5 points).
+
+| Language | Code | Default model | Default (clips) | whisper-small on turbo's clips | turbo, CPU (clips) | whisper-base, CPU (clips) | Label |
+|---|---|---|---:|---:|---:|---:|---|
+| English | en | moonshine-tiny | 11.5% (20) | 8.7% | 3.4% (10) | 6.5% (5) | usable |
+| Chinese (Mandarin) | zh | whisper-small | 26.3% CER (20) | 27.8% | 5.6% (10) | 34.8% (5) | draft |
+| Hindi | hi | whisper-small | 71.7% (20) | 64.1% | 35.9% (5) | 256.5% (5) | poor |
+| Spanish | es | whisper-small | 6.0% (20) | 4.3% | 2.2% (5) | 8.7% (5) | good |
+| French | fr | whisper-small | 16.3% (20) | 14.0% | 9.9% (5) | 32.2% (5) | usable |
+| Arabic | ar | whisper-small | 30.8% (20) | 35.8% | 27.2% (5) | 55.6% (5) | draft |
+| Bengali | bn | whisper-small | 110.7% (20) | 100.0% | 86.9% (5) | 108.4% (5) | poor |
+| Portuguese | pt | whisper-small | 8.6% (20) | 6.8% | 4.8% (5) | 19.0% (5) | good |
+| Russian | ru | whisper-small | 11.6% (20) | 11.7% | 3.2% (5) | 18.1% (5) | usable |
+| Urdu | ur | whisper-small | 37.1% (20) | 34.3% | 22.7% (5) | 49.2% (5) | poor |
+| Indonesian | id | whisper-small | 15.5% (20) | 15.0% | 10.0% (5) | 153.8% (5) | usable |
+| German | de | whisper-small | 6.5% (12) | 7.8% | 3.5% (5) | 24.3% (5) | good |
+| Japanese | ja | whisper-small | 11.8% CER (20) | 16.6% | 7.8% (5) | 34.1% (5) | usable |
+| Italian | it | whisper-small | 9.6% (10) | 4.7% | 2.8% (5) | 23.4% (5) | good |
+| Korean | ko | whisper-small | 25.4% (10) | 30.3% | 19.7% (5) | 42.1% (5) | draft |
+| Turkish | tr | whisper-small | 18.9% (10) | 30.5% | 12.2% (5) | 39.0% (5) | usable |
+| Vietnamese | vi | whisper-small | 20.6% (10) | 21.8% | 9.7% (5) | 36.4% (5) | draft |
+
+"whisper-small on turbo's clips" is whisper-small scored on exactly the clips turbo ran (like for like).
+For English the default is moonshine-tiny; the whisper columns there are the multilingual models.
+CPU speed (audio s per compute s, this laptop): moonshine-tiny 8.6, whisper-base 2.5, whisper-small 0.59,
+turbo 0.41.
+
+Findings:
+1. **whisper-small is good (< 10%) for Spanish, Portuguese, German, Italian; usable (< 20%) for English
+   (Moonshine), French, Russian, Indonesian, Japanese, Turkish; a draft for Chinese, Arabic, Korean,
+   Vietnamese; poor for Hindi (72%), Urdu (37%) and Bengali (111%: it writes Bengali speech in Latin or
+   Devanagari letters).** Poor languages stay available for a site's own traffic, labeled poor, and are not
+   sold on the market.
+2. **Chinese:** whisper-small writes Mandarin in traditional characters in 11 of 20 clips, even with
+   `language: "zh"`. Scored as written: 26.3% CER; after converting traditional to simplified
+   (OpenCC t2s), 12.7%. Turbo wrote simplified in all 10 of its clips (5.6%). A conversion step would make zh "usable"; not
+   built (it needs a character table in the browser or platform).
+3. **whisper-base is not a safe fallback** outside a few languages: it loops or switches script (Hindi
+   256%, Indonesian 154%, Bengali 108%). It is the weak-device rung only for es, pt, ru (under 20%).
+4. **Turbo roughly halves the error rate** in every language (Russian 3.2% vs 11.7%, Italian 2.8% vs 4.7%,
+   Turkish 12.2% vs 30.5% on the same clips), but it is a fast-GPU rung only (previous section).
+5. FLEURS is read speech; FR on FLEURS (16.3%) is worse than on MLS audiobooks (10.4%). Expect podcasts
+   and calls to be worse than this table.
+
+
 ## Plain tasks in the browser (GPU, 30% cap, 17 December 2026)
 
 | Job | Download (GPU) | Load | Speed | Per 3-min visit | Quality (the operator) |

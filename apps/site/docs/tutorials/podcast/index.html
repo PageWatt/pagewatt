@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Transcribe your podcast · PageWatt docs</title>
-<meta name="description" content="Tutorial: transcripts of your public audio, made by your readers&#x27; browsers, in English or French.">
+<meta name="description" content="Tutorial: transcripts of your public audio, made by your readers&#x27; browsers, in English, Chinese, Hindi, Spanish, French, Arabic and other languages.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
 <h1>Transcribe your podcast</h1>
-<p class="lead">Turn public episodes into text for search, captions drafts and accessibility. English uses Moonshine tiny, French uses Whisper small.</p>
+<p class="lead">Turn public episodes into text for search, captions drafts and accessibility. English uses Moonshine tiny; every other language uses Whisper small, told the language. Measured languages: English, Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Italian, Korean, Turkish, Vietnamese. Other languages: pass any Whisper language code; quality not measured yet.</p>
 </header>
 <article class="prose">
 <h2>What you need</h2>
@@ -37,17 +37,18 @@
       { &quot;audio&quot;: &quot;https://example.org/audio/ep2.mp3&quot;, &quot;page&quot;: &quot;https://example.org/ep2&quot;, &quot;title&quot;: &quot;Episode 2&quot; }
     ]
   }&#x27;</code></pre></div>
+<p><code>&quot;language&quot;</code> is a Whisper language code: <code>en</code>, <code>zh</code>, <code>hi</code>, <code>es</code>, <code>fr</code>, <code>ar</code>, <code>bn</code>, <code>pt</code>, <code>ru</code>, <code>ur</code>, <code>id</code>, <code>de</code>, <code>ja</code>, or any other Whisper supports (quality not measured yet for those). Quality per language: <a href="/docs/transcription/#languages">Transcription guide, Languages</a>.</p>
 <p>MP3s are measured and cut into 30-second windows at job creation. Each reader's browser fetches only its window by HTTP range.</p>
 <!--@if crowdTranscription--><p><code>&quot;quality&quot;: &quot;crowd&quot;</code> asks for crowd-verified transcripts: each window goes to three readers, on the best models their devices can load, and they vote word by word. Three times the compute, fewer errors on hard audio, and a confidence for every word. Leave it out (or <code>&quot;draft&quot;</code>) for one reader per window. In the dashboard: the <strong>Quality</strong> menu next to Language.</p><!--@endif--></li>
 <li><h3>Readers transcribe</h3>
-<p>A reader on a typical laptop GPU transcribes roughly 20 minutes of audio per three-minute visit with the English preset. Runaway transcripts are rejected; a window that fails five times is given up so the job can finish.</p></li>
+<p>A reader on a typical laptop GPU transcribes roughly 20 minutes of audio per three-minute visit with the English preset; Whisper small (every other language) is about a third as fast. Runaway transcripts are rejected; a window that fails five times is given up so the job can finish.</p></li>
 <li><h3>Get the text</h3>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/transcript</code></pre></div>
 <p>Plain text, one block per audio file, windows in order. Public, because the audio is public.</p>
 <p>Add <code>?format=</code> for other forms: <code>marked</code> (unsure words shown as <code>[word?]</code>), <code>srt</code> or <code>vtt</code> (subtitles for your episode player), <code>json</code> (every word with its confidence and times). <code>&amp;file=</code> picks one episode:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl &quot;https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/transcript?format=vtt&amp;file=https://example.org/audio/ep1.mp3&quot; &gt; ep1.vtt</code></pre></div></li>
 </ol>
-<div class="note"><p>On clear English speech, about one word in twelve is wrong; phone-quality audio is harder. Good for search, captions and first drafts; review before publishing verbatim. Details: <a href="/docs/transcription/">Transcription guide</a>.</p></div>
+<div class="note"><p>On clear English speech, about one word in twelve is wrong; phone-quality audio is harder. Other languages range from good to poor: check the language table before you rely on a transcript. Good for search, captions and first drafts; review before publishing verbatim. Details: <a href="/docs/transcription/">Transcription guide</a>.</p></div>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/search-box/"><small>Previous</small>Add a search box in 10 minutes</a><a class="next" href="/docs/tutorials/alt-text/"><small>Next</small>Add alt text to your images</a></nav>
 </main>

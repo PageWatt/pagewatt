@@ -504,6 +504,16 @@
             "type": "number",
             "exclusiveMinimum": 0,
             "maximum": 1
+          },
+          "min_rate": {
+            "type": "object",
+            "description": "Fast devices only: the device's measured busy rate (tasks per second, same backend) for model sha256 must be at least tasks_per_second.",
+            "additionalProperties": false,
+            "required": ["sha256", "tasks_per_second"],
+            "properties": {
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "tasks_per_second": { "type": "number", "exclusiveMinimum": 0 }
+            }
           }
         }
       }
