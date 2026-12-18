@@ -3,6 +3,7 @@
 // Everything acts on the current organization, chosen in the header's organization picker.
 
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
+import { bannerCard, bindBanner } from './banner.ts';
 import { billingPage } from './money.ts';
 import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
@@ -216,7 +217,9 @@ async function sitePage(id: string) {
       <p class="muted small">Add this line to every page, before <code>&lt;/head&gt;</code>. Visitors see a consent banner;
       nothing runs unless they say yes. It shows only when there is work for your site.</p>
       <pre id="snippet">${esc(site.snippet)}</pre><button id="copy-snippet">Copy</button>
+      <p class="muted small">To match your site's look, or to offer "lend compute instead of ads", use the Banner card below: it gives you a customized snippet.</p>
     </div>
+    ${bannerCard()}
     <div class="card${may('jobs.manage') ? '' : ' ro'}">
       <h2>2. Workload</h2>
       <div id="jobs">${jobsTable(id, jobs, runs)}</div>
@@ -289,6 +292,7 @@ async function sitePage(id: string) {
     } catch (x) { err('verify-msg')(x); } finally { b.disabled = false; }
   });
   on('#copy-snippet', 'click', e => void copy(site.snippet, e.target as HTMLButtonElement));
+  bindBanner(id, site.snippet, copy);
   on('#copy-widget', 'click', e => void copy(document.getElementById('widget')!.textContent!, e.target as HTMLButtonElement));
   on('#new-index', 'submit', async e => {
     e.preventDefault();
