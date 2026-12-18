@@ -117,6 +117,9 @@ importers:
 
   bench:
     dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../packages/fhe
       '@pagewatt/recipes':
         specifier: workspace:*
         version: link:../packages/recipes

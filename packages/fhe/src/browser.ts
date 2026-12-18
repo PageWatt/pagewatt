@@ -26,7 +26,10 @@ let loaded: Promise<Seal> | null = null;
 export function loadFheRuntime(base: string = FHE_RUNTIME.url): Promise<Seal> {
   loaded ??= (async () => {
     const [js, wasm] = await Promise.all([fetchChecked(FHE_RUNTIME.files.module, base), fetchChecked(FHE_RUNTIME.files.wasm, base)]);
-    const url = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+    // Run the verified bytes, not a second download. Emscripten resolves paths from import.meta.url,
+    // which a blob: URL breaks, so the verified text gets the pinned base URL in its place.
+    const src = new TextDecoder().decode(js).replaceAll('import.meta.url', JSON.stringify(new URL(FHE_RUNTIME.files.module, base).href));
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     try {
       const factory = (await import(/* @vite-ignore */ url)).default as (o: object) => Promise<Seal>;
       return await factory({ wasmBinary: wasm });
