@@ -248,6 +248,19 @@ const W = [
   problems: [['It stops by itself', 'The tab was hidden or the device unplugged. That is on purpose.']],
   next: [['https://pagewatt.com/for/readers/', 'More for readers']] },
 
+{ slug: 'remove-my-data', aud: 'readers', status: 'live', title: 'Remove everything PageWatt stored on my computer',
+  get: 'Your choice, your random key and the downloaded AI models are gone, and your space comes back.',
+  fig: shot('example.org', card('PageWatt · Paused', row(mut('Remove PageWatt data from this site'), btn('OK', true)))),
+  time: '1 minute per website', need: ['The websites where you said yes to lending compute'],
+  steps: [
+   ['Open a website where you lent compute', '<p>Your browser keeps PageWatt\'s data in a separate box for each website, so you clean each one there.</p>'],
+   ['Open the meter', '<p>Click the text of the PageWatt meter at the bottom of the page (or look at the small print of the banner).</p>'],
+   ['Press Remove PageWatt data from this site', check('a message that says how many MB came back. PageWatt is stopped.')],
+   ['Clean PageWatt\'s own sites', '<p>Open <a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a> and <a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> and press ' + B('Remove all my data') + '.</p>'],
+  ],
+  problems: [['I can\'t find the meter', 'You never said yes there, or you pressed Stop. Remove the site\'s data by hand: see the docs page below.']],
+  next: [['https://pagewatt.com/docs/wipe/', 'What PageWatt stores, and removing it by hand']] },
+
 { slug: 'encrypted-scoring', aud: 'developers', status: 'proto', title: 'Encrypted scoring (Node example)',
   get: 'Score your private rows with a simple model, where the computer doing the math never sees the data.',
   fig: flow('Your rows (secret)', 'encryptRows', 'Browser computes on ciphertext', 'decryptScores', 'One score per row'),
