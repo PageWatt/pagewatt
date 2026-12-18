@@ -25,12 +25,30 @@ export interface RunnerOptions {
   cap?: number;
   /** Contributor impact page, e.g. https://impact.pagewatt.com */
   impact?: string;
+  /** Where the meter is drawn. Default: the floating meter. The overnight app draws its own. */
+  view?: RunnerView;
+  /**
+   * Conditions besides consent and a visible tab, checked before and during work: return a reason to
+   * wait (e.g. "Waiting for the charger"), or null when work may run. Call recheck() when they change.
+   */
+  gate?: () => string | null;
+  /** Words after "N tasks done" (default "for this site"). */
+  doneLabel?: string;
+  /** Count this page view as a visit on the impact page (default true; the overnight app is not a page read). */
+  countVisit?: boolean;
+}
+
+/** What the runner shows while consent is on. */
+export interface RunnerView {
+  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string): void;
+  setStatus(status: string, detail: string, active: boolean, fraction?: number): void;
+  hide(): void;
 }
 
 interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
 interface OtherWork { kind: 'exchange' | 'cause'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
-type Scope = 'own' | 'exchange' | 'cause' | 'platform';
+export type Scope = 'own' | 'exchange' | 'cause' | 'platform';
 
 /** Stored consent: "yes:own,exchange,cause" (what the visitor was told about), or legacy "yes" (own only). */
 const consentScope = (answer: string | null): Set<Scope> | null =>
@@ -81,6 +99,7 @@ export function describeJob(j: { task: string; preset?: string }): string {
 
 export class Runner {
   private ui = new UI();
+  private view: RunnerView;
   private sandbox: Sandbox | null = null;
   private device!: Device;
   private key = contributorKey();
@@ -90,7 +109,12 @@ export class Runner {
   private done = Number(store.get('done') ?? 0);
   private cap: number;
 
-  constructor(private opt: RunnerOptions) { this.cap = Math.min(100, Math.max(5, opt.cap ?? 30)); }
+  constructor(private opt: RunnerOptions) {
+    this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
+    this.view = opt.view ?? this.ui;
+  }
+
+  private doneText(n: number) { return `${n} tasks done${this.opt.doneLabel === '' ? '' : ' ' + (this.opt.doneLabel ?? 'for this site')}`; }
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
@@ -113,7 +137,7 @@ export class Runner {
     const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
-    if (yes) { this.scope = needed; this.start(); } else this.ui.hide();
+    if (yes) { this.scope = needed; void this.start(); } else this.ui.hide();
   }
 
   /** Whether this page view has been counted on the impact page yet. */
@@ -142,12 +166,17 @@ export class Runner {
     return out;
   }
 
-  /** Starts working (after consent). Also callable from the page: PageWatt.start(). */
-  start() {
+  /**
+   * Starts working (after consent). Also callable from the page: PageWatt.start(). An app with its own
+   * opt-in screen passes the kinds of work it told the contributor about.
+   */
+  async start(scope?: Scope[]) {
+    if (scope) store.set('consent', `yes:${scope.join(',')}`);
     const given = consentScope(store.get('consent'));
     if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
-    this.ui.showMeter({
+    this.device ??= await detectDevice();
+    this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
       stop: () => this.stop()
@@ -163,15 +192,21 @@ export class Runner {
     this.sandbox?.kill('stopped');
     this.sandbox = null;
     this.wake.abort();
-    this.ui.hide();
+    this.view.hide();
+  }
+
+  /** The gate's conditions changed: stop at once if they fail, or carry on if they pass again. */
+  recheck() {
+    if (this.opt.gate?.()) { this.sandbox?.kill('waiting'); this.sandbox = null; }
+    this.wake.abort();
   }
 
   private state = '';
   private status(state: string, text: string, detail: string, active: boolean, fraction?: number) {
     this.state = state;
-    this.ui.setStatus(text, detail, active, fraction);
+    this.view.setStatus(text, detail, active, fraction);
   }
-  private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible'; }
+  private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible' && !this.opt.gate?.(); }
 
   private async idle(ms: number) {
     this.wake = new AbortController();
@@ -183,21 +218,27 @@ export class Runner {
     while (!this.stopped) {
       if (this.paused) { await this.idle(3600_000); continue; }
       if (document.visibilityState !== 'visible') {
-        this.status('hidden', 'Paused while this tab is hidden', `${this.done} tasks done for this site`, false);
+        this.status('hidden', 'Paused while this tab is hidden', this.doneText(this.done), false);
         await this.idle(3600_000);
+        continue;
+      }
+      const wait = this.opt.gate?.();
+      if (wait) {
+        this.status('gated', wait, this.doneText(this.done), false);
+        await this.idle(3600_000); // recheck() wakes it
         continue;
       }
       try {
         const lease = await this.api<LeaseResponse>('/v1/lease', this.leaseRequest());
         if (lease.lease === null) {
-          this.status('waiting', 'Nothing to do right now', `${this.done} tasks done for this site. Checking again soon.`, false);
+          this.status('waiting', 'Nothing to do right now', `${this.doneText(this.done)}. Checking again soon.`, false);
           await this.idle(Math.min(lease.retryAfter, 300) * 1000);
           continue;
         }
         await this.work(lease);
         failures = 0;
       } catch (e) {
-        if (this.stopped || this.paused) continue;
+        if (this.stopped || this.paused || this.opt.gate?.()) continue;
         failures++;
         this.status('error', 'Having trouble', String((e as Error).message ?? e).slice(0, 120), false);
         await this.idle(Math.min(300, 10 * 2 ** failures) * 1000);
@@ -242,12 +283,12 @@ export class Runner {
       this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
       // The cap: rest so that work is at most cap% of the time.
       if (this.canWork) {
-        this.status('resting', `Resting (${cap}% cap)`, `${this.done + results.length} tasks done for this site`, false);
+        this.status('resting', `Resting (${cap}% cap)`, this.doneText(this.done + results.length), false);
         await sleep(r.busySeconds * 1000 * (100 - cap) / cap);
       }
     }
     if (results.length === 0 && this.stopped) return;
-    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited, results } satisfies SubmitRequest);
+    const s = await this.api<SubmitResponse>('/v1/submit', { site: lease.site ?? this.opt.site, lease: lease.lease, contributor: this.key, busySeconds: busy, visit: !this.visited && this.opt.countVisit !== false, results } satisfies SubmitRequest);
     this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));

@@ -37,17 +37,18 @@ describe('contributor impact', () => {
     await c.add({ who: wa, site: 'tales-x', mode: 'own', tasks: 5, milli: 60, busyMs: 2000, visits: 1 });
     await c.add({ who: wb, site: 'cause-open-books', mode: 'cause', tasks: 7, milli: 90, busyMs: 3000, visits: 0 });
     await c.add({ who: wb, site: 'platform', mode: 'platform', tasks: 1, milli: 10, busyMs: 500, visits: 0 });
+    await c.add({ who: wb, site: 'platform', mode: 'own', tasks: 2, milli: 20, busyMs: 800, visits: 0 }); // the overnight app works as the platform site
     await c.add({ who: await whoOf('someoneElse_00000003'), site: 'tales-x', mode: 'own', tasks: 99, milli: 999, busyMs: 1, visits: 1 });
 
     const t = await c.impact([wa, wb]);
-    expect(t).toMatchObject({ tasks: 23, credits: 280, busySeconds: 10, visits: 2, days: 1 });
+    expect(t).toMatchObject({ tasks: 25, credits: 300, busySeconds: 10, visits: 2, days: 1 });
     expect(t.sites).toEqual([{ site: 'tales-x', domain: 'tales.example', tasks: 15 }]);
     expect(t.causes).toEqual([expect.objectContaining({ name: 'Open books index', tasks: 7 })]);
     expect(t.byMode.platform).toEqual({ tasks: 1, credits: 10 });
 
     expect(await c.profileOf([wa])).toBeNull();
     const id = await c.share([wa, wb]);
-    expect((await c.impact(await c.publicWhos(id))).tasks).toBe(23);
+    expect((await c.impact(await c.publicWhos(id))).tasks).toBe(25);
     expect(await c.share([wb])).toBe(id); // same page, not a new one
     await c.unshare([wb]);
     expect(await c.publicWhos(id)).toEqual([]);

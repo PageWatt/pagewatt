@@ -3,6 +3,7 @@
 
 import type { Db } from './db.ts';
 import { randomToken, sha256 } from './db.ts';
+import { PLATFORM_SITE } from '@pagewatt/spec';
 
 /** Causes contributors can help, by site id. */
 export const CAUSES: Record<string, { name: string; about: string }> = {
@@ -48,7 +49,7 @@ export class Contributors {
       const m = (out.byMode[r.mode] ??= { tasks: 0, credits: 0 });
       m.tasks += r.tasks; m.credits += r.milli;
       if (r.mode === 'cause') causes.set(r.site, (causes.get(r.site) ?? 0) + r.tasks);
-      else if (r.mode !== 'platform') sites.set(r.site, (sites.get(r.site) ?? 0) + r.tasks);
+      else if (r.mode !== 'platform' && r.site !== PLATFORM_SITE) sites.set(r.site, (sites.get(r.site) ?? 0) + r.tasks);
       const d = daily.get(r.day) ?? { tasks: 0, credits: 0 };
       d.tasks += r.tasks; d.credits += r.milli; daily.set(r.day, d);
     }

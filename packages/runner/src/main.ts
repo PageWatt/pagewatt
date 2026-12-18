@@ -19,7 +19,7 @@ else {
     impact: (d.impact ?? 'https://impact.pagewatt.com').replace(/\/$/, '')
   });
   // Page controls, e.g. a "Lend compute" link in the footer: PageWatt.start() / PageWatt.stop().
-  (window as any).PageWatt = { start: () => runner.start(), stop: () => runner.stop() };
+  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop() };
   const go = () => void runner.init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }
