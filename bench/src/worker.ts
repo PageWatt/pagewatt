@@ -1,9 +1,13 @@
 // Bench worker: loads the approved runtime and the job's pinned model, then runs batches of any task.
 // Only one model stays loaded at a time (some are over 1 GB).
 
-import { RUNTIMES, checkModelHash, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { RUNTIMES, charErrorRate, checkModelHash, cosine, encodeGenerateInput, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import { loadTask, wordErrorRate, type LoadedTask, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
-import { AUDIO_SAMPLE, IMAGE_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts } from './samples.ts';
+import { AUDIO_SAMPLE, GENERATE_PAGES, IMAGE_SAMPLES, OCR_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts, ocrComparable } from './samples.ts';
+
+const pageInputs = () => GENERATE_PAGES.map(p => encodeGenerateInput({ text: p.text, title: p.title, url: p.url }));
+/** Token counters kept by the generate preset's loaded task. */
+const statsOf = (t: LoadedTask) => (t as LoadedTask & { stats?: { promptTokens: number; outputTokens: number; generateSeconds: number }; raw?: string[] });
 import type { FromWorker, QualityRow, ToWorker } from './protocol.ts';
 
 const post = (m: FromWorker) => postMessage(m);
@@ -67,15 +71,19 @@ async function getTask(job: JobSpec, backend: Backend): Promise<{ task: LoadedTa
 
 // Sample images are downloaded once and handed to the model as local blob URLs,
 // so the benchmark measures the model, not the network.
-let images: string[] | null = null;
-async function localImages(): Promise<string[]> {
-  if (images) return images;
+// OCR reads scanned book pages; the other image tasks read photos.
+const imageCache = new Map<string, string[]>();
+async function localImages(job: JobSpec): Promise<string[]> {
+  const ocr = job.preset === 'ocr';
+  const hit = imageCache.get(ocr ? 'ocr' : 'photos');
+  if (hit) return hit;
   phase('Downloading sample images…', 3);
-  images = await Promise.all(IMAGE_SAMPLES.map(async s => {
+  const images = await Promise.all((ocr ? OCR_SAMPLES : IMAGE_SAMPLES).map(async s => {
     const r = await fetch(s.url);
     if (!r.ok) throw new Error(`Sample image download failed (${r.status}).`);
     return URL.createObjectURL(await r.blob());
   }));
+  imageCache.set(ocr ? 'ocr' : 'photos', images);
   return images;
 }
 
@@ -85,7 +93,8 @@ async function benchInputs(job: JobSpec, audio?: Float32Array): Promise<TaskInpu
     if (!audio) throw new Error('No audio sample.');
     return audioChunks(audio);
   }
-  if (kind === 'image') { const imgs = await localImages(); return [...imgs, ...imgs]; }
+  if (kind === 'image') { const imgs = await localImages(job); return job.preset === 'ocr' ? [...imgs, ...imgs, ...imgs, ...imgs] : [...imgs, ...imgs]; }
+  if (job.preset === 'generate') return [...pageInputs(), ...pageInputs()];
   return benchTexts(job.task);
 }
 
@@ -98,14 +107,16 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
   const units = batches.map(b => task.units(b));
 
   phase('Warming up…', 0);
-  await task.run(batches[0]!);
+  await task.run(batches[0]!).catch(e => { if (m.job.preset !== 'generate') throw e; });
+  const st = statsOf(task).stats, base = st ? { ...st } : null;
 
   let n = 0, done = 0, total = 0;
   const lat: number[] = [];
   const t0 = performance.now();
   while (!stopFlag && (performance.now() - t0) / 1000 < m.seconds) {
     const k = n % batches.length, s = performance.now();
-    await task.run(batches[k]!);
+    // A generate answer that doesn't fit the job (wrong label, bad JSON) still took the time: count it.
+    await task.run(batches[k]!).catch(e => { if (m.job.preset !== 'generate') throw e; });
     const L = performance.now() - s;
     lat.push(L); n++; done += batches[k]!.length; total += units[k]!;
     if (m.cap < 100) await sleep(L * (100 / m.cap - 1));
@@ -122,7 +133,12 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
       when: new Date().toISOString(), job: m.job.name, task: m.job.task, preset: m.job.preset, model: m.job.model.id,
       backend: m.backend, cap: m.cap, batch: m.batch, loadSeconds: +loadSeconds.toFixed(1), seconds: +secs.toFixed(1),
       inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(1), unit: task.unit.unit,
-      p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag
+      p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag,
+      ...(st && base && st.generateSeconds > base.generateSeconds ? {
+        promptTokensPerSecond: +((st.promptTokens - base.promptTokens) / (st.generateSeconds - base.generateSeconds)).toFixed(1),
+        outputTokensPerSecond: +((st.outputTokens - base.outputTokens) / (st.generateSeconds - base.generateSeconds)).toFixed(1),
+        secondsPerPage: +((st.generateSeconds - base.generateSeconds) / Math.max(1, done)).toFixed(2)
+      } : {})
     }
   });
   phase(stopFlag ? 'Done (stopped early)' : 'Done', 100);
@@ -137,14 +153,39 @@ function display(out: unknown): string {
 
 async function quality(m: Extract<ToWorker, { type: 'quality' }>) {
   const kind = taskInfo(m.job).input;
-  const imgs = kind === 'image' ? await localImages() : [];
+  const imgs = kind === 'image' ? await localImages(m.job) : [];
   const { task } = await getTask(m.job, m.backend);
   phase('Running quality samples…', 50);
   const t0 = performance.now();
   let rows: QualityRow[];
-  if (kind === 'text') {
+  if (m.job.preset === 'generate') {
+    // Each page on its own: an answer that doesn't fit the job is shown with the reason, as the platform would refuse it.
+    const labels = m.job.params?.output === 'label';
+    rows = [];
+    for (const [i, input] of pageInputs().entries()) {
+      phase(`Running quality samples… ${i + 1}/${GENERATE_PAGES.length}`, 50 + 50 * i / GENERATE_PAGES.length);
+      let output: string;
+      try { output = display((await task.run([input]))[0]); }
+      catch (e) { output = `REFUSED (${e instanceof Error ? e.message : String(e)}). Raw answer: ${statsOf(task).raw?.[0] ?? ''}`; }
+      rows.push({ input: GENERATE_PAGES[i]!.title, output, ...(labels ? { reference: GENERATE_PAGES[i]!.label } : {}) });
+    }
+  } else if (kind === 'text') {
     const out = await task.run(TEXT_SAMPLES);
     rows = TEXT_SAMPLES.map((input, i) => ({ input, output: display(out[i]) }));
+  } else if (m.job.preset === 'ocr') {
+    const out = await task.run(imgs);
+    rows = OCR_SAMPLES.map((s, i) => {
+      const output = display(out[i]);
+      return { input: s.alt, image: s.url, output, reference: s.reference, cer: charErrorRate(ocrComparable(s.reference), ocrComparable(output)) };
+    });
+  } else if (m.job.preset === 'image-embed') {
+    // Vectors can't be read: show each photo's closest other photo, which a person can judge.
+    const out = (await task.run(imgs)) as number[][];
+    rows = IMAGE_SAMPLES.map((s, i) => {
+      let best = -1, score = -Infinity;
+      out.forEach((v, k) => { const c = cosine(out[i]!, v); if (k !== i && c > score) { best = k; score = c; } });
+      return { input: s.alt, image: s.url, output: `Closest sample: ${IMAGE_SAMPLES[best]?.alt ?? '—'} (cosine ${score.toFixed(2)})` };
+    });
   } else if (kind === 'image') {
     const out = await task.run(imgs);
     rows = IMAGE_SAMPLES.map((s, i) => ({ input: s.alt, image: s.url, output: display(out[i]) }));

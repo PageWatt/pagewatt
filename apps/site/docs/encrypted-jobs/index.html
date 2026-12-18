@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Encrypted jobs · PageWatt docs</title>
+<meta name="description" content="Encrypted jobs: readers' browsers score your private data with homomorphic encryption, without being able to read it. Tiny models only.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Encrypted jobs</h1>
+<p class="lead">Real homomorphic encryption: a reader's browser computes on your data without being able to read it. It works today for linear models and nothing bigger. <span class="badge">Prototype</span></p>
+</header>
+<article class="prose">
+<h2>What it is</h2>
+<p>You encrypt your items with a key only you hold. Contributors' browsers run one approved program, <code>linear-score</code>, on the ciphertexts: each item's score <code>w·x + b</code> under your model. You get encrypted scores back and decrypt them. No machine other than yours ever sees the items or the scores in clear.</p>
+<p>The library is Microsoft SEAL (CKKS scheme) compiled to WebAssembly by node-seal, both MIT licensed, with standard 128-bit security parameters. The browser loads it (about 1.5 MB) only when it gets an encrypted task, and checks its hash first.</p>
+
+<h2>What it can run</h2>
+<ul>
+  <li>Logistic or linear regression on up to 1,024 features per item.</li>
+  <li>A linear head on an embedding you computed yourself (one job per head).</li>
+</ul>
+<p>Not trees, not neural networks, not language models. Those need many encrypted multiplications or bootstrapping, which is thousands to millions of times slower and needs keys of tens to hundreds of MB. We will not pretend otherwise.</p>
+
+<h2>Measured</h2>
+<p>Laptop (Intel i7-1355U), public breast-cancer dataset, 30 features, 169 test items:</p>
+<div class="table-wrap"><table><thead><tr><th></th><th class="num">n8192</th><th class="num">n4096</th></tr></thead><tbody>
+<tr><td>Items per ciphertext</td><td class="num">128</td><td class="num">64</td></tr>
+<tr><td>Evaluation in Chrome, per ciphertext</td><td class="num">46 ms</td><td class="num">15 ms</td></tr>
+<tr><td>Ciphertext in / out</td><td class="num">111 / 128 KB</td><td class="num">38 / 44 KB</td></tr>
+<tr><td>Evaluation key (once per contributor)</td><td class="num">1.8 MB</td><td class="num">0.6 MB</td></tr>
+<tr><td>Accuracy, encrypted vs plaintext</td><td class="num">97.6% / 97.6%</td><td class="num">97.6% / 97.6%</td></tr>
+</tbody></table></div>
+<p>With 384-dimension embeddings, 8 items fit in a ciphertext: about 30 KB of traffic per item. Bandwidth, not compute, is the cost. Details: <code>bench/FHE.md</code>.</p>
+
+<h2>What is hidden and what is not</h2>
+<div class="table-wrap"><table><thead><tr><th>Hidden from contributors</th><th>Visible to contributors</th></tr></thead><tbody>
+<tr><td>Your items (features, embeddings)</td><td>The model: weights, bias, number of features</td></tr>
+<tr><td>The scores</td><td>Parameter set and number of ciphertexts (so roughly how many items)</td></tr>
+<tr><td>Your secret key (never leaves you)</td><td>Timing of your jobs</td></tr>
+</tbody></table></div>
+<p>The features or embeddings are computed by you, in clear, on your own machine: that step is the private one and stays with you. Encrypting the model too is possible in principle but not built.</p>
+
+<h2>How it works</h2>
+<ol>
+  <li><code>generateKeys</code> (Node or browser, <code>@pagewatt/fhe</code>): a secret key you keep, an evaluation key you upload.</li>
+  <li><code>encryptRows</code>: pack and encrypt your items.</li>
+  <li>Submit a job with <code>privacy: "encrypted"</code> (see the <a href="/docs/job-spec/">job spec</a>).</li>
+  <li>Contributors return encrypted scores. <code>decryptScores</code> gives you one number per item.</li>
+</ol>
+
+<h2>Integrity</h2>
+<p>The encrypted computation is deterministic: two honest browsers return byte-identical results, so duplicates are compared byte for byte without any key. You can also mix in items whose score you already know; contributors can't tell them apart.</p>
+
+<h2>Limits and cautions</h2>
+<ul>
+  <li>Prototype: not yet on the live queue.</li>
+  <li>Browsers need WebAssembly exception handling: Chrome and Edge 137+, Firefox 131+, Safari 18.4+.</li>
+  <li>Never publish decrypted raw results together with the ciphertexts: approximate schemes like CKKS have a known key-recovery attack in that case.</li>
+  <li>A legal freedom-to-operate check on CKKS patents is pending before commercial use.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

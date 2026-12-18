@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageWatt job bench: encrypted jobs (FHE)</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main>
+  <h1>Encrypted jobs (FHE) bench</h1>
+  <p>Runs the <code>fhe</code> runtime (Microsoft SEAL CKKS, node-seal 7.1.0, MIT) in this browser:
+    customer keys and encryption, contributor evaluation of a logistic-regression score on the public
+    UCI Breast Cancer Wisconsin set (CC BY 4.0), then decryption. Loads ~1.5 MB from jsDelivr, hash-checked.
+    See <code>bench/FHE.md</code>.</p>
+  <button id="run">Run</button>
+  <pre id="out"></pre>
+</main>
+<script type="module" src="/src/fhe.ts"></script>
+</body>
+</html>

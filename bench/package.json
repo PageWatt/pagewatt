@@ -5,6 +5,6 @@
   "description": "PageWatt job bench: measure any job spec in this browser.",
   "type": "module",
   "scripts": { "dev": "vite --open", "build": "vite build", "typecheck": "tsc -p ." },
-  "dependencies": { "@pagewatt/spec": "workspace:*", "@pagewatt/recipes": "workspace:*" },
+  "dependencies": { "@pagewatt/spec": "workspace:*", "@pagewatt/recipes": "workspace:*", "@pagewatt/fhe": "workspace:*" },
   "devDependencies": { "vite": "^8.0.0" }
 }

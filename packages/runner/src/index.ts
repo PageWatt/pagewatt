@@ -13,6 +13,8 @@ import { detectDevice, type Device } from './device.ts';
 import { Sandbox } from './sandbox.ts';
 import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
+import type { BannerConfig } from './style.ts';
+import { emit, hasCookie, modeOf, writeChoice, type LendState } from './lend.ts';
 
 export interface RunnerOptions {
   /** Public site id, from the snippet's data-site. */
@@ -40,6 +42,8 @@ export interface RunnerOptions {
   fleet?: FleetHooks;
   /** Internal mirrors for models and the runtime (self-hosted, air-gapped). Files are still hash-checked. */
   mirror?: Mirror;
+  /** Banner look and wording options (snippet data-* attributes, validated). */
+  banner?: BannerConfig;
 }
 
 /**
@@ -89,6 +93,10 @@ const store = {
   set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
 };
 
+/** Models this browser has downloaded and verified (kept in its cache): big models may go past the download budget. */
+const cachedModels = (): string[] => { try { return JSON.parse(store.get('cached') ?? '[]').slice(-20); } catch { return []; } };
+const rememberCached = (id: string) => { const l = cachedModels().filter(x => x !== id); l.push(id); store.set('cached', JSON.stringify(l.slice(-20))); };
+
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
   const t = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
@@ -110,6 +118,7 @@ export function describeJob(j: { task: string; preset?: string }): string {
   if (j.preset === 'embed') return 'a search index';
   if (j.preset === 'transcribe') return 'transcripts of its audio';
   if (j.preset === 'translate') return 'draft translations';
+  if (j.preset === 'generate') return 'AI-written summaries, labels or fields from its public pages';
   const words: Record<string, string> = {
     'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
     'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',
@@ -119,7 +128,7 @@ export function describeJob(j: { task: string; preset?: string }): string {
 }
 
 export class Runner {
-  private ui = new UI();
+  private ui: UI;
   private view: RunnerView;
   private sandbox: Sandbox | null = null;
   private device!: Device;
@@ -132,7 +141,24 @@ export class Runner {
 
   constructor(private opt: RunnerOptions) {
     this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
+    this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
+  }
+
+  private lending = false;
+  /** What the site sees (window.PageWatt.state()): the visitor's choice, and whether work runs now. */
+  lendState(): LendState {
+    const since = Number(store.get('since')) || null;
+    return { lending: this.lending, since: this.lending ? since : null, mode: !this.lending ? 'off' : modeOf(this.state) };
+  }
+  /** Records the choice in the site's cookie and html class; fires pagewatt:lend / pagewatt:stop on change. */
+  private setLending(on: boolean, quiet = false) {
+    if (on && !store.get('since')) store.set('since', String(Date.now()));
+    if (!on) store.set('since', '');
+    const changed = on !== this.lending || on !== hasCookie(document.cookie);
+    this.lending = on;
+    if (changed) writeChoice(document, on, location.protocol === 'https:');
+    if (!quiet && changed) emit(document, on ? 'lend' : 'stop', this.lendState());
   }
 
   private doneText(n: number) { return `${n} tasks done${this.opt.doneLabel === '' ? '' : ' ' + (this.opt.doneLabel ?? 'for this site')}`; }
@@ -140,7 +166,11 @@ export class Runner {
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
     this.device = await detectDevice();
-    if (this.device.mobile || this.device.backends.length === 0) return; // off on mobile by default
+    const capable = !this.device.mobile && this.device.backends.length > 0;
+    // Before any network call: a visitor who chose to lend on a capable device keeps the deal.
+    this.setLending(capable && !!consentScope(store.get('consent')), true);
+    emit(document, 'ready', this.lendState());
+    if (!capable) return; // off on mobile by default; a device that can't lend doesn't count as lending
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
     const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
@@ -158,7 +188,7 @@ export class Runner {
     const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), market: needed.has('market'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
-    if (yes) { this.scope = needed; void this.start(); } else this.ui.hide();
+    if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
   }
 
   /** Whether this page view has been counted on the impact page yet. */
@@ -180,7 +210,8 @@ export class Runner {
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
       for (const backend of this.device.backends) {
-        const probe = { model: { dtype: job.dtype, bytes: job.bytes } } as JobSpec;
+        const probe = { model: { id: job.model, dtype: job.dtype, bytes: job.bytes } } as JobSpec;
+        this.device.cachedModels = cachedModels();
         if (fitsDevice(probe, backend, this.device).ok) { out.push({ job, backend }); break; }
       }
     }
@@ -197,6 +228,7 @@ export class Runner {
     if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
     this.device ??= await detectDevice();
+    this.setLending(true);
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
@@ -214,6 +246,7 @@ export class Runner {
     this.sandbox = null;
     this.wake.abort();
     this.view.hide();
+    this.setLending(false);
   }
 
   /** The gate's conditions changed: stop at once if they fail, or carry on if they pass again. */
@@ -225,6 +258,7 @@ export class Runner {
   private state = '';
   private status(state: string, text: string, detail: string, active: boolean, fraction?: number) {
     this.state = state;
+    if (this.lending) document.dispatchEvent(new CustomEvent('pagewatt:status', { detail: this.lendState() }));
     this.view.setStatus(text, detail, active, fraction);
   }
   private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible' && !this.opt.gate?.(); }
@@ -270,7 +304,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cachedModels: cachedModels() },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
@@ -295,6 +329,7 @@ export class Runner {
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
     this.status('loading', 'Preparing the AI model', job.model.id, true);
     await sandbox.load(job, backend, this.opt.mirror);
+    rememberCached(job.model.id);
 
     const results: SubmitRequest['results'] = [];
     let busy = 0;

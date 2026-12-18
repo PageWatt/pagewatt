@@ -2,7 +2,9 @@
 // API keys and webhooks; organizations, members and sharing (org.ts). Plain DOM, no framework.
 // Everything acts on the current organization, chosen in the header's organization picker.
 
+import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
+import { bannerCard, bindBanner } from './banner.ts';
 import { billingPage } from './money.ts';
 import { fleetPage } from './fleet.ts';
 import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
@@ -219,7 +221,9 @@ async function sitePage(id: string) {
       <p class="muted small">Add this line to every page, before <code>&lt;/head&gt;</code>. Visitors see a consent banner;
       nothing runs unless they say yes. It shows only when there is work for your site.</p>
       <pre id="snippet">${esc(site.snippet)}</pre><button id="copy-snippet">Copy</button>
+      <p class="muted small">To match your site's look, or to offer "lend compute instead of ads", use the Banner card below: it gives you a customized snippet.</p>
     </div>
+    ${bannerCard()}
     <div class="card${may('jobs.manage') ? '' : ' ro'}">
       <h2>2. Workload</h2>
       <div id="jobs">${jobsTable(id, jobs, runs)}</div>
@@ -239,6 +243,35 @@ async function sitePage(id: string) {
             <label>Language <select name="language"><option value="en">English (Moonshine tiny, 80 MB)</option><option value="fr">French (Whisper small, 300 MB)</option></select></label>
             <button class="primary">Transcribe</button>
           </div>
+        </form>
+      </details>
+      ${may('jobs.manage') ? `<details style="margin-top:12px" id="prompt-box"><summary><b>Run a prompt over your pages</b> <span class="muted small">(summaries, FAQ, labels, fields, tags, translation drafts, or your own instruction)</span></summary>
+        <form id="new-prompt" style="margin-top:8px">
+          ${composerHtml(esc, 'site-prompt', { canSave: true, watch: true })}
+          <div class="row"><input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required><button class="primary">Start the prompt job</button></div>
+          <p class="small muted">One task per page (long pages are cut into pieces). Results download as JSONL from the job.
+          A small model runs in readers' browsers: good for drafts and bulk labelling, check before publishing.</p>
+        </form>
+      </details>` : ''}
+      <p class="small muted">Search index too: tick "keep it running" in a prompt job, or use the API (<code>watchHours</code>), to process new and changed pages automatically.</p>
+      <details style="margin-top:12px"><summary><b>Alt text, OCR and image search</b> <span class="muted small">(public images on your pages)</span></summary>
+        <form id="new-images" style="margin-top:8px">
+          <p class="small muted">PageWatt reads your sitemap's pages for images (https, up to 50 per page, 5,000 per job) and your consenting
+          readers' browsers describe them. Each browser downloads the images itself, so images on another host must allow
+          cross-origin reads (CORS); the others are listed as skipped. Results are drafts: review them before publishing.</p>
+          <div class="row">
+            <label>Job <select name="preset">
+              <option value="alt-text">Alt text, short (one line per image)</option>
+              <option value="alt-text-detailed">Alt text, detailed (a paragraph, for long descriptions)</option>
+              <option value="ocr">OCR (text of scanned pages and images of text)</option>
+              <option value="image-embed">Image embeddings (visual search, similar images)</option>
+            </select></label>
+            <label><input type="checkbox" name="missing" checked> Only images with no alt attribute</label>
+          </div>
+          <p class="small muted">The Florence-2 model is a 219 MB download per reader (alt text and OCR share it); CLIP is 92 MB.
+          alt="" means decorative on purpose, so those images are left alone when the box is checked.</p>
+          <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
+          <button class="primary">Describe the images</button>
         </form>
       </details>
       <div id="job-msg"></div>
@@ -292,12 +325,26 @@ async function sitePage(id: string) {
     } catch (x) { err('verify-msg')(x); } finally { b.disabled = false; }
   });
   on('#copy-snippet', 'click', e => void copy(site.snippet, e.target as HTMLButtonElement));
+  bindBanner(id, site.snippet, copy);
   on('#copy-widget', 'click', e => void copy(document.getElementById('widget')!.textContent!, e.target as HTMLButtonElement));
   on('#new-index', 'submit', async e => {
     e.preventDefault();
     const f = e.target as HTMLFormElement;
     try { await api('POST', `/sites/${id}/jobs/from-sitemap`, { sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value }); void route(); }
     catch (x) { err('job-msg')(x); }
+  });
+  let composer: Composer | null = null;
+  on('#prompt-box', 'toggle', async () => { if (!composer) composer = await wireComposer({ api, esc }, 'site-prompt').catch(x => { err('job-msg')(x); return null; }); });
+  on('#new-prompt', 'submit', async e => {
+    e.preventDefault();
+    if (!composer) return;
+    const f = e.target as HTMLFormElement;
+    const watch = (f.querySelector('[name="watch"]') as HTMLInputElement).checked;
+    const hours = Number((f.querySelector('[name="hours"]') as HTMLInputElement).value);
+    try {
+      await api('POST', `/sites/${id}/jobs/prompt`, { draft: composer.draft(), sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value, ...(watch ? { watchHours: hours } : {}) });
+      void route();
+    } catch (x) { err('job-msg')(x); }
   });
   on('#new-transcribe', 'submit', async e => {
     e.preventDefault();
@@ -308,6 +355,14 @@ async function sitePage(id: string) {
     const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading the files…';
     try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, files }); void route(); }
     catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Transcribe'; }
+  });
+  on('#new-images', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    const field = (n: string) => f.elements.namedItem(n) as HTMLInputElement;
+    const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading your pages…';
+    try { await api('POST', `/sites/${id}/jobs/images`, { preset: (f.elements.namedItem('preset') as HTMLSelectElement).value, sitemap: field('sitemap').value, onlyMissingAlt: field('missing').checked }); void route(); }
+    catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Describe the images'; }
   });
   on('#jobs', 'click', async e => {
     const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
@@ -473,7 +528,9 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
-      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : ''
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : '',
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results.jsonl" target="_blank" rel="noopener" title="Every result, one JSON object per line">JSONL</a>` : '',
+      j.done && /^(alt-text|ocr)/.test(j.name ?? '') ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/alt-text" target="_blank" rel="noopener" title="Image URL → alt text, to apply on your site (see the Alt text guide)">Alt text export</a>` : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
       <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>

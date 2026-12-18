@@ -116,3 +116,4 @@ docs();
 
 // Page-specific pieces load only where they are used.
 if ($('[data-mock], [data-net], [data-live]')) void import('./live.ts').then(m => m.start());
+if ($('[data-savings]')) void import('./savings.ts').then(m => m.start());

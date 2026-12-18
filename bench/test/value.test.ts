@@ -50,3 +50,16 @@ describe('samples', () => {
     expect([...c[0]!]).toEqual([1, 2, 1, 2]);
   });
 });
+
+describe('image presets in the bench', () => {
+  it('OCR scoring ignores line-end hyphens, quotes and case', async () => {
+    const { ocrComparable, OCR_SAMPLES } = await import('../src/samples.ts');
+    expect(ocrComparable('three dimen-\nsions and the “latter,”')).toBe('three dimensions and the latter');
+    expect(OCR_SAMPLES.every(s => s.url.startsWith('https://upload.wikimedia.org/') && s.reference.length > 500)).toBe(true);
+  });
+  it('prices images per 1,000', () => {
+    const v = visitValue({ marketUnit: 1000, unitsPerSecond: 0.5, price: 0.05, minutesPerVisit: 3, cpm: 2 });
+    expect(v.unitsPerVisit).toBe(90);
+    expect(v.valuePerVisit).toBeCloseTo(0.0045, 6);
+  });
+});

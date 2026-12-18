@@ -51,6 +51,8 @@ export interface DeviceProfile {
   shaderF16?: boolean;
   /** The contributor's per-model download budget for this site. */
   downloadBudgetMB?: number;
+  /** Models (model.id) this browser already holds in its verified cache: no download, so no budget check. */
+  cachedModels?: string[];
 }
 
 export interface Fit { ok: boolean; reason?: string; mb?: number }
@@ -66,7 +68,8 @@ export function fitsDevice(job: JobSpec, backend: Backend, device: DeviceProfile
   if (bytes === undefined) return { ok: false, reason: 'model size unknown (re-pin the job)' };
   const mb = bytes / 1e6;
   const budget = device.downloadBudgetMB ?? DEFAULT_DOWNLOAD_BUDGET_MB;
-  if (mb > budget) return { ok: false, mb, reason: `${Math.round(mb)} MB download is over this site's ${budget} MB budget` };
+  const cached = device.cachedModels?.includes(job.model.id) ?? false;
+  if (mb > budget && !cached) return { ok: false, mb, reason: `${Math.round(mb)} MB download is over this site's ${budget} MB budget` };
   const limit = memoryLimitMB(device.memoryGB, backend);
   if (mb > limit) return { ok: false, mb, reason: `${Math.round(mb)} MB model is too big for this device (limit ${limit} MB)` };
   return { ok: true, mb };

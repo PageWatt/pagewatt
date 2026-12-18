@@ -1,0 +1,60 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "generate-smollm2-360m",
+  "runtime": "transformers.js@3",
+  "task": "text-generation",
+  "preset": "generate",
+  "model": {
+    "id": "HuggingFaceTB/SmolLM2-360M-Instruct",
+    "source": "huggingface",
+    "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+    "files": {
+      "all_results.json": "71face5e244d784819f937a25206865c295c8889fe4359eec28bbec85d02da0d",
+      "config.json": "224f72354f10d617a359cc82ad15a3c96e866b9b2ffadb81997eeea9e88e22ee",
+      "eval_results.json": "db9bcb5c4f2a3be0d7e88f86af26f375c22c240954af86942d1554d87a488ce8",
+      "generation_config.json": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013",
+      "onnx/model_q4f16.onnx": "cc63370efc2aca6d5307518b85162777132cc5b8d68eeb8154ea9b5fce09ad46",
+      "special_tokens_map.json": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52",
+      "tokenizer.json": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+      "tokenizer_config.json": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df",
+      "train_results.json": "fceae2634b0a268a8adbda73fd0b2192922b496054011f588d2c6e888db1cea1",
+      "trainer_state.json": "2263f580ae0d7890acc11253b83138b3fc1250dc6728688a3387ce813b92eed1",
+      "vocab.json": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79"
+    },
+    "sha256": "e09053b1d3d7d2d619a6d631f2c6f919b066d02e8576f377b0e8069febb4400b",
+    "dtype": {
+      "webgpu": "q4f16"
+    },
+    "bytes": {
+      "webgpu": 275707118
+    }
+  },
+  "source": {
+    "type": "sitemap",
+    "url": "https://example.org/sitemap.xml",
+    "extract": "main-text"
+  },
+  "chunking": {
+    "unit": "characters",
+    "max": 3000
+  },
+  "params": {
+    "prompt": "Summarize this web page in two plain sentences.\n\nTitle: {title}\n\n{text}",
+    "output": "text",
+    "max_new_tokens": 120
+  },
+  "output": {
+    "kind": "text"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "low",
+  "modes": [
+    "own",
+    "exchange",
+    "market"
+  ],
+  "visibility": "public-content-only"
+}

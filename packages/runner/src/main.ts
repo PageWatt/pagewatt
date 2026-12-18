@@ -1,14 +1,21 @@
 // Entry point of runner.js. A site adds:
 //   <script src="https://cdn.pagewatt.com/runner.js" data-site="your-site-id" defer></script>
 // Optional: data-api (platform URL), data-name (site name for the banner), data-cap (percent),
-// data-impact (contributor impact page), data-model-mirror and data-runtime-mirror (internal mirrors for
-// self-hosted, air-gapped setups; every file is still checked against its pinned sha256).
+// data-impact (contributor impact page), and the banner look: data-bg, -text, -accent, -on-accent,
+// -link, -font, -radius, -position, -size, -theme, -logo, -lang, -intro, -yes, -no, -ads (style.ts).
+// Ads-off integration (lend.ts): PageWatt.state(), pagewatt:* events, html.pagewatt-lending, cookie pagewatt_lend.
+// data-model-mirror and data-runtime-mirror: internal mirrors for self-hosted, air-gapped setups (every
+// file is still checked against its pinned sha256).
 
 import { Runner } from './index.ts';
+import { CLASS, hasCookie } from './lend.ts';
+import { parseConfig } from './style.ts';
 
 const script = document.currentScript as HTMLScriptElement | null;
 const d = script?.dataset ?? {};
 const site = d.site;
+// Hide ads at once on a returning lender's page, before the runner has checked anything.
+if (hasCookie(document.cookie)) document.documentElement.classList.add(CLASS);
 
 if (!site) console.warn('PageWatt: add data-site="<your site id>" to the runner script tag.');
 else {
@@ -18,10 +25,12 @@ else {
     siteName: d.name,
     cap: d.cap ? Number(d.cap) : undefined,
     impact: (d.impact ?? 'https://impact.pagewatt.com').replace(/\/$/, ''),
+    banner: parseConfig(d),
     mirror: d.modelMirror || d.runtimeMirror ? { models: d.modelMirror, runtime: d.runtimeMirror } : undefined
   });
   // Page controls, e.g. a "Lend compute" link in the footer: PageWatt.start() / PageWatt.stop().
-  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop() };
+  // PageWatt.state(): { lending, since, mode }, for sites that hide ads while the visitor lends.
+  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop(), state: () => runner.lendState() };
   const go = () => void runner.init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }

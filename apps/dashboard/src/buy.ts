@@ -1,6 +1,7 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
+import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput } from '@pagewatt/spec';
 
 export interface Ui {
@@ -118,6 +119,8 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
       <form id="order">
         <div class="row"><label>Job <select name="preset">${presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select></label>
           <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required class="w-name"></div>
+        <details id="buy-prompt"><summary><b>Prompt jobs</b>: write your own instruction (choose a "Prompt:" job above)</summary>
+          ${composerHtml(esc, 'buy-composer', { canSave: true })}</details>
         <p class="small muted">Inputs: a JSON array or one JSON object per line, each <code>{"ref": "https://the-public-page", "input": "its text"}</code>
         (for audio, <code>input</code> is the public URL of the file). The sites they come from are listed in the order automatically.</p>
         <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
@@ -132,6 +135,16 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
       </form>
       <div id="order-msg"></div>
     </div>`;
+}
+
+/** The order's job: a preset as is, or the prompt composer's job (validated here, and again by the platform). */
+function promptJob(composer: Composer | null, prompt: boolean, preset: any, name: string, origins: string[]) {
+  const source = { type: 'urls' as const, urls: origins };
+  if (!prompt) return { ...preset, name, source };
+  if (!composer) throw new Error('The prompt editor is still loading.');
+  const { spec, errors } = composer.spec(source);
+  if (errors.length) throw new Error(errors.join('; '));
+  return { ...spec, name, modes: preset.modes };
 }
 
 function parseInputs(text: string): OrderInput[] {
@@ -153,7 +166,14 @@ function wireNewOrder(ui: Ui, presets: any[]) {
     const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
     document.getElementById('unit')!.textContent = `USD per ${p.unit}${p.lastUsdPerUnit !== null ? ` (last price ${usd(p.lastUsdPerUnit, 4)})` : ''}`;
   };
-  el<HTMLSelectElement>('preset').onchange = showUnit; showUnit();
+  let composer: Composer | null = null;
+  const isPrompt = () => el<HTMLSelectElement>('preset').value.startsWith('prompt-');
+  const promptBox = document.getElementById('buy-prompt') as HTMLDetailsElement;
+  const openPrompt = async () => {
+    promptBox.style.display = isPrompt() ? '' : 'none';
+    if (isPrompt()) { promptBox.open = true; composer ??= await wireComposer(ui, 'buy-composer').catch(() => null); }
+  };
+  el<HTMLSelectElement>('preset').onchange = () => { showUnit(); void openPrompt(); }; showUnit(); void openPrompt();
   const out = (html: string) => { document.getElementById('order-msg')!.innerHTML = html; };
   f.onsubmit = async e => {
     e.preventDefault();
@@ -172,7 +192,7 @@ function wireNewOrder(ui: Ui, presets: any[]) {
       const deadline = el('deadline').value;
       const order: BuyOrder = {
         v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
-        job: { ...p.job, name: el('name').value, source: { type: 'urls', urls: origins } },
+        job: promptJob(composer, isPrompt(), p.job, el('name').value, origins),
         inputs,
         bid: { usdPerUnit: Number(el('price').value), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
       };

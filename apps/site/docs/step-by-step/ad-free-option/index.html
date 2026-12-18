@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Give my readers an ad-free option by lending compute (step by step) · PageWatt docs</title>
+<meta name="description" content="Readers choose: see ads, or lend a little GPU and get the page without ads. Your site is told which.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Give my readers an ad-free option by lending compute</h1>
+<p class="lead">Readers choose: see ads, or lend a little GPU and get the page without ads. Your site is told which.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--plan">Coming</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of myblog.com"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>myblog.com</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>PageWatt</h4><span class="sbs-mut">Lend a little of your graphics chip instead of seeing ads? It stops when you leave.</span><div class="sbs-row"><span class="sbs-btn">No, show ads</span><span class="sbs-btn sbs-btn--p">Yes, no ads</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>15 minutes</div><div><b>You need</b><ul><li>A verified site with the runner</li><li>Access to your ad code (to switch it off)</li></ul></div></div>
+<p class="sbs-coming">the banner customizer and the ads-off signal are being built now. Steps below describe the planned flow; names may change.</p>
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Customize the banner</h3><p>In the dashboard, pick colors, font and wording so the banner looks like your site. The page writes a script tag as you go.</p></li>
+<li><h3>Copy the generated script</h3><p>Paste it in place of the plain runner line.</p></li>
+<li><h3>Listen for the answer</h3><p>When a reader says yes, the script tells your page, and remembers it in a cookie on the reader's device, so next visit needs no question. Your page then skips loading ads.</p><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script&gt;
+  // planned: names may change
+  document.addEventListener(&quot;pagewatt:choice&quot;, e =&gt; {
+    if (e.detail.lending) document.documentElement.classList.add(&quot;no-ads&quot;);
+  });
+&lt;/script&gt;</code></pre></div></li>
+<li><h3>Test both choices</h3><p>Open your site in a private window: say yes, reload, no ads. Clear cookies, say no, ads come back.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>Ads flash before hiding</strong></dt><dd>Check the choice before you load the ad script, not after.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/search-box/">Give the lent compute something to do</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/team/"><small>Previous</small>Invite my team and share a site</a><a class="next" href="/docs/step-by-step/verify-receipt/"><small>Next</small>Verify a receipt</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

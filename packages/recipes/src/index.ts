@@ -8,9 +8,13 @@ import {
   type Backend, type JobSpec, type TaskInfo, type WorkUnit
 } from '@pagewatt/spec';
 import { toJson, textOf } from './normalize.ts';
+import { loadGenerateTask } from './generate.ts';
+import { imageEmbeds, loadImageTextToText, readImage, type ImageRuntime, type ModelLike, type ProcessorLike, type RawImageLike } from './image.ts';
 
 export { wordErrorRate, normalizeWords } from '@pagewatt/spec';
 export { toJson, textOf, encodeWav } from './normalize.ts';
+export { loadGenerator, loadGenerateTask, answerOf, type ChatMessage, type Generator, type Generation, type GenerateStats } from './generate.ts';
+export { readImage, l2normalize, type ImageRuntime } from './image.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
 export const AUDIO_RATE = 16000;
@@ -21,11 +25,13 @@ export const EMPTY_RETRY_SECONDS = 10;
 export type TaskInput = string | Float32Array;
 
 /** The subset of the transformers.js module we use. */
-export interface TransformersModule {
+export interface TransformersModule extends ImageRuntime {
   env: { allowLocalModels: boolean; useBrowserCache: boolean };
   pipeline: (task: string, model: string, options: Record<string, unknown>) => Promise<Pipe>;
 }
 type Pipe = ((...args: unknown[]) => Promise<any>) & {
+  processor?: ProcessorLike;
+  model?: ModelLike;
   tokenizer?: (texts: string[], options: Record<string, unknown>) => { attention_mask: { data: ArrayLike<number | bigint> } };
   dispose?: () => Promise<void>;
 };
@@ -50,13 +56,15 @@ export async function loadTask(
   backend: Backend,
   onProgress?: (p: LoadProgress) => void
 ): Promise<LoadedTask> {
+  // Prompt over pages: its own path (chat template, greedy decoding, strict output modes).
+  if (job.preset === 'generate') return loadGenerateTask(tf, job, backend, onProgress);
   const task = taskInfo(job);
   const unit = workUnit(job);
   const dtype = dtypeFor(job, backend);
   if (dtype === null) throw new Error(`Job "${job.name}" has no dtype for ${backend}.`);
 
   const files: Record<string, [number, number]> = {};
-  const pipe = await tf.pipeline(job.task, job.model.id, {
+  const loadOptions = {
     device: backend,
     dtype,
     revision: job.model.revision,
@@ -67,10 +75,15 @@ export async function loadTask(
       for (const [l, t] of Object.values(files)) { loadedBytes += l; totalBytes += t; }
       onProgress?.({ loadedBytes, totalBytes });
     }
-  });
+  };
+  // Florence-2 style models have no pipeline: they run by model class with a fixed task prompt.
+  const i2t = job.task === 'image-text-to-text' ? await loadImageTextToText(tf, job, loadOptions) : null;
+  const pipe: Pipe = i2t ? Object.assign(async () => { throw new Error('unused'); }, { dispose: i2t.dispose }) : await tf.pipeline(job.task, job.model.id, loadOptions);
+  // CLIP / SigLIP: the projected image embedding, not the pipeline's hidden states.
+  const projected = job.params?.embeds === 'image_embeds';
 
   // Positional arguments come from the task's call shape; every other param is an option.
-  const params = job.params ?? {};
+  const params = Object.fromEntries(Object.entries(job.params ?? {}).filter(([k]) => k !== 'embeds'));
   const call = task.call ?? ['$input'];
   const options: Record<string, unknown> = Object.fromEntries(Object.entries(params).filter(([k]) => !call.includes(k)));
   const args = (input: unknown) => [...call.map(a => (a === '$input' ? input : params[a])), options];
@@ -106,9 +119,18 @@ export async function loadTask(
       }
     },
 
-    async run(inputs) {
-      checkInputs(inputs);
-      if (inputs.length === 0) return [];
+    async run(rawInputs) {
+      checkInputs(rawInputs);
+      if (rawInputs.length === 0) return [];
+      // Images are read here (once, credentials omitted) so unreadable ones fail as "skipped: …".
+      const images: RawImageLike[] | null = task.input === 'image' && (tf.RawImage || i2t || projected)
+        ? await Promise.all((rawInputs as string[]).map(u => readImage(u, tf))) : null;
+      if (i2t) { const out: unknown[] = []; for (const im of images ?? []) out.push(checkSize(await i2t.run(im))); return out; }
+      if (projected) {
+        if (!pipe.processor || !pipe.model || !images) throw new Error('This model cannot give image_embeds.');
+        const out: unknown[] = []; for (const im of images) out.push(checkSize(await imageEmbeds(pipe.processor, pipe.model, im))); return out;
+      }
+      const inputs: unknown[] = images ?? rawInputs;
       let outs: unknown[];
       if (task.batch && inputs.length > 1) {
         const raw = await pipe(...args(inputs));
@@ -127,7 +149,7 @@ export async function loadTask(
       // on some windows). Rather than lose it, transcribe the two halves, again if needed.
       // Deterministic, so duplicate checks between browsers still agree.
       for (let i = 0; i < inputs.length; i++) {
-        const x = inputs[i]!;
+        const x = inputs[i];
         if (x instanceof Float32Array && outs[i] === '' && x.length > EMPTY_RETRY_SECONDS * AUDIO_RATE) outs[i] = await halves(x);
       }
       return outs;

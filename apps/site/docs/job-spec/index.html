@@ -80,12 +80,12 @@
 <tr><td><code>name</code></td><td>Your label.</td></tr>
 <tr><td><code>runtime</code></td><td>On the approved list. Today: <code>transformers.js@3</code> (pinned to 3.8.1, every runtime file hash-checked).</td></tr>
 <tr><td><code>task</code></td><td>A task the runtime supports (table below).</td></tr>
-<tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code> (or <code>translate</code>, postponed). Its unit, prices and quality checks apply.</td></tr>
+<tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code>, <code>generate</code> (prompt over pages), <code>alt-text</code>, <code>ocr</code>, <code>image-embed</code>, or <code>translate</code> (postponed). Its unit, prices and quality checks apply.</td></tr>
 <tr><td><code>model.id</code>, <code>source</code>, <code>revision</code></td><td>Hugging Face model and its 40-character commit.</td></tr>
 <tr><td><code>model.files</code></td><td>Every file the runtime may fetch, with its sha256. Anything not listed, or not matching, is refused.</td></tr>
 <tr><td><code>model.sha256</code></td><td>Hash of that list (one <code>sha256sum</code> line per file). Identifies the model and its market.</td></tr>
 <tr><td><code>model.dtype</code>, <code>model.bytes</code></td><td>Build and download size per backend (<code>webgpu</code>, <code>wasm</code>), so only devices that can hold it get it.</td></tr>
-<tr><td><code>source</code></td><td><code>sitemap</code> (with <code>extract: "main-text"</code>), <code>urls</code> (with <code>extract</code>: main-text, audio or image), or <code>upload</code>. Open jobs: publicly reachable only. Private-fleet jobs: any http(s) URL your members' browsers can open, or uploads; never a sitemap.</td></tr>
+<tr><td><code>source</code></td><td><code>sitemap</code> (with <code>extract: "main-text"</code> for text tasks, or <code>"images"</code> for image tasks: every public https <code>&lt;img&gt;</code> of the pages), <code>urls</code> (with <code>extract</code>: main-text, audio or image), or <code>upload</code>. Open jobs: publicly reachable only. Private-fleet jobs: any http(s) URL your members' browsers can open, or uploads; never a sitemap.</td></tr>
 <tr><td><code>chunking</code></td><td><code>{unit: tokens | characters | seconds, max}</code>.</td></tr>
 <tr><td><code>params</code></td><td>Strings, numbers, booleans and lists of strings only (e.g. <code>candidate_labels</code>).</td></tr>
 <tr><td><code>output</code></td><td><code>kind</code> (embedding, text, json, image, audio) and <code>max_bytes</code> (default 1,000,000, at most 10,000,000).</td></tr>
@@ -101,17 +101,66 @@
 <h2>What a hash allows</h2>
 <p>A hashed <strong>model</strong> runs without review: it is data, executed only by the approved runtime. A hashed <strong>program</strong> (a custom WASM module for science jobs) needs review before it joins the registry: a hash proves which code runs, not what it does.</p>
 <h2>Tasks of transformers.js@3</h2>
-<div class="table-wrap"><table><thead><tr><th>Task</th><th>Input</th><th>Output</th></tr></thead><tbody><tr><td><code>feature-extraction</code></td><td>text</td><td>embedding</td></tr><tr><td><code>text-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>token-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>zero-shot-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>question-answering</code></td><td>text</td><td>json</td></tr><tr><td><code>fill-mask</code></td><td>text</td><td>json</td></tr><tr><td><code>summarization</code></td><td>text</td><td>text</td></tr><tr><td><code>translation</code></td><td>text</td><td>text</td></tr><tr><td><code>text2text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-to-audio</code></td><td>text</td><td>audio</td></tr><tr><td><code>automatic-speech-recognition</code></td><td>audio</td><td>text</td></tr><tr><td><code>audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>zero-shot-audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>image-feature-extraction</code></td><td>image</td><td>embedding</td></tr><tr><td><code>image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>image-segmentation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-text</code></td><td>image</td><td>text</td></tr><tr><td><code>document-question-answering</code></td><td>image</td><td>json</td></tr><tr><td><code>depth-estimation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-image</code></td><td>image</td><td>image</td></tr><tr><td><code>background-removal</code></td><td>image</td><td>image</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Task</th><th>Input</th><th>Output</th></tr></thead><tbody><tr><td><code>feature-extraction</code></td><td>text</td><td>embedding</td></tr><tr><td><code>text-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>token-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>zero-shot-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>question-answering</code></td><td>text</td><td>json</td></tr><tr><td><code>fill-mask</code></td><td>text</td><td>json</td></tr><tr><td><code>summarization</code></td><td>text</td><td>text</td></tr><tr><td><code>translation</code></td><td>text</td><td>text</td></tr><tr><td><code>text2text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-to-audio</code></td><td>text</td><td>audio</td></tr><tr><td><code>automatic-speech-recognition</code></td><td>audio</td><td>text</td></tr><tr><td><code>audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>zero-shot-audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>image-feature-extraction</code></td><td>image</td><td>embedding</td></tr><tr><td><code>image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>image-segmentation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-text</code></td><td>image</td><td>text</td></tr><tr><td><code>image-text-to-text</code></td><td>image + <code>params.prompt</code></td><td>text</td></tr><tr><td><code>document-question-answering</code></td><td>image</td><td>json</td></tr><tr><td><code>depth-estimation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-image</code></td><td>image</td><td>image</td></tr><tr><td><code>background-removal</code></td><td>image</td><td>image</td></tr></tbody></table></div>
 <h2>Presets and work units</h2>
 <div class="table-wrap"><table><thead><tr><th>Preset or input</th><th>Task</th><th>Market unit</th></tr></thead><tbody>
 <tr><td><code>embed</code></td><td>feature-extraction</td><td>1M tokens</td></tr>
 <tr><td><code>transcribe</code></td><td>automatic-speech-recognition</td><td>1 hour of audio</td></tr>
+<tr><td><code>generate</code></td><td>text-generation</td><td>1M characters (input, plus the allowed answer length)</td></tr>
+<tr><td><code>alt-text</code></td><td>image-text-to-text (Florence-2)</td><td>1,000 images</td></tr>
+<tr><td><code>ocr</code></td><td>image-text-to-text (Florence-2)</td><td>1,000 images</td></tr>
+<tr><td><code>image-embed</code></td><td>image-feature-extraction (CLIP)</td><td>1,000 images</td></tr>
 <tr><td><code>translate</code> (postponed)</td><td>translation</td><td>1M characters</td></tr>
 <tr><td>any text task</td><td>&mdash;</td><td>1M characters</td></tr>
 <tr><td>any audio task</td><td>&mdash;</td><td>1 hour of audio</td></tr>
 <tr><td>any image task</td><td>&mdash;</td><td>1,000 images</td></tr>
 </tbody></table></div>
+<h2>Preset <code>generate</code> (prompt over pages)</h2>
+<p>A prompt template applied to every page. Guide: <a href="/docs/prompts/">Prompts over pages</a>.</p>
+<div class="table-wrap"><table><thead><tr><th>Param</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>prompt</code></td><td>Required. The instruction, at most 2,000 characters, with <code>{text}</code> and optionally <code>{title}</code>, <code>{url}</code>. No other slots.</td></tr>
+<tr><td><code>system</code></td><td>Optional system message, at most 1,000 characters.</td></tr>
+<tr><td><code>output</code></td><td><code>text</code>, <code>label</code> or <code>json</code>. <code>output.kind</code> is <code>json</code> for json, <code>text</code> otherwise.</td></tr>
+<tr><td><code>labels</code></td><td>Label mode: 2 to 50 distinct labels of at most 60 characters.</td></tr>
+<tr><td><code>schema</code></td><td>JSON mode: a JSON schema as a string. Flat object; fields string, number, integer, boolean or a list of those; <code>enum</code>, <code>maxLength</code>, <code>maxItems</code>, <code>required</code>.</td></tr>
+<tr><td><code>max_new_tokens</code></td><td>1 to 512 (defaults: text 160, label 12, json 200).</td></tr>
+<tr><td><code>do_sample</code></td><td>Only <code>false</code>. Decoding is always greedy so results can be compared. Any other param is refused.</td></tr>
+</tbody></table></div>
+<p>Inputs are the page text, or <code>{"text","title","url"}</code> (sitemap jobs fill it). Results: the text, the exact label, or the parsed object. Answers that do not fit are refused, never stored. Duplicate tolerance: identical labels and JSON fields (numbers within <code>verification.tolerance</code>), word error rate ≤ 0.25 for text unless <code>tolerance</code> says otherwise. Examples: <code>generate-qwen2.5-0.5b</code>, <code>classify-qwen2.5-0.5b</code>, <code>extract-qwen2.5-0.5b</code>, <code>generate-smollm2-360m</code> in <code>packages/spec/examples</code>.</p>
+<h2>Watched sitemap jobs</h2>
+<p>Sitemap jobs created with <code>watchHours</code> (6 to 720) are checked again on that schedule: see <a href="/docs/perpetual-jobs/">Perpetual jobs</a>.</p>
 <p>Credits and the market measure work in <strong>reference seconds</strong>: the input units divided by the model's measured reference speed (MiniLM: 50,400 characters per second). Models without a reference speed run on own traffic but can't buy outside capacity or be traded.</p>
+<h2>Encrypted jobs (runtime <code>fhe</code>, prototype)</h2>
+<p>A job with <code>privacy: "encrypted"</code> uses the <code>fhe</code> runtime (Microsoft SEAL CKKS via node-seal 7.1.0, every file hash-checked) and its only program, <code>linear-score</code>. Inputs are ciphertexts you make with your own keys; see the <a href="/docs/encrypted-jobs/">Encrypted jobs</a> guide.</p>
+<div class="code"><div class="code__head"><span>json</span></div><pre><code>{
+  &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
+  &quot;name&quot;: &quot;risk-score&quot;,
+  &quot;privacy&quot;: &quot;encrypted&quot;,
+  &quot;runtime&quot;: &quot;fhe&quot;,
+  &quot;task&quot;: &quot;linear-score&quot;,
+  &quot;fhe&quot;: {
+    &quot;params&quot;: &quot;n8192&quot;,
+    &quot;block&quot;: 32,
+    &quot;eval_key_sha256&quot;: &quot;&lt;sha256 of your evaluation key&gt;&quot;,
+    &quot;model&quot;: { &quot;weights&quot;: [0.41, -0.12, &quot;&hellip;&quot;], &quot;bias&quot;: -0.3 }
+  }
+}</code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>privacy</code></td><td><code>encrypted</code>. Required with runtime <code>fhe</code>.</td></tr>
+<tr><td><code>fhe.params</code></td><td><code>n8192</code> (default: 128 items of up to 32 features per ciphertext, scores precise to about 1e-6) or <code>n4096</code> (smaller, about 1e-2). Both 128-bit secure.</td></tr>
+<tr><td><code>fhe.block</code></td><td>Features per item, rounded up to a power of two (1 to 1024).</td></tr>
+<tr><td><code>fhe.eval_key_sha256</code></td><td>Hash of your evaluation key (rotation keys only; it cannot decrypt).</td></tr>
+<tr><td><code>fhe.model</code></td><td>Weights (at most <code>block</code>) and bias, <strong>in clear: contributors can read them</strong>.</td></tr>
+</tbody></table></div>
+<p>Unit: 1 encrypted item; market unit: 1,000 encrypted items. Credits per task: compute time per ciphertext (measured) times a bandwidth factor of 5, at least 0.1, plus 1 credit per contributor for the key download.</p>
+<h2>Verification tolerances</h2>
+<div class="table-wrap"><table><thead><tr><th>Output</th><th>Compared by</th><th class="num">Default tolerance</th></tr></thead><tbody>
+<tr><td>embedding (text or image)</td><td>1 &minus; cosine similarity, across GPU and CPU</td><td class="num">0.05</td></tr>
+<tr><td>text (transcripts, other text)</td><td>word error rate, same backend only</td><td class="num">0.1</td></tr>
+<tr><td>text, <code>ocr</code> preset</td><td>character error rate, same backend only</td><td class="num">0.15</td></tr>
+<tr><td>text, <code>alt-text</code> preset</td><td>1 &minus; word overlap (Dice, stop words ignored), same backend only</td><td class="num">0.35 short, 0.5 detailed</td></tr>
+</tbody></table></div>
+<p>Set <code>verification.tolerance</code> to override. The image tolerances are first estimates, to be confirmed by the bench run (two browsers on the same backend usually agree exactly, since decoding is greedy).</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/self-hosting/"><small>Previous</small>Self-hosting</a><a class="next" href="/docs/api/"><small>Next</small>API reference</a></nav>
 </main>

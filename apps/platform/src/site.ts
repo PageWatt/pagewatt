@@ -75,15 +75,16 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     return out;
   }
 
-  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string) {
+  async createSitemapJob(site: string, spec: JobSpec, sitemap: string, domain: string, watchHours?: number, opts: { onlyMissingAlt?: boolean } = {}) {
     this.seen(site);
-    const out = await this.queue.createSitemapJob(spec, sitemap, domain);
+    const out = await this.queue.createSitemapJob(spec, sitemap, domain, watchHours, opts);
     if ('id' in out) await this.ctx.storage.setAlarm(Date.now());
     return out;
   }
 
   /** Crawl steps, leftover credits of ended jobs, and ledger writes to retry. */
   override async alarm() {
+    this.queue.dueWatches();
     const more = await this.queue.crawlStep(fetchText);
     if (!more) await this.syncDirectory();
     for (const job of this.queue.exchangeJobs()) await this.refund(job);
@@ -107,6 +108,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   latestSearch() { return this.queue.latestSearch(); }
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
+  sources(id: string, after: number, limit: number) { return this.queue.sources(id, after, limit); }
+  skipped(id: string) { return this.queue.skipped(id); }
   info() { return this.queue.info(); }
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
 
@@ -120,8 +123,15 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   // ---- Work ----
 
+  private watchChecked = 0;
+
   lease(req: LeaseRequest, outside?: Outside, fleetOrg: string | null = null): LeaseResponse & { cost?: number } {
     if (!outside) this.seen(req.site);
+    // Watched (perpetual) jobs are checked on demand: when visitors come, at most every 10 minutes per site.
+    if (Date.now() - this.watchChecked > 600_000) {
+      this.watchChecked = Date.now();
+      if (this.queue.dueWatches()) void this.ctx.storage.setAlarm(Date.now());
+    }
     const out = this.queue.lease(req, outside, fleetOrg);
     return out.lease === null ? out : { ...out, site: this.siteId() };
   }

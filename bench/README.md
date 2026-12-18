@@ -16,6 +16,12 @@ pnpm bench          # opens http://localhost:5173
 - Any task the runtime supports can be benched: text, image and audio inputs have fixed public samples.
 - Quality: text and image tasks show samples for you to rate; speech recognition reports word error rate
   on a public-domain clip.
+- Image presets (alt text, OCR, image embeddings): photos are 8 sample images; OCR reads two scanned pages of
+  *The Time Machine* (1895, Wikimedia Commons) and reports the character error rate against Wikisource's
+  proofread text; image embeddings show each photo's closest neighbour for you to rate.
+  To measure them: run `alt-text-florence2`, `alt-text-florence2-detailed`, `ocr-florence2` and `image-embed-clip`,
+  each on GPU and CPU at the 30% cap, then "Check quality" on each, rate the rows, and paste
+  "Copy results as JSON" into `RESULTS.md` (section "Image presets").
 - "Copy results as JSON" exports device info, runs and ratings, to paste into `RESULTS.md`.
 
 `compute-bench.html` is the first, single-file bench (embedding and opus-mt only), kept for reference.

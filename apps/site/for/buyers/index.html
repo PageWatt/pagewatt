@@ -13,7 +13,7 @@
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">For buyers</span>
       <h1 class="h1 reveal" style="--d:80">Batch AI work on public data, priced by a fair auction.</h1>
-      <p class="lead reveal" style="--d:160">Embeddings, transcription, image labels and any other task the approved runtime supports, run on the idle GPUs of readers who said yes. You sign an order, set a limit price and a budget, and pay only for verified work.</p>
+      <p class="lead reveal" style="--d:160">Embeddings, transcription, image labels, prompts you write yourself over public pages (summaries, labels, JSON fields), and any other task the approved runtime supports, run on the idle GPUs of readers who said yes. You sign an order, set a limit price and a budget, and pay only for verified work.</p>
       <div class="actions reveal" style="--d:240">
         <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/buy">Buy compute <span class="arrow" aria-hidden="true">&rarr;</span></a>
         <a class="btn btn--lg" href="https://dashboard.pagewatt.com/market">See the live market</a>
@@ -28,6 +28,7 @@
       <div class="grid grid--3">
         <div class="card reveal"><h3>Finished results</h3><p>Results per input, through the API or the buyer console, with progress and spend as they happen.</p></div>
         <div class="card reveal" style="--d:80"><h3>Signed receipts</h3><p>One receipt per hour for each seller that worked on your order, signed with Ed25519. Verify it yourself against the published key.</p></div>
+        <div class="card reveal" style="--d:120"><h3>Image presets</h3><p>Alt text (short or detailed), OCR of scanned pages and CLIP image embeddings, priced per 1,000 images, on public image URLs whose servers allow cross-origin reads. Unreadable images are skipped with a reason, never charged. <a href="/docs/images/">Details</a></p></div>
         <div class="card reveal" style="--d:160"><h3>Pay for verified work only</h3><p>Rejected tasks are re-queued at no charge. Duplicate checks are paid work too: you pay for the verification that protects you.</p></div>
       </div>
     </div>
@@ -83,7 +84,7 @@
         <li class="card reveal" style="--d:160"><span class="card__kicker">3</span><h3>Automated checks</h3><p>Approved runtime, pinned model, public https sources, sample pages fetched, personal-data patterns flagged.</p></li>
         <li class="card reveal" style="--d:240"><span class="card__kicker">4</span><h3>Review, then trade</h3><p>First orders from a new buyer, or flagged ones, wait for review. Approved, the bid goes on the public book.</p></li>
       </ol>
-      <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/docs/tutorials/first-order/">Place your first order <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/orders/">Order format <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+      <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/docs/tutorials/first-order/">Place your first order <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/orders/">Order format <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/step-by-step/buy-compute/">Step by step: buy compute <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
     </div>
   </section>
 

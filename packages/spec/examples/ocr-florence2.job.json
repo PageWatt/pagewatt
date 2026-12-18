@@ -1,0 +1,80 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "ocr-florence2",
+  "runtime": "transformers.js@3",
+  "task": "image-text-to-text",
+  "preset": "ocr",
+  "model": {
+    "id": "onnx-community/Florence-2-base-ft",
+    "source": "huggingface",
+    "revision": "e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f",
+    "files": {
+      "added_tokens.json": "ba67457c577895525996e7a42d7da60a05856506ea4fd25ff9a023a64662f74b",
+      "config.json": "d90c22ed72eb55291f183fcd9b98ebd3bd3d92bfcffb6c7f6e1606085e793525",
+      "generation_config.json": "7b8eb17bbd6cf8a07f619ad83ae03881eff05b6b9237bab89005b40e77783c29",
+      "onnx/decoder_model_merged_q4.onnx": "be7a2f33e65f8d65538024772fda4d1c5a7752d60a7159aadf53f9f4798b90fa",
+      "onnx/decoder_model_merged_quantized.onnx": "f22f52f980c33df0efa15932c2f3db6d9d3595ce6387eca938b8cfe23dc4c641",
+      "onnx/decoder_model_q4.onnx": "8add32904ff32afbb4e6b11653886693febad3e0e700af4732611b9dd74d776b",
+      "onnx/decoder_model_quantized.onnx": "c529b26bafce2ee76f886f3a0e374bb646b07a6d8b7640fd8a50d7a48843dd67",
+      "onnx/decoder_with_past_model_q4.onnx": "835f917f23510cf936efdac41afdfe05d931e35766abfec449c93eb653b8f5a5",
+      "onnx/decoder_with_past_model_quantized.onnx": "edb4ad2c8a65e48c3ddc840275c6cf2b916acabd04ec9cae536d346c6bf8fbea",
+      "onnx/embed_tokens_q4.onnx": "f972f338dedea6b67e10e87aacc0dfd4e247f1e18c60d3911af9e6b9edb68f32",
+      "onnx/embed_tokens_quantized.onnx": "6b2258db1c8ee9b160576ccde3cd3814d83a2edaed0dd1c6ca9ff3c38fa62214",
+      "onnx/encoder_model_q4.onnx": "34b17bcf191dacb79bd482b94bad5cf1ba39bc770f6a4c9ae26f28b89c235e4b",
+      "onnx/encoder_model_quantized.onnx": "f4ad7a68f1fb875d3bcf735ea14a7021b7ba7e83baf7cf10289881b4ed6d9b85",
+      "onnx/vision_encoder_q4.onnx": "8f211dfc176996d14e24d551f8e02530de781dd8b30d9e7d35b69b7c2d0340ce",
+      "onnx/vision_encoder_quantized.onnx": "3b79d54f23f666f731549db23cb070c35a979ce19cbd9720e90e67a78dc9768c",
+      "preprocessor_config.json": "c892857e34a7082284983a7717717d39c9bf7e574f1f41d80d4c918c97502efa",
+      "special_tokens_map.json": "72ff172dc769bc1551b1b4211628ce3271643bc60379e4da45d85a9be9332c39",
+      "tokenizer.json": "d69dcdb2323e124ac4f800cb9863ddccea0d7bb11e16125e8df3bd60f2f8aeac",
+      "tokenizer_config.json": "d8e64607233cb53b619fb46664f6cad08176c26e0e8735b2d30d888364f19600",
+      "vocab.json": "394fdc63c71aabe0a9b97117f5d62fb5fcc4d59b2b3ea929a3929e6a53217b3c"
+    },
+    "sha256": "dd038c9233eca536c2e22655a5562e96acff82b0f775dd827567edcd22a239df",
+    "dtype": {
+      "webgpu": {
+        "embed_tokens": "q8",
+        "vision_encoder": "q4",
+        "encoder_model": "q4",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": {
+        "embed_tokens": "q8",
+        "vision_encoder": "q8",
+        "encoder_model": "q8",
+        "decoder_model_merged": "q8"
+      }
+    },
+    "bytes": {
+      "webgpu": 218852480,
+      "wasm": 278739100
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/scans/page-001.jpg"
+    ],
+    "extract": "image"
+  },
+  "params": {
+    "prompt": "<OCR>",
+    "max_new_tokens": 512,
+    "num_beams": 1
+  },
+  "output": {
+    "kind": "text",
+    "max_bytes": 32768
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02,
+    "tolerance": 0.15
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}
