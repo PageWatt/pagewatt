@@ -34,6 +34,17 @@ export class MarketDO extends DurableObject<Env> {
   setSeller(site: string, reserve: number | null) { this.market.setSeller(site, reserve); }
   seller(site: string) { return this.market.seller(site) ?? null; }
   sellerReceipts(site: string) { return this.market.receipts({ seller: site }, 200); }
+  /** A site's market page in the dashboard, in one call: reserve, earnings, receipts, its own bids. */
+  siteMarket(site: string) {
+    return {
+      reserve: this.market.seller(site)?.reserve ?? null, fee: this.market.fee(), last: this.market.lastPrice(),
+      totals: this.market.sellerTotals(site), receipts: this.market.receipts({ seller: site }, 100),
+      bids: this.market.bidsOf(`site:${site}`, 50).map(b => ({ ...b, info: b.info ? JSON.parse(b.info) as BidInfo : null })),
+      work: this.openWork()
+    };
+  }
+  placeOwnBid(b: NewBid, maxOpen: number) { return this.market.placeOwnBid(b, maxOpen); }
+  cancelOwnBid(owner: string, job: string) { return this.market.cancelOwnBid(owner, job); }
   book() { return { ...this.market.book(), fee: this.market.fee() }; }
   fee() { return this.market.fee(); }
   setFee(fee: number) { return this.market.setFee(fee); }

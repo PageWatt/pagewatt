@@ -17,6 +17,8 @@
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
 // Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
+// Site side of the market (sell.ts): GET /v1/me/sites/:id/market (reserve, earnings, receipts, speedrun bids),
+//   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 
 import {
   fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
@@ -38,6 +40,7 @@ import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
 import { buyRoutes } from './buy.ts';
+import { sellRoutes } from './sell.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
@@ -224,6 +227,8 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   }
 
   if (!site.verified) return fail(403, 'Verify the domain first.');
+  const market = await sellRoutes(req, env, site, parts);
+  if (market) return market;
 
   if (what === 'capacity' && req.method === 'GET') {
     if (!env.DB) return fail(501, 'no ledger');
