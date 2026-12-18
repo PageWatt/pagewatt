@@ -76,7 +76,7 @@ describe('enrollment and keys', () => {
 describe('overnight app pairing (refresh secret → fleet tokens)', () => {
   const post = (path: string, body: unknown) => new Request(`https://api.test${path}`, { method: 'POST', body: JSON.stringify(body) });
   const env = { FLEET_SECRET: SECRET } as unknown as Env;
-  const idle = { market: async () => null, cause: async () => null };
+  const idle = { market: async () => null };
   it('a paired device gets tokens with its secret and contributor key, until it is removed', async () => {
     const db = memoryDb();
     const fleet = new Fleet(db);

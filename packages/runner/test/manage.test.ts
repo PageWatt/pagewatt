@@ -28,7 +28,7 @@ function sample(): Scan {
       'pagewatt:rates': JSON.stringify({ 'aaa|webgpu': 30, 'bbb|wasm': 2, 'zzz|webgpu': 1 }),
       'pagewatt:jobs': JSON.stringify({
         'demo|Search index': job({}),
-        'demo|Summaries': job({ n: 'Summaries', k: 'generate', m: 'cause', d: 1, t: Date.now(), i: 'mlc-ai/SmolLM2-360M-Instruct-q4f16_1-MLC', h: 'bbb', r: 'webllm@0.2', b: 270e6 })
+        'demo|Summaries': job({ n: 'Summaries', k: 'generate', m: 'exchange', d: 1, t: Date.now(), i: 'mlc-ai/SmolLM2-360M-Instruct-q4f16_1-MLC', h: 'bbb', r: 'webllm@0.2', b: 270e6 })
       }),
       'pagewatt:restore:job-7': '{"map":{}}',
       'pagewatt:fleet-paired': '{"device":"d"}'
@@ -79,7 +79,7 @@ describe('jobs and local data', () => {
   it('one row per job with its speed measurements, then restore keys, fleet key and settings', () => {
     const j = jobItems(sample());
     expect(j.map(i => i.id)).toEqual(['job:demo|Summaries', 'job:demo|Search index', 'restore:job-7', 'fleet', 'settings']);
-    expect(j[0]!.meta).toEqual(['Text generation', 'for an open-data cause', '1 task done']);
+    expect(j[0]!.meta).toEqual(['Text generation', 'for another site', '1 task done']);
     expect(j[1]!.parts).toEqual([{ t: 'field', key: 'pagewatt:jobs', field: 'demo|Search index' }, { t: 'field', key: 'pagewatt:rates', field: 'aaa|webgpu' }]);
     expect(j[2]!.warn).toMatch(/restored/);
     expect(j[3]!.parts).toEqual([{ t: 'idb', db: 'pagewatt-fleet' }, { t: 'local', key: 'pagewatt:fleet-paired' }]);

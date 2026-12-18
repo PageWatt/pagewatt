@@ -8,7 +8,6 @@
  "gives": "Ta strona przekazuje tę część: {where}.",
  "market": "płacącym klientom, przy danych publicznych lub spseudonimizowanych fragmentach tekstu (strona dostaje zapłatę)",
  "exchange": "innym stronom, przy ich publicznych stronach (płacą tej stronie kredytami)",
- "cause": "projektom otwartych danych, np. darmowej wyszukiwarce książek z domeny publicznej",
  "or": " lub ",
  "deviceGpu": "GPU",
  "deviceCpu": "procesora",

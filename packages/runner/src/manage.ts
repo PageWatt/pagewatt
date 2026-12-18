@@ -33,7 +33,7 @@ export interface Item {
 export interface JobRecord {
   /** Job name. */ n: string;
   /** Preset or task. */ k: string;
-  /** Mode: own, exchange, cause, market, platform or fleet. */ m: string;
+  /** Mode: own, exchange, market, platform or fleet. */ m: string;
   /** Tasks done by this browser. */ d: number;
   /** Last used (ms since epoch). */ t: number;
   /** Model id. */ i: string;
@@ -137,7 +137,7 @@ const KIND: Record<string, string> = {
   'text-classification': 'Text labels', 'zero-shot-classification': 'Topic labels', summarization: 'Summaries', 'linear-score': 'Encrypted scores'
 };
 const MODE: Record<string, string> = {
-  own: "this site's own work", exchange: 'for another site', cause: 'for an open-data cause', market: 'for a paying customer',
+  own: "this site's own work", exchange: 'for another site', market: 'for a paying customer',
   platform: "PageWatt's public-data share", fleet: "your organization's private fleet"
 };
 

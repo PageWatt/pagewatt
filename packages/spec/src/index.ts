@@ -68,7 +68,7 @@ export interface JobSpec {
     main_weight?: number;
   };
   priority?: 'low' | 'normal' | 'high';
-  modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
+  modes?: Array<'own' | 'exchange' | 'speedrun' | 'market'>;
   /** Privacy level (SPEC §6.5). Default "open": public content, any consenting visitor. */
   privacy?: PrivacyLevel;
   /** Fragmented jobs only: the fragment format of the inputs. */
@@ -442,7 +442,7 @@ export function validateJob(input: unknown): ValidationResult {
 
   if (j.priority !== undefined && !['low', 'normal', 'high'].includes(String(j.priority))) errors.push('priority: low, normal or high');
   if (j.modes !== undefined) {
-    const ok = ['own', 'exchange', 'speedrun', 'market', 'cause'];
+    const ok = ['own', 'exchange', 'speedrun', 'market'];
     if (!Array.isArray(j.modes) || j.modes.some(x => !ok.includes(String(x)))) errors.push(`modes: any of ${ok.join(', ')}`);
   }
   errors.push(...privacyProblems(j));

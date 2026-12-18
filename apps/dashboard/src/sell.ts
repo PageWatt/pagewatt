@@ -43,7 +43,7 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
       <h2>Sell idle capacity</h2>
       <p class="muted small">When your own jobs are done, readers who agreed can work on paying customers' jobs on public data.
       You earn the clearing price minus the platform fee (${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%). Selling comes first;
-      what no buyer takes goes to your choice above (bank, donate or stop). Readers are told about it in the consent banner.</p>
+      what no buyer takes goes to your choice above (bank or stop). Readers are told about it in the consent banner.</p>
       <p>${reserve === null ? '<span class="badge">not selling</span>' : `<span class="badge ok">selling</span> at <b>${usd(reserve, 2)}</b> or more per ${term('reference-hour', 'reference hour')}`}</p>
       ${equivalents.length ? `<p class="small muted">In the markets open now, that is:<br>${equivalents.join('<br>')}</p>` : ''}
       <p class="small">Last ${term('clearing-price', 'clearing price')}: ${m.lastUsdPerHour === null ? '<span class="muted">no trade yet since the market last started</span>'

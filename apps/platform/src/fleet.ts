@@ -16,7 +16,7 @@
 //   POST   /v1/me/fleet/rotate                   {version, wraps: [{device, epk, wrapped}]} for every active device fleet.admin
 //   POST   /v1/me/fleet/token                    {device, contributor} → {token, expires}                     fleet.enroll
 //   POST   /v1/me/fleet/devices/:id/secret       pair a device enrolled for another app (overnight) → {secret}  own device
-//   PUT    /v1/me/fleet/settings                 {idle: idle|sell|donate, usdPerHour?}                          fleet.admin
+//   PUT    /v1/me/fleet/settings                 {idle: idle|sell, usdPerHour?}                          fleet.admin
 //   GET    /v1/me/fleet/jobs[/:id[/results|/duplicates]] fleet.view;  POST /v1/me/fleet/jobs {spec, inputs}           fleet.jobs
 //   POST   /v1/me/fleet/jobs/:id/(pause|resume|cancel)                                                       fleet.jobs
 // Device routes (Authorization: Fleet <token>): POST /v1/fleet/lease, POST /v1/fleet/submit, POST /v1/fleet/keys
@@ -70,7 +70,7 @@ export async function fleetSite(org: string) { return `fleet-${(await sha256(`fl
 // ---- Storage ----
 
 export interface DeviceRow { id: string; org: string; owner: string; label: string; public_key: string; contributor: string; created: number; revoked: number | null; secret?: string | null }
-export interface Settings { org: string; site: string; idle: 'idle' | 'sell' | 'donate'; key_version: number; rotate: number }
+export interface Settings { org: string; site: string; idle: 'idle' | 'sell'; key_version: number; rotate: number }
 
 export class Fleet {
   constructor(private db: Db, private now: () => number = Date.now) {}
@@ -202,8 +202,6 @@ async function fleetQueue(env: Env, org: string) {
 export interface IdleWork {
   /** Open-level market work the fleet site won (when the organization sells idle capacity). */
   market(r: LeaseRequest): Promise<LeaseResponse | null>;
-  /** Open-data causes (when it donates). */
-  cause(r: LeaseRequest): Promise<LeaseResponse | null>;
 }
 
 /** POST /v1/fleet/lease and /v1/fleet/submit. */
@@ -236,8 +234,7 @@ export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, p
     // the runner clears private inputs before it runs open work (context "open").
     const s = await fleet.settings(claims.org);
     const accept = Array.isArray(r.accept) ? r.accept : [];
-    const other = s.idle === 'sell' && accept.includes('market') ? await idle.market(lr).catch(() => null)
-      : s.idle === 'donate' && accept.includes('cause') ? await idle.cause(lr).catch(() => null) : null;
+    const other = s.idle === 'sell' && accept.includes('market') ? await idle.market(lr).catch(() => null) : null;
     if (other && other.lease !== null) return json({ ...other, context: 'open' });
     return json({ lease: null, retryAfter: s.idle === 'idle' ? 120 : 60, reason: s.idle === 'idle' ? 'No private work right now. Your organization keeps idle devices idle.' : own.reason });
   }
@@ -334,7 +331,7 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
   if (sub === 'settings' && req.method === 'PUT') {
     const no = need('fleet.admin'); if (no) return no;
     const b = await body<{ idle?: string; usdPerHour?: number }>(req);
-    if (b?.idle !== 'idle' && b?.idle !== 'sell' && b?.idle !== 'donate') return fail(400, 'idle: idle (default), sell or donate');
+    if (b?.idle !== 'idle' && b?.idle !== 'sell') return fail(400, 'idle: idle (default) or sell');
     if (b.idle === 'sell' && (typeof b.usdPerHour !== 'number' || !(b.usdPerHour > 0) || b.usdPerHour > 100)) return fail(400, 'usdPerHour: your reserve price per reference hour (above 0, at most 100)');
     const s = await fleet.settings(me.org);
     await fleet.setIdle(me.org, b.idle);

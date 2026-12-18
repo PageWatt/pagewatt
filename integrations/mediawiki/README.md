@@ -58,4 +58,4 @@ current index until the new one is finished, then switches to it.
 | `$wgPageWattCdn` | `https://cdn.pagewatt.com` | Where `runner.js` and `search.js` come from. |
 
 When the wiki has no work left, its readers' spare capacity goes where you choose in the dashboard
-(Capacity tab): other sites' jobs (your wiki earns credits), open-data causes, or nowhere.
+(Capacity tab): other sites' jobs (your wiki earns credits), or nowhere.

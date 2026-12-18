@@ -64,7 +64,7 @@ function net(el: HTMLElement) {
   const cols = Number(el.dataset.cols ?? 24), rows = Number(el.dataset.rows ?? 9);
   el.style.setProperty('--cols', String(cols));
   // Shares are illustrative, not data (the caption says so).
-  const kinds: Array<[string, number]> = [['own', 0.34], ['exchange', 0.14], ['cause', 0.14], ['market', 0.1]];
+  const kinds: Array<[string, number]> = [['own', 0.4], ['exchange', 0.16], ['market', 0.16]];
   const cells: string[] = [];
   for (let i = 0; i < cols * rows; i++) {
     let r = Math.random(), k = '';
@@ -101,12 +101,9 @@ async function live() {
       put('demo.done', fmt(j.done));
       put('demo.note', `of ${fmt(j.tasks)} passages of the demo site indexed by readers' browsers; ${fmt(j.verified)} double-checked by a second browser.`);
     }),
-    getJson('/v1/network').then((n: { causes: Array<{ done: number; tasks: number; documents: Array<{ done: number; total: number }> }> }) => {
-      const c = n.causes[0];
-      if (!c) return;
-      const books = c.documents.length, full = c.documents.filter(d => d.done >= d.total).length;
-      put('cause.done', fmt(c.done));
-      put('cause.note', `of ${fmt(c.tasks)} passages of public-domain books indexed by donated capacity (${full} of ${books} books complete). Published under CC0.`);
+    getJson('/v1/network').then((n: { total: { tasks: number }; sites: { contributing30Days: number } }) => {
+      put('net.tasks', fmt(n.total.tasks));
+      put('net.note', `tasks done by readers' browsers for sites and buyers; ${fmt(n.sites.contributing30Days)} site${n.sites.contributing30Days === 1 ? '' : 's'} with readers lending in the last 30 days.`);
     })
   ]);
   const ok = results.filter(r => r.status === 'fulfilled').length;

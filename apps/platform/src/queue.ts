@@ -123,14 +123,14 @@ export interface Settlement {
   sample?: { model: string; label: string; unit: ReferenceSpeed['unit']; units: number };
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
-export type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean };
+export type Outside = { via: string; mode: 'exchange' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
-  job: string; kind: 'exchange' | 'cause'; task: string; preset?: string;
+  job: string; kind: 'exchange'; task: string; preset?: string;
   model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
-  /** Millicredits still available (exchange), or null (cause). */
-  available: number | null;
+  /** Millicredits still available. */
+  available: number;
 }
 
 interface JobMeta {
@@ -455,31 +455,6 @@ export class Queue {
   }
 
   /** All jobs, newest first. */
-  /**
-   * The most recently finished tasks of a job, for showing real work (public causes only): passage, source,
-   * whether a second browser checked it, and the start of the result. Reads the newest 200 results through
-   * the results_at index, never the whole table.
-   */
-  samples(job: string, n = 6): Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[]; at: number }> {
-    const rows = this.sql.exec<{ ref: string; input: string; meta: string | null; verified: number; result: string | null; at: number }>(
-      `SELECT t.ref, t.input, t.meta, t.verified, t.result, r.at FROM (SELECT task, MAX(at) AS at FROM (SELECT task, at FROM results ORDER BY at DESC LIMIT 200) GROUP BY task) r
-       JOIN tasks t ON t.id = r.task WHERE t.job = ? AND t.kind = 'work' AND t.state = 'done' ORDER BY r.at DESC LIMIT ?`, job, n);
-    return rows.map(t => {
-      const m = JSON.parse(t.meta ?? '{}') as { title?: string; url?: string };
-      let preview: number[] = [];
-      try { preview = ((JSON.parse(t.result ?? 'null') as unknown[]) ?? []).flat(4).slice(0, 6).map(x => Math.round(Number(x) * 1000) / 1000); } catch { /* not a vector */ }
-      return { ref: t.ref, title: m.title ?? '', url: m.url ?? '', text: t.input.slice(0, 420), verified: t.verified > 0, preview, at: t.at };
-    });
-  }
-
-  /** Progress per source document (meta.url / meta.title, e.g. one book of a cause): reads the job's tasks through tasks_pick. */
-  documents(job: string): Array<{ url: string; title: string; total: number; done: number }> {
-    return this.sql.exec<{ url: string | null; title: string | null; total: number; done: number }>(
-      `SELECT json_extract(meta, '$.url') AS url, json_extract(meta, '$.title') AS title, COUNT(*) AS total, SUM(state = 'done') AS done
-       FROM tasks WHERE job = ? AND kind = 'work' GROUP BY url ORDER BY MIN(seq)`, job)
-      .filter(r => r.url).map(r => ({ url: r.url!, title: r.title ?? r.url!, total: r.total, done: r.done }));
-  }
-
   jobs(): JobStatus[] {
     return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
   }
@@ -616,7 +591,6 @@ export class Queue {
       if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg, encrypted: req.device.fhe === true })) continue;
       // Fleet devices and capacity providers selling idle time take open-level work only.
       if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
-      if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
       let available = Infinity;
       if (outside?.mode === 'exchange') {
@@ -840,7 +814,7 @@ export class Queue {
   exchangeJobs(): string[] { return this.sql.exec<{ job: string }>('SELECT job FROM exchange').map(r => r.job); }
 
   /** Active jobs open to outside capacity, for the exchange directory. */
-  openWork(isCauseSite: boolean): OpenWork[] {
+  openWork(): OpenWork[] {
     const out: OpenWork[] = [];
     if (this.stopped()) return out;
     for (const row of this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active'`)) {
@@ -848,7 +822,6 @@ export class Queue {
       const base = { job: row.id, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
       const queued = this.sql.exec(`SELECT 1 FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued' LIMIT 1`, row.id).length > 0;
       if (!queued) continue;
-      if (isCauseSite && spec.modes?.includes('cause')) out.push({ ...base, kind: 'cause', available: null });
       const available = this.available(row.id);
       if (available > 0) out.push({ ...base, kind: 'exchange', available });
     }

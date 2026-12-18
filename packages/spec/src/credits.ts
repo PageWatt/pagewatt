@@ -146,4 +146,4 @@ export const formatCredits = (milli: number) =>
   (milli / MILLI).toLocaleString('en-US', { minimumFractionDigits: milli % MILLI ? 2 : 0, maximumFractionDigits: 3 });
 
 /** What a site does with its visitors' capacity when its own queue is empty. */
-export type IdleChoice = 'bank' | 'donate' | 'off';
+export type IdleChoice = 'bank' | 'off';

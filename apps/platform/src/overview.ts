@@ -27,7 +27,7 @@ const MAX_SITES = 40;
 /** Capacity kinds: work a site's own jobs got (own visitors, exchange, market). */
 const JOB_KINDS = new Set(['own', 'bought', 'market']);
 /** Capacity kinds recorded on the site whose readers did the work. */
-const READER_KINDS = new Set(['own', 'earned', 'donated', 'platform', 'sold']);
+const READER_KINDS = new Set(['own', 'earned', 'platform', 'sold']);
 const NANO_PER_USD = 1e9;
 const MILLI_PER_HOUR = 3_600_000;
 

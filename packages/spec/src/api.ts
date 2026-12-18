@@ -19,14 +19,14 @@ export interface LeaseRequest {
   /** Measured busy speed (tasks per second of work) per model sha256 and backend, e.g. { "<sha>|webgpu": 11.3 }. */
   rates?: Record<string, number>;
   /**
-   * Work beyond this site's own jobs that the visitor's consent covers: other sites' jobs (exchange)
-   * and open-data causes. Absent: this site's own jobs only.
+   * Work beyond this site's own jobs that the visitor's consent covers: other sites' jobs (exchange),
+   * buyers' jobs (market) and the platform share. Absent: this site's own jobs only.
    */
-  accept?: Array<'exchange' | 'cause' | 'platform' | 'market'>;
+  accept?: Array<'exchange' | 'platform' | 'market'>;
 }
 
-/** Whose work a lease is: the site's own, another site's (paid in credits), or a cause (donated). */
-export type LeaseMode = 'own' | 'exchange' | 'cause' | 'platform' | 'market';
+/** Whose work a lease is: the site's own, another site's (paid in credits), the platform share, or a buyer's. */
+export type LeaseMode = 'own' | 'exchange' | 'platform' | 'market';
 
 export interface LeasedTask { id: string; input: WireInput }
 

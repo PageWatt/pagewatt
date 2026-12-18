@@ -49,7 +49,7 @@
 
 \begin{abstract}
 \noindent
-Web browsers can now run small machine-learning models on the device's graphics processor, and most of that capacity is idle while people read. We describe PageWatt, a protocol that lets a website or an organization borrow this capacity openly. A job is a declarative document that names an approved runtime and a model whose every file is pinned by its SHA-256 hash; it carries no code. A runner embedded in a web page asks the person first, shows a meter while it works, stops when the tab is hidden, and executes tasks in a sandboxed worker that can reach nothing except the job's pinned files. A coordinator cuts jobs into small tasks, leases each device only as much work as it can finish in a few seconds with models it can hold, and checks results with duplicates, hidden known answers and, for transcription, a weighted vote. Every job declares a privacy level, which decides whose browsers may see its data. Work is measured in seconds on a reference device; surplus capacity is exchanged between sites, donated, or sold in a uniform-price batch auction whose trades are recorded in signed hourly receipts. We give the message formats, the verification analysis, the threat model, and the limits of each guarantee.
+Web browsers can now run small machine-learning models on the device's graphics processor, and most of that capacity is idle while people read. We describe PageWatt, a protocol that lets a website or an organization borrow this capacity openly. A job is a declarative document that names an approved runtime and a model whose every file is pinned by its SHA-256 hash; it carries no code. A runner embedded in a web page asks the person first, shows a meter while it works, stops when the tab is hidden, and executes tasks in a sandboxed worker that can reach nothing except the job's pinned files. A coordinator cuts jobs into small tasks, leases each device only as much work as it can finish in a few seconds with models it can hold, and checks results with duplicates, hidden known answers and, for transcription, a weighted vote. Every job declares a privacy level, which decides whose browsers may see its data. Work is measured in seconds on a reference device; surplus capacity is exchanged between sites or sold in a uniform-price batch auction whose trades are recorded in signed hourly receipts. We give the message formats, the verification analysis, the threat model, and the limits of each guarantee.
 \end{abstract}
 
 % ---------------------------------------------------------------------------
@@ -204,9 +204,9 @@ The runner starts one dedicated Web Worker per job context. Inside it, every fet
 
 Consent is given per site and stored on the device. It names a scope
 \[
-S\subseteq\{\texttt{own},\ \texttt{exchange},\ \texttt{cause},\ \texttt{platform},\ \texttt{market}\}:
+S\subseteq\{\texttt{own},\ \texttt{exchange},\ \texttt{platform},\ \texttt{market}\}:
 \]
-the site's own jobs, other sites' jobs, open-data causes, the operator's disclosed share, and paying buyers' jobs on public data. The banner states each element of $S$ before anything runs. A lease request carries $\texttt{accept}\subseteq S$, and the coordinator never leases work outside it. When a site later enables a kind of work not in $S$, the stored consent does not cover it and the person is asked again. Refusal is one action and is remembered.
+the site's own jobs, other sites' jobs, the operator's disclosed share, and paying buyers' jobs on public data. The banner states each element of $S$ before anything runs. A lease request carries $\texttt{accept}\subseteq S$, and the coordinator never leases work outside it. When a site later enables a kind of work not in $S$, the stored consent does not cover it and the person is asked again. Refusal is one action and is remembered.
 
 \subsection{Gating}
 
@@ -248,7 +248,7 @@ An unmeasured device receives one task, which measures it. A capped measurement 
 
 \subsection{Priority}
 
-For each lease request the coordinator considers, in order: the operator's disclosed share (1 task in 100, if in scope); the site's own queue; and, if the site's queue is empty, the site owner's idle choice, routed through the market (Section~\ref{sec:market}): \emph{sell} at a reserve price, \emph{bank} for exchange credits, or \emph{donate} to causes, each only if in the contributor's scope.
+For each lease request the coordinator considers, in order: the operator's disclosed share (1 task in 100, if in scope); the site's own queue; and, if the site's queue is empty, the site owner's idle choice, routed through the market (Section~\ref{sec:market}): \emph{sell} at a reserve price or \emph{bank} for exchange credits, each only if in the contributor's scope.
 
 \begin{algo}{Lease}\label{alg:lease}
 \kw{input}: request $(site, k, P, \rho, accept)$\\
@@ -278,7 +278,7 @@ The runner speaks two messages to the coordinator; Figure~\ref{fig:seq} shows th
 LeaseRequest  { site, contributor, device: { backends[], cap, memoryGB,
                 shaderF16, downloadBudgetMB, cachedModels[] },
                 rates?: { "<model sha256>|<backend>": tasksPerSecond },
-                accept?: ["exchange" | "cause" | "platform" | "market"] }
+                accept?: ["exchange" | "platform" | "market"] }
 LeaseResponse { lease, expires, job, backend, tasks: [{ id, input }], mode }
             | { lease: null, retryAfter, reason }
 SubmitRequest { site, lease, contributor, busySeconds,
@@ -453,13 +453,13 @@ Curious coordinator & Sees what passes through it; signs receipts. & Stores $\Ha
 
 Every job declares one privacy level, and a lease filter $\fn{canLease}(\ell, request)$ admits a lease only to browsers allowed at level $\ell$. The levels are stated as guarantees and non-guarantees.
 
-\paragraph{Open.} \emph{Who leases:} any consenting browser, including through the exchange, causes and the market. \emph{Inputs:} public content only; the coordinator refuses sources that require authentication and scans samples for personal-data patterns. \emph{Guarantee:} none of confidentiality, by design; nothing non-public is sent. \emph{Non-guarantee:} everything a task contains is readable by its contributor.
+\paragraph{Open.} \emph{Who leases:} any consenting browser, including through the exchange and the market. \emph{Inputs:} public content only; the coordinator refuses sources that require authentication and scans samples for personal-data patterns. \emph{Guarantee:} none of confidentiality, by design; nothing non-public is sent. \emph{Non-guarantee:} everything a task contains is readable by its contributor.
 
 \paragraph{Private fleet.} \emph{Who leases:} only devices enrolled by members of the job's organization, each presenting a fleet token
 \begin{equation}
 \theta = \big(o, u, \iota, \Hash(k), t_{\exp}\big),\ \ \mathrm{HMAC\text{-}SHA256}_{K}(\theta),\qquad t_{\exp}-t_{\mathrm{issue}} = 15\ \text{min},
 \end{equation}
-binding organization $o$, member $u$, device $\iota$ and the hash of the runner's key; it is checked on every lease and submit, along with device revocation. Private jobs live only in the organization's queue and are never offered to the exchange, causes or the market. In the hosted end-to-end mode, each device holds a non-extractable ECDH P-256 key; an administrator's browser generates the organization's AES-GCM-256 data key and wraps it per device (ephemeral ECDH, HKDF-SHA-256~\cite{rfc5869}, AES key wrap~\cite{rfc3394}). Inputs and results travel as ciphertext; the coordinator refuses plaintext. In hybrid mode, devices fetch inputs from and post results to the organization's own endpoints, and the coordinator sees only task identifiers and acknowledgements. \emph{Guarantee:} no browser outside the organization's enrolled devices receives a task; in end-to-end mode the coordinator never holds the data key. \emph{Non-guarantee:} enrolled members read what their devices process (they are insiders); the coordinator sees task counts, sizes, timing and which devices worked; a removed device keeps what it already saw (it receives no work after the key rotation that removal triggers). Ciphertexts cannot be compared by the coordinator, so duplicate checks are optional and done by the organization after decryption.
+binding organization $o$, member $u$, device $\iota$ and the hash of the runner's key; it is checked on every lease and submit, along with device revocation. Private jobs live only in the organization's queue and are never offered to the exchange or the market. In the hosted end-to-end mode, each device holds a non-extractable ECDH P-256 key; an administrator's browser generates the organization's AES-GCM-256 data key and wraps it per device (ephemeral ECDH, HKDF-SHA-256~\cite{rfc5869}, AES key wrap~\cite{rfc3394}). Inputs and results travel as ciphertext; the coordinator refuses plaintext. In hybrid mode, devices fetch inputs from and post results to the organization's own endpoints, and the coordinator sees only task identifiers and acknowledgements. \emph{Guarantee:} no browser outside the organization's enrolled devices receives a task; in end-to-end mode the coordinator never holds the data key. \emph{Non-guarantee:} enrolled members read what their devices process (they are insiders); the coordinator sees task counts, sizes, timing and which devices worked; a removed device keeps what it already saw (it receives no work after the key rotation that removal triggers). Ciphertexts cannot be compared by the coordinator, so duplicate checks are optional and done by the organization after decryption.
 
 \paragraph{Fragmented.} \emph{Who leases:} any consenting browser. \emph{Inputs:} on the customer's side, text is pseudonymized (addresses, emails, account and card numbers, phone numbers, a customer-supplied entity list, organization names, capitalized name runs and numbers are replaced by placeholders such as \texttt{[NAME\_2]}), split into fragments of at most 400 characters, and interleaved across documents; the mapping never leaves the customer, who restores results. The coordinator refuses fragments above the size limit, with URLs, or with a remaining personal-data pattern. \emph{Guarantee:} a browser receives small fragments, not whole documents, and not the replaced values. \emph{Non-guarantee:} this is not encryption. Heuristics miss some names, rare values and context can identify a person or a company, and tasks that need whole-document context lose quality. It is suitable only for low-sensitivity text.
 
@@ -484,9 +484,9 @@ Contributor credits are a record, keyed by $\Hash(k)$, of the work a browser did
 
 Site credits are held in a double-entry ledger. Every transaction is a set of rows $\{(account_j, \Delta_j)\}$ with $\sum_j \Delta_j = 0$, applied atomically, and refused if any non-issuance account would go negative. Accounts are \texttt{site:}$\langle id\rangle$, \texttt{escrow:}$\langle site\rangle$\texttt{:}$\langle job\rangle$ and \texttt{issuance}. A site that wants outside help moves credits into a job escrow; each outside lease reserves its price, so a job never pays more than it set aside, and the unspent remainder returns when the job ends. A site whose readers do another site's work is credited the same amount.
 
-\subsection{Exchange, causes and the operator's share}
+\subsection{Exchange and the operator's share}
 
-When a site's own queue is empty, its owner's idle choice decides where its readers' capacity goes: to other sites' escrowed jobs (\emph{bank}, earning credits), to open-data cause jobs whose results are published openly (\emph{donate}), to the market (\emph{sell}), or nowhere (\emph{off}). Capacity that finds no bid above a seller's reserve falls back to bank or donate as chosen. The operator of a hosted coordinator takes a disclosed share of contributed work, one task in a hundred, for its own public-data jobs; the share is named in the consent banner and counted per site.
+When a site's own queue is empty, its owner's idle choice decides where its readers' capacity goes: to other sites' escrowed jobs (\emph{bank}, earning credits), to the market (\emph{sell}), or nowhere (\emph{off}). Capacity that finds no bid above a seller's reserve falls back to bank or off as chosen. The operator of a hosted coordinator takes a disclosed share of contributed work, one task in a hundred, for its own public-data jobs; the share is named in the consent banner and counted per site.
 
 % ---------------------------------------------------------------------------
 \section{The market}\label{sec:market}
@@ -570,7 +570,7 @@ The coordinator does not take custody of funds. Buyers keep a payment method wit
 The same protocol runs in three arrangements, which differ in who must be trusted.
 
 \begin{description}
-  \item[Hosted.] One operator runs the coordinator. Sites install the runner with one script tag; their readers lend compute; jobs may use the exchange, causes and the market. Readers trust the runner's code and the operator's enforcement of levels and consent scope.
+  \item[Hosted.] One operator runs the coordinator. Sites install the runner with one script tag; their readers lend compute; jobs may use the exchange and the market. Readers trust the runner's code and the operator's enforcement of levels and consent scope.
   \item[Hybrid.] An organization uses the hosted coordinator for scheduling only. Its enrolled devices fetch inputs from and return results to the organization's own endpoints; the operator sees task identifiers and acknowledgements.
   \item[Self-hosted.] An organization runs the coordinator inside its own network. Models and the runtime may be served from an internal mirror; every file is still checked against its pinned hash, so a mirror cannot substitute bytes. No exchange or market traffic crosses the boundary. Air-gapped operation needs no outside service.
 \end{description}

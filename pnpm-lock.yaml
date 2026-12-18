@@ -30,8 +30,6 @@ importers:
         specifier: ^8.0.0
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
 
-  apps/causes: {}
-
   apps/cdn: {}
 
   apps/dashboard:

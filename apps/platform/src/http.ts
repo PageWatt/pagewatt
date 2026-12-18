@@ -6,7 +6,7 @@ import type { SiteQueue } from './site.ts';
 
 export interface Env {
   SITES: DurableObjectNamespace<SiteQueue>;
-  /** Jobs open to outside capacity (exchange and causes). */
+  /** Jobs open to outside capacity (the exchange). */
   DIRECTORY: DurableObjectNamespace<Directory>;
   /** The live market (one object): order book, auctions, receipts. */
   MARKET: DurableObjectNamespace<MarketDO>;
@@ -42,9 +42,6 @@ export interface Env {
   CF_ANALYTICS_TOKEN?: string;
   /** USD of usage past the Workers Paid plan per month before work is held (default 5). The admin console can change it. */
   BUDGET_USD?: string;
-  /** Internet Archive S3 keys: publishing cause results (publish.ts). */
-  IA_ACCESS_KEY?: string;
-  IA_SECRET_KEY?: string;
 }
 
 export const MAX_BODY = 8_000_000;

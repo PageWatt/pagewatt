@@ -63,7 +63,7 @@ describe('chunker', () => {
       'docs/glossary/index.html': page('<h2 id="credit">Credit</h2><p>One second of reference work, never money.</p>'),
       '404.html': page('<p>Not found, this page does not exist.</p>'),
       'ask/index.html': page('<p>Ask the docs page text, should be skipped.</p>')
-    }, '## 2. Actors\n\nContributors, site owners, buyers and causes.');
+    }, '## 2. Actors\n\nContributors, site owners and buyers.');
     const urls = [...new Set(ps.map(p => p.url.split('#')[0]))];
     expect(urls).toEqual(['/docs/glossary/', '/', SPEC_URL]);
   });

@@ -1,11 +1,10 @@
 // Overnight mode: the runner in an installable app, for devices left charging.
 // Runs only after Start, while the page is visible, while charging, and not on mobile data.
-// Its work goes to PageWatt's own public-data jobs and open-data causes (site "platform"), or, once signed in
-// with an organization (paired through the dashboard), to that organization's private fleet only (SPEC §6.5).
+// It works only for an organization's private fleet: the device signs in with its organization (paired through the
+// dashboard) and runs that organization's jobs only (SPEC §6.5). Without an organization it does not run.
 
-import { describeJob, Runner, type RunnerView } from '@pagewatt/runner';
+import { Runner, type RunnerView } from '@pagewatt/runner';
 import { detectDevice, type Device } from '@pagewatt/runner/device';
-import { fitsDevice, type Backend, type JobSpec } from '@pagewatt/spec';
 import { initThemeSwitch } from '@pagewatt/design/theme';
 
 initThemeSwitch();
@@ -13,13 +12,11 @@ initThemeSwitch();
 const API = (import.meta.env.VITE_PAGEWATT_API as string | undefined) ?? 'https://api.pagewatt.com';
 const DASHBOARD = (import.meta.env.VITE_DASHBOARD_URL as string | undefined) ?? 'https://dashboard.pagewatt.com';
 const IMPACT = 'https://impact.pagewatt.com';
-const SITE = 'platform';
 const CAPS = [10, 30, 50];
 const STORE = 'pagewatt:';
 
 interface Battery extends EventTarget { charging: boolean; level: number }
 interface Connection extends EventTarget { type?: string; saveData?: boolean }
-interface Work { task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; kind?: string; name?: string }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -62,14 +59,14 @@ async function signIn() {
 function renderOrg() {
   const p = paired();
   $('org-text').textContent = p
-    ? `Signed in to ${p.org}'s private fleet. This device works only for your organization (and, if your admin chose it, its idle time goes to the market or to causes, never mixed). An admin must approve the device before private work can be decrypted here.`
-    : 'Does your organization run a PageWatt private fleet? Sign in to lend this device to its private jobs instead. It then works only for your organization.';
+    ? `Signed in to ${p.org}'s private fleet. This device works only for your organization (and, if your admin chose it, its idle time is sold on the market, never mixed). An admin must approve the device before private work can be decrypted here.`
+    : 'Overnight mode lends this device to your organization\'s PageWatt private fleet. Sign in with your organization to start; it then works only for your organization.';
   $('org-in').hidden = !!p;
   $('org-out').hidden = !p;
 }
 
 /** Runner options for a paired device: fleet hooks with tokens from the refresh secret, keys unwrapped here. */
-async function fleetOptions(p: Paired): Promise<{ hooks: NonNullable<ConstructorParameters<typeof Runner>[0]['fleet']>; accept: Array<'own' | 'market' | 'cause'> }> {
+async function fleetOptions(p: Paired): Promise<{ hooks: NonNullable<ConstructorParameters<typeof Runner>[0]['fleet']>; accept: Array<'own' | 'market'> }> {
   const [{ fleetHooks }, { deviceKeys, contributorKey, unwrapAll }] = await Promise.all([import('@pagewatt/fleet'), import('@pagewatt/fleet/device')]);
   const contributor = contributorKey();
   let token = { token: '', expires: 0 };
@@ -85,11 +82,11 @@ async function fleetOptions(p: Paired): Promise<{ hooks: NonNullable<Constructor
     if (token.expires - Date.now() < 60_000) token = await post<typeof token>('/v1/fleet/token', { device: p.device, contributor, secret: p.secret }, false);
     return token.token;
   };
-  const info = await post<{ keyVersion: number; idle: 'idle' | 'sell' | 'donate'; wraps: Parameters<typeof unwrapAll>[0] }>('/v1/fleet/keys', { contributor });
+  const info = await post<{ keyVersion: number; idle: 'idle' | 'sell'; wraps: Parameters<typeof unwrapAll>[0] }>('/v1/fleet/keys', { contributor });
   const keys = await unwrapAll(info.wraps, await deviceKeys());
   return {
     hooks: fleetHooks({ token: fresh, keys, version: Math.max(0, ...keys.keys()) }),
-    accept: info.idle === 'sell' ? ['own', 'market'] : info.idle === 'donate' ? ['own', 'cause'] : ['own']
+    accept: info.idle === 'sell' ? ['own', 'market'] : ['own']
   };
 }
 
@@ -133,6 +130,7 @@ async function setup() {
 
 /** What stops overnight mode from starting on this device at all (not a temporary wait). */
 function blocker(): string | null {
+  if (!paired()) return 'Sign in with your organization first: overnight mode works only for an organization\'s private fleet.';
   if (!device.backends.length) return "This browser can't run the AI models (no WebAssembly).";
   if (!battery && device.mobile) return "This browser can't tell whether the device is charging, so overnight mode can't run here. Try Chrome or Edge on Android.";
   if (!battery && !$('plugged').querySelector('input')!.checked) return 'Tick "This computer is plugged in" first.';
@@ -176,22 +174,9 @@ function renderCapNote() {
 
 async function renderWork() {
   const p = paired();
-  if (p) { $('work').innerHTML = `<h2>What it works on</h2><p>${esc(p.org)}'s private jobs, on this device only while you lend it. Nothing for anonymous sites or other organizations.</p>`; return; }
-  try {
-    const r = await fetch(`${API}/v1/sites/${SITE}/info`, { credentials: 'omit' });
-    const { jobs, elsewhere } = await r.json() as { jobs: Work[]; elsewhere: Work[] };
-    const all = [...jobs.map(j => ({ ...j, kind: 'platform' })), ...(elsewhere ?? [])];
-    const fits = (w: Work) => device.backends.find(b => fitsDevice({ model: { dtype: w.dtype, bytes: w.bytes } } as JobSpec, b, device).ok);
-    const usable = all.filter(fits);
-    const mb = (w: Work) => Math.round((w.bytes[fits(w) as Backend] ?? 0) / 1e6);
-    const label = (w: Work) => w.kind === 'cause' ? `an open-data cause: ${describeJob(w)} (results published under CC0)` : `PageWatt's own public-data jobs: ${describeJob(w)}`;
-    $('work').innerHTML = `<h2>What it works on</h2>` + (usable.length
-      ? `<ul>${usable.map(w => `<li>${esc(label(w))}. Model ${esc(w.model)}, about ${mb(w)} MB to download once.</li>`).join('')}</ul>`
-      : `<p>${all.length ? 'The open work right now needs a bigger device than this one.' : 'No open work right now.'} Overnight mode waits and checks every few minutes, so you can leave it running.</p>`) +
-      `<p class="small muted">Work goes to open-data causes first chosen by PageWatt (the first: a free semantic search index of public-domain books from Project Gutenberg), and to PageWatt's own public-data jobs.</p>`;
-  } catch {
-    $('work').innerHTML = `<h2>What it works on</h2><p>Can't reach PageWatt right now. Open-data causes and PageWatt's own public-data jobs.</p>`;
-  }
+  $('work').innerHTML = p
+    ? `<h2>What it works on</h2><p>${esc(p.org)}'s private jobs, on this device only while you lend it. Nothing for anonymous sites or other organizations.</p>`
+    : `<h2>What it works on</h2><p>Your organization's private jobs, once you sign in below. Without an organization, overnight mode does not run.</p>`;
 }
 
 // ---- Night screen ----
@@ -273,11 +258,6 @@ async function start() {
     void runner.start(fleet.accept);
     return;
   }
-  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false, largeModels: true });
-  // Full screen is optional: the page works the same without it.
-  void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
-  // What the contributor was told about: PageWatt's own jobs (this "site") and open-data causes.
-  void runner.start(['own', 'platform', 'cause']);
 }
 
 document.addEventListener('visibilitychange', () => void keepScreenOn());

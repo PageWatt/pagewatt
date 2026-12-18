@@ -51,7 +51,7 @@ describe('exchange: site A idle capacity completes site B job, paid in credits (
     const budget = price * 20;
     expect(await ledger.transfer(siteAccount('b'), escrowAccount('b', id), budget, 'set-aside')).toBe(true);
     expect(b.addBudget(id, budget)).toBe(true);
-    expect(b.openWork(false)).toEqual([expect.objectContaining({ job: id, kind: 'exchange', available: budget })]);
+    expect(b.openWork()).toEqual([expect.objectContaining({ job: id, kind: 'exchange', available: budget })]);
 
     // A's visitors (A has no work) take exchange leases; each settlement moves credits escrow → A.
     const settle = async (s: Settlement) => {
@@ -97,17 +97,10 @@ describe('exchange: site A idle capacity completes site B job, paid in credits (
     expect(b.takeRefund(id)).toBe(reserved);
   });
 
-  it('cause leases only reach cause jobs, and outside visitors never see jobs without credits', async () => {
+  it('outside visitors never see jobs without credits', async () => {
     const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
     await q.createJob({ spec: example('embed-minilm'), inputs: [{ ref: 'r', input: passage(1) }] });
     expect(q.lease(device('v'), { via: 'a', mode: 'exchange' }).lease).toBeNull();
-    expect(q.lease(device('v'), { via: 'a', mode: 'cause' }).lease).toBeNull();
-    const cause = { ...example('embed-minilm'), modes: ['cause' as const] };
-    await q.createJob({ spec: cause, inputs: [{ ref: 'c', input: passage(2) }] });
-    expect(q.openWork(true).map(w => w.kind)).toEqual(['cause']);
-    expect(q.openWork(false)).toEqual([]); // only cause sites advertise cause jobs
-    const l = q.lease(device('v'), { via: 'a', mode: 'cause' });
-    expect(l.lease !== null && l.mode).toBe('cause');
-    expect(q.openWork(true)).toEqual([]); // its only task is out: nothing left to advertise
+    expect(q.openWork()).toEqual([]);
   });
 });

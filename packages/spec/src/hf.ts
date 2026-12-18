@@ -96,7 +96,7 @@ export function licenseClass(license: string): LicenseClass {
 export const LICENSE_NOTE: Record<LicenseClass, string> = {
   open: 'Open license.',
   conditions: 'Open with conditions: read the license before commercial use.',
-  'non-commercial': 'Non-commercial license: allowed on your own traffic and causes, refused for market jobs.',
+  'non-commercial': 'Non-commercial license: allowed on your own traffic, refused for market jobs.',
   unknown: 'License not stated or not recognized: check the model card.'
 };
 

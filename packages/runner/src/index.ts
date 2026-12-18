@@ -78,13 +78,14 @@ export interface RunnerView {
 
 type Build = { model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
 interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; tasks: number; done: number; alternates?: Build[] }
-/** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
-interface OtherWork { kind: 'exchange' | 'cause' | 'market'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
-export type Scope = 'own' | 'exchange' | 'cause' | 'platform' | 'market';
+/** Work the site's idle capacity may go to: other sites' jobs (exchange) or buyers' jobs (market). */
+interface OtherWork { kind: 'exchange' | 'market'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
+export type Scope = 'own' | 'exchange' | 'platform' | 'market';
 
-/** Stored consent: "yes:own,exchange,cause" (what the visitor was told about), or legacy "yes" (own only). */
+/** Stored consent: "yes:own,exchange" (what the visitor was told about), or legacy "yes" (own only). Unknown scopes are ignored. */
+const SCOPES: readonly Scope[] = ['own', 'exchange', 'platform', 'market'];
 const consentScope = (answer: string | null): Set<Scope> | null =>
-  answer === 'yes' ? new Set(['own']) : answer?.startsWith('yes:') ? new Set(answer.slice(4).split(',') as Scope[]) : null;
+  answer === 'yes' ? new Set(['own']) : answer?.startsWith('yes:') ? new Set(answer.slice(4).split(',').filter((k): k is Scope => (SCOPES as string[]).includes(k))) : null;
 
 /**
  * A lease is ~5 s of work; it runs in about 4 sandbox calls, so pause, hidden tab and the cap
@@ -221,7 +222,7 @@ export class Runner {
     const own = this.fitting(jobs);
     const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f) }));
     const other = fitting.slice(own.length);
-    const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), market: needed.has('market'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
+    const extra = { exchange: needed.has('exchange'), market: needed.has('market'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
     if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
@@ -344,7 +345,7 @@ export class Runner {
       site: this.opt.site, contributor: this.key,
       device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
       rates: JSON.parse(store.get('rates') ?? '{}'),
-      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
+      accept: [...this.scope].filter((k): k is 'exchange' | 'platform' | 'market' => k !== 'own')
     };
   }
 
@@ -376,7 +377,7 @@ export class Runner {
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
-      const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
+      const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}`
         : lease.mode === 'market' ? `Working for a paying customer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);

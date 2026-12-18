@@ -118,22 +118,22 @@ function marketPrices(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'
 
 const idleCache = new Map<string, { choice: IdleChoice; until: number }>();
 /**
- * What a site's visitors do when the site has no work: its owner's choice. Sites run by the platform
- * without an account (the demo) donate to causes; cause sites never send their visitors elsewhere.
+ * What a site's visitors do when the site has no work: its owner's choice. Off unless the owner chose to bank
+ * (lend to other sites for credits). Sites without an account (the demo) stay off. A "donate" left in the
+ * database from before 18 Dec 2026 counts as off.
  */
 async function idleChoice(owners: Owners | null, site: string): Promise<IdleChoice> {
-  if (site.startsWith('cause-')) return 'off';
   const hit = idleCache.get(site);
   if (hit && hit.until > Date.now()) return hit.choice;
   const row = owners ? await owners.verifiedSite(site) : null;
-  const choice = (row?.idle) ?? 'donate';
+  const choice: IdleChoice = row?.idle === 'bank' ? 'bank' : 'off';
   idleCache.set(site, { choice, until: Date.now() + 60_000 });
   return choice;
 }
-const kindsFor = (choice: IdleChoice): Array<'exchange' | 'cause'> => (choice === 'bank' ? ['exchange', 'cause'] : choice === 'donate' ? ['cause'] : []);
+const kindsFor = (choice: IdleChoice): Array<'exchange'> => (choice === 'bank' ? ['exchange'] : []);
 
 /** Open work elsewhere that this device can run, for the kinds the site allows and the visitor accepted. */
-async function elsewhere(env: Env, owners: Owners | null, site: string, accept: Array<'exchange' | 'cause'>, device?: LeaseRequest['device']): Promise<DirectoryEntry[]> {
+async function elsewhere(env: Env, owners: Owners | null, site: string, accept: Array<'exchange'>, device?: LeaseRequest['device']): Promise<DirectoryEntry[]> {
   const kinds = kindsFor(await idleChoice(owners, site)).filter(k => accept.includes(k));
   if (!kinds.length) return [];
   const list = await directory(env).candidates(kinds, site);
@@ -321,7 +321,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (what === 'idle' && req.method === 'PUT') {
     const no = need('site.manage'); if (no) return no;
     const choice = (await body<{ choice?: string }>(req))?.choice;
-    if (choice !== 'bank' && choice !== 'donate' && choice !== 'off') return fail(400, 'choice: bank, donate or off');
+    if (choice !== 'bank' && choice !== 'off') return fail(400, 'choice: bank or off');
     await owners.setIdle(site.id, choice);
     idleCache.delete(site.id);
     await audit(env, req, me, 'site.idle', site.domain, choice);
@@ -398,9 +398,9 @@ export default {
         if (sold) return json(sold);
       }
       // The site has nothing to do: its visitor helps elsewhere, as its owner chose and the visitor agreed.
-      const accept = agreed.filter((k): k is 'exchange' | 'cause' => k === 'exchange' || k === 'cause');
+      const accept = agreed.filter((k): k is 'exchange' => k === 'exchange');
       for (const c of (await elsewhere(env, owners, r.site, accept, r.device)).slice(0, 4)) {
-        const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: c.kind });
+        const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: 'exchange' });
         if (got.lease !== null) return json(got);
       }
       return json(own);
@@ -410,14 +410,7 @@ export default {
       const held = await leaseHold(env, 'fleet');
       if (held && parts[2] === 'lease') return json(held);
       return fleetDeviceRoutes(req, env, env.DB ? d1(env.DB) : null, parts, {
-        market: r => marketLease(env, r, true),
-        cause: async r => {
-          for (const c of (await elsewhere(env, owners, r.site, ['cause'], r.device)).slice(0, 4)) {
-            const got: LeaseResponse = await queue(env, c.site).lease(r, { via: r.site, mode: 'cause' });
-            if (got.lease !== null) return got;
-          }
-          return null;
-        }
+        market: r => marketLease(env, r, true)
       });
     }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {
@@ -473,7 +466,7 @@ export default {
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') {
       // What a visitor's consent covers: this site's jobs, and what its idle capacity may go to.
       const seen = new Set<string>();
-      const other = (await elsewhere(env, owners, siteId, ['exchange', 'cause'])).filter(c => {
+      const other = (await elsewhere(env, owners, siteId, ['exchange'])).filter(c => {
         const k = `${c.kind}|${c.model.sha256}`; if (seen.has(k)) return false; seen.add(k); return true;
       }).map(c => ({ kind: c.kind as string, task: c.task, preset: c.preset as string | undefined, model: c.model.id, dtype: c.model.dtype, bytes: c.model.bytes }));
       // Buyers' jobs, when this site sells its idle capacity.

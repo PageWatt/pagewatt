@@ -100,11 +100,11 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     <div class="card">
       <h2>${provider ? 'Selling' : 'When there is no private work'}</h2>
       <p class="small muted">${provider ? 'Devices take open-level market work only: public content, never another organization\'s private or fragmented work.'
-        : 'Default: devices stay idle. You can also sell idle time on the market or donate it to open-data causes. A device never mixes the two: private inputs are cleared before open work runs.'}</p>
+        : 'Default: devices stay idle. You can also sell idle time on the market. A device never mixes the two: private inputs are cleared before open work runs.'}</p>
       ${can('fleet.admin') ? `<form id="idle">
         ${provider ? '' : `<label><input type="radio" name="idle" value="idle" ${f.idle === 'idle' ? 'checked' : ''}> Stay idle</label><br>`}
         <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.01" min="0.01" max="100" value="0.10" style="width:6em"> USD per reference hour</label><br>
-        ${provider ? `<label><input type="radio" name="idle" value="idle" ${f.idle !== 'sell' ? 'checked' : ''}> Not selling</label><br>` : `<label><input type="radio" name="idle" value="donate" ${f.idle === 'donate' ? 'checked' : ''}> Donate to open-data causes</label><br>`}
+        ${provider ? `<label><input type="radio" name="idle" value="idle" ${f.idle !== 'sell' ? 'checked' : ''}> Not selling</label><br>` : ''}
         <button>Save</button> <a href="/billing" data-nav class="small">Payouts and earnings in Billing</a></form>` : `<p>Now: <b>${esc(f.idle)}</b></p>`}
       <div id="idle-msg"></div>
     </div>
@@ -224,7 +224,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         b.addEventListener('chargingchange', () => { charging = b.charging; runner.recheck(); });
         await (navigator as any).wakeLock?.request('screen').catch(() => null);
       }
-      await runner.start(provider || f.idle === 'sell' ? ['own', 'market'] : f.idle === 'donate' ? ['own', 'cause'] : ['own']);
+      await runner.start(provider || f.idle === 'sell' ? ['own', 'market'] : ['own']);
     } catch (e) { msg('dev-msg')(e); }
   });
 

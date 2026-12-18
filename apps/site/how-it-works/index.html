@@ -116,7 +116,7 @@
 
       <h2 id="runner">1. The runner and the consent banner</h2>
       <p>A site adds one tag: <code data-long>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="…" defer&gt;&lt;/script&gt;</code>. The runner (11.9 KB gzipped) first asks the platform what would run here (<code>GET /v1/sites/:site/info</code>) and checks what this device can do: WebGPU or CPU, a coarse memory class, 16-bit GPU math. Nothing that identifies the visitor leaves the page.</p>
-      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, and where idle capacity may go (other sites, causes, paying customers). Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
+      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, and where idle capacity may go (other sites, paying customers). Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
       <p>Then the meter stays on screen: status, a progress bar, an Impact link, Pause and Stop. Work runs only while the tab is visible, at the cap (30% by default: the runner rests between tasks), CPU at most 30%, and not on phones unless the reader turns it on.</p>
 
       <h2 id="sandbox">2. The sandbox</h2>
@@ -175,7 +175,7 @@
 
       <h2 id="credits">6. Credits and the exchange</h2>
       <p><strong>1 credit = 1 second of work on the reference device</strong> (a common integrated laptop GPU). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>
-      <p>A browser works first for the <strong>site being read</strong>, its own queue. When that queue is empty, a site that sells serves the <strong>buyers' bids</strong> it won in the current auction; after that comes the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits, then causes), donate (causes only) or off.</p>
+      <p>A browser works first for the <strong>site being read</strong>, its own queue. When that queue is empty, a site that sells serves the <strong>buyers' bids</strong> it won in the current auction; after that comes the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits) or off.</p>
       <p>A site sets credits aside for a job ("Get outside help"); outside leases reserve their price, so a job never pays more than it set aside, and unspent credits come back when it ends. Readers' work is also recorded as contributor credits, keyed by a hash of their random key: a non-transferable record, never cash.</p>
 
       <h2 id="market">7. The market</h2>

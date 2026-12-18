@@ -280,7 +280,7 @@ Findings:
    trusted (try VAD-based cuts at pauses, or `return_timestamps` with chunked long-form decoding).
 6. Turbo's speed in a browser is not measured (763 MB, WebGPU only); neither are moonshine-base,
    whisper-base.en, whisper-small.en. Until the GPU bench measures them they have no reference speed,
-   so they run for a site's own and cause traffic but cannot be sold on the market.
+   so they run for a site's own traffic but cannot be sold on the market.
 
 ## Transcription ladder in the browser (Iris Xe laptop, Chrome, WebGPU, 30% cap, 18 December 2026)
 

@@ -5,18 +5,12 @@ import type { Db } from './db.ts';
 import { randomToken, sha256 } from './db.ts';
 import { PLATFORM_SITE } from '@pagewatt/spec';
 
-/** Causes contributors can help, by site id. */
-export const CAUSES: Record<string, { name: string; about: string }> = {
-  'cause-open-books': { name: 'Open books index', about: 'A free semantic search index of public-domain books, published under CC0.' }
-};
-
 export interface Contribution { who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number }
 
 export interface Impact {
   tasks: number; credits: number; busySeconds: number; visits: number; days: number; since: string | null;
   byMode: Record<string, { tasks: number; credits: number }>;
   sites: Array<{ site: string; domain: string; tasks: number }>;
-  causes: Array<{ site: string; name: string; about: string; tasks: number }>;
   daily: Array<{ day: string; tasks: number; credits: number }>;
 }
 
@@ -42,14 +36,14 @@ export class Contributors {
     const rows = whos.length ? await this.db.all<{ day: string; site: string; mode: string; tasks: number; milli: number; busy_ms: number; visits: number }>(
       `SELECT day, site, mode, SUM(tasks) AS tasks, SUM(milli) AS milli, SUM(busy_ms) AS busy_ms, SUM(visits) AS visits
        FROM contributions WHERE who IN (${marks}) GROUP BY day, site, mode ORDER BY day`, ...whos) : [];
-    const out: Impact = { tasks: 0, credits: 0, busySeconds: 0, visits: 0, days: 0, since: rows[0]?.day ?? null, byMode: {}, sites: [], causes: [], daily: [] };
-    const sites = new Map<string, number>(), causes = new Map<string, number>(), daily = new Map<string, { tasks: number; credits: number }>();
-    for (const r of rows) {
+    const out: Impact = { tasks: 0, credits: 0, busySeconds: 0, visits: 0, days: 0, since: rows[0]?.day ?? null, byMode: {}, sites: [], daily: [] };
+    const sites = new Map<string, number>(), daily = new Map<string, { tasks: number; credits: number }>();
+    // Work for the open-data causes that ran until 18 Dec 2026 is left out: causes were removed.
+    for (const r of rows.filter(r => r.mode !== 'cause')) {
       out.tasks += r.tasks; out.credits += r.milli; out.busySeconds += r.busy_ms / 1000; out.visits += r.visits;
       const m = (out.byMode[r.mode] ??= { tasks: 0, credits: 0 });
       m.tasks += r.tasks; m.credits += r.milli;
-      if (r.mode === 'cause') causes.set(r.site, (causes.get(r.site) ?? 0) + r.tasks);
-      else if (r.mode !== 'platform' && r.site !== PLATFORM_SITE) sites.set(r.site, (sites.get(r.site) ?? 0) + r.tasks);
+      if (r.mode !== 'platform' && r.site !== PLATFORM_SITE) sites.set(r.site, (sites.get(r.site) ?? 0) + r.tasks);
       const d = daily.get(r.day) ?? { tasks: 0, credits: 0 };
       d.tasks += r.tasks; d.credits += r.milli; daily.set(r.day, d);
     }
@@ -61,7 +55,6 @@ export class Contributors {
       : []);
     domains.set('demo', 'demo.pagewatt.com');
     out.sites = ids.map(site => ({ site, domain: domains.get(site) ?? site, tasks: sites.get(site)! })).sort((a, b) => b.tasks - a.tasks);
-    out.causes = [...causes].map(([site, tasks]) => ({ site, name: CAUSES[site]?.name ?? site, about: CAUSES[site]?.about ?? '', tasks }));
     out.daily = [...daily].map(([day, d]) => ({ day, ...d })).slice(-30);
     return out;
   }

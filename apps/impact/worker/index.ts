@@ -2,7 +2,7 @@
 // and gives public pages (/p/<id>) link-preview tags with the contributor's totals.
 
 interface Env { PLATFORM: Fetcher; ASSETS: Fetcher }
-interface Totals { tasks: number; busySeconds: number; visits: number; causes: unknown[]; sites: unknown[] }
+interface Totals { tasks: number; busySeconds: number; visits: number; sites: unknown[] }
 
 const hours = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} hours` : `${Math.max(1, Math.round(s / 60))} minutes`);
 
@@ -25,7 +25,7 @@ export default {
     const t = await r.json() as Totals;
     const title = `${t.tasks.toLocaleString('en-US')} AI tasks done instead of ads`;
     const text = `Lent ${hours(t.busySeconds)} of computing power while reading ${t.visits.toLocaleString('en-US')} pages without ads` +
-      `, helping ${t.sites.length} site${t.sites.length === 1 ? '' : 's'}${t.causes.length ? ` and ${t.causes.length} open-data cause${t.causes.length === 1 ? '' : 's'}` : ''}. PageWatt: readerpower for the web.`;
+      `, helping ${t.sites.length} site${t.sites.length === 1 ? '' : 's'}. PageWatt: readerpower for the web.`;
     const meta = (p: string, c: string) => `<meta property="${p}" content="${c.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`)}">`;
     return new HTMLRewriter()
       .on('title', { element(e) { e.setInnerContent(`${title} · PageWatt`); } })

@@ -579,7 +579,7 @@ function verifyCard(site: any): string {
 const credits = (milli: number) => (milli / 1000).toLocaleString('en-US', { maximumFractionDigits: milli % 1000 ? 2 : 0 });
 
 function capacityCard(cap: any, siteId = 'site'): string {
-  const kinds = ['own', 'earned', 'bought', 'donated', 'platform'] as const;
+  const kinds = ['own', 'earned', 'bought', 'platform'] as const;
   const days = [...new Set<string>(cap.days.map((d: any) => d.day))];
   const cell = (day: string, kind: string) => { const r = cap.days.find((d: any) => d.day === day && d.kind === kind); return r ? `${credits(r.milli)} <span class="muted small">(${r.tasks})</span>` : '—'; };
   const choice = (v: string, title: string, text: string) =>
@@ -590,13 +590,12 @@ function capacityCard(cap: any, siteId = 'site'): string {
       <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 second of work on a reference laptop GPU; credits are not money and can't be transferred)</span></p>
       <p class="muted small">When your own jobs are done, your readers' lent compute can:</p>
       ${choice('bank', 'Bank it', "help other sites' jobs; you earn their credits, to spend on outside help for your own jobs.")}
-      ${choice('donate', 'Donate it', 'help open-data causes, such as a free search index of public-domain books.')}
-      ${choice('off', 'Stop', 'readers only ever work for this site.')}
+      ${choice('off', 'Stop', 'readers only ever work for this site (the default).')}
       <div id="idle-msg"></div>
       <p class="muted small">Readers are told about this in the consent banner before anything runs. The banner also tells them that
       1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>
       ${days.length ? `<details class="collapsible sub"><summary><h3>Capacity per day</h3><span class="muted small">${days.length} day${days.length === 1 ? '' : 's'} · credits of work (tasks)</span></summary>
-        ${pagedTable('capacity', ['Day', 'Own work', 'Earned', 'Bought', 'Donated', 'PageWatt 1%'],
+        ${pagedTable('capacity', ['Day', 'Own work', 'Earned', 'Bought', 'PageWatt 1%'],
           days.map(d => [d, ...kinds.map(k => cell(d, k))]),
           days.map(d => [d, ...kinds.map(k => { const r = cap.days.find((x: any) => x.day === d && x.kind === k); return r ? r.milli / 1000 : 0; })]),
           `pagewatt-capacity-${siteId}.csv`)}</details>` : ''}

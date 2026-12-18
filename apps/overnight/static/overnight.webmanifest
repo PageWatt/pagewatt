@@ -1,7 +1,7 @@
 {
   "name": "PageWatt Overnight",
   "short_name": "Overnight",
-  "description": "Lend your device's GPU to open-data causes while it charges.",
+  "description": "Lend your organization's devices to its private PageWatt jobs while they charge.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

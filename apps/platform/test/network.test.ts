@@ -13,15 +13,11 @@ describe('network impact', () => {
     raw.prepare('INSERT INTO contributions (who, day, site, mode, tasks) VALUES (?, ?, ?, ?, ?)').run('k1', day, 'a', 'own', 3);
     const env = { DB: memoryD1(raw), SITES: { idFromName: (n: string) => n, get: () => ({ jobs: async () => [{ id: 'j', name: 'Books', state: 'active', tasks: 100, done: 40, verified: 4 }], documents: async () => [{ url: 'https://www.gutenberg.org/ebooks/11', title: 'Alice', total: 100, done: 40 }], samples: async () => [] }) } } as any;
     const n = await networkImpact(env, Date.parse('2026-12-18T12:00:00Z'));
-    expect(n.total.tasks).toBe(22);
-    expect(n.total.referenceHours).toBe(4);
-    expect(n.total.byPurpose.cause).toEqual({ tasks: 7, referenceHours: 1 });
-    expect(n.days.at(-1)).toMatchObject({ day, own: 10, exchange: 5, cause: 7 });
+    expect(n.total.tasks).toBe(15); // donated (cause) work is left out
+    expect(n.total.referenceHours).toBe(3);
+    expect(n.total.byPurpose.cause).toBeUndefined();
+    expect(n.days.at(-1)).toMatchObject({ day, own: 10, exchange: 5 });
     expect(n.contributors.last30Days).toBe(1);
-    expect(n.causes[0]).toMatchObject({ site: 'cause-open-books', tasks: 100, done: 40, license: 'CC0' });
-    expect(n.causes[0]!.documents).toEqual([{ url: 'https://www.gutenberg.org/ebooks/11', title: 'Alice', total: 100, done: 40 }]);
-    // 7 cause tasks in the last 7 days: 1 a day, 60 left → 60 days.
-    expect(n.causes[0]!.insights).toMatchObject({ donatingSites: 1, tasksLast7Days: 7, perDay7: 1, daysToFinish: 60 });
     expect(JSON.stringify(n)).not.toMatch(/"site":"[abc]"|k1/);
   });
 });

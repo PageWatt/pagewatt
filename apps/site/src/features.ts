@@ -25,9 +25,9 @@ export const FEATURES = {
   organizations: true,
   /** Wipe everything PageWatt stored locally (meter link, /wipe pages). */
   wipe: true,
-  /** Exchange: credits, idle choice bank/donate/off, open-data causes. */
+  /** Exchange: credits, idle choice bank/off. */
   exchange: true,
-  /** Overnight mode for causes (overnight.pagewatt.com). */
+  /** Overnight mode for organizations' private fleets (overnight.pagewatt.com). */
   overnight: true,
   /** MediaWiki extension. */
   mediawiki: true,

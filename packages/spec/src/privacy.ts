@@ -97,7 +97,7 @@ export const LEVEL_RULES: Record<PrivacyLevel, Rule> = {
     }
     const s = j.source as Record<string, unknown> | undefined;
     if (s?.type === 'sitemap') errors.push('source: private-fleet jobs use uploaded files or URLs (the platform never crawls private sites)');
-    if (Array.isArray(j.modes) && j.modes.some(m => m !== 'own')) errors.push('modes: private-fleet work runs only on your own fleet ("own"): never exchange, causes or the market');
+    if (Array.isArray(j.modes) && j.modes.some(m => m !== 'own')) errors.push('modes: private-fleet work runs only on your own fleet ("own"): never exchange or the market');
   },
   fragmented: (j, errors) => {
     const f = j.fragment;

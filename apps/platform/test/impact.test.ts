@@ -41,14 +41,14 @@ describe('contributor impact', () => {
     await c.add({ who: await whoOf('someoneElse_00000003'), site: 'tales-x', mode: 'own', tasks: 99, milli: 999, busyMs: 1, visits: 1 });
 
     const t = await c.impact([wa, wb]);
-    expect(t).toMatchObject({ tasks: 25, credits: 300, busySeconds: 10, visits: 2, days: 1 });
+    // Cause work (before 18 Dec 2026) is left out: 15 own + 1 platform + 2 overnight.
+    expect(t).toMatchObject({ tasks: 18, credits: 210, busySeconds: 7, visits: 2, days: 1 });
     expect(t.sites).toEqual([{ site: 'tales-x', domain: 'tales.example', tasks: 15 }]);
-    expect(t.causes).toEqual([expect.objectContaining({ name: 'Open books index', tasks: 7 })]);
     expect(t.byMode.platform).toEqual({ tasks: 1, credits: 10 });
 
     expect(await c.profileOf([wa])).toBeNull();
     const id = await c.share([wa, wb]);
-    expect((await c.impact(await c.publicWhos(id))).tasks).toBe(25);
+    expect((await c.impact(await c.publicWhos(id))).tasks).toBe(18);
     expect(await c.share([wb])).toBe(id); // same page, not a new one
     await c.unshare([wb]);
     expect(await c.publicWhos(id)).toEqual([]);

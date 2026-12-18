@@ -125,7 +125,7 @@ describe('site queue: admin switches', () => {
     await q.createJob({ spec: embed, inputs: inputs(5) });
     q.setStopped(true);
     expect(q.lease(laptop('alice-key-0000000001'))).toMatchObject({ lease: null, reason: expect.stringMatching(/stopped/) });
-    expect(q.openWork(true)).toEqual([]);
+    expect(q.openWork()).toEqual([]);
     expect(q.adminStats().stopped).toBe(true);
     q.setStopped(false);
     expect(q.lease(laptop('alice-key-0000000001')).lease).not.toBeNull();
@@ -194,34 +194,33 @@ describe('admin views and daily rollups', () => {
     await ledger.record('demo', 'own', 10_000, 4);
     await ledger.record('tales', 'earned', 3000, 2); // exchange: earned by tales, bought by demo (same tasks)
     await ledger.record('demo', 'bought', 3000, 2);
-    await ledger.record('tales', 'donated', 5000, 1);
     await ledger.record('tales', 'sold', 4000, 1); // market: sold by tales, bought through the market by a buyer queue
     await ledger.record('buyer--a', 'market', 4000, 1);
     const a = new AdminDb(db, () => NOW);
     const today = await a.today();
-    expect(today.tasks).toBe(8);
-    expect(today.seconds).toBe(22);
-    expect(today.byMode).toMatchObject({ own: { tasks: 4, seconds: 10 }, exchange: { tasks: 2, seconds: 3 }, cause: { tasks: 1, seconds: 5 }, market: { tasks: 1, seconds: 4 }, platform: { tasks: 0, seconds: 0 } });
+    expect(today.tasks).toBe(7);
+    expect(today.seconds).toBe(17);
+    expect(today.byMode).toMatchObject({ own: { tasks: 4, seconds: 10 }, exchange: { tasks: 2, seconds: 3 }, market: { tasks: 1, seconds: 4 }, platform: { tasks: 0, seconds: 0 } });
 
-    await db.run(`INSERT INTO contributions (who, day, site, mode, tasks, milli, busy_ms, visits) VALUES ('h1', '2026-12-17', 'demo', 'own', 4, 10000, 9000, 1), ('h2', '2026-12-17', 'demo', 'exchange', 2, 3000, 4000, 1), ('h1', '2026-12-17', 'tales', 'cause', 1, 5000, 2000, 0)`);
-    expect(await a.contributorsOn('2026-12-17')).toEqual({ unique: 2, visits: 2, busySeconds: 15, tasks: 7 });
+    await db.run(`INSERT INTO contributions (who, day, site, mode, tasks, milli, busy_ms, visits) VALUES ('h1', '2026-12-17', 'demo', 'own', 4, 10000, 9000, 1), ('h2', '2026-12-17', 'demo', 'exchange', 2, 3000, 4000, 1)`);
+    expect(await a.contributorsOn('2026-12-17')).toEqual({ unique: 2, visits: 2, busySeconds: 13, tasks: 6 });
 
     const work = await a.work(7);
-    // Own, exchange and market work count on the site whose job ran; cause work on the site whose visitors gave it.
-    expect(work.bySite.map(s => s.site)).toEqual(['demo', 'tales', 'buyer--a']);
+    // Own, exchange and market work count on the site whose job ran.
+    expect(work.bySite.map(s => s.site)).toEqual(['demo', 'buyer--a']);
     const net = await a.network();
-    expect(net.sites.active.d1).toBe(2); // demo and tales had visitors working
+    expect(net.sites.active.d1).toBe(2); // demo and tales had visitors working (tales sold to the market)
 
     const rows = await a.rollup('2026-12-17', { work: 4000, amount: 280_000, fee: 2800, trades: 1 });
     const get = (metric: string, dim = '') => rows.find(r => r.metric === metric && r.dim === dim)?.value;
-    expect(get('tasks')).toBe(8);
+    expect(get('tasks')).toBe(7);
     expect(get('tasks', 'exchange')).toBe(2);
     expect(get('contributors')).toBe(2);
     expect(get('market_gmv_usd')).toBe(0.00028);
     await a.rollup('2026-12-17', null); // idempotent: replaces the day's rows
     const h = await a.history(30);
     expect(h.rows).toHaveLength(1);
-    expect(h.rows[0]!.tasks).toBe(8);
+    expect(h.rows[0]!.tasks).toBe(7);
     const csv = toCsv(h);
     expect(csv.split('\n')[0]).toMatch(/^day,/);
     expect(csv).toContain('2026-12-17');

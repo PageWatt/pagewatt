@@ -9,13 +9,13 @@
 import type { Db } from './db.ts';
 
 /** Work per mode: the capacity kind that counts each task once (see work()). */
-export const MODE_KIND = { own: 'own', exchange: 'bought', market: 'market', platform: 'platform', cause: 'donated' } as const;
+export const MODE_KIND = { own: 'own', exchange: 'bought', market: 'market', platform: 'platform' } as const;
 export type Mode = keyof typeof MODE_KIND;
 export const MODES = Object.keys(MODE_KIND) as Mode[];
 const KIND_MODE = new Map<string, Mode>(MODES.map(m => [MODE_KIND[m], m]));
-const JOB_KINDS = `('own', 'bought', 'market', 'platform', 'donated')`;
+const JOB_KINDS = `('own', 'bought', 'market', 'platform')`;
 /** Kinds recorded on the site whose visitors did the work. */
-const VISITOR_KINDS = `('own', 'earned', 'donated', 'platform', 'sold')`;
+const VISITOR_KINDS = `('own', 'earned', 'platform', 'sold')`;
 
 export const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const addDays = (day: string, n: number) => dayOf(Date.parse(`${day}T00:00:00Z`) + n * 864e5);
@@ -83,7 +83,7 @@ export class AdminDb {
   /** Unique contributor keys, visits with work and busy time on one day. Reads that day's contribution rows. */
   async contributorsOn(day: string): Promise<{ unique: number; visits: number; busySeconds: number; tasks: number }> {
     const r = await this.db.first<{ unique: number; visits: number | null; busy: number | null; tasks: number | null }>(
-      'SELECT COUNT(DISTINCT who) AS "unique", SUM(visits) AS visits, SUM(busy_ms) AS busy, SUM(tasks) AS tasks FROM contributions WHERE day = ?', day);
+      'SELECT COUNT(DISTINCT who) AS "unique", SUM(visits) AS visits, SUM(busy_ms) AS busy, SUM(tasks) AS tasks FROM contributions WHERE day = ? AND mode != \'cause\'', day);
     return { unique: r?.unique ?? 0, visits: r?.visits ?? 0, busySeconds: (r?.busy ?? 0) / 1000, tasks: r?.tasks ?? 0 };
   }
 
@@ -116,7 +116,7 @@ export class AdminDb {
 
   /**
    * Tasks and reference seconds by day and mode, and by site. Each task once: own, exchange and market
-   * work on the site whose job ran; cause work and the platform share on the site whose visitors gave it.
+   * work on the site whose job ran; the platform share on the site whose visitors gave it.
    */
   async work(days = 14) {
     const since = addDays(dayOf(this.now()), -(days - 1));
@@ -216,7 +216,7 @@ export class AdminDb {
     put('contributors', c.unique);
     put('visits', c.visits);
     put('busy_seconds', c.busySeconds);
-    const month = await this.db.first<{ n: number }>('SELECT COUNT(DISTINCT who) AS n FROM contributions WHERE day > ? AND day <= ?', addDays(day, -30), day);
+    const month = await this.db.first<{ n: number }>('SELECT COUNT(DISTINCT who) AS n FROM contributions WHERE day > ? AND day <= ? AND mode != \'cause\'', addDays(day, -30), day);
     put('contributors_30d', month?.n ?? 0);
 
     const s = await this.db.first<{ total: number; verified: number | null; created: number | null }>(

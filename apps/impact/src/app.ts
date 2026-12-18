@@ -17,7 +17,6 @@ interface Impact {
   tasks: number; credits: number; busySeconds: number; visits: number; days: number; since: string | null;
   byMode: Record<string, { tasks: number; credits: number }>;
   sites: Array<{ site: string; domain: string; tasks: number }>;
-  causes: Array<{ site: string; name: string; about: string; tasks: number }>;
   daily: Array<{ day: string; tasks: number; credits: number }>;
   public: string | null;
 }
@@ -44,7 +43,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 const MODES: Array<[string, string]> = [
   ['own', 'For the sites you were reading'],
   ['exchange', 'For other sites (their credits went to the site you read)'],
-  ['cause', 'For open-data causes'],
+  ['market', 'For buyers (paid to the site you read)'],
   ['platform', "For PageWatt's servers (the disclosed 1%)"]
 ];
 
@@ -57,7 +56,6 @@ function view(t: Impact, mine: boolean): string {
       ${tile(num(t.visits), 'pages read without ads')}
       ${tile(credits(t.credits), 'credits earned')}
       ${tile(num(t.sites.length), `site${t.sites.length === 1 ? '' : 's'} helped`)}
-      ${tile(num(t.causes.length), `cause${t.causes.length === 1 ? '' : 's'} helped`)}
     </div>
     <div class="card">
       <h2>Where the work went</h2>
@@ -68,8 +66,6 @@ function view(t: Impact, mine: boolean): string {
     </div>
     ${t.sites.length ? `<div class="card"><h2>Sites</h2><div class="table-wrap"><table><tr><th>Site</th><th class="num">Tasks</th></tr>
       ${t.sites.map(s => `<tr><td>${esc(s.domain)}</td><td class="num">${num(s.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}
-    ${t.causes.length ? `<div class="card"><h2>Causes</h2><div class="table-wrap"><table><tr><th>Cause</th><th class="num">Tasks</th></tr>
-      ${t.causes.map(c => `<tr><td><b>${esc(c.name)}</b><div class="small muted">${esc(c.about)}</div></td><td class="num">${num(c.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}
     ${t.daily.length ? `<div class="card"><h2>By day</h2><div class="table-wrap"><table><tr><th>Day</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
       ${[...t.daily].reverse().slice(0, 14).map(d => `<tr><td>${esc(d.day)}</td><td class="num">${num(d.tasks)}</td><td class="num">${credits(d.credits)}</td></tr>`).join('')}</table></div></div>` : ''}`;
 }
@@ -85,7 +81,7 @@ function drawCard(canvas: HTMLCanvasElement, t: Impact) {
   g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText('I lend my browser instead of seeing ads.', 70, 150);
   const stats: Array<[string, string]> = [
     [num(t.tasks), 'AI tasks done'], [duration(t.busySeconds), 'computing power lent'],
-    [num(t.visits), 'pages read without ads'], [num(t.sites.length + t.causes.length), 'sites and causes helped']
+    [num(t.visits), 'pages read without ads'], [num(t.sites.length), `site${t.sites.length === 1 ? '' : 's'} helped`]
   ];
   stats.forEach(([n, l], k) => {
     const x = 70 + (k % 2) * 540, y = 280 + Math.floor(k / 2) * 160;
@@ -106,7 +102,7 @@ function shareCard(t: Impact, mine: boolean): string {
         <h2 class="spaced">Public link</h2>
         ${link ? `<p>Anyone with this link sees the totals above (not your keys): <a href="${esc(link)}">${esc(link)}</a></p>
           <div class="row"><button id="copy">Copy link</button><button id="unshare" class="danger">Make private again</button></div>`
-        : `<p class="muted small">This page is private: only this browser can see it. A public link shows the totals, sites and causes above, never your keys.</p>
+        : `<p class="muted small">This page is private: only this browser can see it. A public link shows the totals and sites above, never your keys.</p>
           <div class="row"><button id="share" class="primary">Create a public link</button></div>`}
         <div id="share-msg"></div>` : ''}
     </div>`;
@@ -170,7 +166,7 @@ async function shared(id: string) {
     app.innerHTML = `
       <h1>A reader's impact</h1>
       <p class="muted">This reader lends a capped slice of their browser's computing power instead of seeing ads.
-      It runs small AI jobs on public pages for the sites they read${t.causes.length ? ', and for open-data causes' : ''}.</p>
+      It runs small AI jobs on public pages for the sites they read.</p>
       ${view(t, false)}
       ${shareCard(t, false)}
       <p class="small muted">PageWatt is opt-in only: nothing runs without the reader's choice, a meter shows the work, and it stops when the tab is hidden.</p>`;

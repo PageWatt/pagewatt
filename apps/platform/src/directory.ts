@@ -14,6 +14,8 @@ export class Directory extends DurableObject<Record<string, unknown>> {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS entries (site TEXT NOT NULL, job TEXT NOT NULL, kind TEXT NOT NULL, info TEXT NOT NULL,
       available INTEGER, updated INTEGER NOT NULL, PRIMARY KEY (site, job, kind))`);
+    // Causes were removed on 18 Dec 2026: their entries are never offered again.
+    this.sql.exec(`DELETE FROM entries WHERE kind NOT IN ('exchange')`);
   }
 
   /** Replaces a site's entries with its current open work. */
@@ -24,8 +26,8 @@ export class Directory extends DurableObject<Record<string, unknown>> {
         site, w.job, w.kind, JSON.stringify(w), w.available, Date.now());
   }
 
-  /** Open work of the given kinds on other sites: exchange jobs with the most credits first, then causes. */
-  candidates(kinds: Array<'exchange' | 'cause'>, exclude: string, limit = 20): DirectoryEntry[] {
+  /** Open work of the given kinds on other sites: exchange jobs with the most credits first. */
+  candidates(kinds: Array<'exchange'>, exclude: string, limit = 20): DirectoryEntry[] {
     const out: DirectoryEntry[] = [];
     for (const kind of kinds) {
       const rows = this.sql.exec<{ site: string; info: string }>(

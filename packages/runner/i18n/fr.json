@@ -8,7 +8,6 @@
  "gives": "Ce site donne cette part à {where}.",
  "market": "des clients payants, sur des données publiques ou des fragments de texte pseudonymisés (le site est payé)",
  "exchange": "d'autres sites, sur leurs pages publiques (ils paient ce site en crédits)",
- "cause": "des causes open data, comme un index de recherche gratuit de livres du domaine public",
  "or": ", ou ",
  "deviceGpu": "GPU",
  "deviceCpu": "processeur",

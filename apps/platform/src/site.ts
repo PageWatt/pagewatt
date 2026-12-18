@@ -56,7 +56,6 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   private siteId() { return this.site || this.queue.getConfig('site_id') || ''; }
   /** Remembers which site this object is (for webhooks, the ledger and the directory). */
   private seen(site: string) { if (site && !this.site) { this.site = site; if (!this.queue.getConfig('site_id')) this.queue.setConfig('site_id', site); } }
-  private get isCauseSite() { return this.siteId().startsWith('cause-'); }
 
   // ---- Jobs ----
 
@@ -104,8 +103,6 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   }
 
   jobs() { return this.queue.jobs(); }
-  documents(job: string) { return this.queue.documents(job); }
-  samples(job: string, n?: number) { return this.queue.samples(job, n); }
   /** Running and recently finished jobs, for the dashboard overview (index reads only). */
   overview() { return this.queue.overview(); }
   /** Private fleet: results per contributor key in the last 24 hours (dashboard overview, admins). */
@@ -161,7 +158,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     return result;
   }
 
-  /** Records the work in the ledger: own traffic is counted, exchange work is paid, donations are counted. */
+  /** Records the work in the ledger: own traffic is counted, exchange and market work is paid. */
   private async settle(s: Settlement) {
     const site = this.siteId();
     const items: LedgerItem[] = [];
@@ -177,7 +174,6 @@ export class SiteQueue extends DurableObject<SiteEnv> {
       items.push({ op: 'record', site: s.via, kind: 'sold', milli: s.milli, tasks: s.tasks });
       items.push({ op: 'record', site, kind: 'market', milli: s.milli, tasks: s.tasks });
     } else if (s.mode === 'platform') items.push({ op: 'record', site: s.via, kind: 'platform', milli: s.milli, tasks: s.tasks });
-    else items.push({ op: 'record', site: s.via, kind: 'donated', milli: s.milli, tasks: s.tasks });
     for (const item of items) await this.apply(item, true);
   }
 
@@ -235,11 +231,11 @@ export class SiteQueue extends DurableObject<SiteEnv> {
       .bind(Date.now(), action, target, detail, this.siteId(), this.siteId()).run();
   }
 
-  /** Publishes this site's open work (exchange credits left, cause jobs) to the directory. */
+  /** Publishes this site's open work (exchange credits left) to the directory. */
   private async syncDirectory() {
     if (!this.env.DIRECTORY || !this.siteId()) return;
     const dir = this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName('global'));
-    await dir.sync(this.siteId(), this.queue.openWork(this.isCauseSite));
+    await dir.sync(this.siteId(), this.queue.openWork());
   }
 
   // ---- Admin console (SPEC §9.3, §9.5) ----

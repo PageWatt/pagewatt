@@ -36,15 +36,12 @@
 
   fetch(`${api}/v1/sites/${encodeURIComponent(site)}/info`, { credentials: 'omit' }).then(r => r.json()).then(info => {
     const own = (info.jobs ?? []).filter(j => j.done < j.tasks);
-    const cause = (info.elsewhere ?? []).some(e => e.kind === 'cause');
     const market = (info.elsewhere ?? []).some(e => e.kind === 'market');
     if (own.length) {
       const j = own[0];
       where = `Lent compute builds this site's search index (${j.done} of ${j.tasks} passages done).`;
     } else if (market) {
-      where = 'The fables index is complete, so lent compute runs paid jobs from the PageWatt market (today: a search index for another public site), and otherwise an open-data cause: a free search index of public-domain books from Project Gutenberg, published under CC0.';
-    } else if (cause) {
-      where = 'The fables index is complete, so lent compute goes to an open-data cause: a free search index of public-domain books from Project Gutenberg, published under CC0.';
+      where = 'The fables index is complete, so lent compute runs paid jobs from the PageWatt market (today: a search index for another public site).';
     } else noWork = true;
     render();
   }).catch(() => {});
@@ -76,7 +73,7 @@
       button = '<button type="button" data-pw="ask" class="primary">Lend compute</button>';
     } else if (noWork) {
       head = 'Nothing to compute right now.';
-      detail = 'The fables index is complete and no open-data cause needs work at the moment. Search still works.';
+      detail = 'The fables index is complete and no buyer needs work at the moment. Search still works.';
     } else {
       head = 'Nothing runs until you choose in the PageWatt popup.';
     }

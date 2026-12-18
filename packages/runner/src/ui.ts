@@ -7,7 +7,7 @@
 import { cssVars, type BannerConfig, type NoLabel, type YesLabel } from './style.ts';
 
 export interface JobSummary { what: string; model: string; downloadMB: number }
-export interface ElsewhereSummary { exchange: boolean; cause: boolean; market?: boolean; models: string[]; downloadMB: number }
+export interface ElsewhereSummary { exchange: boolean; market?: boolean; models: string[]; downloadMB: number }
 
 const DARK = `--b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
   --k: var(--pagewatt-link, #93c5fd); --f: var(--pagewatt-focus, #60a5fa); --g: var(--pagewatt-bar, #3b82f6); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;`;
@@ -118,7 +118,7 @@ export class UI {
     const t = this.t, c = this.cfg;
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
-    const where = [extra.market ? t.market : '', extra.exchange ? t.exchange : '', extra.cause ? t.cause : ''].filter(Boolean).join(t.or);
+    const where = [extra.market ? t.market : '', extra.exchange ? t.exchange : ''].filter(Boolean).join(t.or);
     const gpu = device === 'GPU';
     const intro = what ? t.builds(esc(what), where ? esc(where) : '') : t.gives(esc(where));
     const heading = c.intro ? esc(c.intro) : c.ads ? t.adsHeading : t.heading(esc(site));
@@ -213,7 +213,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 interface Words {
   heading(site: string): string; adsHeading: string; lead(gpu: boolean): string;
   builds(what: string, where: string): string; gives(where: string): string;
-  market: string; exchange: string; cause: string; or: string;
+  market: string; exchange: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string;
@@ -228,7 +228,7 @@ const EN: Words = {
   builds: (what, where) => `It builds <b>${what}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   gives: where => `This site gives that slice to ${where}.`,
   market: "paying customers' jobs on public data or pseudonymized text fragments (this site is paid)", exchange: "other sites' public pages (they pay this site in credits)",
-  cause: 'open-data causes, such as a free search index of public-domain books', or: ', or ',
+  or: ', or ',
   points: (cap, device, mb) => [
     `Uses at most ${cap}% of your ${device}, only while this tab is open and in view.`,
     `Downloads an AI model once (about ${mb} MB, from Hugging Face).`,
@@ -262,7 +262,7 @@ function visitorLang(): string {
 /** A translation file: plain strings with {placeholders}; no markup (everything is escaped). */
 interface WordsFile {
   heading: string; adsHeading: string; leadGpu: string; leadCpu: string; builds: string; buildsWhere: string; gives: string;
-  market: string; exchange: string; cause: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
+  market: string; exchange: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
   manage: string; wipe: string; wipeConfirm: string; wiped: string;
@@ -278,7 +278,7 @@ export function fromFile(f: WordsFile): Words {
     lead: gpu => esc(gpu ? f.leadGpu : f.leadCpu),
     builds: (what, where) => fill(f.builds, { what: `<b>${what}</b>` }) + (where ? ' ' + fill(f.buildsWhere, { where }) : ''),
     gives: where => fill(f.gives, { where }),
-    market: f.market, exchange: f.exchange, cause: f.cause, or: f.or,
+    market: f.market, exchange: f.exchange, or: f.or,
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
     model: esc(f.model), fine: esc(f.fine), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),

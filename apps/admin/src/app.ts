@@ -74,9 +74,9 @@ const siteLink = (id: string, domain?: string | null) => `<a href="#/sites/${esc
 
 // ---- Modes and charts ----
 
-const MODES = ['own', 'exchange', 'market', 'platform', 'cause'] as const;
-const MODE_LABEL: Record<string, string> = { own: 'Own visitors', exchange: 'Exchange', market: 'Market', platform: 'Platform share', cause: 'Causes' };
-const MODE_COLOR: Record<string, string> = { own: 'var(--s1)', exchange: 'var(--s2)', market: 'var(--s3)', platform: 'var(--s4)', cause: 'var(--s5)' };
+const MODES = ['own', 'exchange', 'market', 'platform'] as const;
+const MODE_LABEL: Record<string, string> = { own: 'Own visitors', exchange: 'Exchange', market: 'Market', platform: 'Platform share' };
+const MODE_COLOR: Record<string, string> = { own: 'var(--s1)', exchange: 'var(--s2)', market: 'var(--s3)', platform: 'var(--s4)' };
 const legend = (keys: readonly string[], labels = MODE_LABEL, colors = MODE_COLOR) =>
   `<div class="legend">${keys.map(k => `<span><i style="background:${colors[k]}"></i>${esc(labels[k] ?? k)}</span>`).join('')}</div>`;
 
@@ -380,7 +380,7 @@ async function workPage() {
   $app.innerHTML = `${head('Work & quality', 'Tasks and reference work by mode and site, and the health of the busiest site queues (verification, trust, bans).', { at: Date.now(), actions: daysSeg })}
     ${panel(`Reference work per day, by mode (${workDays} days)`, `${legend(MODES)}${bars((w.byDay as Any[]).map(d => ({ label: d.day, values: Object.fromEntries(MODES.map(k => [k, d.byMode[k].seconds])) })), MODES, v => durText(v))}
       <details class="raw" style="margin-top:8px"><summary>Table view</summary>${table(['Day', ...MODES.map(k => [MODE_LABEL[k]!, 'r'] as [string, string])], (w.byDay as Any[]).map(d => [d.day, ...MODES.map(k => `${num(d.byMode[k].tasks)} <span class="faint">· ${durText(d.byMode[k].seconds)}</span>`)]))}</details>`,
-      { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; cause work and the platform share on the site whose visitors gave it.` })}
+      { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; the platform share on the site whose visitors gave it.` })}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h2>Sites by reference work (${workDays} days)</h2></div><div class="panel-body flush">
       ${table(['Site', ['Tasks', 'r'], ['Reference work', 'r'], 'Mix'], (w.bySite as Any[]).map(s => [siteLink(s.site, s.domain), num(s.tasks), durText(s.seconds),
         `<div class="mixbar" style="width:160px">${MODES.filter(k => s.byMode[k].seconds > 0).map(k => `<i style="flex:${s.byMode[k].seconds};background:${MODE_COLOR[k]}" data-tip="${esc(`<b>${MODE_LABEL[k]}</b>${num(s.byMode[k].tasks)} tasks · ${durText(s.byMode[k].seconds)}`)}"></i>`).join('')}</div>`]), ['No work in this period'])}
@@ -408,7 +408,7 @@ async function marketPage() {
     `<div class="bar"><i style="width:${Math.min(100, b.budgetUsd ? 100 * b.spentUsd / b.budgetUsd : 0)}%"></i></div>`, ago(b.created)]);
   const feeAction = `<button data-fee>Change fee</button><button data-mpause class="${m.paused ? 'primary' : 'ghost-danger'}">${m.paused ? 'Resume market' : 'Pause market'}</button>`;
   $app.innerHTML = `${head('Market', 'One batch auction (at most every 10 s, only on demand) trading seconds of reference work. Prices per reference hour.', { live: true, at: Date.now(), actions: feeAction })}
-    ${m.paused ? '<div class="notice warn"><b>The market is paused.</b>&nbsp;No auctions and no claims: selling sites\' visitors fall back to exchange and causes.</div>' : ''}
+    ${m.paused ? '<div class="notice warn"><b>The market is paused.</b>&nbsp;No auctions and no claims: selling sites\' visitors fall back to the exchange.</div>' : ''}
     <div class="grid kpis">
       ${kpi('Clearing price', m.usdPerReferenceHour === null ? '—' : usd(m.usdPerReferenceHour, 3), m.usdPerReferenceHour === null ? '' : '/ ref. hour', 'Last auction that traded')}
       ${kpi('Fee', pct(m.fee, 2), '', `Of each sale · up to ${pct(m.maxFee, 0)}`)}
@@ -645,7 +645,7 @@ async function sitePage(id: string) {
   const s = await api('GET', `/sites/${encodeURIComponent(id)}`);
   const st = s.stats, acc = s.account, stopped = !!s.stopped;
   const cap = s.capacity as Any[];
-  const kinds = ['own', 'earned', 'bought', 'sold', 'market', 'donated', 'platform'];
+  const kinds = ['own', 'earned', 'bought', 'sold', 'market', 'platform'];
   const capDays = [...new Set(cap.map(c => c.day))].sort();
   $app.innerHTML = `${head(esc(acc?.domain ?? id), `Site <span class="mono">${esc(id)}</span>${acc ? ` · owner ${esc(acc.email)} · registered ${when(acc.created)}` : ' · run by the platform or not registered'}`, { at: Date.now(),
       actions: `<a class="btn" href="#/sites">All sites</a><button data-stop class="${stopped ? 'primary' : 'danger'}">${stopped ? 'Restart site' : 'Stop site'}</button>` })}
@@ -672,7 +672,7 @@ async function sitePage(id: string) {
         { flush: true, hint: 'Tasks · reference work' })}
     </div>`;
   $app.querySelector<HTMLButtonElement>('[data-stop]')!.onclick = () => act(
-    { title: stopped ? `Restart ${id}?` : `Stop ${id}?`, body: stopped ? 'Its visitors get work again and its jobs are leased again.' : 'No lease is served for this site\'s visitors, and none of its jobs is leased to anyone (exchange, causes, market). Leases already out may still be submitted. Takes up to 15 seconds on every platform instance.', confirm: stopped ? 'Restart site' : 'Stop site', danger: !stopped, note: stopped ? true : 'required' },
+    { title: stopped ? `Restart ${id}?` : `Stop ${id}?`, body: stopped ? 'Its visitors get work again and its jobs are leased again.' : 'No lease is served for this site\'s visitors, and none of its jobs is leased to anyone (exchange, market). Leases already out may still be submitted. Takes up to 15 seconds on every platform instance.', confirm: stopped ? 'Restart site' : 'Stop site', danger: !stopped, note: stopped ? true : 'required' },
     note => api('POST', `/controls/sites/${encodeURIComponent(id)}`, { stopped: !stopped, note }), stopped ? 'Site restarted.' : 'Site stopped.');
   $app.querySelectorAll<HTMLButtonElement>('[data-job]').forEach(b => (b.onclick = () => act(
     { title: `${b.dataset.a === 'cancel' ? 'Cancel' : b.dataset.a === 'pause' ? 'Pause' : 'Resume'} this job?`, body: b.dataset.a === 'cancel' ? 'The job stops for good. Unspent exchange credits go back to the site.' : b.dataset.a === 'pause' ? 'No new leases for this job until it is resumed.' : 'The job is leased again.', confirm: b.dataset.a === 'cancel' ? 'Cancel job' : 'Confirm', danger: b.dataset.a === 'cancel', note: true },
@@ -701,7 +701,6 @@ async function controlsPage() {
       ${sw('Site, job, contributor key', 'Per site: open it from <a href="#/sites">Sites</a> to stop it, cancel or pause a job, or ban a contributor key by its hash.', '', '<a class="btn" href="#/sites">Open sites</a>')}
       ${sw('Buyer and order', 'Approve, reject or kill orders, and trust or block buyers (blocking kills all their open orders).', '', '<a class="btn" href="#/review">Review queue</a>')}`, { flush: true })}
     ${panel('Monthly budget (Cloudflare usage)', budgetPanel(c.budget, c.budgetUsd))}
-    ${panel('Cause results on the Internet Archive', `<div class="row" style="justify-content:space-between;align-items:center"><p class="muted" style="margin:0">Each night, cause jobs with new finished work are uploaded to their Internet Archive item (CC0). Needs the <span class="mono">IA_ACCESS_KEY</span> and <span class="mono">IA_SECRET_KEY</span> secrets.</p><button data-publish>Publish now</button></div>`)}
     <div class="grid two">
       ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.</div></div></div><button data-fee class="primary">Change fee</button></div>`)}
       ${panel('Stopped sites', table(['Site', 'Since', 'Note', ''], (c.stoppedSites as Any[]).map(s => [siteLink(s.site), when(s.at), `<span class="wrap">${esc(s.note ?? '')}</span>`, `<button class="small" data-start="${esc(s.site)}">Restart</button>`]), ['No site is stopped']), { flush: true })}
@@ -712,12 +711,6 @@ async function controlsPage() {
   $app.querySelector<HTMLButtonElement>('[data-market]')!.onclick = () => marketPause(!c.marketPaused);
   $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(c.fee ?? 0, c.maxFee);
   $app.querySelector<HTMLButtonElement>('[data-budget]')!.onclick = () => void budgetDialog(c.budgetUsd);
-  $app.querySelector<HTMLButtonElement>('[data-publish]')!.onclick = async () => {
-    try {
-      const r = await api<{ report: Array<{ job: string; result: string }> }>('POST', '/controls/publish', {});
-      toast(r.report.map(x => x.result).join(' · ') || 'Nothing to publish.');
-    } catch (e) { toast((e as Error).message, true); }
-  };
   $app.querySelector<HTMLButtonElement>('[data-budget-check]')!.onclick = async () => {
     try { await api('POST', '/controls/budget/check', {}); toast('Usage read from Cloudflare.'); void controlsPage(); } catch (e) { toast((e as Error).message, true); }
   };

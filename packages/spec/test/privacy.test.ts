@@ -24,10 +24,10 @@ describe('privacy levels in the job spec', () => {
     expect(validateJob(fleet).errors).toEqual([]);
     expect(validateJob({ ...fleet, source: { type: 'urls', urls: ['https://me:pw@intranet.local/x'] } }).ok).toBe(false);
   });
-  it('private-fleet work never goes to the market, exchange or causes', () => {
+  it('private-fleet work never goes to the market or the exchange', () => {
     const fleet = { ...embed(), privacy: 'private-fleet', visibility: 'org-private', source: { type: 'upload', object: 'x' }, fleet: { data: 'e2e' }, modes: ['own'] };
     expect(validateJob(fleet).errors).toEqual([]);
-    for (const m of ['market', 'exchange', 'cause', 'speedrun']) expect(validateJob({ ...fleet, modes: ['own', m] }).ok).toBe(false);
+    for (const m of ['market', 'exchange', 'speedrun']) expect(validateJob({ ...fleet, modes: ['own', m] }).ok).toBe(false);
   });
   it('fragmented jobs need the fragment format and uploaded inputs', () => {
     const frag = { ...embed(), privacy: 'fragmented', visibility: 'pseudonymized', source: { type: 'upload', object: 'fragments' } };
