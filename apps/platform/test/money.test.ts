@@ -7,15 +7,29 @@ import { memoryDb } from './helpers.ts';
 
 /** A fake Stripe that keeps payment intents, refunds and transfers like the real one (amounts in cents). */
 function fakeStripe(declined = new Set<string>()) {
-  const pis = new Map<string, any>(), transfers = new Map<string, any>(), keys = new Map<string, any>();
+  const pis = new Map<string, any>(), transfers = new Map<string, any>(), keys = new Map<string, any>(), invoices = new Map<string, any>();
   let n = 0;
   const call: StripeCall = async (method, path, p = {}, key) => {
     if (key && keys.has(key)) return keys.get(key);
     let out: any;
-    if (method === 'POST' && path === '/payment_intents') {
-      if (declined.has(p.customer as string)) throw new Error('Your card was declined.');
-      out = { id: `pi_${++n}`, amount: p.amount, amount_received: p.amount, status: 'succeeded', metadata: p.metadata, latest_charge: { amount_refunded: 0 } };
-      pis.set(out.id, out);
+    if (method === 'POST' && path === '/invoices') {
+      out = { id: `in_${++n}`, customer: p.customer, status: 'draft', amount: 0, metadata: p.metadata }; invoices.set(out.id, out);
+    } else if (method === 'POST' && path === '/invoiceitems') {
+      invoices.get(p.invoice as string).amount += p.amount; out = { id: `ii_${++n}` };
+    } else if (method === 'POST' && /^\/invoices\/[^/]+\/finalize$/.test(path)) {
+      out = invoices.get(path.split('/')[2]!); out.status = 'open';
+    } else if (method === 'POST' && /^\/invoices\/[^/]+\/pay$/.test(path)) {
+      const inv = invoices.get(path.split('/')[2]!);
+      if (declined.has(inv.customer)) throw new Error('Your card was declined.');
+      const pi = { id: `pi_${++n}`, amount: inv.amount, amount_received: inv.amount, status: 'succeeded', metadata: inv.metadata, latest_charge: { amount_refunded: 0 } };
+      pis.set(pi.id, pi);
+      Object.assign(inv, { status: 'paid', amount_paid: inv.amount, pi: pi.id, hosted_invoice_url: `https://invoice.example/${inv.id}` });
+      out = inv;
+    } else if (method === 'GET' && path.startsWith('/invoices/')) {
+      out = invoices.get(path.split('/')[2]!);
+    } else if (method === 'GET' && path === '/invoice_payments') {
+      const inv = invoices.get(p.invoice as string);
+      out = { data: inv.pi ? [{ status: 'paid', payment: { type: 'payment_intent', payment_intent: inv.pi } }] : [] };
     } else if (method === 'POST' && path === '/refunds') {
       const pi = pis.get(p.payment_intent as string); pi.latest_charge.amount_refunded += p.amount; out = { id: `re_${++n}` };
     } else if (method === 'POST' && path === '/transfers') {

@@ -2,11 +2,11 @@
 //
 // Account (dashboard session):
 //   GET    /v1/me/money                          card, usage, charges, disputes; Connect account, earnings, transfers
-//   POST   /v1/me/money/card                     → {url} Stripe-hosted page to save a card (Checkout, setup mode)
-//   POST   /v1/me/money/card/confirm {session}   after Stripe sends the owner back: keeps the saved card
-//   DELETE /v1/me/money/card
+//   POST   /v1/me/money/portal                   → {url} Stripe customer portal: card, invoices, billing details
+//   POST   /v1/me/money/card/refresh             after the portal: keeps which card Stripe will charge
 //   POST   /v1/me/money/payouts {country}        → {url} Stripe Connect onboarding (Express) to be paid
 //   POST   /v1/me/money/payouts/refresh          re-reads whether payouts are enabled
+//   POST   /v1/me/money/payouts/dashboard        → {url} the site owner's Stripe Express dashboard (payouts, bank, tax forms)
 //   POST   /v1/me/money/disputes {charge, reason}
 // Admin (admin token):
 //   GET    /v1/admin/money                       totals, open disputes, recent charges and transfers
@@ -100,42 +100,36 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
     return json({
       enabled: !!stripe, testMode: testMode(env), minChargeUsd: MIN_CHARGE_CENTS / 100, disputeDays: DISPUTE_DAYS,
       card: me.card,
-      paying: { usedUsd: usd(payer.used), chargedUsd: usd(payer.charged), unbilledUsd: usd(payer.unbilled), charges: payer.charges.slice(0, 50).map(c => ({ id: c.id, usd: c.cents / 100, refundedUsd: c.refunded / 100, state: c.state, error: c.error, created: c.created })), disputes },
+      paying: { usedUsd: usd(payer.used), chargedUsd: usd(payer.charged), unbilledUsd: usd(payer.unbilled), charges: payer.charges.slice(0, 50).map(c => ({ id: c.id, usd: c.cents / 100, refundedUsd: c.refunded / 100, state: c.state, error: c.error, created: c.created, invoiceUrl: c.invoice_url ?? null })), disputes },
       earning: { account: !!me.stripe_account, payoutsEnabled: !!me.payouts_enabled, earnedUsd: usd(payee.earned), paidByBuyersUsd: usd(payee.paidByBuyers), payableUsd: usd(payee.payable), sentUsd: usd(payee.sent),
         transfers: payee.transfers.slice(0, 50).map(t => ({ id: t.id, usd: t.cents / 100, state: t.state, error: t.error, created: t.created })) }
     });
   }
   if (!stripe) return fail(503, 'Payments are not set up on this platform yet.');
 
-  if (what === 'card' && !step && req.method === 'POST') {
+  // Card and invoices are managed on Stripe: the customer portal (add or change the card, invoices, billing details).
+  if (what === 'portal' && req.method === 'POST') {
     let customer = me.stripe_customer;
     if (!customer) {
-      customer = (await stripe('POST', '/customers', { description: 'PageWatt account', metadata: { pagewatt_owner: owner.id } }, `customer-${owner.id}`)).id as string;
+      customer = (await stripe('POST', '/customers', { email: owner.email, description: 'PageWatt account', metadata: { pagewatt_owner: owner.id } }, `customer-${owner.id}`)).id as string;
       await money.setCustomer(owner.id, customer);
-    }
-    const s = await stripe('POST', '/checkout/sessions', {
-      mode: 'setup', customer, currency: 'usd', payment_method_types: ['card'],
-      success_url: `${dashboard(env)}/billing?setup={CHECKOUT_SESSION_ID}`, cancel_url: `${dashboard(env)}/billing`,
-      metadata: { pagewatt_owner: owner.id }
-    });
+    } else await stripe('POST', `/customers/${customer}`, { email: owner.email }); // so Stripe can email invoices
+    const s = await stripe('POST', '/billing_portal/sessions', { customer, return_url: `${dashboard(env)}/billing?portal=1` });
     return json({ url: s.url });
   }
-  if (what === 'card' && step === 'confirm' && req.method === 'POST') {
-    const session = (await body<{ session?: string }>(req))?.session;
-    if (typeof session !== 'string' || !/^cs_[A-Za-z0-9_]+$/.test(session)) return fail(400, 'session: the Checkout session id');
-    const s = await stripe('GET', `/checkout/sessions/${session}`, { 'expand[]': 'setup_intent' });
-    if (s.metadata?.pagewatt_owner !== owner.id || s.customer !== me.stripe_customer) return fail(403, 'This setup belongs to another account.');
-    const pm = s.setup_intent?.payment_method;
-    if (s.setup_intent?.status !== 'succeeded' || typeof pm !== 'string') return fail(409, 'The card was not saved. Try again.');
-    await stripe('POST', `/customers/${me.stripe_customer}`, { invoice_settings: { default_payment_method: pm } });
-    const label = await cardLabel(stripe, pm);
+  // After the portal: keeps which card Stripe will charge (the customer's default, or their only card).
+  if (what === 'card' && step === 'refresh' && req.method === 'POST') {
+    if (!me.stripe_customer) return json({ card: null });
+    const c = await stripe('GET', `/customers/${me.stripe_customer}`);
+    let pm: string | null = typeof c.invoice_settings?.default_payment_method === 'string' ? c.invoice_settings.default_payment_method : null;
+    if (!pm) {
+      const list = await stripe('GET', '/payment_methods', { customer: me.stripe_customer, type: 'card', limit: 1 });
+      pm = list.data?.[0]?.id ?? null;
+      if (pm) await stripe('POST', `/customers/${me.stripe_customer}`, { invoice_settings: { default_payment_method: pm } });
+    }
+    const label = pm ? await cardLabel(stripe, pm) : null;
     await money.setPaymentMethod(owner.id, pm, label);
-    return json({ ok: true, card: label });
-  }
-  if (what === 'card' && !step && req.method === 'DELETE') {
-    if (me.stripe_payment_method) await stripe('POST', `/payment_methods/${me.stripe_payment_method}/detach`).catch(() => null);
-    await money.setPaymentMethod(owner.id, null, null);
-    return json({ ok: true });
+    return json({ card: label });
   }
 
   if (what === 'payouts' && !step && req.method === 'POST') {
@@ -158,6 +152,11 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
       account, use_case: { type: 'account_onboarding', account_onboarding: { refresh_url: `${dashboard(env)}/billing?payouts=retry`, return_url: `${dashboard(env)}/billing?payouts=done` } }
     });
     return json({ url: link.url });
+  }
+  // Sites follow their payouts, bank details and tax forms in Stripe's Express dashboard.
+  if (what === 'payouts' && step === 'dashboard' && req.method === 'POST') {
+    if (!me.stripe_account) return fail(404, 'No payout account yet.');
+    return json({ url: (await stripe('POST', `/accounts/${me.stripe_account}/login_links`)).url });
   }
   if (what === 'payouts' && step === 'refresh' && req.method === 'POST') {
     if (!me.stripe_account) return fail(404, 'No payout account yet.');

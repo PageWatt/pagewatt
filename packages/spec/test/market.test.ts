@@ -66,6 +66,7 @@ describe('receipts', () => {
     const sig = await signReceipt(r, keys.privateKey);
     expect(await verifyReceipt(r, sig, pub)).toBe(true);
     expect(await verifyReceipt({ ...r, amount: 172 }, sig, pub)).toBe(false);
-    expect(await verifyReceipt(r, sig.slice(0, -2) + 'AA', pub)).toBe(false);
+    const flipped = sig.slice(0, 10) + (sig[10] === 'A' ? 'B' : 'A') + sig.slice(11); // one character changed, always a different signature
+    expect(await verifyReceipt(r, flipped, pub)).toBe(false);
   });
 });

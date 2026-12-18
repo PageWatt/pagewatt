@@ -13,8 +13,8 @@ export async function billingPage(ui: Ui) {
   const { app, api, esc, when } = ui;
   const q = new URLSearchParams(location.search);
   let notice = '';
-  if (q.get('setup')) {
-    try { const r = await api('POST', '/me/money/card/confirm', { session: q.get('setup') }); notice = `<div class="notice">Card saved: ${esc(r.card)}.</div>`; }
+  if (q.get('portal')) {
+    try { const r = await api('POST', '/me/money/card/refresh'); notice = r.card ? `<div class="notice">Stripe will charge ${esc(r.card)}.</div>` : '<div class="notice">No card saved on Stripe yet.</div>'; }
     catch (e) { notice = `<div class="error">${esc((e as Error).message)}</div>`; }
     history.replaceState(null, '', '/billing');
   }
@@ -38,12 +38,14 @@ export async function billingPage(ui: Ui) {
       <h2>Paying for market work</h2>
       <p class="small muted">For buyers' orders and sites' speedrun bids. Accepted work is charged every hour, in one charge per account, once
       it reaches ${usd(m.minChargeUsd)} (smaller amounts wait for the next charge). Every hour of work has a signed receipt.</p>
-      <p>${m.card ? `Card: <b>${esc(m.card)}</b> <button id="card">Replace</button> <button class="danger" id="card-del">Remove</button>` : '<button class="primary" id="card">Add a card</button> <span class="small muted">on Stripe\'s secure page</span>'}</p>
+      <p>${m.card ? `Card: <b>${esc(m.card)}</b>` : '<span class="muted">No card yet.</span>'}
+        <button class="${m.card ? '' : 'primary'}" id="portal">${m.card ? 'Manage card and invoices on Stripe' : 'Add a card on Stripe'}</button></p>
+      <p class="small muted">Stripe keeps your card, sends your invoices by email and lists them in its portal. PageWatt never sees card details.</p>
       <table>
         <tr><th>Work used</th><td>${usd(p.usedUsd, 4)}</td><th>Charged</th><td>${usd(p.chargedUsd)}</td><th>Not charged yet</th><td>${usd(p.unbilledUsd, 4)}</td></tr>
       </table>
       ${p.charges.length ? `<h3 class="small">Charges</h3><table><tr><th>Date</th><th>Amount</th><th>State</th><th></th></tr>
-        ${p.charges.map((c: any) => `<tr><td>${when(c.created)}</td><td>${usd(c.usd)}${c.refundedUsd ? ` <span class="small muted">(${usd(c.refundedUsd)} refunded)</span>` : ''}</td>
+        ${p.charges.map((c: any) => `<tr><td>${when(c.created)}</td><td>${c.invoiceUrl ? `<a href="${esc(c.invoiceUrl)}" target="_blank" rel="noopener">${usd(c.usd)}</a>` : usd(c.usd)}${c.refundedUsd ? ` <span class="small muted">(${usd(c.refundedUsd)} refunded)</span>` : ''}</td>
           <td>${STATE[c.state] ?? esc(c.state)}${c.error ? `<div class="small muted">${esc(c.error)}</div>` : ''}</td>
           <td>${recent(c) ? `<button data-contest="${esc(c.id)}">Contest</button>` : ''}</td></tr>`).join('')}</table>
         <p class="small muted">If a charge fails, your open bids stop until the card works again.</p>` : ''}
@@ -54,7 +56,7 @@ export async function billingPage(ui: Ui) {
       <h2>Getting paid</h2>
       <p class="small muted">When your site sells its readers' idle capacity, you earn the clearing price minus the platform fee. Payouts go out every Monday
       through Stripe for work that buyers have paid and that is past the ${m.disputeDays}-day dispute window. PageWatt never holds your money: Stripe does.</p>
-      ${e.payoutsEnabled ? '<p><span class="badge ok">payouts on</span></p>'
+      ${e.payoutsEnabled ? '<p><span class="badge ok">payouts on</span> <button id="express">Open your Stripe dashboard</button> <span class="small muted">payouts, bank details, tax forms</span></p>'
         : e.account ? '<p><span class="badge warn">setup not finished</span> <button class="primary" id="payouts">Continue setup</button></p>'
         : `<form class="row" id="payouts-form"><label>Country <select name="country">${COUNTRIES.map(([c, n]) => `<option value="${c}">${n}</option>`).join('')}</select></label>
             <button class="primary">Set up payouts with Stripe</button></form>`}
@@ -70,10 +72,9 @@ export async function billingPage(ui: Ui) {
   const redirect = async (path: string, body?: unknown) => {
     try { location.href = (await api('POST', path, body)).url; } catch (err) { msg(`<div class="error">${esc((err as Error).message)}</div>`); }
   };
-  const card = document.getElementById('card');
-  if (card) card.onclick = () => void redirect('/me/money/card');
-  const del = document.getElementById('card-del');
-  if (del) del.onclick = async () => { if (confirm('Remove this card? Open bids stop at the next charge.')) { await api('DELETE', '/me/money/card'); void billingPage(ui); } };
+  document.getElementById('portal')!.onclick = () => void redirect('/me/money/portal');
+  const express = document.getElementById('express');
+  if (express) express.onclick = () => void redirect('/me/money/payouts/dashboard');
   const pay = document.getElementById('payouts');
   if (pay) pay.onclick = () => void redirect('/me/money/payouts');
   const pf = document.getElementById('payouts-form') as HTMLFormElement | null;

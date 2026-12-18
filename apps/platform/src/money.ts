@@ -2,9 +2,9 @@
 //
 // - Usage: every market receipt becomes a usage row (payer = the account behind the bid, payee = the
 //   selling site's owner).
-// - Charges: each run, a payer whose unbilled usage reaches MIN_CHARGE_CENTS is charged off-session on
-//   the card they saved through Stripe. Below that, it waits (Stripe refuses tiny charges). Sub-cent
-//   remainders carry over: charges are whole cents of the running total, never more than was used.
+// - Charges: each run, a payer whose unbilled usage reaches MIN_CHARGE_CENTS gets a Stripe invoice, paid
+//   at once with the card they saved on Stripe (Stripe emails it; it stays in the Stripe customer portal).
+//   Below that, it waits (Stripe refuses tiny charges). Sub-cent remainders carry over: charges are whole cents of the running total, never more than was used.
 // - Payouts: once a week, each payee gets the net (amount − fee) of usage that is older than the dispute
 //   window, for the part its payer already paid (oldest usage is covered first), as a Stripe Connect transfer.
 //   Sites run by the platform have no payee: their earnings stay with the platform.
@@ -19,7 +19,7 @@ export const DISPUTE_DAYS = 7;
 export const NANO_PER_CENT = 10_000_000;
 
 export interface OwnerMoney { id: string; stripe_customer: string | null; stripe_payment_method: string | null; card: string | null; stripe_account: string | null; payouts_enabled: number }
-export interface ChargeRow { id: string; payer: string; cents: number; state: 'pending' | 'succeeded' | 'failed'; stripe_id: string | null; error: string | null; refunded: number; created: number }
+export interface ChargeRow { id: string; payer: string; cents: number; state: 'pending' | 'succeeded' | 'failed'; stripe_id: string | null; error: string | null; refunded: number; created: number; stripe_invoice?: string | null; invoice_url?: string | null }
 export interface TransferRow { id: string; payee: string; cents: number; state: 'pending' | 'succeeded' | 'failed'; stripe_id: string | null; error: string | null; created: number }
 
 export class Money {
@@ -116,19 +116,30 @@ export class Money {
 
   private async sendCharge(c: ChargeRow, out: { charged: ChargeRow[]; failed: string[] }) {
     const o = await this.owner(c.payer);
-    let state: ChargeRow['state'] = 'failed', stripeId: string | null = null, error: string | null = null;
+    let state: ChargeRow['state'] = 'failed', stripeId: string | null = null, error: string | null = null, invoice: string | null = null, url: string | null = null;
     if (!o?.stripe_customer || !o.stripe_payment_method) error = 'no payment method';
     else {
+      // A Stripe invoice, paid at once with the card saved in Stripe: Stripe emails it and keeps it in
+      // the customer's portal. Each step has an idempotency key, so a retry never charges twice.
       try {
-        const pi = await this.stripe!('POST', '/payment_intents', {
-          amount: c.cents, currency: 'usd', customer: o.stripe_customer, payment_method: o.stripe_payment_method, off_session: true, confirm: true,
-          description: 'PageWatt market work (see your signed receipts)', metadata: { pagewatt_charge: c.id, payer: c.payer }
-        }, `charge-${c.id}`);
-        stripeId = pi.id;
-        if (pi.status === 'succeeded') state = 'succeeded'; else error = `payment ${pi.status}`;
+        const s = this.stripe!, meta = { pagewatt_charge: c.id, payer: c.payer };
+        const inv = await s('POST', '/invoices', {
+          customer: o.stripe_customer, collection_method: 'charge_automatically', auto_advance: false, pending_invoice_items_behavior: 'exclude',
+          default_payment_method: o.stripe_payment_method, description: 'PageWatt market work. Each hour of work has a receipt signed by PageWatt.', metadata: meta
+        }, `invoice-${c.id}`);
+        invoice = inv.id;
+        await s('POST', '/invoiceitems', { customer: o.stripe_customer, invoice: inv.id, amount: c.cents, currency: 'usd', description: 'Accepted work in the PageWatt market (reference compute)', metadata: meta }, `item-${c.id}`);
+        if (inv.status === 'draft') await s('POST', `/invoices/${inv.id}/finalize`, {}, `finalize-${c.id}`);
+        const paid = await s('POST', `/invoices/${inv.id}/pay`, { off_session: true }, `pay-${c.id}`);
+        url = paid.hosted_invoice_url ?? null;
+        if (paid.status === 'paid' && paid.amount_paid === c.cents) {
+          const payments = await s('GET', '/invoice_payments', { invoice: inv.id });
+          stripeId = payments.data?.find((p: any) => p.status === 'paid')?.payment?.payment_intent ?? null;
+          if (stripeId) state = 'succeeded'; else error = 'paid invoice without a payment intent';
+        } else error = `invoice ${paid.status}`;
       } catch (e) { error = (e as Error).message.slice(0, 300); }
     }
-    await this.db.run('UPDATE charges SET state = ?, stripe_id = ?, error = ? WHERE id = ?', state, stripeId, error, c.id);
+    await this.db.run('UPDATE charges SET state = ?, stripe_id = ?, error = ?, stripe_invoice = ?, invoice_url = ? WHERE id = ?', state, stripeId, error, invoice, url, c.id);
     if (state === 'succeeded') out.charged.push({ ...c, state, stripe_id: stripeId });
     else out.failed.push(c.payer);
   }
@@ -233,7 +244,9 @@ export class Money {
       stripeRefunded += pi.latest_charge?.amount_refunded ?? 0;
       if (pi.amount_received !== c.cents) problems.push(`charge ${c.id}: PageWatt ${c.cents}¢, Stripe ${pi.amount_received}¢`);
       if ((pi.latest_charge?.amount_refunded ?? 0) !== c.refunded) problems.push(`charge ${c.id}: refunded PageWatt ${c.refunded}¢, Stripe ${pi.latest_charge?.amount_refunded ?? 0}¢`);
-      if (pi.metadata?.pagewatt_charge !== c.id) problems.push(`charge ${c.id}: Stripe metadata does not match`);
+      // Invoices carry PageWatt's charge id; their payment intent may not.
+      const tagged = c.stripe_invoice ? (await this.stripe('GET', `/invoices/${c.stripe_invoice}`)).metadata?.pagewatt_charge : pi.metadata?.pagewatt_charge;
+      if (tagged !== c.id) problems.push(`charge ${c.id}: Stripe metadata does not match`);
     }
     const transfers = await this.db.all<TransferRow>(`SELECT * FROM transfers WHERE state = 'succeeded'`);
     let stripeTransferred = 0;
