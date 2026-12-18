@@ -117,7 +117,7 @@ function render(n: Network) {
     const el = document.createElement('pagewatt-search');
     el.setAttribute('site', box.dataset.trySite!);
     el.setAttribute('job', box.dataset.tryJob!);
-    el.setAttribute('placeholder', 'Try “a child falls down a hole” or “a ghost at Christmas”');
+    el.setAttribute('placeholder', 'Try “a haunted house at night” or “a boy runs away on a raft”');
     b.replaceWith(el);
     if (!customElements.get('pagewatt-search')) document.head.append(Object.assign(document.createElement('script'), { src: 'https://cdn.pagewatt.com/search.js', defer: true }));
   }, { once: true }));

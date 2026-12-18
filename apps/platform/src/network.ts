@@ -113,7 +113,8 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
 /** GET /v1/network, cached at the edge. */
 export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
-  const key = new Request(new URL('/v1/network', req.url).toString(), { method: 'GET' });
+  // The cache key names the answer's shape: bump it when fields change, so no copy of an older shape is served.
+  const key = new Request(new URL('/v1/network?shape=3', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
   const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });
