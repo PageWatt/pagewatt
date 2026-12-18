@@ -72,7 +72,8 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
       const t = await money.totals();
       return json({
         testMode: testMode(env), enabled: !!stripe, minChargeUsd: MIN_CHARGE_CENTS / 100, disputeDays: DISPUTE_DAYS,
-        usage: { gmvUsd: usd(t.usage.amount), feesUsd: usd(t.usage.fee), referenceHours: t.usage.work / 3.6e6, platformSitesNetUsd: usd(t.usage.platformSites) },
+        // Usage exact (nano-dollars → USD, as the market view shows it); charges and transfers stay in cents.
+        usage: { gmvUsd: t.usage.amount / 1e9, feesUsd: t.usage.fee / 1e9, referenceHours: t.usage.work / 3.6e6, platformSitesNetUsd: t.usage.platformSites / 1e9 },
         charges: { usd: t.charges.cents / 100, refundedUsd: t.charges.refunded / 100, count: t.charges.count, failed: t.charges.failed },
         transfers: { usd: t.transfers.cents / 100, count: t.transfers.count },
         disputes: await money.disputes('open'),

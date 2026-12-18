@@ -526,7 +526,7 @@ async function moneyPage() {
       ${kpi('Charged', usd(st.charges.usd, 2), '', `${num(st.charges.count)} charges${st.charges.failed ? ` · <b style="color:var(--crit)">${num(st.charges.failed)} failed</b>` : ''}`)}
       ${kpi('Refunded', usd(st.charges.refundedUsd, 2), '', 'After disputes')}
       ${kpi('Paid out', usd(st.transfers.usd, 2), '', `${num(st.transfers.count)} transfers to sites`)}
-      ${kpi('Usage billed', usd(st.usage.gmvUsd, 2), '', `${nf(st.usage.referenceHours, 2)} ref. hours · fees ${usd(st.usage.feesUsd)}`)}
+      ${kpi('Usage billed', usd(st.usage.gmvUsd), '', `${nf(st.usage.referenceHours, 2)} ref. hours · fees ${usd(st.usage.feesUsd)}`)}
       ${kpi('Platform sites, net', usd(st.usage.platformSitesNetUsd, 2), '', 'Sales of sites with no payout account')}
       ${kpi('Open disputes', num(st.disputes.length), '', `Payers have ${st.disputeDays} days to dispute`, st.disputes.length ? 'crit' : '')}
     </div>
