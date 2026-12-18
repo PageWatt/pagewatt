@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": [ "PageWatt" ]
+	},
+	"pagewatt-desc": "{{desc|name=PageWatt|url=https://github.com/PageWatt/pagewatt}}",
+	"pagewatt-lend": "Footer link that starts lending compute to the wiki (the PageWatt meter then appears, with Pause and Stop).",
+	"pagewatt-lend-title": "Tooltip of {{msg-mw|pagewatt-lend}}.",
+	"pagewattsearch": "{{doc-special|PageWattSearch}}",
+	"pagewattsitemap": "{{doc-special|PageWattSitemap|unlisted=1}}",
+	"pagewatt-search-intro": "Text above the search box on Special:PageWattSearch.",
+	"pagewatt-search-off": "Shown on Special:PageWattSearch when the extension has no site id, or the wiki is not public.",
+	"pagewatt-search-placeholder": "Placeholder text of the search box."
+}

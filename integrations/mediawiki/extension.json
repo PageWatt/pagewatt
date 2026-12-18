@@ -1,0 +1,69 @@
+{
+	"name": "PageWatt",
+	"version": "0.1.0",
+	"author": [ "PageWatt" ],
+	"url": "https://github.com/PageWatt/pagewatt/tree/main/integrations/mediawiki",
+	"descriptionmsg": "pagewatt-desc",
+	"type": "other",
+	"requires": {
+		"MediaWiki": ">= 1.41.0"
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\PageWatt\\": "includes/"
+	},
+	"MessagesDirs": {
+		"PageWatt": [ "i18n" ]
+	},
+	"ExtensionMessagesFiles": {
+		"PageWattAlias": "PageWatt.alias.php"
+	},
+	"SpecialPages": {
+		"PageWattSitemap": "MediaWiki\\Extension\\PageWatt\\SpecialPageWattSitemap",
+		"PageWattSearch": "MediaWiki\\Extension\\PageWatt\\SpecialPageWattSearch"
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\PageWatt\\Hooks"
+		}
+	},
+	"Hooks": {
+		"BeforePageDisplay": "main",
+		"SkinAddFooterLinks": "main"
+	},
+	"ResourceModules": {
+		"ext.pageWatt.lend": {
+			"scripts": [ "ext.pageWatt.lend.js" ]
+		}
+	},
+	"ResourceFileModulePaths": {
+		"localBasePath": "resources",
+		"remoteExtPath": "PageWatt/resources"
+	},
+	"config": {
+		"PageWattSiteId": {
+			"value": "",
+			"description": "Site id from dashboard.pagewatt.com (after verifying the wiki's domain). Empty: the extension does nothing."
+		},
+		"PageWattCap": {
+			"value": 30,
+			"description": "Largest share of a reader's GPU used, in percent (5–100; CPU work is always capped at 30)."
+		},
+		"PageWattSearchJob": {
+			"value": "latest",
+			"description": "Search index used by Special:PageWattSearch: a job id, or \"latest\" for the wiki's newest search index."
+		},
+		"PageWattFooterLink": {
+			"value": true,
+			"description": "Show a \"Lend compute\" link in the footer, so readers who said no can change their mind."
+		},
+		"PageWattApi": {
+			"value": "https://api.pagewatt.com",
+			"description": "PageWatt platform API. Change only for a self-hosted collector."
+		},
+		"PageWattCdn": {
+			"value": "https://cdn.pagewatt.com",
+			"description": "Where runner.js and search.js are served from."
+		}
+	},
+	"manifest_version": 2
+}

@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": [ "PageWatt" ]
+	},
+	"pagewatt-desc": "Permet aux lecteurs de soutenir le wiki en prêtant une petite part plafonnée de la carte graphique de leur navigateur au lieu de voir des publicités, avec un index de recherche construit par les lecteurs",
+	"pagewatt-lend": "Prêter du calcul",
+	"pagewatt-lend-title": "Soutenez ce wiki avec une petite part plafonnée de la puce graphique de votre ordinateur (PageWatt). C'est vous qui choisissez, et vous pouvez arrêter à tout moment.",
+	"pagewattsearch": "Recherche par le sens",
+	"pagewattsitemap": "Plan du site PageWatt",
+	"pagewatt-search-intro": "Cherchez dans ce wiki par le sens, pas seulement par les mots. L'index de recherche est construit par les lecteurs du wiki, qui prêtent une part de leur ordinateur pendant leur lecture. Votre requête reste dans votre navigateur.",
+	"pagewatt-search-off": "La recherche par le sens n'est pas configurée sur ce wiki.",
+	"pagewatt-search-placeholder": "Recherche par le sens, par ex. « comment le premier phare fut allumé »"
+}
