@@ -15,6 +15,8 @@ export interface OpenBid { bid: string; site: string; job: string; market: strin
 export class MarketDO extends DurableObject<Env> {
   private market: Market;
   private key: Promise<CryptoKey | null> | null = null;
+  /** Each bid's remaining work, refreshed at most once a minute (it costs a read of the job's tasks). */
+  private remaining = new Map<string, { milli: number; at: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -50,10 +52,16 @@ export class MarketDO extends DurableObject<Env> {
     const open = this.market.openBids();
     const remaining = new Map<string, number>();
     for (const b of open) {
-      try { remaining.set(b.id, await this.env.SITES.get(this.env.SITES.idFromName(b.site)).remainingMilli(b.job)); }
-      catch { remaining.set(b.id, 0); }
+      const hit = this.remaining.get(b.id);
+      if (hit && Date.now() - hit.at < 60_000) { remaining.set(b.id, hit.milli); continue; }
+      let milli = 0;
+      try { milli = await this.env.SITES.get(this.env.SITES.idFromName(b.site)).remainingMilli(b.job); } catch { /* counted as none */ }
+      this.remaining.set(b.id, { milli, at: Date.now() });
+      remaining.set(b.id, milli);
     }
-    this.market.auction(remaining);
+    // No open bids: no auction (and no new interval to close), so the alarm winds down.
+    if (open.length) this.market.auction(remaining);
+    else this.market.expire();
     this.market.closeIntervals();
     await this.signReceipts();
     await this.wake();

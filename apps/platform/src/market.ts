@@ -92,7 +92,9 @@ export class Market {
     if (this.sql.exec('SELECT 1 FROM intervals WHERE n = ?', n).length) return null;
     this.expire();
     // Supply forecast: a moving average of idle lease requests per interval.
-    this.sql.exec(`UPDATE sellers SET forecast = forecast * 0.7 + seen * ? * 0.3, seen = 0`, MILLI_PER_REQUEST);
+    // Only sellers with recent activity are touched (storage bills every row written); a fading forecast drops to 0.
+    this.sql.exec(`UPDATE sellers SET forecast = CASE WHEN forecast * 0.7 + seen * ? * 0.3 < 1 THEN 0 ELSE forecast * 0.7 + seen * ? * 0.3 END, seen = 0
+      WHERE seen > 0 OR forecast > 0`, MILLI_PER_REQUEST, MILLI_PER_REQUEST);
     // A bid whose money left can't buy one reference second at its limit is spent.
     for (const b of this.openBids())
       if (b.budget - this.committed(b) < amountNano(1000, b.price)) this.sql.exec(`UPDATE bids SET state = 'spent' WHERE id = ?`, b.id);

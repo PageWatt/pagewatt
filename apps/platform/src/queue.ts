@@ -406,12 +406,16 @@ export class Queue {
   /** Lease id and job of a submit, before it is processed (the market settles by lease). */
   leaseOf(id: string) { return this.sql.exec<{ id: string; mode: LeaseMode }>('SELECT id, mode FROM leases WHERE id = ?', id)[0]; }
 
-  /** Work a job has not finished yet, in millicredits (queued and out on lease), for market bids. */
-  remainingMilli(job: string): number {
+  /**
+   * Work a job has not finished yet, in millicredits (queued and out on lease), for market bids.
+   * Reads at most `cap` tasks: an auction only needs to know whether there is more than one interval's
+   * worth, and Durable Object storage bills every row read.
+   */
+  remainingMilli(job: string, cap = 500): number {
     const row = this.job(job);
     if (!row || row.state !== 'active') return 0;
     const spec = JSON.parse(row.spec) as JobSpec;
-    return this.sql.exec<{ input: string }>(`SELECT input FROM tasks WHERE job = ? AND kind = 'work' AND state IN ('queued', 'leased')`, job)
+    return this.sql.exec<{ input: string }>(`SELECT input FROM tasks WHERE job = ? AND kind = 'work' AND state IN ('queued', 'leased') LIMIT ?`, job, cap)
       .reduce((s, t) => s + (taskPrice(spec, t.input) ?? 0), 0);
   }
 
