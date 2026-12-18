@@ -1,0 +1,1 @@
+{"name":"@pagewatt/fhe","version":"0.1.0","description":"PageWatt encrypted runtime (CKKS via node-seal): customer keys, encrypt/decrypt, contributor evaluation.","type":"module","exports":{".":"./src/index.ts"},"scripts":{"typecheck":"tsc -p .","bench":"node bench.ts"},"dependencies":{"node-seal":"7.1.0"}}
