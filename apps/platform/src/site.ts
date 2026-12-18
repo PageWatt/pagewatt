@@ -218,6 +218,12 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     this.queue.setStopped(stopped);
     await this.syncDirectory();
   }
+  /** Deletes everything this site's queue holds (jobs, results, crawl, webhook): its organization was purged. */
+  async wipe(site: string) {
+    await this.setStopped(site, true);
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
   banContributor(who: string, banned: boolean) { return this.queue.banByHash(who, whoOf, banned); }
 
   // ---- Webhook ----
