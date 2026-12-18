@@ -6,6 +6,7 @@
 //   POST /v1/auth/email/verify {token}    the dashboard posts the link's token: sets the session
 //   GET  /v1/auth/github/start | /callback
 //   GET  /v1/auth/google/start | /callback
+//   GET|POST /v1/auth/2fa               second step for accounts with 2FA (security.ts)
 //   POST /v1/auth/logout
 //
 // These routes are reached through the dashboard (/api/auth/… → /v1/auth/…), so the session cookie
@@ -14,7 +15,9 @@
 import { randomToken } from './db.ts';
 import { cookie, fail, json, redirect, SESSION_COOKIE, sessionCookie, body, type Env } from './http.ts';
 import { requestMeta } from './iam.ts';
-import { normalizeEmail, Owners, SESSION_DAYS } from './owners.ts';
+import { normalizeEmail, Owners, PENDING_MINUTES, SESSION_DAYS } from './owners.ts';
+import { needsSecondFactor, secondFactorRoutes } from './security.ts';
+import { restoreAccount } from './deletion.ts';
 
 const STATE_COOKIE = '__Host-pw_oauth';
 
@@ -39,10 +42,21 @@ export async function sendEmail(env: Env, to: string, subject: string, text: str
   return r.ok;
 }
 
-async function signIn(req: Request, owners: Owners, email: string, to: string): Promise<Response> {
+/**
+ * After the first factor (email link, GitHub, Google): a full session, or a pending one when the person
+ * has 2FA and this device isn't trusted (security.ts). Logging in restores an account scheduled for deletion.
+ */
+async function firstFactor(req: Request, env: Env, owners: Owners, email: string): Promise<{ cookie: string; pending: boolean; restored: boolean }> {
   const owner = await owners.ownerFor(email);
-  const token = await owners.createSession(owner.id, requestMeta(req));
-  return redirect(to, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+  const pending = await needsSecondFactor(env, req, owner.id);
+  const restored = pending ? false : await restoreAccount(env, req, owner); // with 2FA: after the code (security.ts)
+  const token = await owners.createSession(owner.id, requestMeta(req), pending);
+  return { cookie: sessionCookie(token, pending ? PENDING_MINUTES * 60 : SESSION_DAYS * 86400), pending, restored };
+}
+
+async function signIn(req: Request, env: Env, owners: Owners, email: string, home: string): Promise<Response> {
+  const f = await firstFactor(req, env, owners, email);
+  return redirect(f.pending ? `${home}/login#2fa` : `${home}/${f.restored ? '#restored' : ''}`, { 'set-cookie': f.cookie });
 }
 
 export async function handleAuth(req: Request, env: Env, owners: Owners, path: string[]): Promise<Response> {
@@ -56,6 +70,8 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
     if (t) await owners.endSession(t);
     return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) });
   }
+
+  if (method === '2fa') return secondFactorRoutes(req, env, owners);
 
   if (method === 'email' && req.method === 'POST' && !step) {
     if (!providers(env).email) return fail(503, 'Email login is not set up on this platform.');
@@ -76,9 +92,8 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
     const token = (await body<{ token?: string }>(req))?.token;
     const email = typeof token === 'string' ? await owners.useLoginLink(token) : null;
     if (!email) return fail(400, 'This login link has expired or was already used. Ask for a new one.');
-    const owner = await owners.ownerFor(email);
-    const session = await owners.createSession(owner.id, requestMeta(req));
-    return json({ ok: true, email }, 200, { 'set-cookie': sessionCookie(session, SESSION_DAYS * 86400) });
+    const f = await firstFactor(req, env, owners, email);
+    return json({ ok: true, email, twoFactor: f.pending, restored: f.restored }, 200, { 'set-cookie': f.cookie });
   }
 
   if ((method === 'github' || method === 'google') && req.method === 'GET') {
@@ -103,7 +118,7 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
       try {
         const email = method === 'github' ? await githubEmail(env, code, callback) : await googleEmail(env, code, callback);
         if (!email) return failTo(`Your ${method === 'github' ? 'GitHub' : 'Google'} account has no verified email address.`);
-        const r = await signIn(req, owners, email, `${home}/`);
+        const r = await signIn(req, env, owners, email, home);
         r.headers.append('set-cookie', clear);
         return r;
       } catch {

@@ -29,6 +29,14 @@
 <li>Other formats need a <code>seconds</code> value per input.</li>
 <li>Cutting at fixed marks costs little: 9.9% → 11.6% WER on the joined English clips.</li>
 </ul>
+<h2>Podcast feeds</h2>
+<p>Most podcasts host their audio with a podcast host or a CDN, not on the site's own domain. Give your feed instead of a file list: the feed, served from your verified domain, proves the episodes are yours, so their audio may be hosted anywhere public.</p>
+<ul>
+<li>The feed URL must be on the verified domain (RSS <code>&lt;enclosure&gt;</code> or Atom <code>rel="enclosure"</code>, audio types or <code>.mp3/.m4a/.ogg/.wav</code>).</li>
+<li>Audio must be public https: no IP addresses, no local host names, no credentials, default port only. Other episodes are skipped.</li>
+<li>Newest episodes first, up to <code>max</code> (default 50, at most 200). An episode's page is kept as its reference when it is on your domain; otherwise the reference is the feed URL with <code>#episode-n</code>.</li>
+<li>In the dashboard: <strong>2. Workload</strong> → <strong>Transcribe audio</strong> → <strong>My podcast feed (RSS)</strong>.</li>
+</ul>
 <h2>Safeguards</h2>
 <ul>
 <li>Runaway transcripts (Whisper loops) are rejected.</li>
@@ -38,6 +46,7 @@
 <h2>API</h2>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/sites/:site/jobs/transcribe
 { &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, &quot;name&quot;?: string, &quot;files&quot;: [{ &quot;audio&quot;: url, &quot;page&quot;?: url, &quot;title&quot;?: string }] }
+{ &quot;language&quot;: &quot;en&quot; | &quot;fr&quot;, &quot;feed&quot;: url, &quot;max&quot;?: number }   episodes of your own podcast feed
 
 GET  /v1/sites/:site/jobs/:id/transcript      text per file, windows in order (public)</code></pre></div>
 <p>Audio is data-heavy: a visit's worth of transcription is about 5 to 10 MB of audio for the reader to download, counted in the meter.</p>

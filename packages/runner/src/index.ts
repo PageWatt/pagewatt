@@ -15,6 +15,8 @@ import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
 import type { BannerConfig } from './style.ts';
 import { emit, hasCookie, modeOf, writeChoice, type LendState } from './lend.ts';
+import { freedText, wipe, type WipeResult } from './wipe.ts';
+export { wipe, isOurs, freedText, type WipeResult, type WipeEnv } from './wipe.ts';
 
 export interface RunnerOptions {
   /** Public site id, from the snippet's data-site. */
@@ -44,6 +46,8 @@ export interface RunnerOptions {
   mirror?: Mirror;
   /** Banner look and wording options (snippet data-* attributes, validated). */
   banner?: BannerConfig;
+  /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
+  largeModels?: boolean;
 }
 
 /**
@@ -88,9 +92,11 @@ const MAX_CHUNK = 8;
 const STORE = 'pagewatt:';
 const DECLINE_DAYS = 30;
 
+/** After a wipe, nothing is written again on this page (work in flight can't re-create keys). */
+let wiped = false;
 const store = {
   get: (k: string) => { try { return localStorage.getItem(STORE + k); } catch { return null; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
+  set: (k: string, v: string) => { if (wiped) return; try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
 };
 
 /** Models this browser has downloaded and verified (kept in its cache): big models may go past the download budget. */
@@ -144,6 +150,24 @@ export class Runner {
     this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
     this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
+    this.ui.onWipe = () => { if (this.ui.confirmWipe()) void this.wipe().then(r => this.ui.wiped(freedText(r))); };
+  }
+
+  /** Stops all work and removes everything PageWatt stored for this site (PageWatt.wipe()). */
+  async wipe(): Promise<WipeResult> {
+    this.stopped = true;
+    this.sandbox?.kill('stopped');
+    this.sandbox = null;
+    this.wake.abort();
+    this.view.hide();
+    const was = this.lending;
+    this.lending = false;
+    wiped = true;
+    // Also forget this key's stats on the server (no personal data there, but the visitor asked for everything).
+    fetch(`${this.opt.api}/v1/contributors/${encodeURIComponent(this.key)}`, { method: 'DELETE', credentials: 'omit', keepalive: true }).catch(() => {});
+    const r = await wipe();
+    if (was) emit(document, 'stop', this.lendState());
+    return r;
   }
 
   private lending = false;
@@ -166,7 +190,7 @@ export class Runner {
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
-    this.device = await detectDevice();
+    this.device = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     const capable = !this.device.mobile && this.device.backends.length > 0;
     // Before any network call: a visitor who chose to lend on a capable device keeps the deal.
     this.setLending(capable && !!consentScope(store.get('consent')), true);
@@ -229,7 +253,7 @@ export class Runner {
     const given = consentScope(store.get('consent'));
     if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
-    this.device ??= await detectDevice();
+    this.device ??= { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     this.setLending(true);
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
@@ -306,7 +330,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels() },
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };

@@ -151,3 +151,14 @@ dialog.modal footer { display: flex; justify-content: flex-end; gap: 8px; paddin
   .pad { padding: 10px 14px 14px; }
   dialog.modal footer button { flex: 1; }
 }
+
+/* ---- Account security (security.ts): 2FA setup, recovery codes, deletion blockers ---- */
+.tag.ok { color: var(--pw-ok-text); border-color: currentColor; }
+.tag.warn { color: var(--pw-warn); border-color: currentColor; }
+.steps { padding-left: 20px; display: grid; gap: 14px; }
+.qr { margin: 10px 0; }
+.qr svg { display: block; width: 200px; height: 200px; border-radius: 6px; border: 1px solid var(--pw-border); }
+pre.codes { columns: 2; max-width: 360px; padding: 12px 16px; border: 1px solid var(--pw-border); border-radius: 6px; background: var(--pw-surface-2); font-size: 15px; line-height: 1.8; }
+label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+form.stack { display: grid; gap: 10px; }
+ul.blockers { padding-left: 18px; display: grid; gap: 8px; }

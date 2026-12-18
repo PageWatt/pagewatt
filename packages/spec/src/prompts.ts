@@ -28,6 +28,11 @@ export interface PromptDraft {
   schema?: string;
   maxNewTokens?: number;
   model?: GenerateModelName;
+  /**
+   * Any Hugging Face chat model instead of a built-in one (SPEC §5.1): ONNX (transformers.js), GGUF (wllama)
+   * or MLC (WebLLM). The platform resolves and pins it itself; variant = the picker's key (dtype or GGUF file).
+   */
+  hfModel?: { id: string; variant?: string; revision?: string };
   /** Characters of page text per task (whole short pages). Default 3000. */
   chunkChars?: number;
 }
@@ -78,6 +83,11 @@ export function specFromDraft(base: JobSpec, d: PromptDraft, source: JobSpec['so
   spec.chunking = { unit: 'characters', max: Math.min(8000, Math.max(300, d.chunkChars ?? 3000)) };
   spec.source = source;
   return { spec, errors: validateJob(spec).errors };
+}
+
+/** A base spec running another pinned model (from a model pick): same job, other runtime and model. */
+export function baseWithModel(base: JobSpec, pick: { runtime: string; model: JobSpec['model'] }): JobSpec {
+  return { ...structuredClone(base), runtime: pick.runtime, model: structuredClone(pick.model) };
 }
 
 // ---- "Describe what you want" → a draft ----

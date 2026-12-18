@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Use any Hugging Face model · PageWatt docs</title>
+<meta name="description" content="Run any public Hugging Face model on PageWatt: ONNX with transformers.js, GGUF with llama.cpp (wllama), MLC with WebLLM. Pinning, sizes, who can run it, licenses, prices.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Use any Hugging Face model</h1>
+<p class="lead">Presets (MiniLM, moonshine, whisper-small, Qwen 0.5B…) are tested defaults, not limits. Any public model that an approved runtime can read runs on PageWatt, on GPU or CPU, for any task that runtime supports.</p>
+</header>
+<article class="prose">
+<h2>Which models run</h2>
+<div class="table-wrap"><table><thead><tr><th>Format on Hugging Face</th><th>Runtime</th><th>Runs on</th><th>Tasks</th></tr></thead><tbody>
+<tr><td>ONNX (library <code>transformers.js</code>, an <code>onnx/</code> folder)</td><td><code>transformers.js@3</code></td><td>GPU (WebGPU) or CPU (WASM)</td><td>all 26 tasks: embeddings, classification, translation, transcription, image tasks, text generation…</td></tr>
+<tr><td>GGUF (llama.cpp files, e.g. <code>…-Q4_K_M.gguf</code>)</td><td><code>wllama@4</code> (llama.cpp in WebAssembly)</td><td>GPU or CPU (multi-threaded when the page is cross-origin isolated)</td><td>text generation (prompts, chat)</td></tr>
+<tr><td>MLC (repos ending in <code>-MLC</code>)</td><td><code>webllm@0.2</code></td><td>GPU only</td><td>text generation; only models whose compiled library was reviewed (Llama 3.2 1B, Llama 3.1 8B, Qwen2.5 0.5B/1.5B/7B, Phi-3.5 mini, Gemma 2 2B, Mistral 7B, SmolLM2 360M; all q4f16_1)</td></tr>
+</tbody></table></div>
+<p>Models are data, so they need no review. Runtimes are programs: each one is pinned file by file and was reviewed before it entered the registry (what the code does, what it may fetch). That is why an MLC model also needs its compiled model library on the reviewed list: that library is code.</p>
+
+<h2>Pick a model</h2>
+<ol>
+<li>In the dashboard, open <b>Run a prompt over your pages</b> (or, in the buyer console, <b>Use another model</b>), and choose <b>Any Hugging Face model…</b>.</li>
+<li>Choose a format and search. The search runs from your browser against Hugging Face's public API.</li>
+<li>Click <b>Details</b>: you see each variant (quantization), its download size on GPU and CPU, where it runs and who can run it, and the license.</li>
+<li>Click <b>Use this</b>. The platform reads Hugging Face again itself, pins the exact commit and every file with its sha256, and writes the job's <code>model</code> block. It never trusts what the browser saw.</li>
+</ol>
+
+<h2>Who can run it (size routing)</h2>
+<div class="table-wrap"><table><thead><tr><th>Download</th><th>Who runs it</th></tr></thead><tbody>
+<tr><td>up to 320 MB</td><td>any consenting visitor (the default per-site download budget)</td></tr>
+<tr><td>320 MB to 1 GB</td><td>visitors who raised their download budget or already hold the model, overnight devices, private fleets</td></tr>
+<tr><td>1 GB to 5 GB (a 7–8B model in 4-bit)</td><td>only devices that opted in to large models: overnight mode and private fleets, with 8 GB of memory reported, a GPU with large buffers (WebGPU <code>maxBufferSize</code> ≥ 1 GB), and for CPU over 4 GB a cross-origin-isolated page</td></tr>
+<tr><td>over 5 GB</td><td>refused</td></tr>
+</tbody></table></div>
+<p>A website's banner never asks visitors for a multi-gigabyte download.</p>
+
+<h2>What is refused</h2>
+<ul>
+<li>Repos that need their own code (<code>trust_remote_code</code>, the <code>custom_code</code> tag or an <code>auto_map</code> in the config): our runtimes never run code from a model repo.</li>
+<li>Gated and private repos: contributors' browsers download anonymously.</li>
+<li>Large files that are not in Git LFS (no sha256 to pin).</li>
+<li>For paid market work: models under a non-commercial license (e.g. <code>cc-by-nc-4.0</code>). They still run on your own traffic, your private fleet and causes. Licenses with conditions (Llama, Gemma…) are shown with a warning: read them.</li>
+</ul>
+
+<h2>Prices for models nobody measured</h2>
+<p>The market trades reference seconds (1 credit = 1 second on the reference device), so a model needs a speed. Presets have speeds measured on the bench. For any other model:</p>
+<ol>
+<li>It runs immediately on your own traffic and your private fleet (free, no price needed).</li>
+<li>Every accepted lease adds its work (characters, audio seconds or images) and busy seconds to the model's sample. Once 20 tasks are in, the speed is <b>estimated</b> and the model can be traded; orders that use it are flagged for review.</li>
+<li>The estimate stays marked "estimated" until it is confirmed (a bench run or the admin). Measured speeds always win over estimates.</li>
+</ol>
+<p>Devices differ in speed: each sample can be normalized by the device's speed ratio to the reference device. Until runners report that ratio, samples count as reference-speed, and the estimate is the average over all devices.</p>
+
+<h2>Verifiable results</h2>
+<p>LLM runtimes decode greedily (temperature 0), so the same input on the same backend gives the same output, and duplicate checks compare results per backend as for every other job.</p>
+
+<h2>API</h2>
+<div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/models/resolve  { &quot;id&quot;: &quot;owner/name&quot;, &quot;revision&quot;?: &quot;main&quot; | commit, &quot;variant&quot;?: dtype | gguf file | &quot;mlc&quot; }
+  → { runtime, task, model: { id, source, revision, files, sha256, dtype, bytes }, variant: { reach, devices, … }, summary: { license, … } }
+
+GET  /v1/models/speeds   estimated speeds (model sha256, units, seconds, tasks, confirmed)
+
+POST /v1/sites/:site/jobs/prompt  { &quot;draft&quot;: { …, &quot;hfModel&quot;: { &quot;id&quot;: &quot;bartowski/Qwen2.5-7B-Instruct-GGUF&quot;, &quot;variant&quot;: &quot;Qwen2.5-7B-Instruct-Q4_K_M.gguf&quot; } } }</code></pre></div>
+<p>Jobs and orders that carry a model block PageWatt did not pin are checked against Hugging Face, file by file, before they are accepted.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/prompts/"><small>Previous</small>Prompts over pages</a><a class="next" href="/docs/perpetual-jobs/"><small>Next</small>Perpetual jobs</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

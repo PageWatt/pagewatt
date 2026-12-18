@@ -14,6 +14,7 @@ import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
 import type { MarketDO } from './market-do.ts';
 import { LEASE_TTL_SECONDS, Queue, type Outside, type Settlement } from './queue.ts';
 import { sendWebhook } from './webhook.ts';
+import { recordSpeedSample, refreshSpeeds } from './models.ts';
 
 const MAX_PAGE_BYTES = 2_000_000;
 const UA = 'PageWatt-Collector/0.1 (+https://pagewatt.com)';
@@ -140,12 +141,15 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   }
 
   async submit(req: SubmitRequest): Promise<SubmitResponse> {
+    await refreshSpeeds(this.env.DB);
     const { settlement, ...result } = this.queue.submit(req);
     // Market work is paid by the market (always told, so an unused claim is released).
     if (settlement?.mode === 'market' && this.env.MARKET)
       await this.env.MARKET.get(this.env.MARKET.idFromName('global')).settle(req.lease, settlement.milli).catch(() => null);
     if (settlement && (settlement.tasks > 0 || settlement.visit)) await this.settle(settlement);
     if (settlement && settlement.mode !== 'own') await this.syncDirectory();
+    if (settlement?.sample && settlement.busySeconds > 0 && this.env.DB)
+      await recordSpeedSample(this.env.DB, { ...settlement.sample, seconds: settlement.busySeconds, tasks: settlement.tasks }).catch(() => {});
     return result;
   }
 
@@ -228,6 +232,12 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     this.seen(site);
     this.queue.setStopped(stopped);
     await this.syncDirectory();
+  }
+  /** Deletes everything this site's queue holds (jobs, results, crawl, webhook): its organization was purged. */
+  async wipe(site: string) {
+    await this.setStopped(site, true);
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
   banContributor(who: string, banned: boolean) { return this.queue.banByHash(who, whoOf, banned); }
 

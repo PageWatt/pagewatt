@@ -30,7 +30,8 @@ else {
   });
   // Page controls, e.g. a "Lend compute" link in the footer: PageWatt.start() / PageWatt.stop().
   // PageWatt.state(): { lending, since, mode }, for sites that hide ads while the visitor lends.
-  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop(), state: () => runner.lendState() };
+  // PageWatt.wipe(): stops and removes all PageWatt data for this site; resolves to { removed, freedBytes }.
+  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop(), state: () => runner.lendState(), wipe: () => runner.wipe() };
   const go = () => void runner.init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }

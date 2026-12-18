@@ -6,6 +6,7 @@
 // Styles: org.css (custom properties only, light / dark / system themes, usable from 360px wide).
 
 import type { Ui } from './buy.ts';
+import { wipeOrigin } from '../../../packages/design/wipe.ts';
 import './org.css';
 
 export interface MeInfo {
@@ -14,6 +15,7 @@ export interface MeInfo {
   orgs: Array<{ id: string; name: string; personal: boolean; role: string }>;
   permissions: string[];
   sites: any[];
+  twoFactor?: boolean; restricted?: 'enroll' | null; graceUntil?: number | null;
 }
 
 const TABS: Array<[string, string]> = [['members', 'Members'], ['sites', 'Shared sites'], ['api-keys', 'API keys'], ['audit', 'Audit log'], ['security', 'Sessions'], ['settings', 'Settings']];
@@ -26,7 +28,10 @@ const ACTION_LABEL: Record<string, string> = {
   'key.create': 'Created an API key', 'key.revoke': 'Revoked an API key', 'webhook.set': 'Set a webhook', 'webhook.remove': 'Removed a webhook',
   'billing.card': 'Saved a card', 'billing.card.remove': 'Removed the card', 'billing.payouts': 'Started payouts setup', 'billing.dispute': 'Contested a charge',
   'buyer.create': 'Became a buyer', 'buyer.key.add': 'Added a signing key', 'buyer.key.revoke': 'Revoked a signing key', 'order.cancel': 'Cancelled an order',
-  'speedrun.place': 'Placed a speed-up bid', 'speedrun.cancel': 'Stopped a speed-up bid'
+  'speedrun.place': 'Placed a speed-up bid', 'speedrun.cancel': 'Stopped a speed-up bid',
+  '2fa.enable': 'Turned on two-factor authentication', '2fa.disable': 'Turned off two-factor authentication', '2fa.failed': 'Typed a wrong 2FA code',
+  '2fa.recovery_used': 'Used a recovery code', '2fa.recovery_regenerate': 'Made new recovery codes', '2fa.reset': "Reset a member's 2FA",
+  'org.2fa_policy': 'Changed the 2FA requirement', 'org.delete': 'Deleted the organization', 'org.restore': 'Restored the organization'
 };
 
 export const roleBadge = (role: string) => `<span class="role role-${role}">${ROLE_LABEL[role] ?? role}</span>`;
@@ -189,12 +194,14 @@ export async function orgPage(ui: Ui, tab: string) {
           <div class="row"><input type="search" id="filter" placeholder="Filter by email" aria-label="Filter members">
             ${manage ? '<button class="primary" id="invite">Invite member</button>' : ''}</div>
         </div>
-        ${table(`<thead><tr><th>Member</th><th>Role</th><th>Joined</th><th class="actions"></th></tr></thead><tbody>
+        ${o.security?.require2fa ? `<p class="small muted pad">Two-factor authentication is required for every member${o.security.graceDays ? ` (${o.security.graceDays}-day grace period)` : ''}.</p>` : ''}
+        ${table(`<thead><tr><th>Member</th><th>Role</th><th>2FA</th><th>Joined</th><th class="actions"></th></tr></thead><tbody>
           ${o.members.map((m: any) => `<tr data-email="${esc(m.email)}">
             <td><div class="person"><span class="avatar">${esc(initial(m.email))}</span><div><b>${esc(m.email)}</b>${m.id === o.me.id ? ' <span class="tag">You</span>' : ''}</div></div></td>
             <td>${editable(m) ? `<select data-role="${esc(m.id)}" aria-label="Role of ${esc(m.email)}">${roleOptions(m.role)}</select>` : roleBadge(m.role)}</td>
+            <td>${m.twoFactor ? '<span class="tag ok">On</span>' : `<span class="tag${o.security?.require2fa ? ' warn' : ''}">Off</span>`}</td>
             <td class="muted nowrap">${day(m.joined)}</td>
-            <td class="actions">${editable(m) ? `<button class="danger" data-remove="${esc(m.id)}" data-email="${esc(m.email)}">Remove</button>` : ''}
+            <td class="actions">${owners && m.twoFactor && m.id !== o.me.id ? `<button data-reset2fa="${esc(m.id)}" data-email="${esc(m.email)}">Reset 2FA</button> ` : ''}${editable(m) ? `<button class="danger" data-remove="${esc(m.id)}" data-email="${esc(m.email)}">Remove</button>` : ''}
               ${m.id === o.me.id ? '<a href="/org/settings" data-nav class="small">Leave…</a>' : ''}</td></tr>`).join('')}
         </tbody>`, 'members')}
       </div>
@@ -240,6 +247,10 @@ export async function orgPage(ui: Ui, tab: string) {
       if (!(await confirmDialog(ui, 'Remove member?', `${esc(b.dataset.email)} loses access to this organization's sites, keys and billing at once. Their own account stays.`, 'Remove member'))) return;
       try { await api('DELETE', `/me/org/members/${b.dataset.remove}`); toast('Member removed.'); reload(); } catch (e) { fail(e); }
     });
+    el.querySelectorAll<HTMLButtonElement>('[data-reset2fa]').forEach(b => b.onclick = async () => {
+      if (!(await confirmDialog(ui, 'Reset two-factor authentication?', `For someone who lost their phone and their recovery codes. ${esc(b.dataset.email)} is logged out everywhere and must set up an authenticator app again at their next login. Check it is really them first (call them).`, 'Reset 2FA'))) return;
+      try { await api('POST', `/me/org/members/${b.dataset.reset2fa}/2fa-reset`); toast('2FA reset. They set it up again at their next login.'); reload(); } catch (e) { fail(e); }
+    });
     el.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach(b => b.onclick = async () => {
       if (!(await confirmDialog(ui, 'Withdraw invitation?', `The link sent to ${esc(b.dataset.email)} stops working.`, 'Withdraw'))) return;
       try { await api('DELETE', `/me/org/invites/${b.dataset.revoke}`); reload(); } catch (e) { fail(e); }
@@ -247,14 +258,21 @@ export async function orgPage(ui: Ui, tab: string) {
   }
 
   if (tab === 'sites') {
+    const offers = (await api('GET', '/me/share-offers').then(r => r.offers as any[]).catch(() => []));
     el.innerHTML = `
+      ${offers.length ? `<div class="card flush">
+        <div class="toolbar"><div><h2>Offers sent to your email</h2><p class="small muted">Another organization offered you access to one of its sites. Accepting adds it to <b>this</b> organization (switch organization first to pick another).</p></div></div>
+        ${table(`<thead><tr><th>Site</th><th>From</th><th>Access</th><th>Expires</th><th class="actions"></th></tr></thead><tbody>
+          ${offers.map(f => `<tr><td><b>${esc(f.domain)}</b></td><td>${esc(f.from)}${f.by ? `<div class="small muted">${esc(f.by)}</div>` : ''}</td><td>${roleBadge(f.role)}</td><td class="muted nowrap">${day(f.expires)}</td>
+            <td class="actions">${may('org.edit') ? `<button class="primary" data-offer-accept="${esc(f.id)}">Accept</button>` : ''} <button data-offer-decline="${esc(f.id)}">Decline</button></td></tr>`).join('')}</tbody>`)}
+      </div>` : ''}
       <div class="card flush">
         <div class="toolbar"><div><h2>Shared with this organization</h2><p class="small muted">Sites other organizations let you work on. Their owners keep the domain, its verification and its billing.</p></div></div>
         ${o.sharedWithUs.length ? table(`<thead><tr><th>Site</th><th>Owned by</th><th>Your access</th><th>Since</th><th class="actions"></th></tr></thead><tbody>
           ${o.sharedWithUs.map((s: any) => `<tr><td><a href="/sites/${esc(s.site)}" data-nav><b>${esc(s.domain)}</b></a><div class="small muted">${esc(s.site)}</div></td>
             <td>${esc(s.from.name)}</td><td>${roleBadge(s.role)}</td><td class="muted nowrap">${day(s.since)}</td>
             <td class="actions">${may('org.edit') ? `<button class="danger" data-drop="${esc(s.site)}" data-domain="${esc(s.domain)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody>`)
-          : empty('No shared sites', `To work on another organization's site, give its admins this organization's ID: <code>${esc(o.org.id)}</code>.`)}
+          : empty('No shared sites', `To work on another organization's site, give its admins this organization's ID: <code>${esc(o.org.id)}</code>, or your email address.`)}
       </div>
       <div class="card flush">
         <div class="toolbar"><div><h2>Shared by this organization</h2><p class="small muted">To share a site, open it and use <b>Sharing</b>. Shares give viewer or developer access to that site only.</p></div></div>
@@ -264,6 +282,12 @@ export async function orgPage(ui: Ui, tab: string) {
             <td class="actions">${may('site.manage') ? `<button class="danger" data-unshare="${esc(s.site)}" data-org="${esc(s.org.id)}" data-name="${esc(s.org.name)}" data-domain="${esc(s.domain)}">Stop sharing</button>` : ''}</td></tr>`).join('')}</tbody>`)
           : empty('Nothing shared', 'None of this organization\'s sites is shared with another organization.')}
       </div>`;
+    el.querySelectorAll<HTMLButtonElement>('[data-offer-accept]').forEach(b => b.onclick = async () => {
+      try { await api('POST', `/me/share-offers/${b.dataset.offerAccept}/accept`); toast('Shared site added.'); reload(); } catch (e) { fail(e); }
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-offer-decline]').forEach(b => b.onclick = async () => {
+      try { await api('POST', `/me/share-offers/${b.dataset.offerDecline}/decline`); reload(); } catch (e) { fail(e); }
+    });
     el.querySelectorAll<HTMLButtonElement>('[data-drop]').forEach(b => b.onclick = async () => {
       if (!(await confirmDialog(ui, 'Remove shared site?', `This organization loses access to ${esc(b.dataset.domain)}. Its owners can share it again.`, 'Remove'))) return;
       try { await api('DELETE', `/me/org/shared/${b.dataset.drop}`); reload(); } catch (e) { fail(e); }
@@ -319,19 +343,26 @@ export async function orgPage(ui: Ui, tab: string) {
     el.innerHTML = `
       <div class="card flush">
         <div class="toolbar"><div><h2>Your sessions</h2><p class="small muted">Where you are logged in to PageWatt (all your organizations). Sessions last 30 days.</p></div>
-          ${s.length > 1 ? '<button class="danger" id="others">Log out other devices</button>' : ''}</div>
+          <div>${s.length > 1 ? '<button class="danger" id="others">Log out other devices</button> ' : ''}<button class="danger" id="everywhere">Log out everywhere and remove local data</button></div></div>
         ${table(`<thead><tr><th>Device</th><th>Country</th><th>Started</th><th>Last active</th><th class="actions"></th></tr></thead><tbody>
           ${s.map(x => `<tr><td><b>${esc(x.device ?? 'Unknown device')}</b>${x.current ? ' <span class="tag">This device</span>' : ''}</td><td>${esc(x.country ?? '—')}</td>
             <td class="muted nowrap">${day(x.created)}</td><td class="muted nowrap">${x.current ? 'now' : ago(x.last_seen)}</td>
             <td class="actions">${x.current ? '' : `<button data-end="${esc(x.id)}">Log out</button>`}</td></tr>`).join('')}</tbody>`)}
       </div>
       <div class="card">
-        <h2>Single sign-on</h2>
-        <p class="small muted">Log in with an email link, GitHub or Google. SAML or OIDC single sign-on and enforced two-factor rules per organization are not available yet.</p>
+        <h2>Two-factor authentication and trusted devices</h2>
+        <p class="small muted">Turn on an authenticator app, make recovery codes and forget trusted devices in <a href="/security" data-nav>Account security</a>.
+          Owners and admins can require 2FA for every member in <a href="/org/settings" data-nav>Settings</a>. SAML or OIDC single sign-on is not available yet.</p>
       </div>`;
     document.getElementById('others')?.addEventListener('click', async () => {
       if (!(await confirmDialog(ui, 'Log out other devices?', 'Every other session of your account ends now. This one stays.', 'Log out others'))) return;
       try { await api('DELETE', '/me/sessions'); toast('Other devices logged out.'); reload(); } catch (e) { fail(e); }
+    });
+    document.getElementById('everywhere')?.addEventListener('click', async () => {
+      if (!(await confirmDialog(ui, 'Log out everywhere?', 'Every session of your account ends, this one too, and everything the dashboard stored in this browser is removed (pagewatt.com/docs/wipe/).', 'Log out and remove'))) return;
+      try { await api('DELETE', '/me/sessions'); await api('POST', '/auth/logout'); } catch { /* still remove local data */ }
+      await wipeOrigin();
+      location.href = '/login';
     });
     el.querySelectorAll<HTMLButtonElement>('[data-end]').forEach(b => b.onclick = async () => {
       try { await api('DELETE', `/me/sessions/${b.dataset.end}`); reload(); } catch (e) { fail(e); }
@@ -352,13 +383,51 @@ export async function orgPage(ui: Ui, tab: string) {
         <p class="small muted">For a company, a team or a client: its own members, sites, API keys and billing.</p>
         <button id="new-org">Create organization…</button>
       </div>
+      ${may('org.edit') ? `<div class="card">
+        <h2>Two-factor authentication</h2>
+        <p class="small muted">Require every member to use an authenticator app. Members without it are limited to setting it up (after the grace period), and can't turn it off while they are members. You need it on your own account first.</p>
+        <form id="policy" class="stack">
+          <label class="check"><input type="checkbox" name="require" ${o.security?.require2fa ? 'checked' : ''}> Require two-factor authentication for all members</label>
+          <label class="field">Grace period for members who don't have it yet<select name="grace">${[0, 1, 3, 7, 14, 30].map(d => `<option value="${d}" ${d === (o.security?.graceDays ?? 7) ? 'selected' : ''}>${d ? `${d} day${d > 1 ? 's' : ''}` : 'None: at once'}</option>`).join('')}</select></label>
+          <div><button>Save</button></div>
+        </form>
+        <p class="small muted">${(o.members as any[]).filter(m => !m.twoFactor).length} of ${o.members.length} members don't have 2FA yet (see <a href="/org/members" data-nav>Members</a>).</p>
+      </div>` : ''}
       <div class="card danger-zone">
         <h2>Danger zone</h2>
         ${may('owners.manage') ? `<div class="danger-row"><div><b>Transfer ownership</b><p class="small muted">Make another member an owner. You become an admin.</p></div>
           ${others.length ? '<button class="danger" id="transfer">Transfer…</button>' : '<span class="small muted">Invite a member first.</span>'}</div>` : ''}
         <div class="danger-row"><div><b>Leave this organization</b><p class="small muted">You lose access to its sites, keys and billing. The last owner can't leave.</p></div>
           <button class="danger" id="leave">Leave…</button></div>
+        ${may('owners.manage') && !o.org.personal ? `<div class="danger-row"><div><b>Delete this organization</b><p class="small muted">Its sites stop at once, open orders and market bids are cancelled, and members lose access. Any owner can restore it for 30 days (Account security); then it is erased. Money records stay for accounting under an anonymous id.</p></div>
+          <button class="danger" id="delete-org">Delete…</button></div>` : ''}
       </div>`;
+    document.getElementById('policy')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target as HTMLFormElement;
+      const require = (f.elements.namedItem('require') as HTMLInputElement).checked, graceDays = Number((f.elements.namedItem('grace') as HTMLSelectElement).value);
+      try { await api('PUT', '/me/org/2fa', { require, graceDays }); toast(require ? 'Two-factor authentication is now required.' : 'Two-factor authentication is no longer required.'); reload(); } catch (x) { fail(x); }
+    });
+    document.getElementById('delete-org')?.addEventListener('click', async () => {
+      try {
+        const plan = await api('GET', '/me/org/deletion');
+        if (plan.blockers.length) {
+          await dialog({ title: "This organization can't be deleted yet", confirm: 'OK', esc, body: `<p>Resolve these first:</p><ul class="blockers">${plan.blockers.map((b: any) => `<li><b>${esc(b.what)}</b><br><span class="small muted">${esc(b.fix)}</span></li>`).join('')}</ul>` });
+          return;
+        }
+        const me = await api('GET', '/me/security');
+        const v = await dialog({
+          title: `Delete ${o.org.name}?`, confirm: 'Delete organization', danger: true, esc,
+          body: `<p>Its sites stop now and every member loses access. Restorable for ${plan.graceDays} days, then erased. <a href="/api/me/account/export" download>Download your data</a> first if you need it.</p>
+            <label class="field">Type the organization's name (<b>${esc(o.org.name)}</b>) to confirm<input name="confirm" required autocomplete="off"></label>
+            ${me.enabled ? '<label class="field">Code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>' : ''}`
+        });
+        if (!v) return;
+        await api('POST', '/me/org/delete', v);
+        toast('Organization scheduled for deletion.');
+        location.href = '/security';
+      } catch (x) { fail(x); }
+    });
     document.getElementById('rename')!.onsubmit = async e => {
       e.preventDefault();
       try { await api('PUT', '/me/org', { name: ((e.target as HTMLFormElement).elements.namedItem('name') as HTMLInputElement).value }); toast('Saved.'); ui.go('/org/settings'); } catch (x) { fail(x); }

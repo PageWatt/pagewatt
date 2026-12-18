@@ -22,6 +22,7 @@
 <h2>Readers (contributors)</h2>
 <ul>
 <li><strong>A random key</strong>, made in the browser and kept in that site's local storage. The platform never stores it: contributions are recorded under its <strong>SHA-256 hash</strong>, per day, site and kind of work.</li>
+<li><strong>Remove it all:</strong> see <a href="/docs/wipe/">Remove everything PageWatt stored</a> (one click per site, or by hand).</li>
 <li><strong>The consent answer</strong>, in the site's local storage (for example <code>yes:own,exchange,cause</code>, or <code>no</code> with a date). No cookie.</li>
 <li><strong>A coarse device profile</strong> sent with each work request: available backends (GPU or CPU), a memory class, whether the GPU does 16-bit math, the cap, and measured speed per model. No fingerprint, nothing that identifies you.</li>
 <li><strong>Nothing about what you read</strong> beyond the site you are on, and no personal data. What readers' browsers process is public content, or pseudonymized fragments (<a href="/docs/privacy-levels/">privacy levels</a>).</li>
@@ -31,11 +32,19 @@
 </ul>
 <h2>Site owners and buyers</h2>
 <ul>
-<li><strong>Account:</strong> only your verified email (from the email link, GitHub or Google), and a session cookie for the dashboard.</li>
+<li><strong>Account:</strong> only your verified email (from the email link, GitHub or Google), and a session cookie for the dashboard. Sessions keep a device label (such as "Chrome on Windows") and a country, never an IP address.</li>
+<li><strong>Two-factor authentication</strong> (if you turn it on): your authenticator secret, encrypted; your recovery codes, hashed; and, if you choose "Trust this device", a random cookie on that device, stored hashed on our side.</li>
 <li><strong>Sites:</strong> domain, verification state, idle choice, reserve price; API keys stored hashed; your webhook URL and secret.</li>
 <li><strong>Private fleet:</strong> your enrolled devices (the name you typed, a public key, a hash of the runner's local key), and your organization's data key <em>wrapped</em> for each device, which PageWatt can't open. Private inputs and results are stored as ciphertext (end-to-end mode) or not at all (hybrid mode: only URLs and acknowledgments).</li>
 <li><strong>Buyers:</strong> buyer name, registered <em>public</em> signing keys, orders with their signature and the results of automated checks.</li>
 <li><strong>Payments:</strong> handled by Stripe. Cards, bank details, invoices and payouts live on Stripe's side; PageWatt keeps Stripe ids, amounts and receipts, never card or bank numbers.</li>
+</ul>
+<h2>Your data: download and delete</h2>
+<ul>
+<li><strong>Download:</strong> Account security → <em>Download my data</em> gives one JSON file with your account, your organizations, their sites, jobs, money records and audit log (as far as your role allows).</li>
+<li><strong>Delete:</strong> you can delete your account, and an owner can delete an organization (<a href="/docs/delete/">how</a>). For 30 days it is only disabled and can be restored (log in again, or an owner restores the organization). Then it is erased: your email, sessions, two-factor secrets and recovery codes, the organization's sites and their jobs and results, API keys, recipes, invitations, members, audit log, and the card saved at Stripe.</li>
+<li><strong>What stays, and why:</strong> records of money that moved (usage, charges, payouts, disputes, orders) stay for accounting and tax law, with your name and email replaced by an anonymous id such as <code>deleted-3f9a…</code>. Signed market receipts stay as signed (they name site and organization ids, never people). Stripe keeps its own records of payments and of your Connect account as the law requires it to; we ask Stripe to close the Connect account.</li>
+<li>Deletion waits while money is still in flight (an unpaid bill, a charge or payout in progress, an open dispute, earnings not paid out yet): the dashboard says what blocks and how to resolve it.</li>
 </ul>
 <h2>This website</h2>
 <p>pagewatt.com has no cookies, no analytics, no trackers and no third-party fonts or scripts. The only thing it stores is your theme choice (light, dark or system) in local storage. Live numbers on the home page are public reads from api.pagewatt.com.</p>

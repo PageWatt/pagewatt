@@ -107,7 +107,8 @@ function gate(): string | null {
 
 async function setup() {
   takePairing();
-  device = await detectDevice();
+  // Overnight devices are plugged in and idle: they take large models (up to 5 GB), memory permitting.
+  device = { ...(await detectDevice()), largeModels: true };
   battery = await nav.getBattery?.().catch(() => null) ?? null;
   battery?.addEventListener('chargingchange', () => { renderChecks(); runner?.recheck(); });
   nav.connection?.addEventListener('change', () => { renderChecks(); runner?.recheck(); });
@@ -265,12 +266,12 @@ async function start() {
     let fleet;
     try { fleet = await fleetOptions(p); }
     catch (e) { $('why').textContent = `Can't start for ${p.org}: ${(e as Error).message}`; return; }
-    runner = new Runner({ site: 'fleet', api: API, cap, view: night, gate, doneLabel: `for ${p.org}`, countVisit: false, fleet: fleet.hooks });
+    runner = new Runner({ site: 'fleet', api: API, cap, view: night, gate, doneLabel: `for ${p.org}`, countVisit: false, fleet: fleet.hooks, largeModels: true });
     void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
     void runner.start(fleet.accept);
     return;
   }
-  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false });
+  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false, largeModels: true });
   // Full screen is optional: the page works the same without it.
   void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   // What the contributor was told about: PageWatt's own jobs (this "site") and open-data causes.

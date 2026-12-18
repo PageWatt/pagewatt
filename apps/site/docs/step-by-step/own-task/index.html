@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Write my own task in plain words (step by step) · PageWatt docs</title>
-<meta name="description" content="Describe a job in a sentence (&quot;summarize each page in one line&quot;) and PageWatt turns it into a safe job.">
+<meta name="description" content="Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -41,25 +41,27 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Write my own task in plain words</h1>
-<p class="lead">Describe a job in a sentence (&quot;summarize each page in one line&quot;) and PageWatt turns it into a safe job.</p>
+<p class="lead">Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--plan">Coming</span> <span class="muted small">For developers.</span></p>
-<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>New task</h4><span class="sbs-in">Summarize each article in one sentence</span><div class="sbs-row"><span class="sbs-mut">Suggested: summarization · distilbart, 300 MB</span><span class="sbs-btn sbs-btn--p">Create job</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>2 minutes</div><div><b>You need</b><ul><li>A verified site</li></ul></div></div>
-<p class="sbs-coming">this whole flow. The mock above shows the plan, not a shipped screen. Today, any task the runtime supports can run through the API (see <a href="../tag-articles/">Tag every article</a>, step 3).</p>
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><span class="sbs-mut">Describe what you want</span><div class="sbs-row"><span class="sbs-in">Summarize each article in one sentence</span><span class="sbs-btn sbs-btn--p">Propose a job</span></div><span class="sbs-mut">Instruction · Output · Max tokens · Model</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Public pages only: anything a reader's browser processes, the reader can see</li></ul></div></div>
+
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site.</p></li>
-<li><h3>Describe the job</h3><p>Type what you want, in plain words. Say what goes in (each article) and what comes out (one sentence).</p></li>
-<li><h3>Check the suggestion</h3><p>PageWatt proposes a task type and an approved, hash-pinned model, and shows the download size readers will pay. It never writes code: jobs stay declarative.</p></li>
-<li><h3>Pick the pages</h3><p>Your sitemap, or a list of public pages. Private pages are not allowed: readers can see what they process.</p></li>
-<li><h3>Start it</h3><p>It runs like any other job: readers who said yes, capped, visible.</p></li>
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site. In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
+<li><h3>Say what you want</h3><p>In <strong>Describe what you want</strong>, write one sentence: what to do with each page, and what should come out.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>rate how beginner-friendly each article is 1-5 and say why</code></pre></div><p>Press <strong>Propose a job</strong>.</p><p class="sbs-check">the Instruction box filled in, and an Output type picked for you. Nothing was sent anywhere: the proposal is made by simple rules in your browser.</p></li>
+<li><h3>Read the instruction</h3><p>The <strong>Instruction</strong> is what the model reads for each page. <code>{text}</code> is replaced by the page text, <code>{title}</code> by its title, <code>{url}</code> by its address. Change the words freely.</p></li>
+<li><h3>Pick the output</h3><p><strong>Output</strong>: <strong>Text</strong> (free text), <strong>One label from a list</strong> (pick from your labels), or <strong>JSON fields</strong> (a small form, like <code>{"score": 1-5, "why": "…"}</code>). Labels and JSON are checked strictly.</p></li>
+<li><h3>Pick the model</h3><p><strong>Model</strong>: the default (multilingual, about 500 MB) or a smaller, faster English one. Every reader downloads it once.</p></li>
+<li><h3>Preview on 3 pages</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>, paste up to 3 page addresses, press <strong>Run preview</strong>.</p><p class="sbs-check">a table with each page, its result and how long it took. That is exactly what readers will produce.</p></li>
+<li><h3>Start it</h3><p>Press <strong>Start the prompt job</strong>. Tick <strong>Keep it running</strong> first if new pages should be processed automatically (see <a href="../keep-index-fresh/">Keep my site index up to date</a>).</p></li>
 </ol>
 <h2>If something goes wrong</h2>
-<dl><dt><strong>"No approved model for this"</strong></dt><dd>Some tasks are too big for a browser (long text generation). Try a smaller ask.</dd></dl>
+<dl><dt><strong>Results ramble or are wrong</strong></dt><dd>Make the instruction shorter and more exact, lower Max tokens, or switch to "One label from a list". Small models are good at drafts and labels, not facts.</dd><dt><strong>Never put private information in a prompt</strong></dt><dd>Prompts and results are public data: readers can see them.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/tag-articles/">Tag articles (works today via the API)</a></li></ul>
+<ul><li><a href="/docs/step-by-step/tag-articles/">Tag every article with a topic</a></li><li><a href="/docs/prompts/">Prompt jobs reference</a></li></ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a></nav>
 </main>

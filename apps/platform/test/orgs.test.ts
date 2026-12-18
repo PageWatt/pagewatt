@@ -34,7 +34,7 @@ function platform() {
 
 describe('migration 0007', () => {
   it('gives every existing account a personal organization with the same id, and backfills sites, keys, sessions and billing', async () => {
-    const raw = sqlite(MIGRATIONS.filter(m => m !== '0007_orgs.sql'));
+    const raw = sqlite(MIGRATIONS.filter(m => m < '0007_orgs.sql'));
     const token = 'session-token-of-ada';
     raw.exec(`INSERT INTO owners (id, email, created, stripe_customer, stripe_payment_method, card, stripe_account, payouts_enabled)
       VALUES ('ada', 'ada@example.org', 1, 'cus_a', 'pm_a', 'visa •••• 4242', 'acct_a', 1), ('bob', 'bob@example.org', 2, NULL, NULL, NULL, NULL, 0)`);
@@ -43,6 +43,7 @@ describe('migration 0007', () => {
     raw.exec(`INSERT INTO sessions (hash, owner, expires) VALUES ('${await sha256(token)}', 'ada', ${Date.now() + 864e5})`);
     raw.exec(`INSERT INTO buyers (owner, site, name, state, created) VALUES ('bob', 'buyer--bob', 'Bob Lab', 'blocked', 6)`);
     migrate(raw, '0007_orgs.sql');
+    for (const m of MIGRATIONS.filter(m => m > '0007_orgs.sql')) migrate(raw, m);
 
     const db = memoryDb(raw);
     expect(await db.all('SELECT id, name, personal FROM orgs ORDER BY id')).toEqual([
@@ -197,6 +198,40 @@ describe('organizations through the API', () => {
     expect((await p.call(carol, 'GET', `/v1/me/sites/${site.id}`)).status).toBe(404);
     expect((await p.call(carol, 'GET', `/v1/sites/${site.id}/jobs`)).status).toBe(401);
     expect(adaId).not.toBe(carolOrg);
+  });
+
+  it('shares by the name of one of my organizations, or by email as an offer that reveals nothing', async () => {
+    const p = platform();
+    const ada = await p.login('ada@example.org'), carol = await p.login('carol@example.org');
+    const site = (await p.call(ada, 'POST', '/v1/me/sites', { domain: 'tales.example' })).data;
+    await p.owners.markVerified((await p.owners.site(site.id))!);
+    const second = (await p.call(ada, 'POST', '/v1/me/orgs', { name: 'Example Press' })).data;
+    await p.call(carol, 'POST', '/v1/me/orgs', { name: 'Carol Media' });
+    const personal = async (email: string, token: string) => p.call(token, 'POST', `/v1/me/orgs/${(await p.owners.ownerFor(email)).id}/switch`);
+    await personal('ada@example.org', ada); await personal('carol@example.org', carol);
+
+    // A name resolves only among my own organizations: another person's organization name is not found.
+    expect((await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'example press', role: 'viewer' })).data).toMatchObject({ org: { id: second.id } });
+    const other = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'Carol Media', role: 'viewer' });
+    expect(other.status).toBe(400);
+    expect(other.data.error).toMatch(/email/);
+
+    // By email: the same 202 whether the address has an account or not.
+    const known = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'Carol@Example.org', role: 'developer' });
+    const unknown = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'nobody@example.org', role: 'developer' });
+    expect(known.status).toBe(202);
+    expect(unknown.status).toBe(202);
+    expect(Object.keys(known.data)).toEqual(Object.keys(unknown.data));
+    expect((await p.call(carol, 'GET', `/v1/me/sites/${site.id}`)).status).toBe(404);
+
+    // Carol sees the offer and accepts it into her current organization.
+    const offers = (await p.call(carol, 'GET', '/v1/me/share-offers')).data.offers;
+    expect(offers).toMatchObject([{ domain: 'tales.example', role: 'developer', by: 'ada@example.org' }]);
+    expect((await p.call(ada, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(400); // not ada's email
+    expect((await p.call(carol, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(200);
+    expect((await p.call(carol, 'GET', `/v1/me/sites/${site.id}`)).data).toMatchObject({ shared: { role: 'developer' } });
+    expect((await p.call(carol, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(400); // used once
+    expect((await p.call(carol, 'GET', '/v1/me/share-offers')).data.offers).toEqual([]);
   });
 
   it('API keys have a role: read keys list jobs, jobs keys change them', async () => {

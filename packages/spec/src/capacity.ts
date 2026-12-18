@@ -15,8 +15,46 @@ export const LEASE_MAX_TASKS = 32;
  *  the French transcription preset (whisper-small, 303 MB on GPU); the banner shows the size first. */
 export const DEFAULT_DOWNLOAD_BUDGET_MB = 320;
 
-/** dtypes that need 16-bit float support on the GPU (WebGPU "shader-f16"). */
+/** dtypes that need 16-bit float support on the GPU (WebGPU "shader-f16"); MLC names like q4f16_1 too. */
 const F16 = new Set(['fp16', 'q4f16']);
+const needsF16 = (n: string) => F16.has(n) || /^q\d+f16/.test(n);
+
+// ---- Size routing (SPEC §5.1) ----
+
+/** Largest model PageWatt routes at all (a 7–8B model in 4-bit), in MB of download. */
+export const LARGE_MODEL_MAX_MB = 5000;
+
+/**
+ * Who can run a model of this size:
+ *   any      — fits the default per-visit download budget: any consenting visitor;
+ *   large    — only devices that opted in to large downloads (overnight mode, private fleets, or a
+ *              browser whose visitor said yes to a big download), with enough memory;
+ *   too-big  — over LARGE_MODEL_MAX_MB: not routed.
+ */
+/** Largest model an ordinary visitor's browser may take (the top memoryLimitMB tier), in MB. */
+export const VISITOR_MAX_MB = 1000;
+export type ModelReach = 'any' | 'bigger-budget' | 'large' | 'too-big';
+export function modelReach(mb: number): ModelReach {
+  return mb <= DEFAULT_DOWNLOAD_BUDGET_MB ? 'any' : mb <= VISITOR_MAX_MB ? 'bigger-budget' : mb <= LARGE_MODEL_MAX_MB ? 'large' : 'too-big';
+}
+export const REACH_LABEL: Record<ModelReach, string> = {
+  any: 'any visitor',
+  'bigger-budget': 'visitors who allow a bigger download, overnight and fleet',
+  large: 'overnight and fleet only',
+  'too-big': 'too big'
+};
+
+/**
+ * Model size limits for devices that opted in to large models. navigator.deviceMemory is capped at 8 GB,
+ * so 8 means "8 GB or more". The WASM limit stays under 4 GB unless the page is cross-origin isolated
+ * (wllama spreads bigger models over several workers only with threads).
+ */
+export function largeMemoryLimitMB(memoryGB: number | null | undefined, backend: Backend, crossOriginIsolated = false): number {
+  const gb = memoryGB ?? 0;
+  if (gb >= 8) return backend === 'webgpu' ? LARGE_MODEL_MAX_MB : crossOriginIsolated ? LARGE_MODEL_MAX_MB : 3800;
+  if (gb >= 4) return backend === 'webgpu' ? 2000 : 1500;
+  return memoryLimitMB(memoryGB, backend);
+}
 
 /** Model size limits by device memory (navigator.deviceMemory, which browsers cap at 8 GB). */
 export function memoryLimitMB(memoryGB: number | null | undefined, backend: Backend): number {
@@ -55,6 +93,12 @@ export interface DeviceProfile {
   cachedModels?: string[];
   /** The browser can run the FHE runtime (WebAssembly exception handling, exnref): encrypted jobs (SPEC §6.6). */
   fhe?: boolean;
+  /** The device accepts large models (overnight mode, a private fleet, or the visitor said yes to a big download). */
+  largeModels?: boolean;
+  /** WebGPU adapter limit maxBufferSize, in MB (a coarse class, not a fingerprint). */
+  gpuMaxBufferMB?: number;
+  /** The page is cross-origin isolated (threads, and WASM models over 4 GB). */
+  crossOriginIsolated?: boolean;
 }
 
 export interface Fit { ok: boolean; reason?: string; mb?: number }
@@ -64,15 +108,20 @@ export function fitsDevice(job: JobSpec, backend: Backend, device: DeviceProfile
   const dtype = job.model.dtype[backend];
   if (dtype === undefined) return { ok: false, reason: `the job has no ${backend} build` };
   const names = typeof dtype === 'string' ? [dtype] : Object.values(dtype);
-  if (backend === 'webgpu' && names.some(n => F16.has(n)) && !device.shaderF16)
+  if (backend === 'webgpu' && names.some(needsF16) && !device.shaderF16)
     return { ok: false, reason: 'needs 16-bit GPU math (shader-f16), which this GPU lacks' };
   const bytes = job.model.bytes?.[backend];
   if (bytes === undefined) return { ok: false, reason: 'model size unknown (re-pin the job)' };
   const mb = bytes / 1e6;
-  const budget = device.downloadBudgetMB ?? DEFAULT_DOWNLOAD_BUDGET_MB;
+  if (mb > LARGE_MODEL_MAX_MB) return { ok: false, mb, reason: `${Math.round(mb)} MB model is over PageWatt's ${LARGE_MODEL_MAX_MB} MB limit` };
+  const large = modelReach(mb) === 'large';
+  if (large && !device.largeModels) return { ok: false, mb, reason: `${Math.round(mb)} MB model runs only on devices that opted in to large models (overnight, fleet)` };
+  const budget = large ? LARGE_MODEL_MAX_MB : device.downloadBudgetMB ?? DEFAULT_DOWNLOAD_BUDGET_MB;
   const cached = device.cachedModels?.includes(job.model.id) ?? false;
   if (mb > budget && !cached) return { ok: false, mb, reason: `${Math.round(mb)} MB download is over this site's ${budget} MB budget` };
-  const limit = memoryLimitMB(device.memoryGB, backend);
+  if (large && backend === 'webgpu' && device.gpuMaxBufferMB !== undefined && device.gpuMaxBufferMB < 1000)
+    return { ok: false, mb, reason: `this GPU's buffers (${device.gpuMaxBufferMB} MB) are too small for a large model` };
+  const limit = device.largeModels ? largeMemoryLimitMB(device.memoryGB, backend, device.crossOriginIsolated) : memoryLimitMB(device.memoryGB, backend);
   if (mb > limit) return { ok: false, mb, reason: `${Math.round(mb)} MB model is too big for this device (limit ${limit} MB)` };
   return { ok: true, mb };
 }

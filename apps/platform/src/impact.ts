@@ -87,6 +87,17 @@ export class Contributors {
     await this.db.run('DELETE FROM impact_profiles WHERE id = ?', id);
   }
 
+  /**
+   * Forgets contributors (DELETE /v1/contributors/:key, authenticated by holding the key): removes their
+   * per-day stats and any public page. Sites keep the credits already earned (they are the site's, not the key's).
+   */
+  async forget(whos: string[]) {
+    const marks = whos.map(() => '?').join(',');
+    await this.unshare(whos);
+    await this.db.run(`DELETE FROM impact_keys WHERE who IN (${marks})`, ...whos);
+    await this.db.run(`DELETE FROM contributions WHERE who IN (${marks})`, ...whos);
+  }
+
   async publicWhos(id: string): Promise<string[]> {
     return (await this.db.all<{ who: string }>('SELECT who FROM impact_keys WHERE profile = ?', id)).map(r => r.who);
   }

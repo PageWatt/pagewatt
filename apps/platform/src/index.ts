@@ -13,6 +13,7 @@
 //                                                    (watchHours: perpetual job, the sitemap is checked again every N hours)
 // Prompt templates and recipes (prompts.ts): GET /v1/prompts, POST /v1/prompts/propose, /v1/me/recipes…
 //   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
+//                                                   or {language, feed, max?}: episodes of the site's own RSS/Atom feed
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public)
 //   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
 //   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
@@ -30,8 +31,9 @@
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
+import { feedEpisodes } from './feed.ts';
 import {
-  fitsDevice, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
+  fitsDevice, validateJob, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -49,9 +51,12 @@ import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
-import { actionsOf, can, currentMember, denied, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { securityRoutes } from './security.ts';
+import { deletionRoutes, purgeDeleted } from './deletion.ts';
 import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
-import { promptRoutes, promptSpec, readDraft, recipeRoutes } from './prompts.ts';
+import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompts.ts';
+import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
 import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
@@ -154,7 +159,7 @@ async function access(req: Request, env: Env, owners: Owners | null, siteId: str
     return can(principal, action, { org: site.org }) ? { kind: 'owner', site } : { kind: 'denied', error: 'This API key is read-only: create a key with the "jobs" role to change jobs.' };
   }
   const me = await currentMember(req, owners);
-  if (!me || !env.DB) return null;
+  if (!me || me.restricted || !env.DB) return null;
   const site = await orgsFor(env).siteFor(siteId, me.org);
   if (!site || !site.verified) return null;
   return can(me, action, { org: site.org, shareRole: site.share_role }) ? { kind: 'owner', site } : { kind: 'denied', error: denied(action) };
@@ -178,11 +183,12 @@ async function originAllowed(req: Request, owners: Owners | null, siteId: string
 }
 
 /** Owners may only send their own public pages: refs and media inputs on the verified domain. */
-function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
+/** `feedAudio`: audio URLs listed in the site's own feed, accepted off the domain (the feed proves ownership). */
+function ownerJobProblems(req: CreateJobRequest, domain: string, feedAudio: ReadonlySet<string> = new Set()): string[] {
   const problems: string[] = [];
   const src = req.spec?.source as JobSpec['source'] | undefined;
   if (src?.type === 'sitemap' && !onDomain(src.url, domain)) problems.push(`source.url must be on ${domain}`);
-  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain))) problems.push(`source.urls must be on ${domain}`);
+  if (src?.type === 'urls' && src.urls.some(u => !onDomain(u, domain) && !feedAudio.has(u))) problems.push(`source.urls must be on ${domain}`);
   if (src?.type === 'upload') problems.push('upload sources are not open to site owners yet');
   if (!Array.isArray(req.inputs)) return problems;
   if (req.inputs.length > MAX_INPUTS) problems.push(`at most ${MAX_INPUTS} inputs per job`);
@@ -190,7 +196,7 @@ function ownerJobProblems(req: CreateJobRequest, domain: string): string[] {
   try { media = taskInfo(req.spec).input !== 'text'; } catch { /* validated later */ }
   req.inputs.slice(0, MAX_INPUTS).forEach((x, i) => {
     if (typeof x?.ref !== 'string' || !onDomain(x.ref.split('#')[0]!, domain)) problems.push(`inputs[${i}].ref: the https URL of the public page it comes from, on ${domain}`);
-    else if (media && (typeof x.input !== 'string' || !onDomain(x.input, domain))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
+    else if (media && (typeof x.input !== 'string' || !(onDomain(x.input, domain) || feedAudio.has(x.input)))) problems.push(`inputs[${i}].input: a public https URL on ${domain}`);
   });
   return problems.slice(0, 20);
 }
@@ -208,6 +214,8 @@ function siteView(s: Site) {
 async function handleMe(req: Request, env: Env, owners: Owners, parts: string[]): Promise<Response> {
   const me = await currentMember(req, owners);
   if (!me) return fail(401, 'Log in first.');
+  const sec = await securityRoutes(req, env, owners, me, parts) ?? await deletionRoutes(req, env, owners, me, parts);
+  if (sec) return sec;
   const org = await orgRoutes(req, env, owners, me, parts);
   if (org) return org;
   if (parts[2] === 'fleet' && env.DB) return fleetMemberRoutes(req, env, d1(env.DB), me, parts);
@@ -218,7 +226,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (!sub && req.method === 'GET') {
     const [own, shared, mine] = await Promise.all([owners.sites(me.org), orgs.sharedWith(me.org), orgs.forOwner(me.id)]);
     return json({
-      email: me.email, id: me.id,
+      email: me.email, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
       org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
       orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
       sites: [...own.map(siteView), ...shared.map(s => ({ ...siteView(s), shared: { from: s.from_name, role: s.share_role } }))]
@@ -352,6 +360,7 @@ export default {
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'v1') return url.pathname === '/' ? json({ service: 'pagewatt-platform', api: 'v1' }) : fail(404, 'not found');
     const owners = env.DB ? new Owners(d1(env.DB)) : null;
+    await refreshSpeeds(env.DB);
 
     // ---- Runner ----
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'lease') {
@@ -412,6 +421,10 @@ export default {
       if (!owners) return parts[2] === 'providers' ? json({ email: false, github: false, google: false }) : fail(501, 'Accounts are not enabled on this platform.');
       return handleAuth(req, env, owners, parts);
     }
+    if (parts[1] === 'me' && owners) {
+      const me = await currentMember(req, owners);
+      if (me?.restricted && !allowedWhileRestricted(req.method, parts)) return json({ error: ENROLL_FIRST, code: 'two_factor_required' }, 403);
+    }
     if ((parts[1] === 'me' && parts[2] === 'money') || (parts[1] === 'admin' && (parts[2] === 'money' || parts[2] === 'disputes')))
       return owners ? payRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'buy' || (parts[1] === 'me' && parts[2] === 'buyer') || (parts[1] === 'admin' && ['review', 'buyers', 'orders'].includes(parts[2] ?? '')))
@@ -419,8 +432,17 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    // Forget a contributor key: whoever holds the random key may delete its stats (docs/wipe/).
+    if (parts[1] === 'contributors' && parts.length === 3 && req.method === 'DELETE') {
+      const key = decodeURIComponent(parts[2]!);
+      if (!KEY.test(key)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
+      if (!env.DB) return fail(501, 'no database');
+      await new Contributors(d1(env.DB)).forget([await whoOf(key)]);
+      return json({ ok: true });
+    }
     if (parts[1] === 'market') return marketRoutes(req, env, parts);
     if (parts[1] === 'prompts') return promptRoutes(req, parts);
+    if (parts[1] === 'models') return modelRoutes(req, env, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -556,6 +578,11 @@ export default {
         if (problems.length) return json({ errors: problems }, 422);
         r.knownAnswers = undefined; // owners can't plant answers; they grow from agreeing results
       }
+      // A model we did not pin ourselves is checked against Hugging Face (never trusted from the request).
+      if (r.spec && typeof r.spec === 'object' && validateJob(r.spec).ok) {
+        const problems = await modelProblems(r.spec);
+        if (problems.length) return json({ errors: problems }, 422);
+      }
       const out = await s.createJob(siteId, r);
       return 'errors' in out ? json(out, 422) : json(out, 201);
     }
@@ -585,7 +612,7 @@ export default {
       const domain = who.kind === 'owner' ? who.site.domain : (r.sitemap ? new URL(r.sitemap).hostname : '');
       const sitemap = r.sitemap ?? `https://${domain}/sitemap.xml`;
       if (!domain || !isPublicUrl(sitemap)) return fail(400, 'sitemap: a public https URL');
-      const { spec, errors } = promptSpec(draft, { type: 'sitemap', url: sitemap, extract: 'main-text' });
+      const { spec, errors } = await promptSpecAsync(draft, { type: 'sitemap', url: sitemap, extract: 'main-text' });
       if (errors.length) return json({ errors }, 422);
       spec.modes = ['own', 'exchange'];
       const out = await s.createSitemapJob(siteId, spec, sitemap, domain, r.watchHours ?? undefined);
@@ -612,9 +639,19 @@ export default {
     }
 
     if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
-      const r = (await body<{ language?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
+      const r = (await body<{ language?: string; name?: string; feed?: string; max?: number; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
       const preset = TRANSCRIBE[r.language ?? ''];
       if (!preset) return fail(400, 'language: en or fr');
+      // A podcast feed on the verified domain: its episodes' audio may be hosted anywhere public.
+      let feedAudio = new Set<string>();
+      if (typeof r.feed === 'string' && r.feed.trim()) {
+        const domain = who.kind === 'owner' ? who.site.domain : '';
+        if (!domain) return fail(400, 'feed: only for a verified site');
+        const out = await feedEpisodes(r.feed.trim(), domain, Math.min(Math.max(Number(r.max) || 50, 1), 200));
+        if ('error' in out) return fail(400, out.error);
+        r.files = out.episodes.map((e, n) => ({ audio: e.audio, page: e.page ?? `${r.feed!.trim()}#episode-${n + 1}`, title: e.title }));
+        feedAudio = new Set(out.episodes.map(e => e.audio));
+      }
       if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
       const spec = structuredClone(preset) as unknown as JobSpec;
       spec.name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : `transcripts-${r.language}`;
@@ -622,7 +659,7 @@ export default {
       spec.modes = ['own'];
       const job: CreateJobRequest = { spec, inputs: r.files.map(f => ({ ref: String(f.page || f.audio || ''), input: String(f.audio ?? ''), title: f.title, url: f.page })) };
       if (who.kind === 'owner') {
-        const problems = ownerJobProblems(job, who.site.domain);
+        const problems = ownerJobProblems(job, who.site.domain, feedAudio);
         if (problems.length) return json({ errors: problems }, 422);
       }
       const out = await s.createJob(siteId, job);
@@ -662,6 +699,7 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
     const at = new Date(controller.scheduledTime);
+    ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;

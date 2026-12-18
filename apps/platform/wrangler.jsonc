@@ -12,6 +12,7 @@
   // Secrets (not in this file): ADMIN_TOKEN, RESEND_API_KEY, GITHUB_CLIENT_ID/SECRET, GOOGLE_CLIENT_ID/SECRET,
   // RECEIPT_KEY (Ed25519 private JWK that signs market receipts: node scripts/receipt-key.ts),
   // FLEET_SECRET (any long random string: signs private fleet tokens; without it the fleet is off).
+  // TOTP_KEY (encrypts 2FA secrets), PROTECTED_ACCOUNTS (account ids that cannot be deleted): see README.
   // Locally: apps/platform/.dev.vars (DASHBOARD_ORIGIN=http://localhost:8790 and DEV_MODE=1 there).
   // Cron triggers (the free plan allows 5): hourly billing; daily rollups for the admin console after midnight UTC.
   "triggers": { "crons": ["0 * * * *", "20 0 * * *"] },

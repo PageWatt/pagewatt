@@ -14,18 +14,22 @@ export async function detectDevice(): Promise<Device> {
   const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean }; gpu?: any };
   const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent);
   const memoryGB = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null;
-  let webgpu = false, shaderF16 = false;
+  let webgpu = false, shaderF16 = false, gpuMaxBufferMB: number | undefined;
   try {
     const adapter = await nav.gpu?.requestAdapter?.({ powerPreference: 'high-performance' });
     // A "fallback" adapter is a software GPU: slow, and runs on the CPU anyway.
     if (adapter && !adapter.info?.isFallbackAdapter && !adapter.isFallbackAdapter) {
       webgpu = true;
       shaderF16 = adapter.features?.has?.('shader-f16') ?? false;
+      // Coarse class only (256, 1024, 2048… MB): enough to rule out large models on small GPUs.
+      const max = Number(adapter.limits?.maxBufferSize ?? 0);
+      if (max > 0) gpuMaxBufferMB = 2 ** Math.floor(Math.log2(max / 2 ** 20));
     }
   } catch { /* no WebGPU */ }
   // WebAssembly exception handling (exnref, a 28-byte module with try_table): needed by the FHE runtime (encrypted jobs).
   let fhe = false;
   try { fhe = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 31, 64, 0, 11, 11])); } catch { /* old browser */ }
   const backends: Backend[] = webgpu ? ['webgpu', 'wasm'] : typeof WebAssembly === 'object' ? ['wasm'] : [];
-  return { backends, mobile, memoryGB, shaderF16, fhe, label: webgpu ? 'GPU' : 'CPU' };
+  const crossOriginIsolated = (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true;
+  return { backends, mobile, memoryGB, shaderF16, gpuMaxBufferMB, crossOriginIsolated, fhe, label: webgpu ? 'GPU' : 'CPU' };
 }

@@ -31,6 +31,10 @@ export interface Env {
   STRIPE_LIVE?: string;
   /** HMAC secret for private fleet tokens (fleet.ts). Without it the private fleet is off. */
   FLEET_SECRET?: string;
+  /** Encrypts two-factor (TOTP) secrets at rest (AES-GCM). Any long random string: wrangler secret put TOTP_KEY. */
+  TOTP_KEY?: string;
+  /** Comma-separated account ids that can't be deleted, lose ownership or have 2FA reset by others (the platform owner's). */
+  PROTECTED_ACCOUNTS?: string;
 }
 
 export const MAX_BODY = 8_000_000;

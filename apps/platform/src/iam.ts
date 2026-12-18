@@ -75,8 +75,29 @@ export const denied = (action: Action) => `Your role can't do this (${action}). 
  */
 export async function currentMember(req: Request, owners: Owners): Promise<Me | null> {
   if (req.method !== 'GET' && req.headers.get('x-pagewatt') !== 'dashboard') return null;
-  return owners.sessionOwner(cookie(req, SESSION_COOKIE));
+  if (seen.has(req)) return seen.get(req)!;
+  const me = await owners.sessionOwner(cookie(req, SESSION_COOKIE));
+  seen.set(req, me);
+  return me;
 }
+/** One session read per request, even when several layers ask. */
+const seen = new WeakMap<Request, Me | null>();
+
+/**
+ * Routes a member restricted to enrolling in 2FA may still use (see Me.restricted): their own security
+ * page, sessions, export/deletion of their account, their list of organizations and switching, and
+ * reading the current organization (to show its policy).
+ */
+export function allowedWhileRestricted(method: string, parts: string[]): boolean {
+  const [, , area, a] = parts; // v1 me <area> <a>
+  if (!area) return method === 'GET';
+  if (area === 'security' || area === 'sessions' || area === 'account' || area === 'trusted') return true;
+  if (area === 'orgs') return method === 'GET' || (!!a && parts[4] === 'switch');
+  if (area === 'org') return method === 'GET' && !a;
+  return false;
+}
+
+export const ENROLL_FIRST = 'This organization requires two-factor authentication. Set it up in Account security first.';
 
 /** Request facts kept with sessions and the audit log: country (CF-IPCountry) and a short device label. Never the IP. */
 export function requestMeta(req: Request): { country: string | null; device: string | null } {
