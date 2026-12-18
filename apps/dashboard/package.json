@@ -4,6 +4,16 @@
   "private": true,
   "description": "PageWatt site-owner dashboard (dashboard.pagewatt.com).",
   "type": "module",
-  "scripts": { "build": "vite build", "typecheck": "tsc -p .", "deploy": "vite build && wrangler deploy" },
-  "devDependencies": { "vite": "^8.0.0", "@cloudflare/workers-types": "^5.20261210.1" }
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0",
+    "@cloudflare/workers-types": "^5.20261210.1"
+  },
+  "dependencies": {
+    "@pagewatt/spec": "workspace:*"
+  }
 }

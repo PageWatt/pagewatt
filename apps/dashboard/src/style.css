@@ -34,3 +34,8 @@ th { font-weight: 600; color: var(--muted); border-top: 0; }
 .providers { display: grid; gap: 8px; }
 .providers .button { text-align: center; }
 ol.steps { padding-left: 20px; } ol.steps li { margin: 4px 0; }
+.nav { display: flex; gap: 16px; margin-right: auto; margin-left: 28px; font-size: 14px; }
+.nav a { color: var(--muted); text-decoration: none; }
+.nav a:hover { color: var(--ink); }
+select, input[type=number], input[type=date] { font: inherit; padding: 7px 8px; border: 1px solid #c3cad6; border-radius: 7px; }
+textarea { box-sizing: border-box; border: 1px solid #c3cad6; border-radius: 7px; padding: 8px; }

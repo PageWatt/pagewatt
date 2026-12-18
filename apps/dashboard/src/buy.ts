@@ -1,0 +1,269 @@
+// Buyer console (SPEC §8.1) and the public market page.
+// Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
+
+import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput } from '@pagewatt/spec';
+
+export interface Ui {
+  app: HTMLElement;
+  api: <T = any>(method: string, path: string, body?: unknown) => Promise<T>;
+  esc: (s: unknown) => string;
+  when: (d: number | null | undefined) => string;
+  go: (path: string) => void;
+}
+
+const usd = (n: number | null | undefined, digits = 2) => n === null || n === undefined ? '—' : `$${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 6) })}`;
+const STATE: Record<string, [string, string]> = {
+  review: ['warn', 'waiting for review'], live: ['ok', 'live'], rejected: ['', 'rejected'], cancelled: ['', 'cancelled'], killed: ['', 'stopped by PageWatt']
+};
+const badge = (s: string) => `<span class="badge ${STATE[s]?.[0] ?? ''}">${STATE[s]?.[1] ?? s}</span>`;
+const BID: Record<string, string> = { open: 'in the market', done: 'all work done', spent: 'budget used up', expired: 'deadline passed', cancelled: 'cancelled' };
+
+// ---- Buy compute ----
+
+export async function buyPage(ui: Ui) {
+  const { app, api, esc, when } = ui;
+  const me = await api('GET', '/me/buyer');
+  if (!me.buyer) {
+    app.innerHTML = `
+      <h1>Buy compute</h1>
+      <div class="card">
+        <p>Run AI jobs on <b>public content</b> (embeddings, transcription…) with the idle capacity of readers on sites that sell it.
+        You bid a price; a batch auction every 10 seconds decides who works for whom. You pay only for accepted work, and every hour of it
+        comes with a receipt signed by PageWatt.</p>
+        <div class="notice small"><b>Test mode.</b> No money moves yet: budgets are play money until payments are switched on (Stripe test mode first).</div>
+        <p class="small muted">Rules: inputs must come from public pages anyone can open without logging in. No personal data. A new buyer's
+        first orders are checked by a person before they run.</p>
+        <form class="row" id="become"><input type="text" name="name" placeholder="Your name or organization" required maxlength="80"><button class="primary">Become a buyer</button></form>
+        <div id="msg"></div>
+      </div>`;
+    const f = document.getElementById('become') as HTMLFormElement;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      try { await api('POST', '/me/buyer', { name: (f.elements.namedItem('name') as HTMLInputElement).value }); void buyPage(ui); }
+      catch (err) { document.getElementById('msg')!.innerHTML = `<div class="error">${esc((err as Error).message)}</div>`; }
+    };
+    return;
+  }
+  const keys = (me.keys as any[]).filter(k => !k.revoked);
+  const presets = (await api('GET', '/buy/presets')).presets as any[];
+  app.innerHTML = `
+    <h1>Buy compute <span class="badge ${me.buyer.state === 'trusted' ? 'ok' : 'warn'}">${me.buyer.state === 'trusted' ? 'trusted buyer' : me.buyer.state === 'blocked' ? 'blocked' : 'new buyer: orders are reviewed'}</span></h1>
+    <div class="notice small"><b>Test mode:</b> budgets are play money until payments are switched on.
+      ${me.limits.maxOpenUsd ? `Until your account is trusted, open orders may total ${usd(me.limits.maxOpenUsd, 0)} (now ${usd(me.limits.openBudgetUsd)}).` : ''}</div>
+    <div class="card">
+      <h2>Orders</h2>
+      ${(me.orders as any[]).length ? `<table><tr><th>Order</th><th>State</th><th>Progress</th><th>Spent</th><th></th></tr>
+        ${(me.orders as any[]).map(o => {
+          const st = o.job.status, pct = st?.tasks ? Math.round(100 * st.done / st.tasks) : 0;
+          return `<tr><td><b>${esc(o.name)}</b><div class="small muted">${o.inputs.toLocaleString('en-US')} inputs · ${when(o.created)}</div></td>
+            <td>${badge(o.state)}${o.bid ? `<div class="small muted">${esc(BID[o.bid.state] ?? o.bid.state)}</div>` : ''}</td>
+            <td><div class="bar"><i style="width:${pct}%"></i></div><div class="small muted">${st ? `${st.done} of ${st.tasks}` : '—'}</div></td>
+            <td>${usd(o.bid?.spentUsd ?? 0, 4)}<div class="small muted">of ${usd(o.budgetUsd)}</div></td>
+            <td><a href="/buy/orders/${esc(o.id)}" data-nav>Open</a></td></tr>`;
+        }).join('')}</table>` : '<p class="muted">No orders yet.</p>'}
+    </div>
+    ${keys.length ? newOrderCard(esc, presets) : ''}
+    <div class="card">
+      <h2>Signing keys</h2>
+      <p class="small muted">Every order is signed with your own key, so no one (not even PageWatt) can place an order in your name.
+      The private key stays on your computer; PageWatt keeps only the public half.</p>
+      ${keys.length ? `<table><tr><th>Label</th><th>Key id</th><th>Added</th><th></th></tr>
+        ${keys.map(k => `<tr><td>${esc(k.label)}</td><td><code>${esc(k.kid)}</code></td><td>${when(k.created)}</td><td><button class="danger" data-revoke="${esc(k.kid)}">Revoke</button></td></tr>`).join('')}</table>` : ''}
+      <form class="row" id="gen"><input type="text" name="label" placeholder="Label, e.g. laptop" maxlength="60"><button class="primary">Create a key</button></form>
+      <details><summary class="small">Register a key you made yourself</summary>
+        <form class="row" id="add-key"><input type="text" name="x" placeholder='Public key "x" (43 characters, base64url)' required><input type="text" name="label" placeholder="Label" maxlength="60"><button>Register</button></form>
+      </details>
+      <div id="key-msg"></div>
+    </div>
+    <div class="card">
+      <h2>From a script</h2>
+      <p class="small muted">Sign the exact JSON text of an order with your key (Ed25519) and send
+      <code>POST https://api.pagewatt.com/v1/buy/orders</code> with <code>{"order": "&lt;that text&gt;", "signature": "&lt;base64url&gt;"}</code>.
+      The repository's <code>apps/platform/scripts/buy.ts</code> does it: <code>node buy.ts order my-order.json my-key.json</code>.
+      Follow an order at <code>GET /v1/buy/orders/&lt;id&gt;</code>.</p>
+    </div>`;
+
+  const msg = (html: string) => { document.getElementById('key-msg')!.innerHTML = html; };
+  const gen = document.getElementById('gen') as HTMLFormElement;
+  gen.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const { privateJwk, publicJwk } = await newBuyerKey();
+      const label = (gen.elements.namedItem('label') as HTMLInputElement).value || 'key';
+      const { kid } = await api('POST', '/me/buyer/keys', { x: publicJwk.x, label });
+      const file = new Blob([JSON.stringify({ kid, label, note: 'PageWatt buyer signing key. Keep it secret: it places orders in your name.', privateJwk }, null, 2)], { type: 'application/json' });
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: `pagewatt-buyer-key-${kid}.json` });
+      a.click();
+      await buyPage(ui);
+      msg(`<div class="notice">Key <code>${esc(kid)}</code> created. Its private half was downloaded as <code>pagewatt-buyer-key-${esc(kid)}.json</code>: keep it safe, PageWatt has no copy.</div>`);
+    } catch (err) { msg(`<div class="error">${esc((err as Error).message.includes('Ed25519') ? 'This browser cannot make Ed25519 keys: use a recent Chrome, Edge, Firefox or Safari.' : (err as Error).message)}</div>`); }
+  };
+  const add = document.getElementById('add-key') as HTMLFormElement;
+  add.onsubmit = async e => {
+    e.preventDefault();
+    try { await api('POST', '/me/buyer/keys', { x: (add.elements.namedItem('x') as HTMLInputElement).value.trim(), label: (add.elements.namedItem('label') as HTMLInputElement).value }); void buyPage(ui); }
+    catch (err) { msg(`<div class="error">${esc((err as Error).message)}</div>`); }
+  };
+  app.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach(b => b.onclick = async () => {
+    if (!confirm('Revoke this key? Orders signed with it can no longer be sent.')) return;
+    await api('DELETE', `/me/buyer/keys/${b.dataset.revoke}`); void buyPage(ui);
+  });
+  if (keys.length) wireNewOrder(ui, presets);
+}
+
+function newOrderCard(esc: Ui['esc'], presets: any[]) {
+  return `
+    <div class="card">
+      <h2>New order</h2>
+      <form id="order">
+        <div class="row"><label>Job <select name="preset">${presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select></label>
+          <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required style="max-width:240px"></div>
+        <p class="small muted">Inputs: a JSON array or one JSON object per line, each <code>{"ref": "https://the-public-page", "input": "its text"}</code>
+        (for audio, <code>input</code> is the public URL of the file). The sites they come from are listed in the order automatically.</p>
+        <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
+        <textarea name="inputs" rows="4" style="width:100%;font:13px monospace;margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
+        <div class="row">
+          <label>Max price <input type="number" name="price" step="any" min="0" required style="width:110px"> <span class="small muted" id="unit"></span></label>
+          <label>Budget $ <input type="number" name="budget" step="any" min="0" required style="width:100px"></label>
+          <label>Deadline <input type="date" name="deadline"></label>
+        </div>
+        <div class="row"><label>Your key file <input type="file" name="key" accept=".json,application/json" required></label></div>
+        <button class="primary">Sign and send</button>
+      </form>
+      <div id="order-msg"></div>
+    </div>`;
+}
+
+function parseInputs(text: string): OrderInput[] {
+  const t = text.trim();
+  if (!t) return [];
+  const rows: unknown[] = t.startsWith('[') ? JSON.parse(t) : t.split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l));
+  return rows.map((r, i) => {
+    const x = r as Record<string, unknown>;
+    if (typeof x?.ref !== 'string' || typeof x?.input !== 'string') throw new Error(`Input ${i + 1}: needs "ref" and "input"`);
+    return { ref: x.ref, input: x.input, ...(typeof x.title === 'string' ? { title: x.title } : {}) };
+  });
+}
+
+function wireNewOrder(ui: Ui, presets: any[]) {
+  const { api, esc, go } = ui;
+  const f = document.getElementById('order') as HTMLFormElement;
+  const el = <T extends Element = HTMLInputElement>(n: string) => f.elements.namedItem(n) as unknown as T;
+  const showUnit = () => {
+    const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
+    document.getElementById('unit')!.textContent = `USD per ${p.unit}${p.lastUsdPerUnit !== null ? ` (last price ${usd(p.lastUsdPerUnit, 4)})` : ''}`;
+  };
+  el<HTMLSelectElement>('preset').onchange = showUnit; showUnit();
+  const out = (html: string) => { document.getElementById('order-msg')!.innerHTML = html; };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button.primary') as HTMLButtonElement;
+    btn.disabled = true;
+    try {
+      const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
+      const file = el('file').files?.[0];
+      const inputs = parseInputs(file ? await file.text() : el<HTMLTextAreaElement>('inputs').value);
+      if (!inputs.length) throw new Error('Add inputs: a file or pasted lines.');
+      const keyFile = el('key').files?.[0];
+      if (!keyFile) throw new Error('Choose your key file.');
+      const key = JSON.parse(await keyFile.text()) as { kid?: string; privateJwk?: JsonWebKey };
+      if (!key.privateJwk?.x || !key.privateJwk.d) throw new Error('That is not a PageWatt buyer key file.');
+      const origins = [...new Set(inputs.map(x => { try { return new URL(x.ref).origin + '/'; } catch { return ''; } }).filter(Boolean))].slice(0, 50);
+      const deadline = el('deadline').value;
+      const order: BuyOrder = {
+        v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
+        job: { ...p.job, name: el('name').value, source: { type: 'urls', urls: origins } },
+        inputs,
+        bid: { usdPerUnit: Number(el('price').value), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
+      };
+      out('<div class="notice">Signing, then checking the sources (a few seconds)…</div>');
+      const signed = await signOrder(order, key.privateJwk);
+      const r = await api('POST', '/buy/orders', signed);
+      go(`/buy/orders/${r.id}`);
+    } catch (err) {
+      out(`<div class="error">${esc((err as Error).message)}</div>`);
+    } finally { btn.disabled = false; }
+  };
+}
+
+// ---- One order ----
+
+export async function orderPage(ui: Ui, id: string) {
+  const { app, api, esc, when } = ui;
+  const o = await api('GET', `/me/buyer/orders/${id}`);
+  const st = o.job.status, pct = st?.tasks ? Math.round(100 * st.done / st.tasks) : 0;
+  const results = `https://api.pagewatt.com${o.job.results}`;
+  app.innerHTML = `
+    <p class="small"><a href="/buy" data-nav>← Buy compute</a></p>
+    <h1>${esc(o.name)} ${badge(o.state)}</h1>
+    ${o.state === 'review' ? '<div class="notice">A person checks this order before it runs (new buyer, or something was flagged). Its job waits, and nothing is spent.</div>' : ''}
+    ${o.note ? `<div class="notice">Note from PageWatt: ${esc(o.note)}</div>` : ''}
+    ${o.flags.length ? `<div class="notice small"><b>Flagged by the automated checks:</b><ul>${o.flags.map((f: string) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+    <div class="card">
+      <table>
+        <tr><th>Progress</th><td><div class="bar"><i style="width:${pct}%"></i></div><span class="small muted">${st ? `${st.done} of ${st.tasks} tasks · ${st.verified ?? 0} double-checked` : '—'}</span></td></tr>
+        <tr><th>Bid</th><td>up to ${usd(o.usdPerHour, 2)} per reference hour${o.bid ? ` · ${esc(BID[o.bid.state] ?? o.bid.state)}` : ''}</td></tr>
+        <tr><th>Spent</th><td>${usd(o.bid?.spentUsd ?? 0, 6)} of ${usd(o.budgetUsd)} <span class="small muted">(test mode)</span></td></tr>
+        <tr><th>Deadline</th><td>${when(o.deadline)}</td></tr>
+        <tr><th>Market</th><td><code class="small">${esc(o.market)}</code></td></tr>
+        <tr><th>Results</th><td><a href="${esc(results)}" target="_blank" rel="noopener">${esc(results)}</a> <span class="small muted">(JSON, pages with ?after=&lt;seq&gt;)</span></td></tr>
+        <tr><th>Order id</th><td><code>${esc(o.id)}</code> <span class="small muted">· sent ${when(o.created)}</span></td></tr>
+      </table>
+      ${o.state === 'review' || o.state === 'live' ? '<p><button class="danger" id="cancel">Cancel this order</button></p>' : ''}
+    </div>
+    <div class="card">
+      <h2>Receipts</h2>
+      <p class="small muted">One per hour and selling site, signed by PageWatt (Ed25519). Check them against the key at
+      <a href="https://api.pagewatt.com/v1/market/key">api.pagewatt.com/v1/market/key</a>.</p>
+      ${o.receipts.length ? `<table><tr><th>Hour</th><th>Seller</th><th>Work</th><th>Paid</th><th>Signed</th></tr>
+        ${o.receipts.map((r: any) => `<tr><td>${when(r.receipt.hour * 1000)}</td><td>${esc(r.receipt.seller)}</td><td>${(r.receipt.work / 1000).toFixed(1)} s</td>
+          <td>${usd(r.receipt.amount / 1e9, 6)}</td><td>${r.signature ? 'yes' : 'soon'}</td></tr>`).join('')}</table>`
+        : '<p class="muted small">None yet: receipts are written about an hour after the work.</p>'}
+    </div>
+    <div class="card">
+      <h2>Automated checks</h2>
+      <table><tr><th>Sampled page</th><th>Reachable</th><th>Text found</th></tr>
+        ${(o.checks.pages as any[]).map(p => `<tr><td class="small">${esc(p.url)}</td><td>${p.status === null ? 'no answer' : `HTTP ${p.status}`}</td><td>${p.textFound === null ? '—' : p.textFound ? 'yes' : 'no'}</td></tr>`).join('')}</table>
+    </div>`;
+  const c = document.getElementById('cancel');
+  if (c) c.onclick = async () => {
+    if (!confirm('Cancel this order? Work not done yet will not run, and nothing more is spent.')) return;
+    await api('POST', `/me/buyer/orders/${id}/cancel`); void orderPage(ui, id);
+  };
+}
+
+// ---- Public market page ----
+
+export async function marketPage(ui: Ui) {
+  const { app, api, esc } = ui;
+  const m = await api('GET', '/market');
+  const recent = (m.recent as any[]).slice(0, 20);
+  app.innerHTML = `
+    <h1>Market</h1>
+    <p class="muted">Readers' idle browser capacity, sold by the sites they read, to buyers running AI jobs on public content.
+    A batch auction runs at most every ${m.interval} seconds, and only while there are bids and readers.
+    Everyone pays the same clearing price. The fee is ${Math.round(m.fee * 100)}% of each sale.</p>
+    <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
+    <div class="card">
+      <h2>Last price</h2>
+      <p style="font-size:28px;margin:4px 0">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per reference hour</span>`}</p>
+      <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
+      Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
+      ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
+        ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : '<p class="muted small">No open bids right now.</p>'}
+    </div>
+    <div class="card">
+      <h2>Order book</h2>
+      <p class="small muted">Aggregated by price; no identities.</p>
+      <table><tr><th>Bids (buyers)</th><th>Asks (selling sites)</th></tr>
+        <tr><td>${(m.book.bids as any[]).map(b => `${usd(b.usdPerHour)} /h · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">none</span>'}</td>
+        <td>${(m.book.asks as any[]).map(a => `${usd(a.usdPerHour)} /h · ${a.sellers} site${a.sellers > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">none</span>'}</td></tr></table>
+    </div>
+    <div class="card">
+      <h2>Recent auctions</h2>
+      ${recent.length ? `<table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
+        ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${r.usdPerHour === null ? 'no trade' : usd(r.usdPerHour)}</td>
+          <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>`
+        : '<p class="muted small">No auction since the market last started: it only runs when there are bids and readers.</p>'}
+    </div>`;
+}

@@ -1,6 +1,8 @@
 // PageWatt dashboard: log in, add and verify a site, install the snippet, run jobs (Workload),
 // API keys and webhooks. Plain DOM, no framework.
 
+import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
+
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
 
@@ -35,6 +37,8 @@ async function copy(text: string, btn: HTMLButtonElement) {
   const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = t), 1500);
 }
 
+const ui = (): Ui => ({ app: $app, api, esc, when, go });
+
 // ---- Routes ----
 
 async function route() {
@@ -42,10 +46,14 @@ async function route() {
   const path = location.pathname;
   try {
     if (path === '/login') return await loginPage();
+    if (path === '/market') { $who.textContent = ''; return await marketPage(ui()); }
     const me = await api('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
     if (!me) return go('/login');
     $who.innerHTML = `${esc(me.email)} <button id="logout">Log out</button>`;
     document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
+    if (path === '/buy') return await buyPage(ui());
+    const o = path.match(/^\/buy\/orders\/([0-9a-f-]{36})$/);
+    if (o) return await orderPage(ui(), o[1]!);
     const m = path.match(/^\/sites\/([a-z0-9-]+)$/);
     if (m) return await sitePage(m[1]!);
     return homePage(me);
