@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetAccessKeys, verifyAccess } from '../worker/access.ts';
-import { handle, type Env } from '../worker/index.ts';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { handle, THEME_SCRIPT_HASH, type Env } from '../worker/index.ts';
 
 const TEAM = 'pagewatt.cloudflareaccess.com', AUD = 'aud-tag-123';
 const b64 = (b: Uint8Array | string) => Buffer.from(b).toString('base64url');
@@ -85,5 +88,14 @@ describe('admin Worker', () => {
     const ok = await handle(req(jwt, '/api/controls/pause', { method: 'POST', body: '{"paused":true}', headers: { 'x-pagewatt': 'admin', 'content-type': 'application/json' } }), env(), certs);
     expect(ok.status).toBe(200);
     expect(await forwarded.at(-1)!.text()).toBe('{"paused":true}');
+  });
+});
+
+describe('theme script', () => {
+  it('the inline theme script in index.html is the one the CSP allows', () => {
+    const html = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]!);
+    expect(inline).toHaveLength(1);
+    expect(`sha256-${createHash('sha256').update(inline[0]!).digest('base64')}`).toBe(THEME_SCRIPT_HASH);
   });
 });

@@ -130,7 +130,7 @@ document.addEventListener('mousemove', e => {
 
 // ---- Modal and toast ----
 
-function confirmAction(o: { title: string; body: string; confirm: string; danger?: boolean; note?: boolean | 'required' }): Promise<{ note: string } | null> {
+function confirmAction(o: { title: string; body: string; confirm: string; danger?: boolean; note?: boolean | 'required' }): Promise<{ note: string; fields: Record<string, string | boolean> } | null> {
   return new Promise(resolve => {
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
@@ -139,7 +139,7 @@ function confirmAction(o: { title: string; body: string; confirm: string; danger
       <div class="foot"><button data-x="cancel">Cancel</button><button data-x="ok" class="${o.danger ? 'danger' : 'primary'}">${esc(o.confirm)}</button></div></div>`;
     document.body.appendChild(bg);
     const note = bg.querySelector('textarea');
-    const done = (v: { note: string } | null) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const done = (v: { note: string; fields: Record<string, string | boolean> } | null) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') done(null); };
     document.addEventListener('keydown', key);
     bg.addEventListener('click', e => {
@@ -148,7 +148,9 @@ function confirmAction(o: { title: string; body: string; confirm: string; danger
       if (x === 'ok') {
         const text = note?.value.trim() ?? '';
         if (o.note === 'required' && !text) { note!.focus(); return; }
-        done({ note: text });
+        const fields: Record<string, string | boolean> = {};
+        bg.querySelectorAll<HTMLInputElement>('input[id]').forEach(i => { fields[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
+        done({ note: text, fields });
       }
     });
     (note ?? bg.querySelector<HTMLButtonElement>('[data-x=ok]'))!.focus();
@@ -200,15 +202,37 @@ function renderNav(current: string) {
 function renderStatus(o: Any) {
   if (!o) return;
   const s = o.switches;
-  $status.innerHTML = s.paused ? '<span class="pill crit">Global pause</span>'
-    : s.marketPaused ? '<span class="pill warn">Market paused</span>'
-    : s.stoppedSites ? `<span class="pill warn">${s.stoppedSites} site${s.stoppedSites > 1 ? 's' : ''} stopped</span>`
-    : '<span class="pill">Running</span>';
+  const [cls, text] = s.paused ? ['crit', 'Global pause'] : s.marketPaused ? ['warn', 'Market paused']
+    : s.stoppedSites ? ['warn', `${s.stoppedSites} site${s.stoppedSites > 1 ? 's' : ''} stopped`] : ['', 'Running'];
+  $status.innerHTML = `<a href="#/controls" class="pill ${cls}" title="${esc(text)}">${esc(text)}</a>`;
   counts.review = o.reviewWaiting ?? 0;
   counts.alerts = (o.alerts ?? []).filter((a: Any) => a.level !== 'info').length;
   counts.critical = (o.alerts ?? []).some((a: Any) => a.level === 'critical');
 }
-document.getElementById('menu')!.onclick = () => document.body.classList.toggle('nav-open');
+const $menu = document.getElementById('menu')!;
+$menu.onclick = () => { const open = document.body.classList.toggle('nav-open'); $menu.setAttribute('aria-expanded', String(open)); };
+document.getElementById('scrim')!.onclick = () => { document.body.classList.remove('nav-open'); $menu.setAttribute('aria-expanded', 'false'); };
+
+// ---- Theme: light, dark or system (index.html applies the saved choice before first paint) ----
+const THEME_KEY = 'pw-admin-theme';
+const THEMES: Array<[string, string, string]> = [
+  ['light', 'Light', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  ['dark', 'Dark', '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],
+  ['system', 'System default', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>']
+];
+function renderTheme() {
+  let current = 'system';
+  try { current = localStorage.getItem(THEME_KEY) ?? 'system'; } catch { /* storage blocked */ }
+  const $t = document.getElementById('theme')!;
+  $t.innerHTML = THEMES.map(([id, label, icon]) => `<button type="button" data-theme-set="${id}" class="${current === id ? 'on' : ''}" title="${label} theme" aria-label="${label} theme" aria-pressed="${current === id}"><svg viewBox="0 0 24 24">${icon}</svg></button>`).join('');
+  $t.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach(b => (b.onclick = () => {
+    const t = b.dataset.themeSet!;
+    try { if (t === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch { /* not remembered */ }
+    if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    renderTheme();
+  }));
+}
+renderTheme();
 
 function head(title: string, intro: string, opts: { live?: boolean; at?: number; actions?: string } = {}) {
   const upd = opts.at ? `<span class="updated ${opts.live ? (document.hidden ? 'paused' : 'live') : ''}" title="${opts.live ? 'Refreshes every 15 s while this tab is visible' : 'Loaded once: press Refresh for new numbers'}">${opts.live ? 'Live · ' : ''}updated ${time(opts.at)}</span>` : '';
@@ -228,6 +252,7 @@ let rate: number | null = null;
 async function route() {
   clearTimeout(timer);
   document.body.classList.remove('nav-open');
+  $menu.setAttribute('aria-expanded', 'false');
   const [, p = 'overview', arg] = location.hash.replace(/^#/, '').split('/');
   page = p;
   renderNav(p);
@@ -433,22 +458,78 @@ const marketPause = (paused: boolean) => act(
 
 // ---- Money (§9.4) ----
 
+let reconcile: Any = null;
 async function moneyPage() {
-  const [m, stripe] = await Promise.all([api('GET', '/market'), api('GET', '/money').catch(e => (e instanceof ApiError && (e.status === 404 || e.status === 501) ? null : Promise.reject(e)))]);
+  const [m, st] = await Promise.all([api('GET', '/market'), api('GET', '/money').catch(e => (e instanceof ApiError && (e.status === 404 || e.status === 501) ? null : Promise.reject(e)))]);
   const mo = m.money;
-  $app.innerHTML = `${head('Money', 'What the market has recorded (sales and receipts), and Stripe charges and payouts once they are connected. All amounts in USD, test mode.', { at: Date.now() })}
+  const cents = (c: number) => usd(c / 100, 2);
+  const stateK: Record<string, string> = { succeeded: 'ok', pending: 'info', failed: 'crit', open: 'warn', refunded: 'info', rejected: '' };
+  const rec = reconcile ? `<div class="notice ${reconcile.ok ? '' : 'crit'}"><div><b>${reconcile.ok ? 'Reconciled to the cent.' : 'Reconciliation found problems.'}</b>
+      ${reconcile.pagewatt ? table(['', ['Charged', 'r'], ['Refunded', 'r'], ['Paid out', 'r']], [['PageWatt', cents(reconcile.pagewatt.chargedCents), cents(reconcile.pagewatt.refundedCents), cents(reconcile.pagewatt.transferredCents)], ['Stripe', cents(reconcile.stripe.chargedCents), cents(reconcile.stripe.refundedCents), cents(reconcile.stripe.transferredCents)]]) : ''}
+      ${(reconcile.problems ?? []).length ? `<ul style="margin:6px 0 0;padding-left:18px">${(reconcile.problems as string[]).map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div></div>` : '';
+  const stripePart = !st ? `<div class="placeholder"><b>Stripe is not connected on this platform.</b><br><code>GET /v1/admin/money</code> is not available.</div>` : `
+    ${!st.enabled ? '<div class="notice warn"><b>Stripe keys are not set on the platform:</b>&nbsp;charges and payouts are off.</div>' : ''}
+    ${rec}
+    <div class="grid kpis">
+      ${kpi('Charged', usd(st.charges.usd, 2), '', `${num(st.charges.count)} charges${st.charges.failed ? ` · <b style="color:var(--crit)">${num(st.charges.failed)} failed</b>` : ''}`)}
+      ${kpi('Refunded', usd(st.charges.refundedUsd, 2), '', 'After disputes')}
+      ${kpi('Paid out', usd(st.transfers.usd, 2), '', `${num(st.transfers.count)} transfers to sites`)}
+      ${kpi('Usage billed', usd(st.usage.gmvUsd, 2), '', `${nf(st.usage.referenceHours, 2)} ref. hours · fees ${usd(st.usage.feesUsd)}`)}
+      ${kpi('Platform sites, net', usd(st.usage.platformSitesNetUsd, 2), '', 'Sales of sites with no payout account')}
+      ${kpi('Open disputes', num(st.disputes.length), '', `Payers have ${st.disputeDays} days to dispute`, st.disputes.length ? 'crit' : '')}
+    </div>
+    ${panel('Open disputes', table(['Dispute', 'Reason', ['Charge', 'r'], ['Refunded', 'r'], 'Opened', ''], (st.disputes as Any[]).map(d => [
+      `<span class="mono">${esc(short(d.id))}</span><span class="sub mono">charge ${esc(short(d.charge))}</span>`, `<span class="wrap">${esc(d.reason)}</span>`, cents(d.charged), cents(d.refunded), when(d.created),
+      `<span class="row" style="justify-content:flex-end"><button class="small" data-dispute="${esc(d.id)}" data-left="${d.charged - d.refunded}">Refund</button><button class="small ghost-danger" data-reject="${esc(d.id)}">Reject</button></span>`]), ['No open dispute']), { flush: true })}
+    <div class="grid two">
+      ${panel('Recent charges', table(['Charge', 'State', ['Amount', 'r'], ['Refunded', 'r'], 'When'], (st.recentCharges as Any[]).map(c => [
+        `<span class="mono">${esc(short(c.id))}</span>${c.error ? `<span class="sub">${esc(c.error)}</span>` : ''}`, `<span class="badge dot ${stateK[c.state] ?? ''}">${esc(c.state)}</span>`, cents(c.cents), c.refunded ? cents(c.refunded) : '—', when(c.created)]), ['No charge yet']), { flush: true, hint: 'Latest 50' })}
+      ${panel('Recent payouts', table(['Transfer', 'State', ['Amount', 'r'], 'When'], (st.recentTransfers as Any[]).map(t => [
+        `<span class="mono">${esc(short(t.id))}</span>${t.error ? `<span class="sub">${esc(t.error)}</span>` : ''}`, `<span class="badge dot ${stateK[t.state] ?? ''}">${esc(t.state)}</span>`, cents(t.cents), when(t.created)]), ['No payout yet']), { flush: true, hint: 'Latest 50 · Mondays (UTC) by the hourly cron' })}
+    </div>`;
+  const actions = st?.enabled ? '<button data-reconcile>Reconcile with Stripe</button><button data-run class="primary">Run billing now</button>' : '';
+  $app.innerHTML = `${head('Money', `Stripe ${st?.testMode === false ? '<b>live mode</b>' : 'test mode'}: hourly charges, weekly payouts, disputes; and what the market recorded. Invoices and receipts for payers live on Stripe's side. Charges below ${st ? usd(st.minChargeUsd, 2) : 'the minimum'} wait for the next run.`, { at: Date.now(), actions })}
+    ${stripePart}
+    <h2 style="font-size:15px;margin:24px 0 12px">Market records</h2>
     <div class="grid kpis">
       ${kpi('Gross market volume', usd(mo.gmvUsd), '', 'What buyers paid, all time')}
-      ${kpi('Platform fees', usd(mo.feesUsd), '', `At the fee in force for each sale`)}
+      ${kpi('Platform fees', usd(mo.feesUsd), '', 'At the fee in force for each sale')}
       ${kpi('Due to sellers', usd(mo.sellersNetUsd), '', 'Gross − fees')}
       ${kpi('Receipts', num(mo.receipts.total), '', `${num(mo.receipts.signed)} signed · ${num(mo.receipts.unsigned)} waiting`)}
     </div>
     <div class="grid two">
       ${panel('Selling sites (all time)', table(['Site', ['Work', 'r'], ['Gross', 'r'], ['Fee', 'r'], ['Net', 'r']], (mo.sellers as Any[]).map(s => [siteLink(s.site, s.domain), durText(s.referenceSeconds), usd(s.grossUsd), usd(s.feeUsd), `<b>${usd(s.netUsd)}</b>`]), ['No sale yet']), { flush: true, hint: 'From market sales' })}
       ${panel('Buyers (all time)', table(['Buyer', ['Bids', 'r'], ['Open', 'r'], ['Spent', 'r'], ['Open budget', 'r']], (mo.buyers as Any[]).map(b => [b.buyer ? `${esc(b.buyer.name)}<span class="sub">${esc(b.buyer.email)}</span>` : `<span class="mono">${esc(b.owner)}</span>`, num(b.bids), num(b.open), usd(b.spentUsd), usd(b.openBudgetUsd)]), ['No buyer yet']), { flush: true, hint: 'From market bids' })}
-    </div>
-    <div style="margin-top:16px">${stripe ? panel('Stripe (test mode)', `<pre>${esc(JSON.stringify(stripe, null, 2))}</pre>`) : `<div class="placeholder"><b>Stripe charges and payouts: not connected yet.</b><br>
-      This section will read <code>GET /v1/admin/money</code> (Stripe Connect in test mode: hourly charges, weekly payouts, disputes, and reconciliation against the receipts above). It is being built with M5 part 3.</div>`}</div>`;
+    </div>`;
+  reconcile = null;
+  $app.querySelector<HTMLButtonElement>('[data-reconcile]')?.addEventListener('click', async e => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true; b.textContent = 'Checking every charge…';
+    try { reconcile = await api('GET', '/money/reconcile'); void route(); } catch (err) { toast((err as Error).message, true); b.disabled = false; b.textContent = 'Reconcile with Stripe'; }
+  });
+  $app.querySelector<HTMLButtonElement>('[data-run]')?.addEventListener('click', async () => {
+    const c = await confirmAction({ title: 'Run billing now?', body: `Imports new receipts and charges payers' saved cards in Stripe test mode (the hourly cron does the same).
+      <label class="row" style="margin-top:12px"><input type="checkbox" id="payouts"> Also pay out to sites now (normally Mondays)</label>`, confirm: 'Run billing' });
+    if (!c) return;
+    const payouts = c.fields.payouts === true;
+    try {
+      const r = await api('POST', '/money/run', { payouts });
+      toast(`Billing done: ${num(r.imported ?? 0)} receipts imported, ${num(r.charged ?? 0)} charges (${cents(r.chargedCents ?? 0)}), ${num(r.failed ?? 0)} failed${payouts ? `, ${num(r.transfers ?? 0)} payouts (${cents(r.transferredCents ?? 0)})` : ''}.`);
+      void route();
+    } catch (err) { toast((err as Error).message, true); }
+  });
+  $app.querySelectorAll<HTMLButtonElement>('[data-dispute]').forEach(b => (b.onclick = async () => {
+    const left = Number(b.dataset.left);
+    const c = await confirmAction({ title: 'Refund this dispute?', body: `Refunds through Stripe. Up to ${cents(left)} is left on the charge.
+      <div class="field" style="margin-top:12px"><label for="refund">Refund (USD)</label><input id="refund" type="number" min="0.01" step="0.01" max="${left / 100}" value="${(left / 100).toFixed(2)}" style="width:140px"></div>`, confirm: 'Refund', note: 'required' });
+    if (!c) return;
+    const amount = Math.round(Number(c.fields.refund) * 100);
+    if (!(amount > 0 && amount <= left)) return toast(`Give an amount from $0.01 to ${cents(left)}.`, true);
+    try { await api('POST', `/disputes/${encodeURIComponent(b.dataset.dispute!)}`, { refundCents: amount, note: c.note }); toast('Refunded.'); void route(); }
+    catch (err) { toast((err as Error).message, true); }
+  }));
+  $app.querySelectorAll<HTMLButtonElement>('[data-reject]').forEach(b => (b.onclick = () => act(
+    { title: 'Reject this dispute?', body: 'No refund. The note is kept with the dispute.', confirm: 'Reject dispute', danger: true, note: 'required' },
+    note => api('POST', `/disputes/${encodeURIComponent(b.dataset.reject!)}`, { refundCents: null, note }), 'Dispute rejected.')));
 }
 
 // ---- Review queue (§8.1, §9.5) ----

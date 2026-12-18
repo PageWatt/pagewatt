@@ -6,8 +6,11 @@ import { verifyAccess, type AccessEnv } from './access.ts';
 
 export interface Env extends AccessEnv { PLATFORM: Fetcher; ASSETS: Fetcher; ADMIN_TOKEN?: string }
 
+/** SHA-256 of the inline theme script in index.html (applies the saved theme before first paint). */
+export const THEME_SCRIPT_HASH = 'sha256-tjAwCXwu/AK0d5zi6dT2OTvkfJFKfZHJJWrEzXKgrHg=';
+
 const SECURITY = {
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'content-security-policy': `default-src 'self'; script-src 'self' '${THEME_SCRIPT_HASH}'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
