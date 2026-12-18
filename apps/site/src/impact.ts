@@ -62,6 +62,11 @@ function render(n: Network) {
     const b = n.total.byPurpose[k] ?? { tasks: 0, referenceHours: 0 };
     return `<tr><th scope="row">${name}</th><td>${what}</td><td class="num">${fmt(b.tasks)}</td><td class="num">${h < 1 ? fmt(b.referenceHours * 60, 1) : hours(b.referenceHours)}</td></tr>`;
   }).join('');
+  // Older or partial answers (a cached copy from before a field existed): missing lists are empty.
+  for (const c of n.causes) {
+    c.documents ??= []; c.samples ??= []; c.jobs ??= []; c.searchJob ??= null;
+    c.insights ??= { donatingSites: 0, contributors30Days: 0, referenceHours: 0, tasksLast7Days: 0, perDay7: 0, daysToFinish: null };
+  }
   $('[data-causes]')!.innerHTML = n.causes.map(c => {
     const pct = c.tasks ? Math.round(c.done / c.tasks * 100) : 0;
     const ins = c.insights;
@@ -89,7 +94,7 @@ function render(n: Network) {
       <p class="impact__muted small">Picked at random among passages readers' browsers have finished. Each one became a list of 384 numbers that captures its meaning; that is what makes search by meaning work.</p>
       <div class="impact__samples">${c.samples.map(x => `<figure class="impact__sample">
         <blockquote>${esc(x.text.startsWith(`${x.title}. `) ? x.text.slice(x.title.length + 2) : x.text)}${x.text.length >= 420 ? '…' : ''}</blockquote>
-        <figcaption><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a> · Project Gutenberg
+        <figcaption><span><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a> · Project Gutenberg</span>
           <span class="impact__muted">${x.verified ? 'Double-checked by a second browser.' : 'Done by one browser, spot-checked with known answers.'}</span>
           ${x.preview.length ? `<code class="impact__vec">[${x.preview.map(v => v.toFixed(3)).join(', ')}, … 384 numbers]</code>` : ''}</figcaption>
       </figure>`).join('')}</div>` : ''}
@@ -123,12 +128,13 @@ function render(n: Network) {
 export async function start() {
   const status = $('[data-impact-status]');
   try {
-    const r = await fetch(`${API}/v1/network`, { headers: { accept: 'application/json' } });
+    const r = await fetch(`${API}/v1/network`, { headers: { accept: 'application/json' }, cache: 'no-cache' });
     if (!r.ok) throw new Error(String(r.status));
     const n = await r.json() as Network;
     render(n);
     if (status) status.textContent = `Live from api.pagewatt.com, ${new Date(n.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
-  } catch {
+  } catch (e) {
+    console.error('PageWatt impact:', e);
     if (status) status.textContent = 'The live numbers are unavailable right now. Try again in a minute.';
   }
 }

@@ -116,7 +116,7 @@ export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContex
   const key = new Request(new URL('/v1/network', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
-  const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=${TTL}` });
+  const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });
   if (cache) { const put = cache.put(key, res.clone()); if (ctx) ctx.waitUntil(put); else await put; }
   return res;
 }
