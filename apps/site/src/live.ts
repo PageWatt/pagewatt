@@ -97,11 +97,10 @@ async function live() {
       put('market.day', `${usd(m.last24h.usd)}`);
       put('market.day.note', `${fmt(m.last24h.referenceHours, 2)} reference hours traded in the last 24 hours. ${m.markets.length} open market${m.markets.length === 1 ? '' : 's'}, ${m.book.bids.length} bid level${m.book.bids.length === 1 ? '' : 's'}.`);
     }),
-    getJson('/v1/sites/demo/jobs/latest').then((j: { done: number; tasks: number; verified: number }) => {
-      put('demo.done', fmt(j.done));
-      put('demo.note', `of ${fmt(j.tasks)} passages of the demo site indexed by readers' browsers; ${fmt(j.verified)} double-checked by a second browser.`);
-    }),
-    getJson('/v1/network').then((n: { total: { tasks: number }; sites: { contributing30Days: number } }) => {
+    getJson('/v1/network').then((n: { total: { tasks: number; byPurpose: Record<'own' | 'exchange' | 'market', { tasks: number }> }; sites: { contributing30Days: number } }) => {
+      const p = n.total.byPurpose;
+      put('net.market', fmt(p.market?.tasks ?? 0));
+      put('net.market.note', `tasks done for buyers through the market; ${fmt(p.own?.tasks ?? 0)} for sites' own jobs and ${fmt(p.exchange?.tasks ?? 0)} for other sites through the exchange.`);
       put('net.tasks', fmt(n.total.tasks));
       put('net.note', `tasks done by readers' browsers for sites and buyers; ${fmt(n.sites.contributing30Days)} site${n.sites.contributing30Days === 1 ? '' : 's'} with readers lending in the last 30 days.`);
     })

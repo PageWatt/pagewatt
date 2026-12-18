@@ -137,6 +137,8 @@ code();
 docs();
 
 // Page-specific pieces load only where they are used.
+const map = $('canvas[data-netmap]');
+if (map) void import('./netmap.ts').then(m => m.netmap(map as HTMLCanvasElement));
 if ($('[data-mock], [data-net], [data-live]')) void import('./live.ts').then(m => m.start());
 if ($('[data-impact]')) void import('./impact.ts').then(m => m.start());
 if ($('[data-market]')) void import('./market.ts').then(m => m.start());
