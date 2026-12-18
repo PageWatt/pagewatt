@@ -91,6 +91,9 @@ importers:
 
   apps/platform:
     dependencies:
+      '@pagewatt/fleet':
+        specifier: workspace:*
+        version: link:../../packages/fleet
       '@pagewatt/spec':
         specifier: workspace:*
         version: link:../../packages/spec
@@ -98,6 +101,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1
         version: 5.20261210.1
+      '@pagewatt/fragment':
+        specifier: workspace:*
+        version: link:../../packages/fragment
 
   apps/site:
     dependencies:
@@ -135,6 +141,18 @@ importers:
         version: 2.6.2
 
   packages/design: {}
+
+  packages/fleet:
+    dependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../spec
+
+  packages/fragment:
+    dependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../spec
 
   packages/recipes:
     dependencies:

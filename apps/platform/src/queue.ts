@@ -5,7 +5,7 @@
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
-  sameResult, taskInfo, validateJob,
+  sameResult, taskInfo, validateJob, canLease, fleetInputProblems, fleetOutputOk, fragmentInputProblems, levelOf,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
@@ -112,6 +112,8 @@ export class Queue {
     if (!(await checkModelHash(req.spec))) return { errors: ['model.sha256 does not match model.files'] };
     if (!Array.isArray(req.inputs) || req.inputs.length === 0) return { errors: ['inputs: give at least one task input'] };
     if (req.inputs.some(x => typeof x?.input !== 'string' || x.input.length === 0)) return { errors: ['inputs: every input must be a non-empty string'] };
+    const privacy = this.privacyProblems(req);
+    if (privacy.length) return { errors: privacy };
 
     const id = crypto.randomUUID();
     const spec = req.spec;
@@ -125,8 +127,34 @@ export class Queue {
     return { id };
   }
 
+  /**
+   * Privacy rules a queue enforces on new jobs (SPEC §6.5). Private-fleet jobs live only in their
+   * organization's fleet queue, and the platform never stores their content in clear: e2e inputs are
+   * ciphertext, hybrid inputs are URLs, refs are opaque. Fragmented inputs must look pseudonymized.
+   */
+  private privacyProblems(req: CreateJobRequest): string[] {
+    const level = levelOf(req.spec);
+    if (level === 'private-fleet') {
+      if (!this.fleetOrg()) return ['privacy: private-fleet jobs are created in your organization\'s private fleet (/v1/me/fleet/jobs), not on a site'];
+      if (req.knownAnswers?.length) return ['knownAnswers: not for private-fleet jobs (the platform cannot read their results)'];
+      const p = fleetInputProblems(req.inputs, req.spec.fleet!);
+      req.inputs.forEach((x, i) => { if (x.ref !== undefined && !/^[A-Za-z0-9_-]{1,64}$/.test(String(x.ref))) p.push(`inputs[${i}].ref: an opaque id (letters, digits, - and _), it is stored in clear`); });
+      return p.slice(0, 20);
+    }
+    if (this.fleetOrg() && level !== 'private-fleet') return ['privacy: a private fleet queue only takes private-fleet jobs'];
+    if (level === 'fragmented') return fragmentInputProblems(req.inputs, req.spec.fragment!);
+    return [];
+  }
+
+  /** The organization whose private fleet this queue is, or null for a site's queue. */
+  fleetOrg(): string | null { return this.fleetOrgCache === undefined ? (this.fleetOrgCache = this.getConfig('fleet-org')) : this.fleetOrgCache; }
+  private fleetOrgCache: string | null | undefined;
+  /** Makes this queue an organization's private fleet queue (once, when the fleet is first used). */
+  setFleetOrg(org: string) { if (!this.fleetOrg()) { this.setConfig('fleet-org', org); this.fleetOrgCache = org; } }
+
   private addTask(job: string, spec: JobSpec, seq: number, ref: string, input: string, meta: { title?: string; url?: string } | null) {
-    const dup = this.random() < spec.verification.duplicate_rate ? 1 : 0;
+    // Private-fleet results are ciphertext or bare acks: the platform cannot compare them, so no duplicates.
+    const dup = levelOf(spec) !== 'private-fleet' && this.random() < spec.verification.duplicate_rate ? 1 : 0;
     this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state, meta) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued', ?)`,
       crypto.randomUUID(), job, seq, ref, input, dup, meta ? JSON.stringify(meta) : null);
   }
@@ -140,6 +168,7 @@ export class Queue {
     if (!check.ok) return { errors: check.errors };
     if (!(await checkModelHash(spec))) return { errors: ['model.sha256 does not match model.files'] };
     if (taskInfo(spec).input !== 'text') return { errors: ['sitemap jobs read page text: pick a task with text input'] };
+    if (this.fleetOrg() || levelOf(spec) !== 'open') return { errors: ['sitemap jobs read public pages: privacy "open" on a site only'] };
     if (!onDomain(sitemap, domain)) return { errors: [`sitemap must be an https URL on ${domain}`] };
     const id = crypto.randomUUID();
     this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created, meta) VALUES (?, ?, ?, ?, ?, ?)',
@@ -281,7 +310,7 @@ export class Queue {
    * Leases work. Without `outside`, any active job (the site's own visitors). With it, a visitor of
    * another site: only jobs open to that mode, and for exchange only as much as the job's credits cover.
    */
-  lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
+  lease(req: LeaseRequest, outside?: Outside, fleetOrg: string | null = null): LeaseResponse & { cost?: number } {
     if (this.stopped()) return { lease: null, retryAfter: 600, reason: 'Work for this site is stopped by the platform.' };
     const who = this.contributor(req.contributor);
     if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
@@ -290,6 +319,8 @@ export class Queue {
     const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`);
     for (const row of jobs) {
       const spec = JSON.parse(row.spec) as JobSpec;
+      // The privacy lease filter (SPEC §6.5): private-fleet work only to a device proven to be in this queue's organization.
+      if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg })) continue;
       if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
       let available = Infinity;
@@ -354,6 +385,7 @@ export class Queue {
     const inLease = new Set<string>(JSON.parse(lease.tasks));
     // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.
     const runawayCheck = spec.task === 'automatic-speech-recognition';
+    const fleet = levelOf(spec) === 'private-fleet' ? spec.fleet! : null;
     const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
     let accepted = 0, rejected = 0, worth = 0, workDone = 0;
 
@@ -364,6 +396,17 @@ export class Queue {
       if ('error' in r) { if (task.kind === 'work') this.failed(task.id); rejected++; continue; }
 
       const text = JSON.stringify(r.output);
+      // Private-fleet results: ciphertext (e2e) or { ack: true } (hybrid) only, never content in clear.
+      if (fleet && (task.kind !== 'work' || !fleetOutputOk(r.output, fleet) || (text?.length ?? Infinity) > maxBytes * 1.5 + 64)) {
+        if (task.kind === 'work') this.failed(task.id);
+        rejected++; continue;
+      }
+      if (fleet) {
+        this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)', task.id, req.contributor, lease.backend, text, this.now());
+        this.settle(task, kind, 0, lease.backend, text);
+        accepted++; workDone++;
+        continue;
+      }
       if (text === undefined || text.length > maxBytes || !wellFormed(kind, r.output)
           || (runawayCheck && typeof r.output === 'string' && isRunaway(r.output))) {
         if (task.kind === 'work') this.failed(task.id);

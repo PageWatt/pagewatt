@@ -9,6 +9,6 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc -p ."
   },
-  "dependencies": { "@pagewatt/spec": "workspace:*" },
-  "devDependencies": { "@cloudflare/workers-types": "^5.20261210.1" }
+  "dependencies": { "@pagewatt/spec": "workspace:*", "@pagewatt/fleet": "workspace:*" },
+  "devDependencies": { "@pagewatt/fragment": "workspace:*", "@cloudflare/workers-types": "^5.20261210.1" }
 }
