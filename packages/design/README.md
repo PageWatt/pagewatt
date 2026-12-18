@@ -28,7 +28,32 @@ Add `"@pagewatt/design": "workspace:*"` to the app's dependencies.
 | Motion | `--pw-ease-out`, `--pw-ease-in-out`, `--pw-duration-*` | all durations are 0 under `prefers-reduced-motion` |
 
 Files: `tokens.css` (variables), `theme-switch.css` (the light / system / dark control), `theme.ts`
-(the switch script), `theme-head.js` (inline in `<head>`: applies the saved theme before first paint).
+(the switch script), `theme-head.js` (inline in `<head>`: applies the saved theme before first paint),
+`app.css` (element defaults and components for the app pages: see below), `static.ts` (the theme as
+strings for sites built by a Node script rather than Vite).
+
+## App components (`app.css`)
+
+The dashboard, impact and overnight apps share one console-style component layer, built only on the
+semantic tokens: `.topbar` (with `.brand`, `.nav`, `.menu-toggle`, `.topbar-menu`, `.topbar-end`), `.card`
+(`.flush` for edge-to-edge content), tables in `.table-wrap` (full card width, scrolling sideways in the
+card on phones), `button` / `.button` (`.primary`, `.danger`), form fields, `.row`, `.badge` (`.ok`,
+`.warn`), `.notice`, `.error`, `.bar`, `.tiles` / `.tile`, `.login`. Import it after the tokens:
+
+```css
+@import '@pagewatt/design/tokens.css';
+@import '@pagewatt/design/theme-switch.css';
+@import '@pagewatt/design/app.css';
+```
+
+Under 720 px the `.topbar-menu` folds behind `.menu-toggle` (the app toggles `data-open` on `.topbar`);
+touch screens get 40 px targets and 16 px fields.
+
+## Static sites (`static.ts`)
+
+`apps/demo` and `apps/testsite` are written by Node scripts. They import `themeHeadScript()`,
+`themeCss()`, `themeSwitchScript()` and `themeSwitchHtml` from `packages/design/static.ts` and write the
+CSS and script next to the pages, so they get the same theme with no bundler.
 
 ## Themes: light, dark, system (the standard for every PageWatt app)
 
@@ -64,8 +89,15 @@ How it works: `tokens.css` defines both palettes. With no attribute, dark tokens
    `getTheme()` and `setTheme('light' | 'dark' | 'system')` are exported for custom controls.
 
 Then use only the semantic tokens (`--pw-bg`, `--pw-text`…) for colors, so both themes work with no
-extra CSS. Shadow DOM widgets (the consent banner, `<pagewatt-search>`) inherit custom properties
-from the page, so they can read the same tokens with fallbacks: `var(--pw-text, #141413)`.
+extra CSS.
+
+### Embedded UI (consent banner, `<pagewatt-search>`)
+
+These run on other people's sites, so they have **no theme switch**: they follow `prefers-color-scheme`
+(the search box also inherits the page's text color). A host page matches its own theme with the
+`--pagewatt-*` custom properties (`-bg`, `-text`, `-muted`, `-border`, `-accent`, `-on-accent`, `-link`,
+`-focus`, `-bar`, `-font`, `-radius`), documented on pagewatt.com under Docs, Consent and Search widget.
+PageWatt's own pages map them to the tokens, e.g. `:root { --pagewatt-text: var(--pw-text); }`.
 
 ## Mobile
 
