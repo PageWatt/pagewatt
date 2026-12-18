@@ -3,11 +3,13 @@
 //   POST   /v1/me/sites/:id/jobs/:job/speedrun     {usdPerHour | usdPerUnit, budgetUsd, deadline?} a cash bid on the site's own job
 //   DELETE /v1/me/sites/:id/jobs/:job/speedrun     cancels it
 // Selling itself (the reserve) is PUT /v1/me/sites/:id/sell in index.ts.
+// Roles (iam.ts): reading needs site.view; speedrun bids spend the organization's money: market.spend.
 
 import { hourFromPerUnit, marketId, perUnitFromHour, unitSeconds, workUnit, type JobSpec } from '@pagewatt/spec';
 import type { NewBid } from './market.ts';
 import type { BidInfo } from './market-do.ts';
 import { body, fail, json, type Env } from './http.ts';
+import { denied, type Action } from './iam.ts';
 import type { Site } from './owners.ts';
 import { canPay } from './pay.ts';
 
@@ -49,12 +51,17 @@ export function speedrunBid(site: string, jobId: string, r: SpeedrunRequest | nu
   return { bid: { owner: `site:${site}`, site, job: jobId, market: marketId(spec), price, budget: Math.round(r.budgetUsd * 1e9), deadline, info } };
 }
 
-/** Routes under /v1/me/sites/:id/… for a verified site of the logged-in owner; null when the path isn't one of them. */
-export async function sellRoutes(req: Request, env: Env, site: Site, parts: string[]): Promise<Response | null> {
+/**
+ * Routes under /v1/me/sites/:id/… for a verified site of the current organization (or shared with it);
+ * null when the path isn't one of them. may: the member's permission check on this site; log: audit entry.
+ */
+export async function sellRoutes(req: Request, env: Env, site: Site, parts: string[], may: (a: Action) => boolean = () => true,
+  log: (action: string, detail: string) => Promise<void> = async () => {}): Promise<Response | null> {
   const [, , , , what, job, action] = parts; // v1 me sites :id what job action
   const m = marketDO(env);
 
   if (what === 'market' && !job && req.method === 'GET') {
+    if (!may('site.view')) return fail(403, denied('site.view'));
     const v = await m.siteMarket(site.id);
     const totals = (t: { work: number; amount: number; fee: number }) => ({ referenceHours: t.work / 3.6e6, usd: usd(t.amount), feeUsd: usd(t.fee), netUsd: usd(t.amount - t.fee) });
     // Open markets (task + model), so a reserve per reference hour can be read in each market's own unit.
@@ -86,14 +93,20 @@ export async function sellRoutes(req: Request, env: Env, site: Site, parts: stri
   }
 
   if (what === 'jobs' && job && action === 'speedrun') {
-    if (req.method === 'DELETE') return (await m.cancelOwnBid(`site:${site.id}`, job)) ? json({ ok: true }) : fail(404, 'This job has no open speedrun bid.');
+    if (!may('market.spend')) return fail(403, denied('market.spend'));
+    if (req.method === 'DELETE') {
+      if (!(await m.cancelOwnBid(`site:${site.id}`, job))) return fail(404, 'This job has no open speedrun bid.');
+      await log('speedrun.cancel', `job ${job.slice(0, 8)}`);
+      return json({ ok: true });
+    }
     if (req.method !== 'POST') return fail(405, 'POST or DELETE');
-    if (!(await canPay(env, site.owner))) return fail(402, 'Save a payment method first (Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
+    if (!(await canPay(env, site.org))) return fail(402, 'Save a payment method first (Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
     const [spec, status] = await Promise.all([queue(env, site.id).spec(job), queue(env, site.id).status(job)]);
     const out = speedrunBid(site.id, job, await body<SpeedrunRequest>(req), spec, status?.state ?? null);
     if ('error' in out) return fail(out.status, out.error);
     const placed = await m.placeOwnBid(out.bid, SPEEDRUN_LIMIT_USD * 1e9);
     if ('error' in placed) return fail(409, placed.error);
+    await log('speedrun.place', `job ${job.slice(0, 8)}: $${out.bid.price / 1e6} per reference hour, budget $${usd(out.bid.budget)}`);
     return json({ id: placed.id, usdPerHour: out.bid.price / 1e6, ...unitPrice(spec!, out.bid.price), budgetUsd: usd(out.bid.budget), deadline: out.bid.deadline }, 201);
   }
   return null;

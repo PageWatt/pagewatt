@@ -3,6 +3,9 @@
 // An order is a job manifest plus a bid, signed with the buyer's own Ed25519 key. Automated checks run
 // on every order; orders from new buyers, or with anything flagged, wait in the admin review queue
 // with their job created but no bid (so nothing runs). Trusted buyers' clean orders go live at once.
+//
+// A buyer is an organization (SPEC §3.5): the "owner" columns of buyers, buyer_keys and orders hold the
+// organization's id (for accounts from before organizations, the same id as their personal organization).
 
 import {
   hasReferenceSpeed, isPublicUrl, keyId, ORDER_MAX_AGE_MS, orderProblems, personalData, taskInfo, unitSeconds, validateJob,
@@ -116,12 +119,16 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
   return c;
 }
 
+/** The email of the first owner of buyer b's organization. */
+const OWNER_EMAIL = `(SELECT o.email FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = b.owner AND m.role = 'owner' ORDER BY m.created LIMIT 1)`;
+
 export class Buyers {
   constructor(private db: Db, private now: () => number = () => Date.now()) {}
 
   buyer(owner: string) { return this.db.first<Buyer>('SELECT * FROM buyers WHERE owner = ?', owner); }
   bySite(site: string) { return this.db.first<Buyer>('SELECT * FROM buyers WHERE site = ?', site); }
-  all() { return this.db.all<Buyer & { email: string }>('SELECT b.*, o.email FROM buyers b JOIN owners o ON o.id = b.owner ORDER BY b.created DESC'); }
+  /** Every buyer, with the email of its organization's first owner (for reviewers). */
+  all() { return this.db.all<Buyer & { email: string | null }>(`SELECT b.*, ${OWNER_EMAIL} AS email FROM buyers b ORDER BY b.created DESC`); }
 
   async create(owner: string, nameInput: unknown): Promise<Buyer | { error: string }> {
     const name = typeof nameInput === 'string' ? nameInput.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
@@ -164,7 +171,7 @@ export class Buyers {
   order(id: string) { return this.db.first<OrderRow>('SELECT * FROM orders WHERE id = ?', id); }
   orders(owner: string, limit = 100) { return this.db.all<OrderRow>('SELECT * FROM orders WHERE owner = ? ORDER BY created DESC LIMIT ?', owner, limit); }
   inState(state: OrderState, limit = 100) { return this.db.all<OrderRow & { buyer: string; email: string; buyerState: BuyerState }>(
-    `SELECT r.*, b.name AS buyer, o.email, b.state AS buyerState FROM orders r JOIN buyers b ON b.owner = r.owner JOIN owners o ON o.id = r.owner
+    `SELECT r.*, b.name AS buyer, ${OWNER_EMAIL} AS email, b.state AS buyerState FROM orders r JOIN buyers b ON b.owner = r.owner
       WHERE r.state = ? ORDER BY r.created LIMIT ?`, state, limit); }
   /** Open budget across a buyer's orders in review or live, nano-dollars. */
   async openBudget(owner: string) { return (await this.db.first<{ s: number | null }>(`SELECT SUM(budget) AS s FROM orders WHERE owner = ? AND state IN ('review', 'live')`, owner))?.s ?? 0; }

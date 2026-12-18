@@ -13,6 +13,7 @@
 
 import { randomToken } from './db.ts';
 import { cookie, fail, json, redirect, SESSION_COOKIE, sessionCookie, body, type Env } from './http.ts';
+import { requestMeta } from './iam.ts';
 import { normalizeEmail, Owners, SESSION_DAYS } from './owners.ts';
 
 const STATE_COOKIE = '__Host-pw_oauth';
@@ -25,11 +26,22 @@ export function providers(env: Env) {
   };
 }
 
-const dashboard = (env: Env) => (env.DASHBOARD_ORIGIN ?? 'https://dashboard.pagewatt.com').replace(/\/$/, '');
+export const dashboard = (env: Env) => (env.DASHBOARD_ORIGIN ?? 'https://dashboard.pagewatt.com').replace(/\/$/, '');
 
-async function signIn(owners: Owners, email: string, to: string): Promise<Response> {
+/** Sends an email through Resend. False when it failed (or no email service is set up). */
+export async function sendEmail(env: Env, to: string, subject: string, text: string, html: string): Promise<boolean> {
+  if (!env.RESEND_API_KEY) return false;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_FROM ?? 'PageWatt <login@pagewatt.com>', to: [to], subject, text, html })
+  });
+  return r.ok;
+}
+
+async function signIn(req: Request, owners: Owners, email: string, to: string): Promise<Response> {
   const owner = await owners.ownerFor(email);
-  const token = await owners.createSession(owner.id);
+  const token = await owners.createSession(owner.id, requestMeta(req));
   return redirect(to, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
 
@@ -53,16 +65,10 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
     if ('error' in link) return fail(429, link.error);
     const url = `${home}/login#token=${link.token}`;
     if (!env.RESEND_API_KEY) return json({ sent: false, devLink: url }); // local development only
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM ?? 'PageWatt <login@pagewatt.com>', to: [email], subject: 'Your PageWatt login link',
-        text: `Open this link to log in to PageWatt (valid ${15} minutes, once):\n\n${url}\n\nIf you didn't ask for it, ignore this email.`,
-        html: `<p>Open this link to log in to PageWatt (valid 15 minutes, once):</p><p><a href="${url}">Log in to PageWatt</a></p><p>If you didn't ask for it, ignore this email.</p>`
-      })
-    });
-    if (!r.ok) return fail(502, 'The login email could not be sent. Try again in a minute.');
+    const sent = await sendEmail(env, email, 'Your PageWatt login link',
+      `Open this link to log in to PageWatt (valid ${15} minutes, once):\n\n${url}\n\nIf you didn't ask for it, ignore this email.`,
+      `<p>Open this link to log in to PageWatt (valid 15 minutes, once):</p><p><a href="${url}">Log in to PageWatt</a></p><p>If you didn't ask for it, ignore this email.</p>`);
+    if (!sent) return fail(502, 'The login email could not be sent. Try again in a minute.');
     return json({ sent: true });
   }
 
@@ -71,7 +77,7 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
     const email = typeof token === 'string' ? await owners.useLoginLink(token) : null;
     if (!email) return fail(400, 'This login link has expired or was already used. Ask for a new one.');
     const owner = await owners.ownerFor(email);
-    const session = await owners.createSession(owner.id);
+    const session = await owners.createSession(owner.id, requestMeta(req));
     return json({ ok: true, email }, 200, { 'set-cookie': sessionCookie(session, SESSION_DAYS * 86400) });
   }
 
@@ -97,7 +103,7 @@ export async function handleAuth(req: Request, env: Env, owners: Owners, path: s
       try {
         const email = method === 'github' ? await githubEmail(env, code, callback) : await googleEmail(env, code, callback);
         if (!email) return failTo(`Your ${method === 'github' ? 'GitHub' : 'Google'} account has no verified email address.`);
-        const r = await signIn(owners, email, `${home}/`);
+        const r = await signIn(req, owners, email, `${home}/`);
         r.headers.append('set-cookie', clear);
         return r;
       } catch {
