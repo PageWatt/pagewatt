@@ -104,6 +104,10 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   }
 
   jobs() { return this.queue.jobs(); }
+  /** Running and recently finished jobs, for the dashboard overview (index reads only). */
+  overview() { return this.queue.overview(); }
+  /** Private fleet: results per contributor key in the last 24 hours (dashboard overview, admins). */
+  fleetWork() { return this.queue.fleetWork(Date.now() - 864e5); }
   spec(id: string) { return this.queue.spec(id); }
   status(id: string) { return this.queue.status(id); }
   putFheKey(b64: string) { return this.queue.putFheKey(b64); }
@@ -212,7 +216,21 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   private async jobEnded(status: JobStatus) {
     await this.endExchange(status.id).catch(() => {});
     await this.syncDirectory().catch(() => {});
-    await this.notify({ event: 'job.done', site: this.siteId(), job: status }).catch(() => {});
+    // The organization's overview and audit log show finished jobs and failed webhooks (one D1 row each).
+    await this.orgEvent('job.done', status.name, `${status.id}: ${status.done} of ${status.tasks} tasks`).catch(() => {});
+    if (this.queue.getConfig('webhook_url')) {
+      const sent = await this.notify({ event: 'job.done', site: this.siteId(), job: status }).catch((e: Error) => e);
+      if (typeof sent !== 'number' || sent >= 300)
+        await this.orgEvent('webhook.fail', status.name, typeof sent === 'number' ? `job.done webhook answered HTTP ${sent}` : `job.done webhook failed: ${sent.message}`.slice(0, 300)).catch(() => {});
+    }
+  }
+
+  /** A system entry ("PageWatt" as actor) in the audit log of the organization that owns this site or fleet. */
+  private async orgEvent(action: string, target: string, detail: string) {
+    if (!this.env.DB || !this.siteId()) return;
+    await this.env.DB.prepare(`INSERT INTO audit (org, at, actor, actor_email, action, target, detail)
+      SELECT org, ?, NULL, NULL, ?, ?, ? FROM (SELECT org FROM sites WHERE id = ? AND org IS NOT NULL UNION SELECT org FROM fleet_settings WHERE site = ?) LIMIT 1`)
+      .bind(Date.now(), action, target, detail, this.siteId(), this.siteId()).run();
   }
 
   /** Publishes this site's open work (exchange credits left, cause jobs) to the directory. */

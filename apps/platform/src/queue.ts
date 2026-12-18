@@ -44,6 +44,17 @@ export const MAX_IMAGES = 5000;
 /** Fetches a public URL's text, or null when it is missing, too big or not text. */
 export type FetchText = (url: string) => Promise<string | null>;
 
+/** What a job is for, in the dashboard overview's words. */
+export type JobKind = 'search' | 'transcript' | 'images' | 'prompt' | 'other';
+export function jobKind(spec: Pick<JobSpec, 'preset' | 'task'>): JobKind {
+  const p = spec.preset ?? '', t = spec.task ?? '';
+  if (p === 'transcribe' || t === 'automatic-speech-recognition') return 'transcript';
+  if (p === 'alt-text' || p === 'ocr' || p === 'image-embed' || t === 'image-to-text') return 'images';
+  if (p === 'embed' || t === 'feature-extraction') return 'search';
+  if (p === 'generate' || t === 'text-generation') return 'prompt';
+  return 'other';
+}
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, spec TEXT NOT NULL, state TEXT NOT NULL, priority INTEGER NOT NULL, created INTEGER NOT NULL)`,
   // kind: work | canary. state: queued (needs a result) | leased | done. dup: needs two agreeing results.
@@ -52,6 +63,8 @@ const SCHEMA = [
      kind TEXT NOT NULL, expected TEXT, dup INTEGER NOT NULL, state TEXT NOT NULL, lease TEXT, lease_expires INTEGER,
      backend_lock TEXT, result TEXT, verified INTEGER NOT NULL DEFAULT 0, disputes INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS tasks_pick ON tasks (job, kind, state, seq)`,
+  // The dashboard overview lists running and recently finished jobs by state, newest first, without scanning.
+  `CREATE INDEX IF NOT EXISTS jobs_state ON jobs (state, created)`,
   `CREATE TABLE IF NOT EXISTS results (task TEXT NOT NULL, contributor TEXT NOT NULL, backend TEXT NOT NULL, output TEXT NOT NULL,
      at INTEGER NOT NULL, PRIMARY KEY (task, contributor))`,
   // Row reads are billed: "has this contributor done it?" and "results this hour" must not scan the table.
@@ -428,6 +441,26 @@ export class Queue {
   /** All jobs, newest first. */
   jobs(): JobStatus[] {
     return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
+  }
+
+  /**
+   * For the dashboard overview (overview.ts): running jobs with their progress (newest first, at most
+   * `limit`) and the last few finished ones. Index reads only: jobs by (state, created), tasks by job.
+   */
+  overview(limit = 8): { running: Array<JobStatus & { kind: JobKind }>; finished: Array<{ id: string; name: string; state: string; created: number; kind: JobKind }> } {
+    const pick = (states: string, n: number) => this.sql.exec<{ id: string; spec: string; state: string; created: number }>(
+      `SELECT id, spec, state, created FROM jobs WHERE state IN (${states}) ORDER BY created DESC LIMIT ?`, n);
+    const running = pick(`'preparing', 'active', 'paused'`, limit).map(r => ({ ...this.status(r.id)!, kind: jobKind(JSON.parse(r.spec) as JobSpec) }));
+    const finished = pick(`'done', 'failed'`, 5).map(r => {
+      const sp = JSON.parse(r.spec) as JobSpec;
+      return { id: r.id, name: sp.name, state: r.state, created: r.created, kind: jobKind(sp) };
+    });
+    return { running, finished };
+  }
+
+  /** Private fleet: accepted results per contributor key since `since` (ms), through the results_at index. */
+  fleetWork(since: number): Array<{ contributor: string; n: number }> {
+    return this.sql.exec<{ contributor: string; n: number }>(`SELECT contributor, COUNT(*) AS n FROM results WHERE at > ? GROUP BY contributor`, since);
   }
 
   /**
