@@ -195,6 +195,21 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     await dir.sync(this.siteId(), this.queue.openWork(this.isCauseSite));
   }
 
+  // ---- Admin console (SPEC §9.3, §9.5) ----
+
+  /** Queue health and flagged contributors, by key hash only (raw keys never leave this object). */
+  async adminStats() {
+    const flagged = await Promise.all(this.queue.flaggedContributors(20).map(async c => ({ who: await whoOf(c.key), accepted: c.accepted, strikes: c.strikes, banned: !!c.banned })));
+    return { site: this.siteId(), ...this.queue.adminStats(), flagged };
+  }
+  /** Stops (or restarts) all work of this site, and takes its jobs off the exchange directory. */
+  async setStopped(site: string, stopped: boolean) {
+    this.seen(site);
+    this.queue.setStopped(stopped);
+    await this.syncDirectory();
+  }
+  banContributor(who: string, banned: boolean) { return this.queue.banByHash(who, whoOf, banned); }
+
   // ---- Webhook ----
 
   webhook() { return { url: this.queue.getConfig('webhook_url') }; }

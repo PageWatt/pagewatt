@@ -1,0 +1,719 @@
+// PageWatt admin console (SPEC §9). Plain DOM, no framework. Every call goes to /api/* on this
+// origin; the admin Worker checks Cloudflare Access and adds the admin token server-side.
+//
+// Free plan: only the Overview and Market pages refresh by themselves (every 15 s, and only while the
+// tab is visible). Every other page loads once and has a Refresh button.
+
+type Any = any; // API responses are plain JSON; each page reads the fields it shows.
+
+const $app = document.getElementById('app')!;
+const $side = document.getElementById('side')!;
+const $status = document.getElementById('status')!;
+const $who = document.getElementById('who')!;
+
+// ---- Helpers ----
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+async function api<T = Any>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch(`/api${path}`, {
+    method, credentials: 'same-origin',
+    headers: { 'x-pagewatt': 'admin', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await r.json().catch(() => ({})) as Any;
+  if (!r.ok) throw new ApiError(r.status, data.error ?? (data.errors ?? []).join('; ') ?? `Error ${r.status}`);
+  return data as T;
+}
+
+const nf = (n: number, digits = 0) => (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : nf(n, Math.abs(n) < 10 && n % 1 ? 1 : 0));
+/** Reference seconds of work (1 credit = 1 s on the reference laptop), in the largest sensible unit. */
+function dur(s: number | null | undefined): [string, string] {
+  if (s === null || s === undefined) return ['—', ''];
+  if (s >= 3600) return [nf(s / 3600, s >= 36000 ? 0 : 1), 'h'];
+  if (s >= 60) return [nf(s / 60, s >= 600 ? 0 : 1), 'min'];
+  return [nf(s, s && s < 10 ? 1 : 0), 's'];
+}
+const durText = (s: number | null | undefined) => dur(s).join(' ').trim();
+function usd(n: number | null | undefined, digits?: number) {
+  if (n === null || n === undefined) return '—';
+  const d = digits ?? (n !== 0 && Math.abs(n) < 0.01 ? 6 : n !== 0 && Math.abs(n) < 1 ? 4 : 2);
+  return `$${nf(n, d)}`;
+}
+const pct = (f: number, digits = 1) => `${nf(f * 100, digits)}%`;
+const when = (t: number | null | undefined) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function ago(t: number | null | undefined) {
+  if (!t) return '—';
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+const short = (s: string, n = 8) => (s.length > n + 2 ? `${s.slice(0, n)}…` : s);
+const badge = (text: string, kind = '') => `<span class="badge ${kind}">${esc(text)}</span>`;
+const STATE_KIND: Record<string, string> = { active: 'ok', live: 'ok', open: 'ok', trusted: 'ok', done: 'info', verified: 'ok', review: 'warn', paused: 'warn', preparing: 'info', new: 'info', blocked: 'crit', killed: 'crit', rejected: 'crit', failed: 'crit', cancelled: '', spent: 'info', expired: '' };
+const stateBadge = (s: string) => `<span class="badge dot ${STATE_KIND[s] ?? ''}">${esc(s)}</span>`;
+const kpi = (label: string, value: string, unit = '', sub = '', cls = '') =>
+  `<div class="kpi ${cls}"><div class="label">${label}</div><div class="value">${value}${unit ? `<span class="unit">${unit}</span>` : ''}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+const kpiDur = (label: string, s: number | null | undefined, sub = '') => { const [v, u] = dur(s); return kpi(label, v, u ? `${u} ref.` : '', sub); };
+const panel = (title: string, body: string, opts: { hint?: string; foot?: string; flush?: boolean; actions?: string } = {}) =>
+  `<section class="panel"><div class="panel-head"><h2>${title}</h2>${opts.actions ?? (opts.hint ? `<span class="hint">${opts.hint}</span>` : '')}</div>
+   <div class="panel-body ${opts.flush ? 'flush' : ''}">${body}</div>${opts.foot ? `<div class="panel-foot">${opts.foot}</div>` : ''}</section>`;
+const empty = (title: string, text = '') => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
+function table(head: Array<string | [string, string]>, rows: string[][], emptyMsg: [string, string?] = ['Nothing here yet']) {
+  if (!rows.length) return empty(...emptyMsg);
+  const th = head.map(h => (Array.isArray(h) ? `<th class="${h[1]}">${h[0]}</th>` : `<th>${h}</th>`)).join('');
+  const cls = head.map(h => (Array.isArray(h) ? h[1] : ''));
+  return `<div class="table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${cls[i] ?? ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const siteLink = (id: string, domain?: string | null) => `<a href="#/sites/${esc(id)}">${esc(domain || id)}</a>${domain && domain !== id ? `<span class="sub mono">${esc(id)}</span>` : ''}`;
+
+// ---- Modes and charts ----
+
+const MODES = ['own', 'exchange', 'market', 'platform', 'cause'] as const;
+const MODE_LABEL: Record<string, string> = { own: 'Own visitors', exchange: 'Exchange', market: 'Market', platform: 'Platform share', cause: 'Causes' };
+const MODE_COLOR: Record<string, string> = { own: 'var(--s1)', exchange: 'var(--s2)', market: 'var(--s3)', platform: 'var(--s4)', cause: 'var(--s5)' };
+const legend = (keys: readonly string[], labels = MODE_LABEL, colors = MODE_COLOR) =>
+  `<div class="legend">${keys.map(k => `<span><i style="background:${colors[k]}"></i>${esc(labels[k] ?? k)}</span>`).join('')}</div>`;
+
+/**
+ * Vertical stacked bars, one column per x label. Thin bars, 2 px gaps between segments, a hover
+ * tooltip per column (data-tip). `fmt` formats values for the axis and tooltip.
+ */
+function bars(cols: Array<{ label: string; values: Record<string, number> }>, keys: readonly string[], fmt: (n: number) => string, colors = MODE_COLOR, labels = MODE_LABEL) {
+  if (!cols.length) return empty('No data for this period');
+  const W = 760, H = 190, L = 48, B = 22, T = 8, R = 8;
+  const max = Math.max(...cols.map(c => keys.reduce((s, k) => s + (c.values[k] ?? 0), 0)), 0);
+  if (max <= 0) return empty('No work recorded in this period');
+  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const y = (v: number) => T + (H - T - B) * (1 - v / top);
+  const cw = (W - L - R) / cols.length, bw = Math.max(3, Math.min(28, cw * 0.62));
+  let svg = '';
+  for (let v = 0; v <= top + 1e-9; v += step) svg += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${esc(fmt(v))}</text>`;
+  const every = Math.ceil(cols.length / 12);
+  cols.forEach((c, i) => {
+    const x = L + i * cw + (cw - bw) / 2;
+    let acc = 0, segs = '';
+    const parts = keys.filter(k => (c.values[k] ?? 0) > 0);
+    parts.forEach((k, j) => {
+      const v = c.values[k]!, y0 = y(acc), y1 = y(acc + v);
+ const h = Math.max(1, y0 - y1 - (j > 0 ? 2 : 0)); // 2 px surface gap between segments
+      segs += `<rect x="${x}" y="${y1}" width="${bw}" height="${h}" rx="${j === parts.length - 1 ? 2 : 0}" fill="${colors[k]}"/>`;
+      acc += v;
+    });
+    const tip = `<b>${esc(c.label)}</b>${keys.filter(k => c.values[k]).map(k => `<div><i style="background:${colors[k]}"></i>${esc(labels[k] ?? k)}: ${esc(fmt(c.values[k]!))}</div>`).join('')}`;
+    svg += `<g class="col" data-tip="${esc(tip)}"><rect class="hit" x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - B}"/>${segs}</g>`;
+    if (i % every === 0) svg += `<text x="${L + i * cw + cw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.label.length > 6 ? c.label.slice(5) : c.label)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${svg}</svg>`;
+}
+function niceStep(raw: number) {
+  if (raw <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+}
+const $tip = document.createElement('div');
+$tip.className = 'tip'; $tip.hidden = true; document.body.appendChild($tip);
+document.addEventListener('mousemove', e => {
+  const g = (e.target as Element).closest?.('[data-tip]') as HTMLElement | null;
+  if (!g) { $tip.hidden = true; return; }
+  $tip.innerHTML = g.dataset.tip!;
+  $tip.hidden = false;
+  const r = $tip.getBoundingClientRect();
+  $tip.style.left = `${Math.min(e.clientX + 14, innerWidth - r.width - 8)}px`;
+  $tip.style.top = `${Math.max(8, e.clientY - r.height - 10)}px`;
+});
+
+// ---- Modal and toast ----
+
+function confirmAction(o: { title: string; body: string; confirm: string; danger?: boolean; note?: boolean | 'required' }): Promise<{ note: string; fields: Record<string, string | boolean> } | null> {
+  return new Promise(resolve => {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(o.title)}</h3><div class="body">${o.body}
+      ${o.note ? `<div class="field" style="margin-top:12px"><label for="note">Note for the audit log${o.note === 'required' ? '' : ' (optional)'}</label><textarea id="note" maxlength="500" placeholder="Why"></textarea></div>` : ''}</div>
+      <div class="foot"><button data-x="cancel">Cancel</button><button data-x="ok" class="${o.danger ? 'danger' : 'primary'}">${esc(o.confirm)}</button></div></div>`;
+    document.body.appendChild(bg);
+    const note = bg.querySelector('textarea');
+    const done = (v: { note: string; fields: Record<string, string | boolean> } | null) => { bg.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') done(null); };
+    document.addEventListener('keydown', key);
+    bg.addEventListener('click', e => {
+      const x = (e.target as HTMLElement).dataset.x;
+      if (e.target === bg || x === 'cancel') done(null);
+      if (x === 'ok') {
+        const text = note?.value.trim() ?? '';
+        if (o.note === 'required' && !text) { note!.focus(); return; }
+        const fields: Record<string, string | boolean> = {};
+        bg.querySelectorAll<HTMLInputElement>('input[id]').forEach(i => { fields[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
+        done({ note: text, fields });
+      }
+    });
+    (note ?? bg.querySelector<HTMLButtonElement>('[data-x=ok]'))!.focus();
+  });
+}
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+function toast(text: string, err = false) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = `toast ${err ? 'err' : ''}`; t.textContent = text;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4000);
+}
+/** Runs a control after confirmation; reloads the page on success. */
+async function act(o: Parameters<typeof confirmAction>[0], run: (note: string) => Promise<unknown>, ok: string) {
+  const c = await confirmAction(o);
+  if (!c) return;
+  try { await run(c.note); toast(ok); void route(); }
+  catch (e) { toast((e as Error).message, true); }
+}
+
+// ---- Navigation ----
+
+const ICONS: Record<string, string> = {
+  overview: '<path d="M3 13h4v8H3zM10 9h4v12h-4zM17 4h4v17h-4z"/>',
+  network: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  work: '<path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 16l2 2 3-4"/>',
+  market: '<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  review: '<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/>',
+  sites: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+  controls: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="19" cy="7" r="2"/>',
+  alerts: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  audit: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>'
+};
+const NAV: Array<[string, Array<[string, string]>]> = [
+  ['Monitor', [['overview', 'Overview'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
+  ['Operate', [['review', 'Review queue'], ['sites', 'Sites'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
+  ['Records', [['audit', 'Audit log'], ['history', 'History']]]
+];
+const counts = { review: 0, alerts: 0, critical: false };
+function renderNav(current: string) {
+  $side.innerHTML = NAV.map(([group, items]) => `<h6>${group}</h6>${items.map(([id, label]) => {
+    const n = id === 'review' ? counts.review : id === 'alerts' ? counts.alerts : 0;
+    return `<a href="#/${id}" class="${current === id ? 'active' : ''}"><svg viewBox="0 0 24 24">${ICONS[id]}</svg>${label}${n ? `<span class="count ${id === 'alerts' && counts.critical ? 'crit' : ''}">${n}</span>` : ''}</a>`;
+  }).join('')}`).join('') + '<div class="foot">Behind Cloudflare Access. Every control is written to the audit log.</div>';
+}
+function renderStatus(o: Any) {
+  if (!o) return;
+  const s = o.switches;
+  const [cls, text] = s.paused ? ['crit', 'Global pause'] : s.marketPaused ? ['warn', 'Market paused']
+    : s.stoppedSites ? ['warn', `${s.stoppedSites} site${s.stoppedSites > 1 ? 's' : ''} stopped`] : ['', 'Running'];
+  $status.innerHTML = `<a href="#/controls" class="pill ${cls}" title="${esc(text)}">${esc(text)}</a>`;
+  counts.review = o.reviewWaiting ?? 0;
+  counts.alerts = (o.alerts ?? []).filter((a: Any) => a.level !== 'info').length;
+  counts.critical = (o.alerts ?? []).some((a: Any) => a.level === 'critical');
+}
+const $menu = document.getElementById('menu')!;
+$menu.onclick = () => { const open = document.body.classList.toggle('nav-open'); $menu.setAttribute('aria-expanded', String(open)); };
+document.getElementById('scrim')!.onclick = () => { document.body.classList.remove('nav-open'); $menu.setAttribute('aria-expanded', 'false'); };
+
+// ---- Theme: light, dark or system (index.html applies the saved choice before first paint) ----
+const THEME_KEY = 'pw-admin-theme';
+const THEMES: Array<[string, string, string]> = [
+  ['light', 'Light', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  ['dark', 'Dark', '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],
+  ['system', 'System default', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>']
+];
+function renderTheme() {
+  let current = 'system';
+  try { current = localStorage.getItem(THEME_KEY) ?? 'system'; } catch { /* storage blocked */ }
+  const $t = document.getElementById('theme')!;
+  $t.innerHTML = THEMES.map(([id, label, icon]) => `<button type="button" data-theme-set="${id}" class="${current === id ? 'on' : ''}" title="${label} theme" aria-label="${label} theme" aria-pressed="${current === id}"><svg viewBox="0 0 24 24">${icon}</svg></button>`).join('');
+  $t.querySelectorAll<HTMLButtonElement>('[data-theme-set]').forEach(b => (b.onclick = () => {
+    const t = b.dataset.themeSet!;
+    try { if (t === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch { /* not remembered */ }
+    if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    renderTheme();
+  }));
+}
+renderTheme();
+
+function head(title: string, intro: string, opts: { live?: boolean; at?: number; actions?: string } = {}) {
+  const upd = opts.at ? `<span class="updated ${opts.live ? (document.hidden ? 'paused' : 'live') : ''}" title="${opts.live ? 'Refreshes every 15 s while this tab is visible' : 'Loaded once: press Refresh for new numbers'}">${opts.live ? 'Live · ' : ''}updated ${time(opts.at)}</span>` : '';
+  return `<div class="crumbs">PageWatt admin</div><div class="page-head"><div><h1>${title}</h1><p>${intro}</p></div>
+    <div class="actions">${upd}${opts.actions ?? ''}<button data-refresh>Refresh</button></div></div>`;
+}
+
+// ---- Routing and polling ----
+
+const LIVE = new Set(['overview', 'market']);
+let timer: ReturnType<typeof setTimeout> | undefined;
+let page = 'overview';
+let lastOverview: Any = null;
+let prevTasks: { at: number; tasks: number; day: string } | null = null;
+let rate: number | null = null;
+
+async function route() {
+  clearTimeout(timer);
+  document.body.classList.remove('nav-open');
+  $menu.setAttribute('aria-expanded', 'false');
+  const [, p = 'overview', arg] = location.hash.replace(/^#/, '').split('/');
+  page = p;
+  renderNav(p);
+  try {
+    if (p === 'overview') await overviewPage();
+    else if (p === 'network') await networkPage();
+    else if (p === 'work') await workPage();
+    else if (p === 'market') await marketPage();
+    else if (p === 'money') await moneyPage();
+    else if (p === 'review') await reviewPage();
+    else if (p === 'sites' && arg) await sitePage(decodeURIComponent(arg));
+    else if (p === 'sites') await sitesPage();
+    else if (p === 'controls') await controlsPage();
+    else if (p === 'alerts') await alertsPage();
+    else if (p === 'audit') await auditPage();
+    else if (p === 'history') await historyPage();
+    else { location.hash = '#/overview'; return; }
+  } catch (e) {
+    $app.innerHTML = `${head('Something went wrong', '')}<div class="error-box">${esc((e as Error).message)}</div>`;
+  }
+  $app.querySelector('[data-refresh]')?.addEventListener('click', () => void route());
+  renderNav(p);
+  if (LIVE.has(p) && !document.hidden) timer = setTimeout(() => void route(), 15_000);
+}
+window.addEventListener('hashchange', () => void route());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(timer); document.querySelectorAll('.updated.live').forEach(e => e.classList.replace('live', 'paused')); }
+  else if (LIVE.has(page)) void route();
+});
+
+// ---- Overview (§9.1) ----
+
+async function overviewPage() {
+  const o = await api('GET', '/overview');
+  lastOverview = o; renderStatus(o);
+  const t = o.today, c = o.contributors, m = o.market;
+  if (prevTasks && prevTasks.day === o.day && o.at > prevTasks.at && t.tasks >= prevTasks.tasks) rate = (t.tasks - prevTasks.tasks) / ((o.at - prevTasks.at) / 60_000);
+  prevTasks = { at: o.at, tasks: t.tasks, day: o.day };
+  const minutes = (o.at - Date.parse(`${o.day}T00:00:00Z`)) / 60_000;
+  const mix = MODES.filter(k => t.byMode[k].tasks > 0);
+  const switches = o.switches.paused
+    ? `<div class="notice crit"><b>Global pause is on.</b> No contributor gets any work. <a href="#/controls">Controls</a></div>` : '';
+
+  $app.innerHTML = `${head('Overview', `Today so far (${esc(o.day)}, UTC), from work the platform has recorded. 1 reference second = 1 second of work on the reference laptop = 1 credit.`, { live: true, at: o.at })}
+    ${switches}
+    <div class="grid kpis">
+      ${kpi('Tasks today', num(t.tasks), '', `${nf(minutes > 0 ? t.tasks / minutes : 0, 1)} per min on average today`)}
+      ${kpi('Tasks per minute, now', rate === null ? '—' : nf(rate, 1), '', rate === null ? 'Needs two refreshes (15 s apart)' : 'Change in today\'s total since the last refresh')}
+      ${kpiDur('Work today', t.seconds, 'Reference seconds, all modes')}
+      ${kpi('Contributors today', num(c.unique), '', `Unique local keys · ${num(c.visits)} visits with work · as of ${time(c.asOf)}`)}
+      ${kpi('Clearing price', m?.usdPerReferenceHour == null ? '—' : usd(m.usdPerReferenceHour, 3), m?.usdPerReferenceHour == null ? '' : '/ ref. hour', m ? `${num(m.openBids)} open bids · ${num(m.sellers)} sellers` : 'Market unreachable')}
+      ${kpi('Market fee', m ? pct(m.fee, 2) : '—', '', m ? `Last 24 h: ${usd(m.last24h.usd)} traded` : '')}
+    </div>
+    <div class="grid two">
+      ${panel('Work today by mode', mix.length ? `
+        <div class="mixbar" style="margin-bottom:10px">${mix.map(k => `<i style="flex:${t.byMode[k].seconds || t.byMode[k].tasks};background:${MODE_COLOR[k]}" data-tip="${esc(`<b>${MODE_LABEL[k]}</b>${durText(t.byMode[k].seconds)} reference work`)}"></i>`).join('')}</div>
+        ${table(['Mode', ['Tasks', 'r'], ['Reference work', 'r'], ['Share', 'r']], MODES.map(k => [
+          `<span class="legend" style="margin:0"><span><i style="background:${MODE_COLOR[k]}"></i>${MODE_LABEL[k]}</span></span>`, num(t.byMode[k].tasks), durText(t.byMode[k].seconds), t.seconds ? pct(t.byMode[k].seconds / t.seconds) : '—']))}`
+        : empty('No work recorded today yet', ''), { flush: false, hint: 'From daily capacity counters' })}
+      ${panel('Alerts', o.alerts.length ? o.alerts.slice(0, 6).map(alertRow).join('') : empty('All clear', 'No alert right now.'), { flush: true, actions: '<a href="#/alerts" class="small">All alerts</a>' })}
+    </div>
+    <div class="grid two">
+      ${panel('Free-plan usage today (estimate)', usageRows(o.usage), { foot: 'Estimated from recorded work, not measured by Cloudflare: see each line for its basis. Solid: so far today. Hatched: at this rate by midnight UTC.' })}
+      ${panel('Recent auctions', m && m.recent.length ? table(['Interval', ['Price / ref. h', 'r'], ['Traded', 'r'], ['Demand', 'r'], ['Supply', 'r']],
+          m.recent.slice(0, 8).map((r: Any) => [time(r.interval * 10_000), r.usdPerHour === null ? '<span class="faint">no trade</span>' : usd(r.usdPerHour, 3), durText(r.tradedSeconds), durText(r.demandSeconds), durText(r.supplySeconds)]))
+        : empty('No auction since the market object started', 'Auctions run only when a selling site\'s visitor asks for work while bids are open.'), { flush: true, hint: 'Held in the market\'s memory' })}
+    </div>
+    ${panel('Queues of the busiest sites', o.queues ? table(['Site', ['Queued tasks', 'r'], ['On lease', 'r'], ['Open leases', 'r'], 'State'],
+        o.queues.sites.map((s: Any) => [siteLink(s.site, s.domain), num(s.queued), num(s.leased), num(Object.values(s.openLeases as Record<string, number>).reduce((a, b) => a + b, 0)), s.stopped ? badge('stopped', 'crit') : badge('running', 'ok')]))
+      : empty('Not loaded yet', 'Open Work & quality to read the busiest sites\' queues (at most every 10 minutes: each read costs storage rows).'),
+      { flush: true, hint: o.queues ? `As of ${time(o.queues.asOf)} · refreshed from Work & quality` : '' })}`;
+}
+function alertRow(a: Any) {
+  const icon = a.level === 'critical' ? '!' : a.level === 'warning' ? '!' : 'i';
+  return `<div class="alert ${a.level}"><span class="icon">${icon}</span><div><div class="title">${esc(a.title)}</div><div class="detail">${esc(a.detail)}</div></div>${a.link ? `<a href="${esc(a.link)}" class="small">Open</a>` : '<span></span>'}</div>`;
+}
+function usageRows(usage: Any[]) {
+  return usage.map(u => {
+    const cls = u.projectedPercent >= 90 ? 'crit' : u.projectedPercent >= 70 ? 'warn' : '';
+    return `<div style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>${esc(u.name)}</b>
+      <span class="num">${nf(u.estimate)} <span class="faint">/ ${nf(u.limit)} · ${nf(u.percent, 1)}% · ~${nf(u.projectedPercent, 0)}% by midnight</span></span></div>
+      <div class="meter ${cls}"><i class="proj" style="width:${Math.min(100, u.projectedPercent)}%"></i><i style="width:${Math.min(100, u.percent)}%"></i></div>
+      <div class="small faint" style="margin-top:4px">${esc(u.basis)}</div></div>`;
+  }).join('');
+}
+
+// ---- Network (§9.2) ----
+
+async function networkPage() {
+  const n = await api('GET', '/network');
+  const s = n.sites, perDay = n.contributors.perDay as Any[];
+  const buyers = Object.entries(n.buyers as Record<string, number>);
+  $app.innerHTML = `${head('Network', 'Sites, contributors and buyers. Active means the site\'s visitors did work that day (UTC calendar days).', { at: Date.now() })}
+    <div class="grid kpis">
+      ${kpi('Sites', num(s.total), '', `${num(s.verified)} verified · ${num(s.new7d)} new in 7 days`)}
+      ${kpi('Active today', num(s.active.d1), 'sites')}
+      ${kpi('Active, 7 days', num(s.active.d7), 'sites')}
+      ${kpi('Active, 30 days', num(s.active.d30), 'sites')}
+      ${kpi('Contributors today', num(perDay.at(-1)?.unique ?? 0), '', 'Unique local keys')}
+      ${kpi('Contributors, 30 days', n.contributors.last30Days === null ? '—' : num(n.contributors.last30Days), '', n.contributors.last30Days === null ? 'After the first daily rollup' : 'Unique keys, as of the last rollup')}
+    </div>
+    <div class="notice"><span>Opt-in rate, retention, devices and geography are not shown: they would need data the platform does not collect (banner impressions, returning visitors, device or country per request), and PageWatt sends no beacons. A contributor is a random key made in one browser for one site, so one person on two sites counts twice.</span></div>
+    <div class="grid two">
+      ${panel('Contributors per day', `${bars(perDay.map(d => ({ label: d.day, values: { unique: d.unique } })), ['unique'], v => nf(v), { unique: 'var(--s1)' }, { unique: 'Unique keys' })}`, { hint: 'Daily rollups + today' })}
+      ${panel('New sites per day (30 days)', bars((n.newPerDay as Any[]).map(d => ({ label: d.day, values: { n: d.n } })), ['n'], v => nf(v), { n: 'var(--s1)' }, { n: 'New sites' }))}
+    </div>
+    <div class="grid two">
+      ${panel('Top sites by work their visitors did (7 days)', table(['Site', ['Tasks', 'r'], ['Reference work', 'r']], (n.topSites as Any[]).map(t => [siteLink(t.site, t.domain), num(t.tasks), durText(t.seconds)]), ['No work in the last 7 days']), { flush: true })}
+      ${panel('Buyers', table(['State', ['Buyers', 'r']], buyers.map(([k, v]) => [stateBadge(k), num(v)]), ['No buyers yet']), { flush: true, actions: '<a class="small" href="#/review">Review queue</a>' })}
+    </div>`;
+}
+
+// ---- Work and quality (§9.3) ----
+
+let workDays = 14;
+let workForce = false;
+async function workPage() {
+  const refresh = workForce; workForce = false;
+  const w = await api('GET', `/work?days=${workDays}${refresh ? '&refresh=1' : ''}`);
+  const q = w.quality;
+  const daysSeg = `<span class="seg">${[7, 14, 30, 90].map(d => `<button data-days="${d}" class="${d === workDays ? 'on' : ''}">${d} d</button>`).join('')}</span>`;
+  $app.innerHTML = `${head('Work & quality', 'Tasks and reference work by mode and site, and the health of the busiest site queues (verification, trust, bans).', { at: Date.now(), actions: daysSeg })}
+    ${panel(`Reference work per day, by mode (${workDays} days)`, `${legend(MODES)}${bars((w.byDay as Any[]).map(d => ({ label: d.day, values: Object.fromEntries(MODES.map(k => [k, d.byMode[k].seconds])) })), MODES, v => durText(v))}
+      <details class="raw" style="margin-top:8px"><summary>Table view</summary>${table(['Day', ...MODES.map(k => [MODE_LABEL[k]!, 'r'] as [string, string])], (w.byDay as Any[]).map(d => [d.day, ...MODES.map(k => `${num(d.byMode[k].tasks)} <span class="faint">· ${durText(d.byMode[k].seconds)}</span>`)]))}</details>`,
+      { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; cause work and the platform share on the site whose visitors gave it.` })}
+    <div class="panel" style="margin-top:16px"><div class="panel-head"><h2>Sites by reference work (${workDays} days)</h2></div><div class="panel-body flush">
+      ${table(['Site', ['Tasks', 'r'], ['Reference work', 'r'], 'Mix'], (w.bySite as Any[]).map(s => [siteLink(s.site, s.domain), num(s.tasks), durText(s.seconds),
+        `<div class="mixbar" style="width:160px">${MODES.filter(k => s.byMode[k].seconds > 0).map(k => `<i style="flex:${s.byMode[k].seconds};background:${MODE_COLOR[k]}" data-tip="${esc(`<b>${MODE_LABEL[k]}</b>${num(s.byMode[k].tasks)} tasks · ${durText(s.byMode[k].seconds)}`)}"></i>`).join('')}</div>`]), ['No work in this period'])}
+    </div></div>
+    <section class="panel" style="margin-top:16px"><div class="panel-head"><h2>Queue health, busiest sites</h2>
+      <span class="row"><span class="hint">As of ${time(q.asOf)} · read at most every 10 minutes (each read costs the site's task rows)</span><button class="small" data-q-refresh>Read now</button></span></div>
+      <div class="panel-body flush">${table(['Site', ['Queued', 'r'], ['On lease', 'r'], ['Done', 'r'], ['Verified', 'r'], ['Failed', 'r'], ['Disputes', 'r'], ['Known answers', 'r'], ['Keys', 'r'], ['Trusted', 'r'], ['Flagged', 'r'], ['Banned', 'r']],
+        (q.sites as Any[]).map(s => [siteLink(s.site, s.domain) + (s.stopped ? ' ' + badge('stopped', 'crit') : ''), num(s.tasks.queued), num(s.tasks.leased), num(s.tasks.done), num(s.tasks.verified), num(s.tasks.failed), num(s.tasks.disputes), num(s.knownAnswers), num(s.contributors.total), num(s.contributors.trusted), s.contributors.flagged ? badge(num(s.contributors.flagged), 'warn') : '0', s.contributors.banned ? badge(num(s.contributors.banned), 'crit') : '0']),
+        ['No site queue read yet'])}</div>
+      <div class="panel-foot">Verified: done tasks two contributors agreed on. Disputes: tasks restarted after three disagreeing results. Flagged: keys with strikes (a disagreeing result, or a failed known answer counts double); banned at 2 strikes. Known-answer failures are not counted apart from strikes.</div></section>`;
+  $app.querySelectorAll<HTMLButtonElement>('[data-days]').forEach(b => (b.onclick = () => { workDays = Number(b.dataset.days); void route(); }));
+  $app.querySelector<HTMLButtonElement>('[data-q-refresh]')!.onclick = () => { workForce = true; void route(); };
+}
+
+// ---- Market (§9.1, §9.4) ----
+
+async function marketPage() {
+  const m = await api('GET', '/market');
+  const open = (m.bids as Any[]).filter(b => b.state === 'open');
+  const closed = (m.bids as Any[]).filter(b => b.state !== 'open');
+  const bidRows = (list: Any[]) => list.map(b => [
+    `<span class="mono">${esc(short(b.id))}</span><span class="sub">${esc(b.task ?? '')} · ${esc(b.model ?? '')}</span>`,
+    b.buyer ? `${esc(b.buyer.name)}<span class="sub">${esc(b.buyer.email)}</span>` : `<span class="mono">${esc(b.owner)}</span>`,
+    stateBadge(b.state), usd(b.usdPerHour, 3), usd(b.spentUsd), usd(b.budgetUsd),
+    `<div class="bar"><i style="width:${Math.min(100, b.budgetUsd ? 100 * b.spentUsd / b.budgetUsd : 0)}%"></i></div>`, ago(b.created)]);
+  const feeAction = `<button data-fee>Change fee</button><button data-mpause class="${m.paused ? 'primary' : 'ghost-danger'}">${m.paused ? 'Resume market' : 'Pause market'}</button>`;
+  $app.innerHTML = `${head('Market', 'One batch auction (at most every 10 s, only on demand) trading seconds of reference work. Prices per reference hour.', { live: true, at: Date.now(), actions: feeAction })}
+    ${m.paused ? '<div class="notice warn"><b>The market is paused.</b>&nbsp;No auctions and no claims: selling sites\' visitors fall back to exchange and causes.</div>' : ''}
+    <div class="grid kpis">
+      ${kpi('Clearing price', m.usdPerReferenceHour === null ? '—' : usd(m.usdPerReferenceHour, 3), m.usdPerReferenceHour === null ? '' : '/ ref. hour', 'Last auction that traded')}
+      ${kpi('Fee', pct(m.fee, 2), '', `Of each sale · up to ${pct(m.maxFee, 0)}`)}
+      ${kpi('Open bids', num(open.length), '', `${usd(open.reduce((s, b) => s + b.budgetUsd - b.spentUsd, 0))} budget left`)}
+      ${kpi('Selling sites', num(m.sellers.length))}
+      ${kpi('Traded, all time', usd(m.money.gmvUsd), '', `${nf(m.money.referenceHours, 2)} reference hours`)}
+      ${kpi('Last sale', m.lastSaleHour ? ago(m.lastSaleHour) : '—', '', 'Hour of the latest sale')}
+    </div>
+    ${panel('Sales per hour, what buyers paid (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(5, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Buyers paid' })}`, { hint: 'Hours with sales only' })}
+    <div class="grid two">
+      ${panel('Order book: bids', table([['Market', ''], ['Price / ref. h', 'r'], ['Orders', 'r']], (m.book.bids as Any[]).map(b => [`<span class="mono">${esc(short(b.market, 28))}</span>`, usd(b.usdPerHour, 3), num(b.orders)]), ['No open bids']), { flush: true })}
+      ${panel('Order book: asks (selling sites)', table([['Reserve / ref. h', ''], ['Sellers', 'r'], ['Supply forecast', 'r']], (m.book.asks as Any[]).map(a => [usd(a.usdPerHour, 3), num(a.sellers), durText(a.forecastSeconds)]), ['No site is selling']), { flush: true })}
+    </div>
+    ${panel('Open bids', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(open), ['No open bids', 'Approved orders place their bid here.']), { flush: true, hint: 'Kill a bid from the review queue (orders) or block the buyer' })}
+    <div class="grid two">
+      ${panel('Selling sites', table(['Site', ['Reserve / ref. h', 'r']], (m.sellers as Any[]).map(s => [siteLink(s.site, s.domain), usd(s.usdPerHour, 3)]), ['No site is selling']), { flush: true })}
+      ${panel('Recent auctions', table(['Time', ['Price', 'r'], ['Traded', 'r'], ['Demand', 'r'], ['Supply', 'r']], (m.recent as Any[]).slice(0, 10).map(r => [time(r.at), r.usdPerHour === null ? '<span class="faint">no trade</span>' : usd(r.usdPerHour, 3), durText(r.tradedSeconds), durText(r.demandSeconds), durText(r.supplySeconds)]), ['No auction since the market object started']), { flush: true, hint: 'In memory only' })}
+    </div>
+    ${panel('Closed bids (latest 50)', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(closed), ['No closed bids']), { flush: true })}`;
+  $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(m.fee, m.maxFee);
+  $app.querySelector<HTMLButtonElement>('[data-mpause]')!.onclick = () => marketPause(!m.paused);
+}
+async function feeDialog(fee: number, maxFee: number) {
+  clearTimeout(timer);
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<form class="modal"><h3>Market fee</h3><div class="body">
+    <p class="muted" style="margin-top:4px">The platform's share of each sale, from 0 to ${pct(maxFee, 0)}. Applies to work settled from now on; receipts already written keep their fee.</p>
+    <div class="field"><label for="fee">Fee (%)</label><input id="fee" type="number" min="0" max="${maxFee * 100}" step="0.01" value="${+(fee * 100).toFixed(4)}" required style="width:140px"></div>
+    <div class="field"><label for="note">Note for the audit log (optional)</label><textarea id="note" maxlength="500"></textarea></div></div>
+    <div class="foot"><button type="button" data-x="cancel">Cancel</button><button class="primary">Save fee</button></div></form>`;
+  document.body.appendChild(bg);
+  const form = bg.querySelector('form')!;
+  const close = () => { bg.remove(); if (LIVE.has(page)) void route(); };
+  bg.querySelector<HTMLButtonElement>('[data-x=cancel]')!.onclick = close;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const v = Number((form.querySelector('#fee') as HTMLInputElement).value);
+    if (!(v >= 0 && v <= maxFee * 100)) return toast(`Give a fee from 0 to ${maxFee * 100}%.`, true);
+    try {
+      await api('PUT', '/controls/fee', { fee: Math.round(v * 100) / 10_000, note: (form.querySelector('#note') as HTMLTextAreaElement).value });
+      toast(`Fee set to ${nf(v, 2)}%.`); close();
+    } catch (err) { toast((err as Error).message, true); }
+  };
+  (form.querySelector('#fee') as HTMLInputElement).focus();
+}
+const marketPause = (paused: boolean) => act(
+  { title: paused ? 'Pause the market?' : 'Resume the market?', body: paused ? 'No auction runs and no visitor claims buyers\' work until you resume. Open bids stay open; leases already out still settle.' : 'Auctions run again on demand.', confirm: paused ? 'Pause market' : 'Resume market', danger: paused, note: true },
+  note => api('POST', '/controls/market', { paused, note }), paused ? 'Market paused.' : 'Market resumed.');
+
+// ---- Money (§9.4) ----
+
+let reconcile: Any = null;
+async function moneyPage() {
+  const [m, st] = await Promise.all([api('GET', '/market'), api('GET', '/money').catch(e => (e instanceof ApiError && (e.status === 404 || e.status === 501) ? null : Promise.reject(e)))]);
+  const mo = m.money;
+  const cents = (c: number) => usd(c / 100, 2);
+  const stateK: Record<string, string> = { succeeded: 'ok', pending: 'info', failed: 'crit', open: 'warn', refunded: 'info', rejected: '' };
+  const rec = reconcile ? `<div class="notice ${reconcile.ok ? '' : 'crit'}"><div><b>${reconcile.ok ? 'Reconciled to the cent.' : 'Reconciliation found problems.'}</b>
+      ${reconcile.pagewatt ? table(['', ['Charged', 'r'], ['Refunded', 'r'], ['Paid out', 'r']], [['PageWatt', cents(reconcile.pagewatt.chargedCents), cents(reconcile.pagewatt.refundedCents), cents(reconcile.pagewatt.transferredCents)], ['Stripe', cents(reconcile.stripe.chargedCents), cents(reconcile.stripe.refundedCents), cents(reconcile.stripe.transferredCents)]]) : ''}
+      ${(reconcile.problems ?? []).length ? `<ul style="margin:6px 0 0;padding-left:18px">${(reconcile.problems as string[]).map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div></div>` : '';
+  const stripePart = !st ? `<div class="placeholder"><b>Stripe is not connected on this platform.</b><br><code>GET /v1/admin/money</code> is not available.</div>` : `
+    ${!st.enabled ? '<div class="notice warn"><b>Stripe keys are not set on the platform:</b>&nbsp;charges and payouts are off.</div>' : ''}
+    ${rec}
+    <div class="grid kpis">
+      ${kpi('Charged', usd(st.charges.usd, 2), '', `${num(st.charges.count)} charges${st.charges.failed ? ` · <b style="color:var(--crit)">${num(st.charges.failed)} failed</b>` : ''}`)}
+      ${kpi('Refunded', usd(st.charges.refundedUsd, 2), '', 'After disputes')}
+      ${kpi('Paid out', usd(st.transfers.usd, 2), '', `${num(st.transfers.count)} transfers to sites`)}
+      ${kpi('Usage billed', usd(st.usage.gmvUsd, 2), '', `${nf(st.usage.referenceHours, 2)} ref. hours · fees ${usd(st.usage.feesUsd)}`)}
+      ${kpi('Platform sites, net', usd(st.usage.platformSitesNetUsd, 2), '', 'Sales of sites with no payout account')}
+      ${kpi('Open disputes', num(st.disputes.length), '', `Payers have ${st.disputeDays} days to dispute`, st.disputes.length ? 'crit' : '')}
+    </div>
+    ${panel('Open disputes', table(['Dispute', 'Reason', ['Charge', 'r'], ['Refunded', 'r'], 'Opened', ''], (st.disputes as Any[]).map(d => [
+      `<span class="mono">${esc(short(d.id))}</span><span class="sub mono">charge ${esc(short(d.charge))}</span>`, `<span class="wrap">${esc(d.reason)}</span>`, cents(d.charged), cents(d.refunded), when(d.created),
+      `<span class="row" style="justify-content:flex-end"><button class="small" data-dispute="${esc(d.id)}" data-left="${d.charged - d.refunded}">Refund</button><button class="small ghost-danger" data-reject="${esc(d.id)}">Reject</button></span>`]), ['No open dispute']), { flush: true })}
+    <div class="grid two">
+      ${panel('Recent charges', table(['Charge', 'State', ['Amount', 'r'], ['Refunded', 'r'], 'When'], (st.recentCharges as Any[]).map(c => [
+        `<span class="mono">${esc(short(c.id))}</span>${c.error ? `<span class="sub">${esc(c.error)}</span>` : ''}`, `<span class="badge dot ${stateK[c.state] ?? ''}">${esc(c.state)}</span>`, cents(c.cents), c.refunded ? cents(c.refunded) : '—', when(c.created)]), ['No charge yet']), { flush: true, hint: 'Latest 50' })}
+      ${panel('Recent payouts', table(['Transfer', 'State', ['Amount', 'r'], 'When'], (st.recentTransfers as Any[]).map(t => [
+        `<span class="mono">${esc(short(t.id))}</span>${t.error ? `<span class="sub">${esc(t.error)}</span>` : ''}`, `<span class="badge dot ${stateK[t.state] ?? ''}">${esc(t.state)}</span>`, cents(t.cents), when(t.created)]), ['No payout yet']), { flush: true, hint: 'Latest 50 · Mondays (UTC) by the hourly cron' })}
+    </div>`;
+  const actions = st?.enabled ? '<button data-reconcile>Reconcile with Stripe</button><button data-run class="primary">Run billing now</button>' : '';
+  $app.innerHTML = `${head('Money', `Stripe ${st?.testMode === false ? '<b>live mode</b>' : 'test mode'}: hourly charges, weekly payouts, disputes; and what the market recorded. Invoices and receipts for payers live on Stripe's side. Charges below ${st ? usd(st.minChargeUsd, 2) : 'the minimum'} wait for the next run.`, { at: Date.now(), actions })}
+    ${stripePart}
+    <h2 style="font-size:15px;margin:24px 0 12px">Market records</h2>
+    <div class="grid kpis">
+      ${kpi('Gross market volume', usd(mo.gmvUsd), '', 'What buyers paid, all time')}
+      ${kpi('Platform fees', usd(mo.feesUsd), '', 'At the fee in force for each sale')}
+      ${kpi('Due to sellers', usd(mo.sellersNetUsd), '', 'Gross − fees')}
+      ${kpi('Receipts', num(mo.receipts.total), '', `${num(mo.receipts.signed)} signed · ${num(mo.receipts.unsigned)} waiting`)}
+    </div>
+    <div class="grid two">
+      ${panel('Selling sites (all time)', table(['Site', ['Work', 'r'], ['Gross', 'r'], ['Fee', 'r'], ['Net', 'r']], (mo.sellers as Any[]).map(s => [siteLink(s.site, s.domain), durText(s.referenceSeconds), usd(s.grossUsd), usd(s.feeUsd), `<b>${usd(s.netUsd)}</b>`]), ['No sale yet']), { flush: true, hint: 'From market sales' })}
+      ${panel('Buyers (all time)', table(['Buyer', ['Bids', 'r'], ['Open', 'r'], ['Spent', 'r'], ['Open budget', 'r']], (mo.buyers as Any[]).map(b => [b.buyer ? `${esc(b.buyer.name)}<span class="sub">${esc(b.buyer.email)}</span>` : `<span class="mono">${esc(b.owner)}</span>`, num(b.bids), num(b.open), usd(b.spentUsd), usd(b.openBudgetUsd)]), ['No buyer yet']), { flush: true, hint: 'From market bids' })}
+    </div>`;
+  reconcile = null;
+  $app.querySelector<HTMLButtonElement>('[data-reconcile]')?.addEventListener('click', async e => {
+    const b = e.currentTarget as HTMLButtonElement; b.disabled = true; b.textContent = 'Checking every charge…';
+    try { reconcile = await api('GET', '/money/reconcile'); void route(); } catch (err) { toast((err as Error).message, true); b.disabled = false; b.textContent = 'Reconcile with Stripe'; }
+  });
+  $app.querySelector<HTMLButtonElement>('[data-run]')?.addEventListener('click', async () => {
+    const c = await confirmAction({ title: 'Run billing now?', body: `Imports new receipts and charges payers' saved cards in Stripe test mode (the hourly cron does the same).
+      <label class="row" style="margin-top:12px"><input type="checkbox" id="payouts"> Also pay out to sites now (normally Mondays)</label>`, confirm: 'Run billing' });
+    if (!c) return;
+    const payouts = c.fields.payouts === true;
+    try {
+      const r = await api('POST', '/money/run', { payouts });
+      toast(`Billing done: ${num(r.imported ?? 0)} receipts imported, ${num(r.charged ?? 0)} charges (${cents(r.chargedCents ?? 0)}), ${num(r.failed ?? 0)} failed${payouts ? `, ${num(r.transfers ?? 0)} payouts (${cents(r.transferredCents ?? 0)})` : ''}.`);
+      void route();
+    } catch (err) { toast((err as Error).message, true); }
+  });
+  $app.querySelectorAll<HTMLButtonElement>('[data-dispute]').forEach(b => (b.onclick = async () => {
+    const left = Number(b.dataset.left);
+    const c = await confirmAction({ title: 'Refund this dispute?', body: `Refunds through Stripe. Up to ${cents(left)} is left on the charge.
+      <div class="field" style="margin-top:12px"><label for="refund">Refund (USD)</label><input id="refund" type="number" min="0.01" step="0.01" max="${left / 100}" value="${(left / 100).toFixed(2)}" style="width:140px"></div>`, confirm: 'Refund', note: 'required' });
+    if (!c) return;
+    const amount = Math.round(Number(c.fields.refund) * 100);
+    if (!(amount > 0 && amount <= left)) return toast(`Give an amount from $0.01 to ${cents(left)}.`, true);
+    try { await api('POST', `/disputes/${encodeURIComponent(b.dataset.dispute!)}`, { refundCents: amount, note: c.note }); toast('Refunded.'); void route(); }
+    catch (err) { toast((err as Error).message, true); }
+  }));
+  $app.querySelectorAll<HTMLButtonElement>('[data-reject]').forEach(b => (b.onclick = () => act(
+    { title: 'Reject this dispute?', body: 'No refund. The note is kept with the dispute.', confirm: 'Reject dispute', danger: true, note: 'required' },
+    note => api('POST', `/disputes/${encodeURIComponent(b.dataset.reject!)}`, { refundCents: null, note }), 'Dispute rejected.')));
+}
+
+// ---- Review queue (§8.1, §9.5) ----
+
+async function reviewPage() {
+  const [r, b] = await Promise.all([api('GET', '/review'), api('GET', '/buyers')]);
+  const orders = r.orders as Any[];
+  counts.review = orders.length;
+  $app.innerHTML = `${head('Review queue', 'Orders from new buyers, or with something flagged by the automated checks, wait here with their job created and paused, and no bid.', { at: Date.now() })}
+    ${orders.length ? orders.map(orderCard).join('') : panel('Orders waiting', empty('Nothing to review', 'New orders that need a person appear here.'))}
+    <div style="margin-top:16px">${panel('Buyers', table(['Buyer', 'State', 'Since', ''], (b.buyers as Any[]).map(x => [
+      `${esc(x.name)}<span class="sub">${esc(x.email)}</span>`, stateBadge(x.state), when(x.created),
+      `<span class="row" style="justify-content:flex-end">${x.state !== 'trusted' ? `<button class="small" data-buyer="${esc(x.owner)}" data-state="trusted">Trust</button>` : ''}${x.state !== 'new' ? `<button class="small" data-buyer="${esc(x.owner)}" data-state="new">Set to new</button>` : ''}${x.state !== 'blocked' ? `<button class="small ghost-danger" data-buyer="${esc(x.owner)}" data-state="blocked">Block</button>` : ''}</span>`]), ['No buyers yet']),
+      { flush: true, hint: 'Trusted: orders go live after the automated checks. Blocked: kills every open order.' })}</div>`;
+  $app.querySelectorAll<HTMLButtonElement>('[data-order]').forEach(btn => (btn.onclick = () => orderAction(btn.dataset.order!, btn.dataset.action!, btn.dataset.name!)));
+  $app.querySelectorAll<HTMLButtonElement>('[data-buyer]').forEach(btn => (btn.onclick = () => {
+    const state = btn.dataset.state!;
+    void act({ title: state === 'blocked' ? 'Block this buyer?' : state === 'trusted' ? 'Trust this buyer?' : 'Set this buyer back to new?',
+      body: state === 'blocked' ? 'Every open order of this buyer is killed now (bid removed, job cancelled), and new orders are refused.' : state === 'trusted' ? 'Their orders will go live after the automated checks, without review (up to $10,000 per order).' : 'Their orders will wait for review again.',
+      confirm: state === 'blocked' ? 'Block buyer' : 'Confirm', danger: state === 'blocked', note: true },
+    note => api('PUT', `/controls/buyers/${encodeURIComponent(btn.dataset.buyer!)}`, { state, note }), 'Buyer updated.');
+  }));
+}
+function orderCard(o: Any) {
+  const c = o.checks ?? {};
+  const sample = Array.isArray(o.sample) ? o.sample : [];
+  return `<section class="panel"><div class="panel-head"><h2>${esc(o.name)} ${stateBadge(o.state)}</h2><span class="hint">${esc(o.buyer.name)} · ${esc(o.buyer.email)} · ${stateBadge(o.buyer.state)} · ${ago(o.created)}</span></div>
+    <div class="panel-body"><div class="grid two">
+      <dl class="facts"><dt>Order</dt><dd class="mono">${esc(o.id)}</dd><dt>Market</dt><dd class="mono">${esc(short(o.market, 40))}</dd>
+        <dt>Price</dt><dd>${usd(o.usdPerHour, 3)} per reference hour</dd><dt>Budget</dt><dd>${usd(o.budgetUsd)}</dd><dt>Inputs</dt><dd>${num(o.inputs)}</dd>
+        <dt>Deadline</dt><dd>${when(o.deadline)}</dd></dl>
+      <div>${(o.flags ?? []).length ? `<div class="notice warn" style="margin:0 0 10px"><div><b>Flagged</b><ul style="margin:4px 0 0;padding-left:18px">${(o.flags as string[]).map(f => `<li>${esc(f)}</li>`).join('')}</ul></div></div>` : '<div class="notice" style="margin:0 0 10px">No flag: waiting because the buyer is new.</div>'}
+        ${(c.pages ?? []).length ? table(['Sampled page', ['HTTP', 'r'], 'Text found'], (c.pages as Any[]).map(p => [`<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(short(p.url, 48))}</a>`, String(p.status ?? '—'), p.textFound === null ? '—' : p.textFound ? badge('yes', 'ok') : badge('no', 'warn')])) : ''}</div>
+    </div>
+    ${sample.length ? `<details class="raw" style="margin-top:10px"><summary>Sample of inputs (${sample.length})</summary><pre>${esc(JSON.stringify(sample, null, 2))}</pre></details>` : ''}
+    </div><div class="panel-foot row" style="justify-content:flex-end">
+      <button class="primary small" data-order="${esc(o.id)}" data-action="approve" data-name="${esc(o.name)}">Approve</button>
+      <button class="small" data-order="${esc(o.id)}" data-action="reject" data-name="${esc(o.name)}">Reject</button>
+      <button class="small ghost-danger" data-order="${esc(o.id)}" data-action="kill" data-name="${esc(o.name)}">Kill</button></div></section>`;
+}
+const orderAction = (id: string, action: string, name: string) => act({
+  title: `${action[0]!.toUpperCase()}${action.slice(1)} “${name}”?`,
+  body: action === 'approve' ? 'The job is started and its bid goes on the order book.' : action === 'reject' ? 'The order is refused and its job cancelled. The note is shown to the buyer.' : 'The bid is removed and the job cancelled.',
+  confirm: action === 'approve' ? 'Approve' : action === 'reject' ? 'Reject order' : 'Kill order', danger: action !== 'approve', note: action === 'reject' ? 'required' : true
+}, note => api('POST', `/controls/orders/${encodeURIComponent(id)}/${action}`, { note }), action === 'approve' ? 'Order approved: bid placed.' : `Order ${action === 'reject' ? 'rejected' : 'killed'}.`);
+
+// ---- Sites (§9.2, §9.5) ----
+
+let siteQuery = '';
+async function sitesPage() {
+  const r = await api('GET', `/sites?q=${encodeURIComponent(siteQuery)}`);
+  $app.innerHTML = `${head('Sites', 'Every registered site, its owner and state. Open a site to see its jobs and queue, stop it, cancel a job or ban a contributor key.', { at: Date.now() })}
+    <section class="panel"><div class="toolbar"><input type="search" id="q" placeholder="Search id, domain or owner email" value="${esc(siteQuery)}" style="width:300px"><span class="faint small">${num(r.sites.length)} shown (newest first, up to 200)</span></div>
+    ${table(['Site', 'Owner', 'Domain', 'Idle capacity', 'Registered', 'State'], (r.sites as Any[]).map(s => [
+      `<a href="#/sites/${esc(s.id)}" class="mono">${esc(s.id)}</a>`, esc(s.email), esc(s.domain), esc(s.idle), when(s.created),
+      s.stopped ? badge('stopped', 'crit') : s.verified ? badge('verified', 'ok') : badge('unverified')]), ['No site matches'])}</section>`;
+  const q = $app.querySelector<HTMLInputElement>('#q')!;
+  q.onkeydown = e => { if (e.key === 'Enter') { siteQuery = q.value.trim(); void route(); } };
+}
+async function sitePage(id: string) {
+  const s = await api('GET', `/sites/${encodeURIComponent(id)}`);
+  const st = s.stats, acc = s.account, stopped = !!s.stopped;
+  const cap = s.capacity as Any[];
+  const kinds = ['own', 'earned', 'bought', 'sold', 'market', 'donated', 'platform'];
+  const capDays = [...new Set(cap.map(c => c.day))].sort();
+  $app.innerHTML = `${head(esc(acc?.domain ?? id), `Site <span class="mono">${esc(id)}</span>${acc ? ` · owner ${esc(acc.email)} · registered ${when(acc.created)}` : ' · run by the platform or not registered'}`, { at: Date.now(),
+      actions: `<a class="btn" href="#/sites">All sites</a><button data-stop class="${stopped ? 'primary' : 'danger'}">${stopped ? 'Restart site' : 'Stop site'}</button>` })}
+    ${stopped ? `<div class="notice crit"><b>Stopped</b>&nbsp;${when(s.stopped.at)}${s.stopped.note ? ` — ${esc(s.stopped.note)}` : ''}. No leases for its visitors, and none of its jobs leased to anyone.</div>` : ''}
+    <div class="grid kpis">
+      ${kpi('Queued tasks', st ? num(st.tasks.queued) : '—')}${kpi('On lease', st ? num(st.tasks.leased) : '—')}${kpi('Done', st ? num(st.tasks.done) : '—', '', st ? `${num(st.tasks.verified)} verified by two contributors` : '')}
+      ${kpi('Contributor keys', st ? num(st.contributors.total) : '—', '', st ? `${num(st.contributors.trusted)} trusted` : '')}
+      ${kpi('Flagged keys', st ? num(st.contributors.flagged) : '—', '', st ? `${num(st.contributors.banned)} banned` : '', st?.contributors.banned ? 'crit' : '')}
+      ${kpi('Account', acc ? (acc.verified ? 'Verified' : 'Unverified') : '—', '', acc ? `Idle capacity: ${esc(acc.idle)}` : '')}
+    </div>
+    ${panel('Jobs', table(['Job', 'State', ['Tasks', 'r'], ['Done', 'r'], ['Failed', 'r'], 'Progress', 'Created', ''], (s.jobs as Any[]).map(j => {
+      const p = j.tasks ? 100 * j.done / j.tasks : 0, live = ['active', 'paused', 'preparing'].includes(j.state);
+      return [`${esc(j.name)}<span class="sub mono">${esc(j.id)}</span>`, stateBadge(j.state), num(j.tasks), num(j.done), num(j.failed ?? 0), `<div class="bar"><i style="width:${p}%"></i></div>`, when(j.created),
+        live ? `<span class="row" style="justify-content:flex-end">${j.state === 'active' ? `<button class="small" data-job="${esc(j.id)}" data-a="pause">Pause</button>` : j.state === 'paused' ? `<button class="small" data-job="${esc(j.id)}" data-a="resume">Resume</button>` : ''}<button class="small ghost-danger" data-job="${esc(j.id)}" data-a="cancel">Cancel</button></span>` : ''];
+    }), ['No jobs on this site']), { flush: true })}
+    <div style="margin-top:16px">
+      ${panel('Flagged contributor keys', st ? table(['Key hash', ['Accepted', 'r'], ['Strikes', 'r'], 'State', ''], (st.flagged as Any[]).map(c => [
+        `<span class="mono" title="${esc(c.who)}">${esc(short(c.who, 16))}</span>`, num(c.accepted), num(c.strikes), c.banned ? badge('banned', 'crit') : badge('flagged', 'warn'),
+        `<button class="small ${c.banned ? '' : 'ghost-danger'}" data-who="${esc(c.who)}" data-ban="${c.banned ? '0' : '1'}">${c.banned ? 'Lift ban' : 'Ban'}</button>`]), ['No flagged key', 'Keys with strikes appear here.']) : empty('Queue unreachable'),
+        { flush: true, foot: `Keys are shown only as SHA-256 hashes; the raw key never leaves the site's queue.<div class="row" style="margin-top:8px"><input type="text" id="who" placeholder="Ban a key by its hash (64 hex characters)" style="flex:1;min-width:220px" class="mono"><button class="small ghost-danger" data-ban-hash>Ban</button></div>` })}
+    </div>
+    <div style="margin-top:16px">
+      ${panel('Capacity per day (14 days)', capDays.length ? table(['Day', ...kinds.map(k => [k, 'r'] as [string, string])], capDays.reverse().map(d => [d, ...kinds.map(k => { const c = cap.find(x => x.day === d && x.kind === k); return c ? `${num(c.tasks)} <span class="faint">· ${durText(c.seconds)}</span>` : '<span class="faint">—</span>'; })])) : empty('No work recorded'),
+        { flush: true, hint: 'Tasks · reference work' })}
+    </div>`;
+  $app.querySelector<HTMLButtonElement>('[data-stop]')!.onclick = () => act(
+    { title: stopped ? `Restart ${id}?` : `Stop ${id}?`, body: stopped ? 'Its visitors get work again and its jobs are leased again.' : 'No lease is served for this site\'s visitors, and none of its jobs is leased to anyone (exchange, causes, market). Leases already out may still be submitted. Takes up to 15 seconds on every platform instance.', confirm: stopped ? 'Restart site' : 'Stop site', danger: !stopped, note: stopped ? true : 'required' },
+    note => api('POST', `/controls/sites/${encodeURIComponent(id)}`, { stopped: !stopped, note }), stopped ? 'Site restarted.' : 'Site stopped.');
+  $app.querySelectorAll<HTMLButtonElement>('[data-job]').forEach(b => (b.onclick = () => act(
+    { title: `${b.dataset.a === 'cancel' ? 'Cancel' : b.dataset.a === 'pause' ? 'Pause' : 'Resume'} this job?`, body: b.dataset.a === 'cancel' ? 'The job stops for good. Unspent exchange credits go back to the site.' : b.dataset.a === 'pause' ? 'No new leases for this job until it is resumed.' : 'The job is leased again.', confirm: b.dataset.a === 'cancel' ? 'Cancel job' : 'Confirm', danger: b.dataset.a === 'cancel', note: true },
+    note => api('POST', `/controls/sites/${encodeURIComponent(id)}/jobs/${encodeURIComponent(b.dataset.job!)}/${b.dataset.a}`, { note }), 'Job updated.')));
+  const ban = (who: string, banned: boolean) => act(
+    { title: banned ? 'Ban this contributor key?' : 'Lift the ban?', body: banned ? `Key hash <span class="mono">${esc(short(who, 16))}</span> gets no more work on this site, and its unchecked results are thrown out and redone.` : 'The key gets work again, with its strikes cleared.', confirm: banned ? 'Ban key' : 'Lift ban', danger: banned, note: true },
+    note => api('POST', `/controls/sites/${encodeURIComponent(id)}/contributors/${who}`, { banned, note }), banned ? 'Key banned.' : 'Ban lifted.');
+  $app.querySelectorAll<HTMLButtonElement>('[data-who]').forEach(b => (b.onclick = () => ban(b.dataset.who!, b.dataset.ban === '1')));
+  $app.querySelector<HTMLButtonElement>('[data-ban-hash]')!.onclick = () => {
+    const who = ($app.querySelector('#who') as HTMLInputElement).value.trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(who)) return toast('Give the 64-character hex hash of the key (as shown on impact pages and here).', true);
+    void ban(who, true);
+  };
+}
+
+// ---- Controls (§9.5) ----
+
+async function controlsPage() {
+  const c = await api('GET', '/controls');
+  if (lastOverview) { lastOverview.switches = { paused: c.paused, marketPaused: c.marketPaused, stoppedSites: c.stoppedSites.length }; renderStatus(lastOverview); }
+  const sw = (title: string, text: string, state: string, button: string) => `<div class="switch"><div><h3>${title} ${state}</h3><p>${text}</p></div>${button}</div>`;
+  $app.innerHTML = `${head('Controls', 'Kill switches and platform settings. Every change asks for confirmation and is written to the audit log.', { at: Date.now() })}
+    ${panel('Kill switches', `
+      ${sw('Global pause', 'The lease route hands out no work to anyone. Pages keep loading; runners get no work and ask again later. Takes up to 15 seconds on every platform instance.', c.paused ? badge('on', 'crit') : badge('off', 'ok'), `<button data-global class="${c.paused ? 'primary' : 'danger'}">${c.paused ? 'Resume everything' : 'Pause everything'}</button>`)}
+      ${sw('Market', 'No auctions and no claims. Open bids stay on the book; leases already out still settle.', c.marketPaused === null ? badge('unknown') : c.marketPaused ? badge('paused', 'warn') : badge('running', 'ok'), `<button data-market class="${c.marketPaused ? 'primary' : 'ghost-danger'}">${c.marketPaused ? 'Resume market' : 'Pause market'}</button>`)}
+      ${sw('Site, job, contributor key', 'Per site: open it from <a href="#/sites">Sites</a> to stop it, cancel or pause a job, or ban a contributor key by its hash.', '', '<a class="btn" href="#/sites">Open sites</a>')}
+      ${sw('Buyer and order', 'Approve, reject or kill orders, and trust or block buyers (blocking kills all their open orders).', '', '<a class="btn" href="#/review">Review queue</a>')}`, { flush: true })}
+    <div class="grid two">
+      ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.</div></div></div><button data-fee class="primary">Change fee</button></div>`)}
+      ${panel('Stopped sites', table(['Site', 'Since', 'Note', ''], (c.stoppedSites as Any[]).map(s => [siteLink(s.site), when(s.at), `<span class="wrap">${esc(s.note ?? '')}</span>`, `<button class="small" data-start="${esc(s.site)}">Restart</button>`]), ['No site is stopped']), { flush: true })}
+    </div>`;
+  $app.querySelector<HTMLButtonElement>('[data-global]')!.onclick = () => act(
+    { title: c.paused ? 'Resume all work?' : 'Pause all work?', body: c.paused ? 'Contributors get work again everywhere.' : 'No contributor gets any work, on any site, until you resume. Use it for incidents and drills.', confirm: c.paused ? 'Resume everything' : 'Pause everything', danger: !c.paused, note: c.paused ? true : 'required' },
+    note => api('POST', '/controls/pause', { paused: !c.paused, note }), c.paused ? 'Work resumed.' : 'Global pause is on.');
+  $app.querySelector<HTMLButtonElement>('[data-market]')!.onclick = () => marketPause(!c.marketPaused);
+  $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(c.fee ?? 0, c.maxFee);
+  $app.querySelectorAll<HTMLButtonElement>('[data-start]').forEach(b => (b.onclick = () => act(
+    { title: `Restart ${b.dataset.start}?`, body: 'Its visitors get work again and its jobs are leased again.', confirm: 'Restart site', note: true },
+    note => api('POST', `/controls/sites/${encodeURIComponent(b.dataset.start!)}`, { stopped: false, note }), 'Site restarted.')));
+}
+
+// ---- Alerts (§9.6) ----
+
+async function alertsPage() {
+  const a = await api('GET', '/alerts');
+  counts.alerts = (a.alerts as Any[]).filter(x => x.level !== 'info').length;
+  counts.critical = (a.alerts as Any[]).some(x => x.level === 'critical');
+  $app.innerHTML = `${head('Alerts', 'Computed when you open this page: switches, review queue, market activity, receipts, ledger balance, verification on the busiest sites, and the free-plan estimate. Nothing is emailed.', { at: a.at })}
+    ${panel(`${(a.alerts as Any[]).length} alert${(a.alerts as Any[]).length === 1 ? '' : 's'}`, (a.alerts as Any[]).length ? (a.alerts as Any[]).map(alertRow).join('') : empty('All clear', 'Nothing needs attention.'), { flush: true,
+      foot: 'Verification alerts use the queue health read on Work & quality (at most every 10 minutes): open it to refresh them.' })}`;
+}
+
+// ---- Audit log (§9.5) ----
+
+async function auditPage() {
+  const r = await api('GET', '/audit?limit=200');
+  const entries = r.entries as Any[];
+  $app.innerHTML = `${head('Audit log', 'Every admin action, newest first. Actions run with the review script (apps/platform/scripts/review.ts) or the API directly, outside this console\'s logged routes, are not listed.', { at: Date.now() })}
+    ${panel('Actions', table(['Time', 'Who', 'Action', 'Target', 'Note', 'Detail'], entries.map(e => [when(e.at), esc(e.who), `<span class="mono">${esc(e.action)}</span>`, `<span class="mono">${esc(short(e.target ?? '', 40))}</span>`, `<span class="wrap">${esc(e.note ?? '')}</span>`, e.detail ? `<span class="mono small">${esc(e.detail)}</span>` : '']), ['No admin action yet']),
+      { flush: true, hint: `${entries.length} shown (latest 200)` })}`;
+}
+
+// ---- History (§9.7) ----
+
+let histDays = 90;
+let histMetric = 'seconds';
+async function historyPage() {
+  const h = await api('GET', `/history?days=${histDays}`);
+  const rows = h.rows as Any[];
+  const pick: Record<string, [string, (v: number) => string, boolean]> = {
+    seconds: ['Reference work by mode', durText, true], tasks: ['Tasks by mode', v => nf(v), true],
+    contributors: ['Contributors (unique keys)', v => nf(v), false], sites_active: ['Active sites', v => nf(v), false],
+    market_gmv_usd: ['Market volume (USD)', v => usd(v), false], market_fee_usd: ['Platform fees (USD)', v => usd(v), false]
+  };
+  const [title, fmt, byMode] = pick[histMetric]!;
+  const cols = rows.map(r => ({ label: String(r.day), values: byMode ? Object.fromEntries(MODES.map(k => [k, Number(r[`${histMetric}:${k}`] ?? 0)])) : { v: Number(r[histMetric] ?? 0) } }));
+  const columns = (h.columns as string[]);
+  $app.innerHTML = `${head('History', 'Daily rollups (UTC days), written once a day after midnight by the platform\'s cron trigger. Today is not included.', { at: Date.now(),
+      actions: `<span class="seg">${[30, 90, 365].map(d => `<button data-hd="${d}" class="${d === histDays ? 'on' : ''}">${d} d</button>`).join('')}</span><a class="btn" href="/api/history?days=${histDays}&format=csv" download>Download CSV</a>` })}
+    <section class="panel"><div class="toolbar"><select id="metric">${Object.entries(pick).map(([k, v]) => `<option value="${k}" ${k === histMetric ? 'selected' : ''}>${v[0]}</option>`).join('')}</select><span class="faint small">${rows.length} day${rows.length === 1 ? '' : 's'} rolled up</span></div>
+      <div class="panel-body">${byMode ? legend(MODES) : ''}${bars(cols, byMode ? MODES : ['v'], fmt, byMode ? MODE_COLOR : { v: 'var(--s1)' }, byMode ? MODE_LABEL : { v: title })}</div></section>
+    ${panel('All metrics', rows.length ? table(columns.map(c => (c === 'day' ? c : [c, 'r'] as [string, string])), [...rows].reverse().map(r => columns.map(c => (c === 'day' ? esc(r[c]) : r[c] === undefined ? '' : nf(Number(r[c]), Number(r[c]) % 1 ? 3 : 0))))) : empty('No rollup yet', 'The first one is written after the next midnight UTC.'),
+      { flush: true, hint: 'Same data as the CSV' })}`;
+  $app.querySelectorAll<HTMLButtonElement>('[data-hd]').forEach(b => (b.onclick = () => { histDays = Number(b.dataset.hd); void route(); }));
+  $app.querySelector<HTMLSelectElement>('#metric')!.onchange = e => { histMetric = (e.target as HTMLSelectElement).value; void route(); };
+}
+
+// ---- Start ----
+
+void (async () => {
+  api('GET', '/me').then(me => { $who.textContent = me.email; }).catch(() => {});
+  if (!location.hash) history.replaceState(null, '', '#/overview');
+  // Counts for the navigation, once, when the first page is not the overview.
+  if (!location.hash.startsWith('#/overview')) api('GET', '/overview').then(o => { lastOverview = o; renderStatus(o); renderNav(page); }).catch(() => {});
+  await route();
+})();

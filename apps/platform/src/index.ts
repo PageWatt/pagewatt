@@ -19,6 +19,7 @@
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 // Site side of the market (sell.ts): GET /v1/me/sites/:id/market (reserve, earnings, receipts, speedrun bids),
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
+// Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
 import {
   fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
@@ -42,6 +43,7 @@ import { Owners, type Site } from './owners.ts';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
 import { sellRoutes } from './sell.ts';
+import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
@@ -293,6 +295,8 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
       if (!(await originAllowed(req, owners, r.site))) return fail(403, 'This site id only works on its own domain.');
+      const held = await leaseHold(env, r.site); // admin switches: global pause, stopped site
+      if (held) return json(held);
       // A buyer's queue has no visitors of its own: its jobs run only through market claims.
       if (isBuyerSite(r.site)) return json({ lease: null, retryAfter: 3600, reason: 'Not a website.' } satisfies LeaseResponse);
       const agreed = Array.isArray(r.accept) ? r.accept : [];
@@ -343,6 +347,7 @@ export default {
       const site = url.searchParams.get('site');
       return json({ audit: await ledger.audit(), ...(site ? { balance: await ledger.balance(siteAccount(site)), entries: await ledger.entries(siteAccount(site), 100) } : {}) });
     }
+    if (parts[1] === 'admin') return adminRoutes(req, env, parts);
 
     // ---- Sites ----
     if (parts[1] !== 'sites' || !parts[2] || !SITE_ID.test(parts[2])) return fail(404, 'not found');
@@ -478,8 +483,13 @@ export default {
     }
     return fail(404, 'not found');
   },
-  /** Hourly (wrangler.jsonc crons): billing; on Mondays at 00:xx UTC, payouts too. */
+
+  /**
+   * Cron triggers (wrangler.jsonc): hourly billing (on Mondays at 00:xx UTC, payouts too), and the admin
+   * console's daily rollups after midnight UTC.
+   */
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
     const at = new Date(controller.scheduledTime);
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }

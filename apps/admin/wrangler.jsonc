@@ -1,0 +1,14 @@
+// admin.pagewatt.com: the operator's console. Static pages + /api/* forwarded to the platform's /v1/admin/*.
+// Every request must carry a valid Cloudflare Access token (see README.md).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-admin",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "admin.pagewatt.com", "custom_domain": true }],
+  // run_worker_first: the Worker checks Access before any file is served.
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  "services": [{ "binding": "PLATFORM", "service": "pagewatt-platform" }]
+  // Variables (dashboard or `wrangler secret put`, not in this file): ACCESS_TEAM_DOMAIN, ACCESS_AUD,
+  // ADMIN_TOKEN (same value as the platform's), optional ACCESS_EMAILS.
+}

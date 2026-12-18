@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PageWatt admin</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#16191d">
+<!-- Theme before first paint (no flash). Its hash is allowed in the Worker's CSP (worker/index.ts THEME_SCRIPT_HASH). -->
+<script>try{var t=localStorage.getItem('pw-admin-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="menu-btn" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="side">&#9776;</button>
+  <a href="#/overview" class="brand"><svg viewBox="0 0 120 128" width="19" height="20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM9.9 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM22.3 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM34.8 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2ZM64.3 51.8l-4.4 17.4h17.4L56.2 94.5l4.4-17.6H43.3Z"/></svg>PageWatt <span class="tag">Admin</span></a>
+  <span id="status"></span>
+  <span class="spacer"></span>
+  <span id="theme" class="theme" role="group" aria-label="Theme"></span>
+  <span class="meta"><span class="pill test hide-sm" title="Payments run in Stripe test mode until the legal check">Stripe test mode</span><span id="who" class="hide-sm"></span></span>
+</header>
+<nav class="side" id="side"></nav>
+<div class="nav-scrim" id="scrim"></div>
+<main id="app"><div class="loading">Loading…</div></main>
+<script type="module" src="/src/app.ts"></script>
+</body>
+</html>

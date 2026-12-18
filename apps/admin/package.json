@@ -1,0 +1,16 @@
+{
+  "name": "@pagewatt/admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PageWatt admin console (admin.pagewatt.com), behind Cloudflare Access.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc -p . && tsc -p worker",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0",
+    "@cloudflare/workers-types": "^5.20261210.1"
+  }
+}
