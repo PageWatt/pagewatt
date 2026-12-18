@@ -36,6 +36,17 @@ describe('buyer orders: automated checks', () => {
     expect((await checkOrder(order({ bid: { usdPerHour: 0.1, budgetUsd: 500 } }), 'new', now, web)).errors.join()).toMatch(/at most \$100/);
     expect((await checkOrder(order({ bid: { usdPerHour: 0.1, budgetUsd: 500 } }), 'trusted', now, web)).errors).toEqual([]);
   });
+  it('takes fragmented orders (pseudonymized fragments, opaque refs) and never private-fleet ones', async () => {
+    const frag = { privacy: 'fragmented', visibility: 'pseudonymized', source: { type: 'upload', object: 'fragments' }, fragment: { format: 'pagewatt/pseudo@1', max_chars: 300 } } as Partial<JobSpec>;
+    const inputs = [{ ref: 'a1b2c3', input: '[NAME_1] wrote to [ORG_1] about invoice [NUM_1].' }];
+    const ok = await checkOrder(order({ inputs }, frag), 'new', now, web);
+    expect(ok.errors).toEqual([]);
+    expect(ok.pages).toEqual([]);
+    expect((await checkOrder(order({ inputs: [{ ref: 'a1', input: 'Write to jane@example.org' }] }, frag), 'new', now, web)).errors.join()).toMatch(/email/);
+    expect((await checkOrder(order({ inputs: [{ ref: 'https://x.example/page', input: '[NAME_1]' }] }, frag), 'new', now, web)).errors.join()).toMatch(/opaque/);
+    const fleet = { privacy: 'private-fleet', visibility: 'org-private', modes: ['own'], source: { type: 'upload', object: 'x' }, fleet: { data: 'e2e' } } as Partial<JobSpec>;
+    expect((await checkOrder(order({ inputs: [{ ref: 'a1', input: 'pwenc:v1:1:QUJD' }] }, fleet), 'new', now, web)).errors.join()).toMatch(/privacy|modes/);
+  });
   it('flags personal data and text that is not on its page, for a person to review', async () => {
     const c = await checkOrder(order({ inputs: [{ ref: 'https://www.gutenberg.org/ebooks/98', input: 'Write to someone@example.org about the age of wisdom and foolishness here.' }] }), 'trusted', now, web);
     expect(c.errors).toEqual([]);
