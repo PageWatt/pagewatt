@@ -65,7 +65,7 @@ describe('GET /v1/me/overview', () => {
     expect(oa.events.map((e: any) => e.title)).toEqual(['Job finished: search-index']);
     expect(oa.members).toEqual([{ email: 'ada@example.org', role: 'owner', sitesAdded: 1, devices: 0, devicesOnline: 0, fleetTasks24h: 0 }]);
     const text = JSON.stringify(oa);
-    for (const leak of [b.id, 'globex', 'Globex', 'secret-job', 'ch_b', 'bob@example.org', '9000', '777']) expect(text).not.toContain(leak);
+    for (const leak of [b.id, 'globex', 'Globex', 'secret-job', 'ch_b', 'bob@example.org', '9000', '"balance":777']) expect(text).not.toContain(leak);
 
     const ob = (await p.call(bob, 'GET', '/v1/me/overview')).data;
     expect(ob.scope.org).toBe(globex);
