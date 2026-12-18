@@ -38,6 +38,7 @@ import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
 import { buyRoutes } from './buy.ts';
+import { payRoutes, runBilling } from './pay.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
@@ -322,6 +323,8 @@ export default {
       if (!owners) return parts[2] === 'providers' ? json({ email: false, github: false, google: false }) : fail(501, 'Accounts are not enabled on this platform.');
       return handleAuth(req, env, owners, parts);
     }
+    if ((parts[1] === 'me' && parts[2] === 'money') || (parts[1] === 'admin' && (parts[2] === 'money' || parts[2] === 'disputes')))
+      return owners ? payRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'buy' || (parts[1] === 'me' && parts[2] === 'buyer') || (parts[1] === 'admin' && ['review', 'buyers', 'orders'].includes(parts[2] ?? '')))
       return owners ? buyRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
@@ -469,6 +472,11 @@ export default {
       return (await s.setJobState(id, state)) ? json({ ok: true }) : fail(409, 'job not found, still preparing, or already finished');
     }
     return fail(404, 'not found');
+  },
+  /** Hourly (wrangler.jsonc crons): billing; on Mondays at 00:xx UTC, payouts too. */
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    const at = new Date(controller.scheduledTime);
+    ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;
 

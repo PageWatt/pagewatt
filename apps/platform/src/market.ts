@@ -250,6 +250,18 @@ export class Market {
     return rows.map(r => ({ receipt: JSON.parse(r.body) as Receipt, signature: r.sig }));
   }
 
+  /** Written receipts from `hour` on, oldest first (for billing). */
+  receiptsFrom(hour: number, limit = 1000): Receipt[] {
+    return this.sql.exec<{ body: string }>('SELECT body FROM sales WHERE body IS NOT NULL AND hour >= ? ORDER BY hour, bid, seller LIMIT ?', hour, limit).map(r => JSON.parse(r.body) as Receipt);
+  }
+
+  /** Cancels every open bid placed by these owners (e.g. "buyer:<id>", "site:<id>"), when their payment failed. */
+  cancelOwners(owners: string[]): number {
+    let n = 0;
+    for (const o of owners) for (const b of this.sql.exec<{ id: string }>(`SELECT id FROM bids WHERE owner = ? AND state = 'open'`, o)) { if (this.cancelBid(b.id)) n++; }
+    return n;
+  }
+
   // ---- Public views ----
 
   /** Order book depth by price level (no identities) and the last auctions. Storage is read at most every 30 s. */

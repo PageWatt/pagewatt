@@ -2,6 +2,7 @@
 // API keys and webhooks. Plain DOM, no framework.
 
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
+import { billingPage } from './money.ts';
 
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
@@ -52,6 +53,7 @@ async function route() {
     $who.innerHTML = `${esc(me.email)} <button id="logout">Log out</button>`;
     document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
     if (path === '/buy') return await buyPage(ui());
+    if (path === '/billing') return await billingPage(ui());
     const o = path.match(/^\/buy\/orders\/([0-9a-f-]{36})$/);
     if (o) return await orderPage(ui(), o[1]!);
     const m = path.match(/^\/sites\/([a-z0-9-]+)$/);

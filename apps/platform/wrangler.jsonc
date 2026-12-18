@@ -12,5 +12,6 @@
   // Secrets (not in this file): ADMIN_TOKEN, RESEND_API_KEY, GITHUB_CLIENT_ID/SECRET, GOOGLE_CLIENT_ID/SECRET,
   // RECEIPT_KEY (Ed25519 private JWK that signs market receipts: node scripts/receipt-key.ts).
   // Locally: apps/platform/.dev.vars (DASHBOARD_ORIGIN=http://localhost:8790 and DEV_MODE=1 there).
+  "triggers": { "crons": ["0 * * * *"] },
   "observability": { "enabled": true }
 }

@@ -25,6 +25,10 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Stripe secret key (sk_test_… until the legal check). */
+  STRIPE_SECRET_KEY?: string;
+  /** "1" allows a live Stripe key. Never set before the legal check (CLAUDE.md principle 6). */
+  STRIPE_LIVE?: string;
 }
 
 export const MAX_BODY = 8_000_000;

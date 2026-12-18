@@ -34,6 +34,8 @@ export class MarketDO extends DurableObject<Env> {
   setSeller(site: string, reserve: number | null) { this.market.setSeller(site, reserve); }
   seller(site: string) { return this.market.seller(site) ?? null; }
   sellerReceipts(site: string) { return this.market.receipts({ seller: site }, 200); }
+  receiptsFrom(hour: number, limit = 1000) { return this.market.receiptsFrom(hour, limit); }
+  cancelOwners(owners: string[]) { return this.market.cancelOwners(owners); }
   book() { return { ...this.market.book(), fee: this.market.fee() }; }
   fee() { return this.market.fee(); }
   setFee(fee: number) { return this.market.setFee(fee); }

@@ -21,6 +21,7 @@ import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-sma
 import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
 import { body, cookie, fail, json, sameSecret, SESSION_COOKIE, type Env } from './http.ts';
 import { d1 } from './db.ts';
+import { canPay } from './pay.ts';
 import type { Owners } from './owners.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
@@ -106,6 +107,7 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       const buyer = await buyers.buyer(key.owner);
       if (!buyer || buyer.state === 'blocked') return fail(403, 'This buyer account cannot place orders.');
       if (await buyers.seen(r.order)) return fail(409, 'This signed order was already sent.');
+      if (!(await canPay(env, buyer.owner))) return fail(402, 'Save a payment method first (dashboard, Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
 
       const checks = await checkOrder(o, buyer.state, Date.now(), fetchText);
       if (buyer.state !== 'trusted' && (await buyers.openBudget(buyer.owner)) + o.bid.budgetUsd * 1e9 > BUDGET_LIMIT.new * 1e9)
@@ -207,6 +209,7 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       if (o.state !== 'review') return fail(409, `The order is ${o.state}, not waiting for review.`);
       const buyer = await buyers.buyer(o.owner);
       if (!buyer || buyer.state === 'blocked') return fail(409, 'The buyer is blocked.');
+      if (!(await canPay(env, buyer.owner))) return fail(409, 'The buyer has no payment method saved.');
       const bid = await placeBid(env, o, buyer);
       if (!bid) return fail(409, 'The job is gone.');
       await buyers.decide(o.id, 'live', { bid, note });
