@@ -18,6 +18,7 @@
       "onnx/decoder_model_quantized.onnx": "c529b26bafce2ee76f886f3a0e374bb646b07a6d8b7640fd8a50d7a48843dd67",
       "onnx/decoder_with_past_model_q4.onnx": "835f917f23510cf936efdac41afdfe05d931e35766abfec449c93eb653b8f5a5",
       "onnx/decoder_with_past_model_quantized.onnx": "edb4ad2c8a65e48c3ddc840275c6cf2b916acabd04ec9cae536d346c6bf8fbea",
+      "onnx/embed_tokens_fp16.onnx": "da2607930eea5e21e4a2bd5fd069de550f1acc30316a4e8f824551a95232ba39",
       "onnx/embed_tokens_q4.onnx": "f972f338dedea6b67e10e87aacc0dfd4e247f1e18c60d3911af9e6b9edb68f32",
       "onnx/embed_tokens_quantized.onnx": "6b2258db1c8ee9b160576ccde3cd3814d83a2edaed0dd1c6ca9ff3c38fa62214",
       "onnx/encoder_model_q4.onnx": "34b17bcf191dacb79bd482b94bad5cf1ba39bc770f6a4c9ae26f28b89c235e4b",
@@ -30,10 +31,10 @@
       "tokenizer_config.json": "d8e64607233cb53b619fb46664f6cad08176c26e0e8735b2d30d888364f19600",
       "vocab.json": "394fdc63c71aabe0a9b97117f5d62fb5fcc4d59b2b3ea929a3929e6a53217b3c"
     },
-    "sha256": "dd038c9233eca536c2e22655a5562e96acff82b0f775dd827567edcd22a239df",
+    "sha256": "99bcf14247110b5d600dc6e41ccd01334c55ee0d8a1e295b00f19348969e1171",
     "dtype": {
       "webgpu": {
-        "embed_tokens": "q8",
+        "embed_tokens": "fp16",
         "vision_encoder": "q4",
         "encoder_model": "q4",
         "decoder_model_merged": "q4"
@@ -46,7 +47,7 @@
       }
     },
     "bytes": {
-      "webgpu": 218852480,
+      "webgpu": 258242337,
       "wasm": 278739100
     }
   },

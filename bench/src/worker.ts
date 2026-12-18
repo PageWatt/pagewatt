@@ -132,7 +132,7 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
     result: {
       when: new Date().toISOString(), job: m.job.name, task: m.job.task, preset: m.job.preset, model: m.job.model.id,
       backend: m.backend, cap: m.cap, batch: m.batch, loadSeconds: +loadSeconds.toFixed(1), seconds: +secs.toFixed(1),
-      inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(1), unit: task.unit.unit,
+      inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(total / secs < 10 ? 4 : 1), unit: task.unit.unit,
       p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag,
       ...(st && base && st.generateSeconds > base.generateSeconds ? {
         promptTokensPerSecond: +((st.promptTokens - base.promptTokens) / (st.generateSeconds - base.generateSeconds)).toFixed(1),
