@@ -1,0 +1,351 @@
+// Generates apps/site/docs/step-by-step/**. Run: node gen.mjs <apps/site path>
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const SITE = process.argv[2];
+const OUT = join(SITE, 'docs', 'step-by-step');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const STYLE = `<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>`;
+
+const live = '<span class="badge badge--ok">Live</span>';
+const coming = '<span class="badge badge--plan">Coming</span>';
+const proto = '<span class="badge badge--plan">Prototype</span>';
+const badge = s => s === 'live' ? live : s === 'proto' ? proto : s === 'partial' ? `${live} <span class="badge badge--plan">Part coming</span>` : coming;
+
+// ---- figure helpers ----
+const shot = (url, body) => `<figure class="sbs-shot" aria-label="Mock screenshot of ${esc(url)}"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>${esc(url)}</span></div><div class="sbs-shot__body">${body}</div></figure>`;
+const card = (h, inner) => `<div class="sbs-card"><h4>${h}</h4>${inner}</div>`;
+const row = (...a) => `<div class="sbs-row">${a.join('')}</div>`;
+const inp = t => `<span class="sbs-in">${esc(t)}</span>`;
+const btn = (t, p) => `<span class="sbs-btn${p ? ' sbs-btn--p' : ''}">${esc(t)}</span>`;
+const mut = t => `<span class="sbs-mut">${t}</span>`;
+const flow = (...a) => `<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow">${a.map((x, i) => (i ? '<em aria-hidden="true">&rarr;</em>' : '') + `<span>${x}</span>`).join('')}</div></div></figure>`;
+const code = (lang, text) => `<div class="code"><div class="code__head"><span>${lang}</span></div><pre><code>${esc(text)}</code></pre></div>`;
+const check = t => `<p class="sbs-check">${t}</p>`;
+const D = 'dashboard.pagewatt.com';
+const dash = '<a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>';
+const B = t => `<strong>${t}</strong>`;
+
+// ---- the walkthroughs ----
+// steps: [title, html]
+const W = [
+{ slug: 'search-box', aud: 'owners', status: 'live', title: 'Add a search box to my blog',
+  get: 'A search box that understands meaning ("a story about patience"), built by your own readers.',
+  fig: shot(D + '/sites/your-site', card('3. Search box', mut('Put this where the search box should appear:') + row(inp('<pagewatt-search site="…" job="…">'), btn('Copy', true)))),
+  time: '10 minutes, then a few hours of reader visits', need: ['A blog or website you can edit', 'A sitemap (most blogs have one at /sitemap.xml)', 'An email address'],
+  steps: [
+   ['Open the dashboard', `<p>Go to ${dash}. Type your email and press ${B('Email me a login link')} (or ${B('Continue with GitHub')} / ${B('Continue with Google')}).</p>`],
+   ['Open the link in your email', '<p>It logs you in. No password to remember.</p>' + check('the page "Add a site".')],
+   ['Type your domain', `<p>In ${B('Add a site')}, type your domain, like <code>myblog.com</code> (no https://). Press ${B('Add site')}.</p>`],
+   ['Prove the site is yours', `<p>The dashboard shows ${B('Verify that you own …')}. Pick one way: add the <code>TXT</code> record it shows at your domain host (DNS is the address book of the internet), <em>or</em> upload the small file it shows. Then press ${B('Check now')}.</p>` + check('a card called "1. Install". If not, wait 5 minutes (DNS is slow) and press Check now again.')],
+   ['Put one line on every page', `<p>In ${B('1. Install')}, press ${B('Copy')}. Paste the line into your site template, just before <code>&lt;/head&gt;</code>. It looks like this:</p>` + code('html', '<script src="https://cdn.pagewatt.com/runner.js" data-site="your-site-id" defer></script>') + '<p>On WordPress, use a "header scripts" plugin. On Ghost: Settings, Code injection, Site header.</p>'],
+   ['Start the index', `<p>In ${B('2. Workload')}, check the address shows your sitemap. Press ${B('Build a search index from this sitemap')}.</p>` + check('a job called search-index, first "preparing" (PageWatt reads your pages), then "active".')],
+   ['Wait for readers', '<p>Readers who press yes in the banner do the work, a few passages each. Watch <em>tasks done</em> go up. Few readers? Press ' + B('Get outside help') + ' on the job to spend credits.</p>'],
+   ['Add the box', `<p>In ${B('3. Search box')}, press ${B('Copy')}. Paste it on your search page, or in a sidebar widget.</p>` + code('html', '<script src="https://cdn.pagewatt.com/search.js" defer></script>\n<pagewatt-search site="your-site-id" job="latest"></pagewatt-search>') + '<p>Tip: change the job id to <code>latest</code> as above. Then you never have to paste it again after a new index.</p>' + check('a search box. Type a question. Until the index is finished, keyword matching fills in.')],
+  ],
+  problems: [['"Check now" says not verified', 'DNS changes can take up to an hour. Or use the file method: it works at once.'], ['Nobody sees the banner', 'The banner only shows when there is work. Start the index first, then open your site in a new tab.'], ['Search finds nothing', 'The index may still be "preparing" or have zero verified tasks. Keyword results still show.']],
+  next: [['keep-index-fresh', 'Keep the index up to date'], ['ad-free-option', 'Give readers an ad-free option']] },
+
+{ slug: 'podcast-transcripts', aud: 'owners', status: 'live', title: 'Get transcripts of my podcast',
+  get: 'The text of every episode, in English or French, written by your listeners\' browsers.',
+  fig: shot(D + '/sites/your-site', card('Transcribe audio', inp('https://mypodcast.com/audio/ep-1.mp3 https://mypodcast.com/ep-1') + row(mut('Language: English (Moonshine tiny, 80 MB)'), btn('Transcribe', true)))),
+  time: '5 minutes, then reader visits', need: ['A verified site (steps 1 to 5 of <a href="../search-box/">the search box walkthrough</a>)', 'MP3 files on your own domain'],
+  steps: [
+   ['Open your site', `<p>On ${dash}, in your sites list, press ${B('Open')}.</p>`],
+   ['Open the audio form', `<p>In ${B('2. Workload')}, click ${B('Transcribe audio')} to unfold it.</p>`],
+   ['List your episodes', '<p>One MP3 per line. After a space, you can add the page where the episode is published.</p>' + code('text', 'https://mypodcast.com/audio/episode-1.mp3 https://mypodcast.com/episode-1\nhttps://mypodcast.com/audio/episode-2.mp3 https://mypodcast.com/episode-2')],
+   ['Pick the language', `<p>${B('Language')}: English (small, fast model) or French (bigger, slower).</p>`],
+   ['Press Transcribe', `<p>Press ${B('Transcribe')}. Long files are cut into 30-second pieces; each reader only downloads their piece.</p>` + check('a new job in the Workload table.')],
+   ['Get the text', '<p>When the job is done, open this address (replace the two ids):</p>' + code('text', 'https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript') + check('the text of each episode, in order.')],
+  ],
+  problems: [['"Not on your domain"', 'Files must be on the verified domain. Audio on a podcast host? Add that host as a site too, or copy the files to your domain.'], ['French is slow', 'The French model is 300 MB; readers on phones skip it. Use Speed up (paid) or Get outside help.']],
+  next: [['tag-articles', 'Tag every episode page with a topic'], ['buy-compute', 'Pay for faster work']] },
+
+{ slug: 'tag-articles', aud: 'owners', status: 'partial', title: 'Tag every article with a topic',
+  get: 'Each page gets a topic ("recipes", "travel", "politics") picked by a small AI model in readers\' browsers.',
+  fig: flow('Your sitemap', 'Readers\' browsers ask the model: "which topic?"', 'Results: page &rarr; topic'),
+  time: '30 minutes (developer) today; 2 minutes once the dashboard form ships', need: ['A verified site', 'An API key (dashboard, your site, API keys)', 'Today: someone comfortable with curl and JSON'],
+  intro: '<p class="sbs-coming">a dashboard form where you type your topics and press a button. Today this works through the API with a job spec.</p>',
+  steps: [
+   ['Make an API key', `<p>Open your site, scroll to ${B('API keys')}, type a label like <code>tagging</code>, press ${B('Create API key')}. Copy the key now: it is shown once.</p>`],
+   ['Pick your topics', '<p>Write 3 to 10 short topic names. Short, clear words work best.</p>'],
+   ['Write the job', '<p>The task is <code>zero-shot-classification</code>: the model picks the best topic from your list, without training. The model must be pinned by hash (its files\' fingerprints) so every browser runs exactly the same thing; copy the <code>model</code> block from the <a href="/docs/job-spec/">job spec</a> reference or pin one with <code>pnpm pin-model</code>.</p>' + code('json', '{\n  "spec": {\n    "spec": "pagewatt/job@0.2",\n    "name": "topics",\n    "runtime": "transformers.js@3",\n    "task": "zero-shot-classification",\n    "model": { "...": "pinned model block" },\n    "params": { "candidate_labels": ["recipes", "travel", "politics"] },\n    "output": { "kind": "json" },\n    "visibility": "public-content-only"\n  },\n  "inputs": [\n    { "ref": "https://myblog.com/post-1", "input": "First paragraph of post 1..." }\n  ]\n}')],
+   ['Send it', code('sh', 'curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs \\\n  -H "Authorization: Bearer pw_..." -H "content-type: application/json" \\\n  -d @topics.json') + check('a JSON answer with the job id. The job appears in your Workload table.')],
+   ['Read the results', code('text', 'https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/results') + '<p>Each result has your <code>ref</code> (the page) and the scores per topic.</p>'],
+  ],
+  problems: [['"unknown field" or "unknown task"', 'Validation is strict. Check spelling against the job spec page.'], ['Pages refused', 'Inputs may only name pages on your verified domain.']],
+  next: [['own-task', 'Write my own task in plain words'], ['keep-index-fresh', 'Run it again automatically']] },
+
+{ slug: 'own-task', aud: 'developers', status: 'coming', title: 'Write my own task in plain words',
+  get: 'Describe a job in a sentence ("summarize each page in one line") and PageWatt turns it into a safe job.',
+  fig: shot(D + '/sites/your-site', card('New task', inp('Summarize each article in one sentence') + row(mut('Suggested: summarization · distilbart, 300 MB'), btn('Create job', true)))),
+  time: '2 minutes', need: ['A verified site'],
+  intro: '<p class="sbs-coming">this whole flow. The mock above shows the plan, not a shipped screen. Today, any task the runtime supports can run through the API (see <a href="../tag-articles/">Tag every article</a>, step 3).</p>',
+  steps: [
+   ['Open your site', `<p>On ${dash}, press ${B('Open')} next to your site.</p>`],
+   ['Describe the job', '<p>Type what you want, in plain words. Say what goes in (each article) and what comes out (one sentence).</p>'],
+   ['Check the suggestion', '<p>PageWatt proposes a task type and an approved, hash-pinned model, and shows the download size readers will pay. It never writes code: jobs stay declarative.</p>'],
+   ['Pick the pages', '<p>Your sitemap, or a list of public pages. Private pages are not allowed: readers can see what they process.</p>'],
+   ['Start it', '<p>It runs like any other job: readers who said yes, capped, visible.</p>'],
+  ],
+  problems: [['"No approved model for this"', 'Some tasks are too big for a browser (long text generation). Try a smaller ask.']],
+  next: [['tag-articles', 'Tag articles (works today via the API)']] },
+
+{ slug: 'keep-index-fresh', aud: 'owners', status: 'partial', title: 'Keep my site index up to date automatically',
+  get: 'Your search index rebuilds on a schedule, and the search box switches to the new one by itself.',
+  fig: flow('Every Sunday', 'Your scheduler calls PageWatt', 'New index builds', 'Search box uses it (job="latest")'),
+  time: '15 minutes', need: ['A working search box with <code>job="latest"</code>', 'An API key', 'Something that runs on a schedule: GitHub Actions, a cron job, a Cloudflare Cron Trigger'],
+  intro: '<p class="sbs-coming">a "rebuild every week" switch in the dashboard. Today you schedule it yourself; it is one command.</p>',
+  steps: [
+   ['Use "latest" in your search box', '<p>Your search tag must say <code>job="latest"</code>, not a long id. Then it always picks the newest finished index.</p>'],
+   ['Make an API key', `<p>Your site page, ${B('API keys')}, label <code>weekly-index</code>, ${B('Create API key')}. Copy it.</p>`],
+   ['Test the command once', code('sh', 'curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \\\n  -H "Authorization: Bearer $PAGEWATT_KEY" -H "content-type: application/json" \\\n  -d \'{"name": "search-index"}\'') + check('a new search-index job in the dashboard.')],
+   ['Schedule it (GitHub Actions example)', '<p>Save your key as a repository secret named <code>PAGEWATT_KEY</code>. Add this file to the repo as <code>.github/workflows/pagewatt.yml</code>:</p>' + code('yaml', 'name: PageWatt weekly index\non:\n  schedule: [{ cron: "0 3 * * 0" }]\njobs:\n  index:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          curl -fsS -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \\\n            -H "Authorization: Bearer ${{ secrets.PAGEWATT_KEY }}" \\\n            -H "content-type: application/json" -d \'{"name": "search-index"}\'')],
+   ['Optional: be told when it is done', `<p>Your site page, ${B('Webhook')}, paste a URL you own, press ${B('Set webhook')}, then ${B('Send a test')}.</p>`],
+  ],
+  problems: [['Two indexes build at once', 'Weekly is plenty for most blogs. Daily only if you post many times a day.'], ['401 error', 'The key is wrong or revoked. Keys only work on their own site.']],
+  next: [['search-box', 'Back to the search box']] },
+
+{ slug: 'buy-compute', aud: 'buyers', status: 'live', title: 'Buy compute for a public dataset',
+  get: 'Thousands of browsers embed or transcribe public data for you, paid by the hour, with signed receipts.',
+  fig: shot(D + '/buy', card('New order', row(mut('Job: Embed text'), inp('dickens-index')) + inp('{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best…"}') + row(mut('Max price · Budget $ · Deadline'), btn('Sign and send', true)))),
+  time: '20 minutes', need: ['Public data only (anyone can read it)', 'A card (test mode for now: use Stripe test card 4242 4242 4242 4242)'],
+  intro: '<div class="note note--warn"><p>Stripe test mode: orders fill and receipts are signed, but no real money moves yet.</p></div>',
+  steps: [
+   ['Open Buy compute', `<p>Log in at ${dash}. In the top menu, press ${B('Buy compute')}.</p>`],
+   ['Become a buyer', `<p>Type your name or organization. Press ${B('Become a buyer')}.</p>`],
+   ['Add a card', `<p>Top menu ${B('Billing')}, then ${B('Add a card on Stripe')}. Stripe keeps the card; PageWatt never sees it.</p>` + check('"Card: Visa ···4242".')],
+   ['Make a signing key', `<p>Back in ${B('Buy compute')}, under ${B('Signing keys')}, type a label like <code>laptop</code>, press ${B('Create a key')}. Your browser downloads a key file. Keep it safe: it places orders in your name.</p>`],
+   ['Fill in the order', `<p>Under ${B('New order')}: pick the ${B('Job')} (embed or transcribe), give it a short name, paste your inputs (one JSON line per item, each with the public page it comes from).</p>` + code('json', '{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times, it was the worst of times..."}')],
+   ['Set price and budget', `<p>${B('Max price')}: the most you pay per unit (look at ${B('Market')} for the last price). ${B('Budget $')}: the most you spend in total.</p>`],
+   ['Sign and send', `<p>Choose your key file in ${B('Your key file')}. Press ${B('Sign and send')}.</p>` + check('your order in "Orders", maybe "in review" (first orders are checked by a human).')],
+   ['Watch it fill', '<p>Open the order. Spend, tasks done and hourly receipts appear as work is verified.</p>'],
+  ],
+  problems: [['Order refused', 'A sample page could not be fetched anonymously, or the text is not on the page. Only public pages are allowed.'], ['Nothing fills', 'Your max price is under the sellers\' floor. Look at the order book on Market.']],
+  next: [['verify-receipt', 'Verify a receipt'], ['https://pagewatt.com/docs/tutorials/first-order/', 'Order from a script']] },
+
+{ slug: 'sell-capacity', aud: 'owners', status: 'live', title: 'Sell my site\'s spare capacity',
+  get: 'When your own jobs are done, readers who agreed work for paying buyers, and you earn the price.',
+  fig: shot(D + '/sites/your-site', card('Sell idle capacity', `<span><span class="sbs-pill">not selling</span></span>` + row(mut('Lowest price'), inp('0.04'), mut('USD per reference hour'), btn('Start selling', true)))),
+  time: '5 minutes', need: ['A verified site with the runner installed', 'Owner or admin role'],
+  steps: [
+   ['Open your site', `<p>${dash}, press ${B('Open')} on the site.</p>`],
+   ['Find the card', `<p>Scroll to ${B('Sell idle capacity')}. It shows the last price the market cleared at.</p>`],
+   ['Set your lowest price', '<p>Type the least you accept, in dollars per <em>reference hour</em> (one hour of work on a common laptop graphics chip). You are paid the market price, never less than yours.</p>'],
+   ['Press Start selling', check('the badge "selling" and your price.')],
+   ['Pick what happens to leftovers', `<p>In ${B('Capacity and credits')}: ${B('Bank it')} (earn credits for your own jobs later), ${B('Donate it')} (open-data causes), or turn it off.</p>`],
+  ],
+  problems: [['Earnings stay at zero', 'No buyer bid at your price, or few readers said yes. Lower the price or check the Market page.']],
+  next: [['get-paid', 'Get paid with Stripe']] },
+
+{ slug: 'get-paid', aud: 'owners', status: 'live', title: 'Get paid (Stripe payouts)',
+  get: 'Money from sold capacity lands in your bank every Monday, through Stripe.',
+  fig: shot(D + '/billing', card('Getting paid', row(mut('Country'), inp('France'), btn('Set up payouts with Stripe', true)) + mut('Earned · Paid by buyers · Ready to send · Sent'))),
+  time: '10 minutes', need: ['Selling switched on', 'Your bank details and ID, for Stripe'],
+  intro: '<div class="note note--warn"><p>Test mode for now: the setup works end to end, but no real money moves until launch.</p></div>',
+  steps: [
+   ['Open Billing', `<p>Top menu, ${B('Billing')}.</p>`],
+   ['Pick your country', `<p>In ${B('Getting paid')}, choose your ${B('Country')}.</p>`],
+   ['Press Set up payouts with Stripe', '<p>Stripe opens. Fill in who you are and your bank. PageWatt never holds your money: Stripe does.</p>'],
+   ['Come back', `<p>Stripe sends you back to Billing.</p>` + check('"payouts on" and Open your Stripe dashboard. If it says "setup not finished", press Continue setup.')],
+   ['Wait for Monday', '<p>Payouts go out every Monday, for work buyers have paid and that is past the dispute window.</p>'],
+  ],
+  problems: [['"Ready to send" stays at zero', 'Buyers are charged hourly; money waits out the dispute window before it is sent.']],
+  next: [['verify-receipt', 'Check your receipts']] },
+
+{ slug: 'team', aud: 'companies', status: 'live', title: 'Invite my team and share a site',
+  get: 'Colleagues log in with their own email, with a role; partner organizations can work on one site.',
+  fig: shot(D + '/org/members', card('Invite a member', inp('name@example.com') + row(mut('Role: Owner · Admin · Developer · Billing · Viewer'), btn('Send invitation', true)))),
+  time: '5 minutes', need: ['Owner or admin role'],
+  steps: [
+   ['Open Organization', `<p>Top menu, ${B('Organization')}. Tab ${B('Members')}.</p>`],
+   ['Press Invite member', '<p>Type the email. Pick a role: <em>Viewer</em> looks, <em>Developer</em> runs jobs and keys, <em>Billing</em> handles money, <em>Admin</em> does almost everything.</p>'],
+   ['Press Send invitation', '<p>If the dashboard says no email was sent, copy the link it shows and send it yourself. Links work once, for 7 days, only for that address.</p>' + check('the person under "Pending invitations".')],
+   ['To share one site with another organization', `<p>Ask them for their Organization ID (they press ${B('Copy')} next to it on their Organization page). On your site page, ${B('Sharing')}: paste the ID, pick Viewer or Developer, press ${B('Share')}.</p>`],
+  ],
+  problems: [['They see nothing', 'They must log in with the exact invited email.']],
+  next: [['keep-index-fresh', 'Automate jobs with API keys']] },
+
+{ slug: 'ad-free-option', aud: 'owners', status: 'coming', title: 'Give my readers an ad-free option by lending compute',
+  get: 'Readers choose: see ads, or lend a little GPU and get the page without ads. Your site is told which.',
+  fig: shot('myblog.com', card('PageWatt', mut('Lend a little of your graphics chip instead of seeing ads? It stops when you leave.') + row(btn('No, show ads'), btn('Yes, no ads', true)))),
+  time: '15 minutes', need: ['A verified site with the runner', 'Access to your ad code (to switch it off)'],
+  intro: '<p class="sbs-coming">the banner customizer and the ads-off signal are being built now. Steps below describe the planned flow; names may change.</p>',
+  steps: [
+   ['Customize the banner', '<p>In the dashboard, pick colors, font and wording so the banner looks like your site. The page writes a script tag as you go.</p>'],
+   ['Copy the generated script', '<p>Paste it in place of the plain runner line.</p>'],
+   ['Listen for the answer', '<p>When a reader says yes, the script tells your page, and remembers it in a cookie on the reader\'s device, so next visit needs no question. Your page then skips loading ads.</p>' + code('html', '<script>\n  // planned: names may change\n  document.addEventListener("pagewatt:choice", e => {\n    if (e.detail.lending) document.documentElement.classList.add("no-ads");\n  });\n</script>')],
+   ['Test both choices', '<p>Open your site in a private window: say yes, reload, no ads. Clear cookies, say no, ads come back.</p>'],
+  ],
+  problems: [['Ads flash before hiding', 'Check the choice before you load the ad script, not after.']],
+  next: [['search-box', 'Give the lent compute something to do']] },
+
+{ slug: 'verify-receipt', aud: 'buyers', status: 'live', title: 'Verify a receipt',
+  get: 'Proof, checked on your own computer, that the hours you paid or earned are what PageWatt signed.',
+  fig: flow('Download receipts', 'Fetch PageWatt\'s public key', 'node verify-receipt.mjs', '"valid" per hour'),
+  time: '5 minutes', need: ['Node 22 or later', 'Some receipts (sellers: your site, Earnings; buyers: an order)'],
+  steps: [
+   ['Get your receipts', `<p>Seller: your site page, ${B('Earnings')}, press ${B('Download as JSON')}. Buyer: open the order and download its receipts.</p>`],
+   ['Save the checker', '<p>Copy the script from the <a href="/docs/tutorials/verify-receipt/">receipt tutorial</a> into a file named <code>verify-receipt.mjs</code>, in the same folder.</p>'],
+   ['Run it', code('sh', 'node verify-receipt.mjs pagewatt-receipts-your-site.json') + check('one line per hour, each ending with "valid" and an amount.')],
+  ],
+  problems: [['INVALID', 'The file was edited, or it is not from PageWatt. Download it again. If it stays invalid, write to us: that is serious.'], ['"not signed yet"', 'The current hour is signed when it closes.']],
+  next: [['buy-compute', 'Buy compute']] },
+
+{ slug: 'mediawiki', aud: 'owners', status: 'live', title: 'Install on MediaWiki',
+  get: 'Your wiki gets a consent banner, a "Lend compute" footer link and a search by meaning.',
+  fig: shot('your.wiki/Special:PageWattSearch', card('Search by meaning', row(inp('how do I reset my router?'), btn('Search', true)))),
+  time: '15 minutes', need: ['Shell or FTP access to your MediaWiki server', 'A public wiki'],
+  intro: '<p class="note">Tested on a local wiki; a test on a live public wiki is still pending.</p>',
+  steps: [
+   ['Copy the extension', '<p>Copy the folder <code>integrations/mediawiki</code> from the PageWatt repository into your wiki as <code>extensions/PageWatt</code>.</p>'],
+   ['Add the wiki in the dashboard', `<p>${dash}, ${B('Add site')} with your wiki domain, verify it (see the <a href="../search-box/">search box walkthrough</a>, step 4). Note the site id.</p>`],
+   ['Turn it on', '<p>Add to the end of <code>LocalSettings.php</code>:</p>' + code('php', "wfLoadExtension( 'PageWatt' );\n$wgPageWattSiteId = 'your-site-id';") + check('the banner on article pages (when there is work) and "Lend compute" in the footer.')],
+   ['Build the index', `<p>On your site page, replace the sitemap address with the line below, then press ${B('Build a search index from this sitemap')}.</p>` + code('text', 'https://your.wiki/index.php?title=Special:PageWattSitemap')],
+   ['Link the search', '<p>Edit the page <code>MediaWiki:Sidebar</code> and add:</p>' + code('text', '** Special:PageWattSearch|Search by meaning')],
+  ],
+  problems: [['Sitemap refused', 'The address must be on the verified domain.']],
+  next: [['keep-index-fresh', 'Keep the index fresh']] },
+
+{ slug: 'overnight', aud: 'readers', status: 'live', title: 'Run overnight mode',
+  get: 'Your charging phone or laptop helps open-data causes while you sleep.',
+  fig: shot('overnight.pagewatt.com', card('Lend your device while it charges', row(mut('☐ This computer is plugged in.'), btn('Start overnight mode', true)))),
+  time: '1 minute', need: ['A device on its charger', 'Chrome, Edge or another browser with WebGPU (or it falls back to the slower CPU path)'],
+  steps: [
+   ['Open the page', '<p>Go to <a href="https://overnight.pagewatt.com/">overnight.pagewatt.com</a>.</p>'],
+   ['Plug in', '<p>Connect the charger. On a computer the browser cannot always tell; tick ' + B('This computer is plugged in') + '.</p>'],
+   ['Press Start overnight mode', check('a meter with work done. Press Pause any time.')],
+   ['Leave the page open', '<p>Screen can dim. It stops when you unplug, close the tab or switch to another tab.</p>'],
+   ['See your impact', '<p>Your contribution shows on <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a>. No account: you are a random key stored on your device.</p>'],
+  ],
+  problems: [['It stops by itself', 'The tab was hidden or the device unplugged. That is on purpose.']],
+  next: [['https://pagewatt.com/for/readers/', 'More for readers']] },
+
+{ slug: 'encrypted-scoring', aud: 'developers', status: 'proto', title: 'Encrypted scoring (Node example)',
+  get: 'Score your private rows with a simple model, where the computer doing the math never sees the data.',
+  fig: flow('Your rows (secret)', 'encryptRows', 'Browser computes on ciphertext', 'decryptScores', 'One score per row'),
+  time: '20 minutes', need: ['Node 23.6 or later (runs TypeScript files directly)', 'The PageWatt repository (the <code>@pagewatt/fhe</code> package is not on npm yet)', 'A linear model: weights and a bias'],
+  intro: '<p class="sbs-coming">sending encrypted jobs to the live network. The library and the steps below run today on your own machine; it is a prototype.</p>',
+  steps: [
+   ['Get the code', code('sh', 'git clone https://github.com/PageWatt/pagewatt && cd pagewatt\npnpm install')],
+   ['Write the script', '<p>Create <code>score.ts</code> at the repo root. It makes keys, encrypts 3 rows, scores them as a contributor would, and decrypts.</p>' + code('ts', `import { loadSeal, blockFor, generateKeys, encryptRows, prepareEvaluation, evaluateLinear, decryptScores, sigmoid } from './packages/fhe/src/index.ts';
+
+const seal = await loadSeal();
+const model = { weights: [0.8, -1.2, 0.3], bias: 0.1 };
+const setup = { params: 'n8192' as const, block: blockFor(model.weights.length) };
+
+const keys = generateKeys(seal, setup);           // the secret key stays with you
+const rows = [[1, 0, 2], [0, 1, 1], [2, 2, 0]];
+const cipher = encryptRows(seal, keys, rows);     // what contributors receive
+
+// What a contributor's browser does: math on ciphertexts it cannot read.
+const ev = prepareEvaluation(seal, setup, keys.evalKey, model);
+const results = cipher.map(c => evaluateLinear(seal, ev, c));
+
+const scores = decryptScores(seal, keys, results, rows.length);
+console.log(scores.map(s => sigmoid(s).toFixed(3)));`)],
+   ['Run it', code('sh', 'node --experimental-wasm-exnref score.ts') + '<p>The flag turns on a WebAssembly feature the encryption library needs.</p>' + check('[ \'0.818\', \'0.310\', \'0.332\' ]: one score per row. Compare with the plain formula: they match to about 4 decimals.')],
+  ],
+  problems: [['Field name errors', 'Field names in this prototype may change; check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.'], ['Too slow', 'Use the smaller n4096 parameters: faster, less precise.']],
+  next: [['https://pagewatt.com/docs/encrypted-jobs/', 'What encrypted jobs can and cannot do']] },
+];
+
+const AUD = [['owners', 'Website owners', '/for/site-owners/'], ['companies', 'Companies', '/for/enterprises/'], ['buyers', 'Buyers', '/for/buyers/'], ['readers', 'Readers and contributors', '/for/readers/'], ['developers', 'Developers', null]];
+const audName = k => AUD.find(a => a[0] === k)[1];
+
+const page = (title, desc, crumbs, body, pager = '') => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${esc(title)} · PageWatt docs</title>
+<meta name="description" content="${esc(desc)}">
+<!--@head-->
+${STYLE}
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+${body}
+${pager}
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
+`;
+const href = n => n.startsWith('http') ? n.replace('https://pagewatt.com', '') : `/docs/step-by-step/${n}/`;
+const title = n => n.startsWith('http') ? null : W.find(w => w.slug === n)?.title;
+
+W.forEach((w, i) => {
+  const prev = W[i - 1], next = W[i + 1];
+  const body = `<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>${esc(w.title)}</h1>
+<p class="lead">${esc(w.get)}</p>
+</header>
+<article class="prose">
+<p>${badge(w.status)} <span class="muted small">For ${audName(w.aud).toLowerCase()}.</span></p>
+${w.fig}
+<div class="sbs-meta"><div><b>Time</b>${w.time}</div><div><b>You need</b><ul>${w.need.map(n => `<li>${n}</li>`).join('')}</ul></div></div>
+${w.intro ?? ''}
+<h2>Steps</h2>
+<ol class="steps">
+${w.steps.map(([t, h]) => `<li><h3>${esc(t)}</h3>${h.startsWith('<') ? h : `<p>${h}</p>`}</li>`).join('\n')}
+</ol>
+<h2>If something goes wrong</h2>
+<dl>${w.problems.map(([p, f]) => `<dt><strong>${p}</strong></dt><dd>${f}</dd>`).join('')}</dl>
+<h2>Next</h2>
+<ul>${w.next.map(([n, l]) => `<li><a href="${href(n)}">${esc(l)}</a></li>`).join('')}</ul>
+</article>`;
+  const pager = `<nav class="pager" aria-label="Previous and next">${prev ? `<a class="prev" href="${href(prev.slug)}"><small>Previous</small>${esc(prev.title)}</a>` : '<a class="prev" href="/docs/step-by-step/"><small>Back</small>Step by step</a>'}${next ? `<a class="next" href="${href(next.slug)}"><small>Next</small>${esc(next.title)}</a>` : ''}</nav>`;
+  mkdirSync(join(OUT, w.slug), { recursive: true });
+  writeFileSync(join(OUT, w.slug, 'index.html'), page(w.title + ' (step by step)', w.get, null, body, pager));
+});
+
+const index = `<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
+<h1>Step by step</h1>
+<p class="lead">Real goals, tiny steps. Each walkthrough says how long it takes, what you need, which button to press, and what you should see after. No experience needed.</p>
+</header>
+<article class="prose">
+<p>${live} works today. ${coming} is being built: the page says which part. Payments run in Stripe test mode until launch.</p>
+${AUD.map(([k, name, forUrl]) => {
+  const ws = W.filter(w => w.aud === k);
+  if (!ws.length) return '';
+  return `<h2 id="${k}">${name}</h2>${forUrl ? `<p class="muted small">Why it matters for you: <a href="${forUrl}">PageWatt for ${name.toLowerCase()}</a>.</p>` : ''}
+<div class="sbs-cards">${ws.map(w => `<a class="card card--link" href="${href(w.slug)}"><span class="card__kicker">${badge(w.status)} · ${esc(w.time.split(',')[0])}</span><h3>${esc(w.title)}</h3><p>${esc(w.get)}</p><span class="link-arrow">Start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>`).join('')}</div>`;
+}).join('\n')}
+<p class="small muted">Already comfortable with APIs? The <a href="/docs/tutorials/search-box/">tutorials</a> and <a href="/docs/api/">API reference</a> are shorter.</p>
+</article>`;
+writeFileSync(join(OUT, 'index.html'), page('Step by step', 'Step-by-step walkthroughs of every PageWatt feature: real goals, one action per step, what you should see.', null, index));
+console.log('wrote', W.length + 1, 'pages');
