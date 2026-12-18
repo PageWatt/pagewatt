@@ -493,7 +493,7 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       markets.set(w.market, e);
     }
     return json({
-      interval: 10, fee: 0.05, usdPerReferenceHour: last === null ? null : last / 1e6,
+      interval: 10, fee: book.fee, usdPerReferenceHour: last === null ? null : last / 1e6,
       markets: [...markets.values()],
       book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
       recent: book.recent.map(r => ({ interval: r.n, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / MILLI, demandSeconds: r.demand / MILLI, supplySeconds: r.supply / MILLI })),
@@ -538,6 +538,12 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
     await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6));
     sellCache.delete(id);
     return json({ ok: true, site: id, usdPerHour: reserve });
+  }
+  // The platform fee (a fraction of each sale, 0 to MAX_MARKET_FEE): PUT /v1/market/fee {fee}
+  if (what === 'fee' && req.method === 'PUT') {
+    const fee = (await body<{ fee?: number }>(req))?.fee;
+    if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, 'fee: a fraction from 0 to 0.2 (0.01 = 1%)');
+    return json({ ok: true, fee });
   }
   if (what === 'bids' && id && req.method === 'DELETE') return (await m.cancelBid(id)) ? json({ ok: true }) : fail(404, 'no open bid with that id');
   return fail(404, 'not found');

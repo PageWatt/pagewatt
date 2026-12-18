@@ -31,6 +31,9 @@ describe('market', () => {
     expect(m.settle('lease-1', 9999)).toEqual({ amount: amountNano(4000, 70_000), fee: Math.round(amountNano(4000, 70_000) * MARKET_FEE) });
     expect(m.settle('lease-1', 4000)).toBeNull(); // once only
     expect(m.claim('nobody')).toBeNull();
+    expect(m.setFee(0.3)).toBe(false);
+    expect(m.setFee(0.02)).toBe(true);
+    expect(m.fee()).toBe(0.02);
   });
 
   it('stays idle with no bids, and keeps only one sales row per hour, bid and seller', () => {

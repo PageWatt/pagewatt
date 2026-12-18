@@ -34,7 +34,9 @@ export class MarketDO extends DurableObject<Env> {
   setSeller(site: string, reserve: number | null) { this.market.setSeller(site, reserve); }
   seller(site: string) { return this.market.seller(site) ?? null; }
   sellerReceipts(site: string) { return this.market.receipts({ seller: site }, 200); }
-  book() { return this.market.book(); }
+  book() { return { ...this.market.book(), fee: this.market.fee() }; }
+  fee() { return this.market.fee(); }
+  setFee(fee: number) { return this.market.setFee(fee); }
 
   /** Open bids' jobs, for consent banners: which models a selling site's visitors may run. */
   openWork(): OpenBid[] {

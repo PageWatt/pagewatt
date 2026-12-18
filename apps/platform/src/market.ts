@@ -12,7 +12,7 @@
 // that hour's signed receipt. Forecasts and allocations live in memory: storage is billed per row,
 // and if the object restarts they simply start again from zero.
 
-import { AUCTION_SECONDS, amountNano, clear, HOUR_MILLI, MARKET_FEE, type Clearing, type Receipt } from '@pagewatt/spec';
+import { AUCTION_SECONDS, amountNano, clear, HOUR_MILLI, MARKET_FEE, MAX_MARKET_FEE, type Clearing, type Receipt } from '@pagewatt/spec';
 import type { Sql } from './queue.ts';
 import { LEASE_TTL_SECONDS } from './queue.ts';
 
@@ -29,6 +29,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS bids (id TEXT PRIMARY KEY, owner TEXT NOT NULL, site TEXT NOT NULL, job TEXT NOT NULL, market TEXT NOT NULL,
      price INTEGER NOT NULL, budget INTEGER NOT NULL, spent INTEGER NOT NULL DEFAULT 0, deadline INTEGER, state TEXT NOT NULL, created INTEGER NOT NULL, info TEXT)`,
   `CREATE TABLE IF NOT EXISTS sellers (site TEXT PRIMARY KEY, reserve INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   'DELETE FROM sellers WHERE reserve IS NULL', // a site that stops selling is deleted now; older rows kept it with no reserve
   // Work handed to a visitor and not settled yet, with the price it will be paid at.
   `CREATE TABLE IF NOT EXISTS open_claims (id TEXT PRIMARY KEY, bid TEXT NOT NULL, seller TEXT NOT NULL, price INTEGER NOT NULL,
@@ -55,6 +56,17 @@ export class Market {
 
   constructor(private sql: Sql, private now: () => number = Date.now) {
     for (const q of SCHEMA) this.sql.exec(q);
+  }
+
+  /** The platform fee on each sale (a fraction), set by the admin; MARKET_FEE until then. */
+  fee(): number {
+    const v = this.sql.exec<{ value: string }>(`SELECT value FROM settings WHERE key = 'fee'`)[0]?.value;
+    return v === undefined ? MARKET_FEE : Number(v);
+  }
+  setFee(fee: number): boolean {
+    if (!(fee >= 0 && fee <= MAX_MARKET_FEE)) return false;
+    this.sql.exec(`INSERT INTO settings (key, value) VALUES ('fee', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, String(fee));
+    return true;
   }
 
   /** The current interval's number. */
@@ -193,7 +205,7 @@ export class Market {
     const paid = Math.max(0, Math.min(work, c.cost));
     const amount = Math.min(amountNano(paid, c.price), Math.max(0, b.budget - b.spent)); // never past the budget
     if (paid <= 0 || amount <= 0) return { amount: 0, fee: 0 };
-    const fee = Math.round(amount * MARKET_FEE);
+    const fee = Math.round(amount * this.fee());
     this.sql.exec(`INSERT INTO sales (hour, bid, seller, work, amount, fee) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (hour, bid, seller) DO UPDATE SET work = work + excluded.work, amount = amount + excluded.amount, fee = fee + excluded.fee`,
       this.hour(), c.bid, c.seller, paid, amount, fee);
