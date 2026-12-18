@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { JobSpec } from '@pagewatt/spec';
-import { encodeWav, loadTask, normalizeWords, textOf, toJson, wordErrorRate, type TransformersModule } from '../src/index.ts';
+import { encodeWav, loadTask, normalizeWords, readImage, textOf, toJson, wordErrorRate, type TransformersModule } from '../src/index.ts';
 
 const job = (name: string): JobSpec =>
   JSON.parse(readFileSync(join(import.meta.dirname, '../../spec/examples', name + '.job.json'), 'utf8'));
@@ -131,5 +131,63 @@ describe('quality', () => {
     expect(wordErrorRate('ask not what your country', 'Ask not, what your country.')).toBe(0);
     expect(wordErrorRate('a b c d', 'a x c')).toBe(0.5);
     expect(wordErrorRate('', '')).toBe(0);
+  });
+});
+
+describe('image presets', () => {
+  const img = { width: 640, height: 480 };
+  const okFetch = () => vi.fn(async () => new Response(new Blob([new Uint8Array(10)]), { headers: { 'content-type': 'image/jpeg' } }));
+
+  it('alt text: Florence-2 by model class, fixed prompt, plain text out', async () => {
+    const processor = Object.assign(vi.fn(async () => ({ pixel_values: 1, input_ids: 2 })), {
+      construct_prompts: (t: string) => [`prompt for ${t}`],
+      batch_decode: () => ['</s>A dog on a beach.</s>'],
+      post_process_generation: (text: string, task: string) => ({ [task]: text })
+    });
+    const generate = vi.fn(async () => 'ids');
+    const tf = {
+      env: {}, pipeline: vi.fn(),
+      RawImage: { fromBlob: vi.fn(async () => img) },
+      AutoProcessor: { from_pretrained: vi.fn(async () => processor) },
+      AutoModelForImageTextToText: { from_pretrained: vi.fn(async () => Object.assign(vi.fn(), { generate })) }
+    } as unknown as TransformersModule;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = okFetch() as unknown as typeof fetch;
+    try {
+      const j = job('alt-text-florence2');
+      const t = await loadTask(tf, j, 'webgpu');
+      expect(tf.pipeline).not.toHaveBeenCalled();
+      expect(tf.AutoModelForImageTextToText!.from_pretrained).toHaveBeenCalledWith(j.model.id, expect.objectContaining({ device: 'webgpu', revision: j.model.revision }));
+      expect(t.units(['https://example.org/a.jpg', 'https://example.org/b.jpg'])).toBe(2);
+      expect(await t.run(['https://example.org/a.jpg'])).toEqual(['A dog on a beach.']);
+      expect(processor).toHaveBeenCalledWith(img, ['prompt for <CAPTION>']);
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({ max_new_tokens: 40, pixel_values: 1 }));
+    } finally { globalThis.fetch = realFetch; }
+  });
+
+  it('image embeddings: projected and normalized', async () => {
+    const processor = vi.fn(async () => ({ pixel_values: 1 }));
+    const model = vi.fn(async () => ({ image_embeds: { tolist: () => [[3, 4]] }, last_hidden_state: {} }));
+    const pipe = Object.assign(vi.fn(), { processor, model });
+    const tf = { env: {}, pipeline: vi.fn(async () => pipe), RawImage: { fromBlob: async () => img } } as unknown as TransformersModule;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = okFetch() as unknown as typeof fetch;
+    try {
+      const t = await loadTask(tf, job('image-embed-clip'), 'wasm');
+      expect(await t.run(['https://example.org/a.jpg'])).toEqual([[0.6, 0.8]]);
+      expect(pipe).not.toHaveBeenCalled();
+    } finally { globalThis.fetch = realFetch; }
+  });
+});
+
+describe('readImage', () => {
+  const rt = { RawImage: { fromBlob: async () => ({ width: 1, height: 1 }) } };
+  const resp = (body: BlobPart, type: string, status = 200) => async () => new Response(new Blob([body]), { status, headers: { 'content-type': type } });
+  it('reports unreadable images as skipped, with a reason', async () => {
+    await expect(readImage('https://x.org/a.jpg', rt, (async () => { throw new TypeError('Failed to fetch'); }) as any)).rejects.toThrow(/^skipped: .*CORS/);
+    await expect(readImage('https://x.org/a.jpg', rt, resp('', 'image/jpeg', 404) as any)).rejects.toThrow('skipped: HTTP 404');
+    await expect(readImage('https://x.org/a.jpg', rt, resp('<html>', 'text/html') as any)).rejects.toThrow(/skipped: not a supported image/);
+    await expect(readImage('https://x.org/a.jpg', rt, resp(new Uint8Array(10_000_001), 'image/png') as any)).rejects.toThrow(/skipped: larger/);
+    expect(await readImage('https://x.org/a.jpg', rt, resp('x', 'image/webp') as any)).toEqual({ width: 1, height: 1 });
   });
 });
