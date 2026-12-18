@@ -10,6 +10,7 @@
 import { Runner } from './index.ts';
 import { CLASS, hasCookie } from './lend.ts';
 import { parseConfig } from './style.ts';
+import { UI } from './ui.ts';
 
 const script = document.currentScript as HTMLScriptElement | null;
 const d = script?.dataset ?? {};
@@ -17,6 +18,7 @@ const site = d.site;
 // Hide ads at once on a returning lender's page, before the runner has checked anything.
 if (hasCookie(document.cookie)) document.documentElement.classList.add(CLASS);
 
+if (script?.src) UI.base = new URL('.', script.src).href; // translations: i18n/<lang>.json next to runner.js
 if (!site) console.warn('PageWatt: add data-site="<your site id>" to the runner script tag.');
 else {
   const runner = new Runner({

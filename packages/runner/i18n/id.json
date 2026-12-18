@@ -1,0 +1,44 @@
+{
+ "heading": "Dukung {site} tanpa iklan?",
+ "adsHeading": "Pinjamkan daya komputasi alih-alih melihat iklan?",
+ "leadGpu": "Alih-alih menampilkan iklan, situs ini dapat meminjam sebagian kecil chip grafis komputer Anda selama Anda membaca.",
+ "leadCpu": "Alih-alih menampilkan iklan, situs ini dapat meminjam sebagian kecil prosesor komputer Anda selama Anda membaca.",
+ "builds": "Bagian itu dipakai untuk membuat {what} dari halaman publik situs ini.",
+ "buildsWhere": "Saat situs tidak punya pekerjaan, bagian yang sama membantu {where}.",
+ "gives": "Situs ini memberikan bagian itu kepada {where}.",
+ "market": "pelanggan berbayar, dengan data publik atau potongan teks yang disamarkan (situs dibayar)",
+ "exchange": "situs lain, dengan halaman publik mereka (mereka membayar situs ini dengan kredit)",
+ "cause": "proyek data terbuka, misalnya indeks pencarian gratis untuk buku domain publik",
+ "or": ", atau ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "prosesor",
+ "points": [
+  "Memakai paling banyak {cap}% {device} Anda, hanya saat tab ini terbuka dan terlihat.",
+  "Mengunduh model AI satu kali saja (sekitar {mb} MB, dari Hugging Face).",
+  "Hanya menjalankan model AI yang disetujui dan terisolasi. Tanpa penambangan, tanpa data pribadi.",
+  "1 dari 100 tugas (1%) masuk ke pekerjaan data publik PageWatt, yang membiayai servernya.",
+  "Meteran selalu terlihat dan Anda bisa berhenti dengan satu klik."
+ ],
+ "yes": {
+  "lend": "Pinjamkan komputasi",
+  "lend-ads": "Pinjamkan, sembunyikan iklan",
+  "support": "Dukung dengan komputasi"
+ },
+ "no": {
+  "no": "Tidak, terima kasih",
+  "later": "Nanti saja",
+  "ads": "Tidak, tampilkan iklan"
+ },
+ "model": "Model",
+ "fine": "Hanya konten publik yang diproses. Didukung oleh PageWatt.",
+ "pause": "Jeda",
+ "resume": "Lanjutkan",
+ "stop": "Berhenti",
+ "stopTitle": "Berhenti dan jangan tanya lagi di situs ini",
+ "impact": "Dampak",
+ "impactTitle": "Hasil komputasi yang Anda pinjamkan (halaman pribadi, tanpa akun)",
+ "manage": "Kelola unduhan",
+ "wipe": "Hapus data PageWatt dari situs ini",
+ "wipeConfirm": "Hentikan PageWatt dan hapus semua yang disimpannya di browser ini untuk situs ini (pilihan Anda, kunci kontributor acak, model AI yang diunduh)? Situs lain menyimpan salinannya sampai Anda menghapusnya di sana.",
+ "wiped": "PageWatt dihentikan dan datanya untuk situs ini telah dihapus."
+}

@@ -6,7 +6,7 @@
 export type Position = 'bottom-right' | 'bottom-left' | 'bottom' | 'top' | 'center';
 export type Size = 'compact' | 'normal' | 'large';
 export type Theme = 'auto' | 'light' | 'dark';
-export type Lang = 'en' | 'fr';
+export type Lang = 'en' | 'fr' | 'es' | 'de' | 'it' | 'pt' | 'nl' | 'pl' | 'ru' | 'tr' | 'ar' | 'hi' | 'zh' | 'ja' | 'ko' | 'id' | 'vi';
 
 export interface BannerConfig {
   bg?: string; text?: string; accent?: string; onAccent?: string; link?: string;
@@ -56,7 +56,7 @@ export function parseConfig(d: Record<string, string | undefined>): BannerConfig
   c.position = pick(d.position, ['bottom-right', 'bottom-left', 'bottom', 'top', 'center'] as const);
   c.size = pick(d.size, ['compact', 'normal', 'large'] as const);
   c.theme = pick(d.theme, ['auto', 'light', 'dark'] as const);
-  c.lang = pick(d.lang, ['en', 'fr'] as const);
+  c.lang = pick(d.lang, ['en', 'fr', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'ru', 'tr', 'ar', 'hi', 'zh', 'ja', 'ko', 'id', 'vi'] as const);
   if (d.logo === 'off') c.logo = false;
   const intro = d.intro?.replace(/\s+/g, ' ').trim();
   if (intro) c.intro = intro.slice(0, 80);

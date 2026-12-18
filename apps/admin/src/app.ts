@@ -286,8 +286,9 @@ document.addEventListener('visibilitychange', () => {
 // ---- Overview (§9.1) ----
 
 async function overviewPage() {
-  const o = await api('GET', '/overview');
+  const [o, ctl] = await Promise.all([api('GET', '/overview'), api('GET', '/controls').catch(() => null)]);
   lastOverview = o; renderStatus(o);
+  const b = ctl?.budget as Any;
   const t = o.today, c = o.contributors, m = o.market;
   if (prevTasks && prevTasks.day === o.day && o.at > prevTasks.at && t.tasks >= prevTasks.tasks) rate = (t.tasks - prevTasks.tasks) / ((o.at - prevTasks.at) / 60_000);
   prevTasks = { at: o.at, tasks: t.tasks, day: o.day };
@@ -305,6 +306,8 @@ async function overviewPage() {
       ${kpi('Contributors today', num(c.unique), '', `Unique local keys · ${num(c.visits)} visits with work · as of ${time(c.asOf)}`)}
       ${kpi('Clearing price', m?.usdPerReferenceHour == null ? '—' : usd(m.usdPerReferenceHour, 3), m?.usdPerReferenceHour == null ? '' : '/ ref. hour', m ? `${num(m.openBids)} open bids · ${num(m.sellers)} sellers` : 'Market unreachable')}
       ${kpi('Market fee', m ? pct(m.fee, 2) : '—', '', m ? `Last 24 h: ${usd(m.last24h.usd)} traded` : '')}
+      ${kpi('Cloudflare bill, this month', !b || !b.configured ? '—' : usd(5 + (b.overageUsd ?? 0), 2), '', !b || !b.configured ? 'Budget guard not configured' :
+        `$5 plan + ${usd(b.overageUsd ?? 0, 2)} usage (budget ${usd(ctl.budgetUsd, 0)})${b.held ? ' · <b>work on hold</b>' : ''} · <a href="#/controls">details</a>`)}
     </div>
     <div class="grid two">
       ${panel('Work today by mode', mix.length ? `

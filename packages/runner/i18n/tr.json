@@ -1,0 +1,44 @@
+{
+ "heading": "{site} sitesini reklamsız desteklemek ister misiniz?",
+ "adsHeading": "Reklam görmek yerine işlem gücü ödünç vermek ister misiniz?",
+ "leadGpu": "Bu site size reklam göstermek yerine, siz okurken bilgisayarınızın grafik çipinin küçük bir kısmını ödünç alabilir.",
+ "leadCpu": "Bu site size reklam göstermek yerine, siz okurken bilgisayarınızın işlemcisinin küçük bir kısmını ödünç alabilir.",
+ "builds": "Bu kısım, sitenin herkese açık sayfalarından {what} oluşturmak için kullanılır.",
+ "buildsWhere": "Sitenin yapacak işi olmadığında aynı kısım şunlara yardım eder: {where}.",
+ "gives": "Bu site bu kısmı şunlara verir: {where}.",
+ "market": "herkese açık veriler veya takma adlandırılmış metin parçaları üzerinde çalışan ücretli müşteriler (site ücret alır)",
+ "exchange": "herkese açık sayfalarıyla diğer siteler (bu siteye kredi öderler)",
+ "cause": "kamu malı kitaplar için ücretsiz bir arama dizini gibi açık veri projeleri",
+ "or": " veya ",
+ "deviceGpu": "GPU'nuzun",
+ "deviceCpu": "işlemcinizin",
+ "points": [
+  "{device} en fazla %{cap} kadarını, yalnızca bu sekme açık ve görünürken kullanır.",
+  "Bir yapay zekâ modelini yalnızca bir kez indirir (yaklaşık {mb} MB, Hugging Face'ten).",
+  "Yalnızca onaylı, yalıtılmış yapay zekâ modellerini çalıştırır. Madencilik yok, kişisel veri yok.",
+  "Her 100 görevden 1'i (%1), sunucularını karşılayan PageWatt'ın açık veri işlerine gider.",
+  "Bir sayaç her zaman görünür ve tek tıkla durdurabilirsiniz."
+ ],
+ "yes": {
+  "lend": "İşlem gücü ver",
+  "lend-ads": "Ver, reklamları gizle",
+  "support": "İşlem gücüyle destekle"
+ },
+ "no": {
+  "no": "Hayır, teşekkürler",
+  "later": "Şimdi değil",
+  "ads": "Hayır, reklam göster"
+ },
+ "model": "Model",
+ "fine": "Yalnızca herkese açık içerik işlenir. PageWatt ile çalışır.",
+ "pause": "Duraklat",
+ "resume": "Devam et",
+ "stop": "Durdur",
+ "stopTitle": "Durdur ve bu sitede bir daha sorma",
+ "impact": "Etki",
+ "impactTitle": "Ödünç verdiğiniz işlem gücünün yaptıkları (özel sayfa, hesap yok)",
+ "manage": "İndirmeleri yönet",
+ "wipe": "Bu sitedeki PageWatt verilerini sil",
+ "wipeConfirm": "PageWatt durdurulsun ve bu tarayıcıda bu site için sakladığı her şey (seçiminiz, rastgele katkı anahtarı, indirilen yapay zekâ modelleri) silinsin mi? Diğer siteler, siz orada silene kadar kendi kopyalarını tutar.",
+ "wiped": "PageWatt durduruldu ve bu site için verileri silindi."
+}

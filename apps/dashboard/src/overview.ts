@@ -58,7 +58,11 @@ export async function overviewPage(ui: Ui) {
       : `Numbers for this organization only. Switch organization in the picker at the top to see another.`}
       ${o.sites.total ? `${int(o.sites.verified)} of ${int(o.sites.total)} site${o.sites.total > 1 ? 's' : ''} verified.` : ''}
       <span title="${esc(new Date(o.at).toISOString())}">Updated ${esc(new Date(o.at).toLocaleTimeString())}${o.cached ? ' (refreshes every minute)' : ''}.</span></p>
-    ${o.sites.total ? '' : `<div class="notice">No site yet. <a href="/sites" data-nav>Add your first site</a> to let your readers build its search index.</div>`}
+    <div class="actions" aria-label="Start here">
+      <a class="action" href="/sites" data-nav><b>Run a task on my site</b><span>${o.sites.total ? 'Open a site, then <i>Workloads</i>: search index, transcripts, alt text…' : 'Add your site, verify it, then pick a task. Your readers do the work.'}</span><em>Sites →</em></a>
+      <a class="action" href="/buy" data-nav><b>Buy compute</b><span>Run a job on public data with readers' idle capacity. You set the max price; you pay for accepted work only.</span><em>Buy compute →</em></a>
+      <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Let a site's idle readers, or your own devices, work for buyers. Paid out with Stripe.</span><em>Sell capacity →</em></a>
+    </div>
     <div class="tiles ov-tiles">${tiles}</div>
     <div class="card">
       <h2>Tasks done for your jobs, last 14 days</h2>

@@ -1,6 +1,8 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
+import { bookChart, priceChart } from './market-charts.ts';
+import { pagedTable } from './table.ts';
 import { term } from './glossary.ts';
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { pickerHtml, wirePicker } from './model-picker.ts';
@@ -50,7 +52,13 @@ export async function buyPage(ui: Ui) {
   const keys = (me.keys as any[]).filter(k => !k.revoked);
   const presets = (await api('GET', '/buy/presets')).presets as any[];
   app.innerHTML = `
-    <h1>Buy compute <span class="badge ${me.buyer.state === 'trusted' ? 'ok' : 'warn'}">${me.buyer.state === 'trusted' ? 'trusted buyer' : me.buyer.state === 'blocked' ? 'blocked' : 'new buyer: orders are reviewed'}</span></h1>
+    <h1>Buy compute <span class="badge ${me.buyer.state === 'trusted' ? 'ok' : 'warn'}">${me.buyer.state === 'trusted' ? 'Trusted buyer' : me.buyer.state === 'blocked' ? 'Blocked' : 'New buyer'}</span></h1>
+    ${me.buyer.state === 'trusted' || me.buyer.state === 'blocked' ? '' : `<p class="muted small">As a new buyer, each order waits for a quick check by a person before it runs: is the input really public, with no personal data? Nothing is spent while it waits. Once your account is marked as trusted, orders start at once.</p>`}
+    <ol class="steps">
+      <li class="${keys.length ? 'done' : 'now'}"><b>1. Create a signing key</b><span>A small file saved on your computer. It proves orders come from you.</span></li>
+      <li class="${keys.length ? 'now' : ''}"><b>2. Place an order</b><span>Pick a task, upload public inputs, set a max price and a budget.</span></li>
+      <li><b>3. Watch it run</b><span>Readers' browsers do the work; you pay only for accepted results, with signed receipts.</span></li>
+    </ol>
     <div class="notice small"><b>Test mode:</b> budgets are play money until payments are switched on.
       ${me.limits.maxOpenUsd ? `Until your account is trusted, open orders may total ${usd(me.limits.maxOpenUsd, 0)} (now ${usd(me.limits.openBudgetUsd)}).` : ''}</div>
     <div class="card">
@@ -136,7 +144,8 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
           <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
-        <div class="row"><label>Your key file <input type="file" name="key" accept=".json,application/json" required></label></div>
+        <div class="row"><label>Your signing key file <input type="file" name="key" accept=".json,application/json" required></label></div>
+        <p class="small muted">The <code>pagewatt-buyer-key-….json</code> file your browser saved when you clicked <b>Create a key</b> (see Signing keys below). It signs this order here, in your browser; it is never uploaded.</p>
         <button class="primary">Sign and send</button>
       </form>
       <div id="order-msg"></div>
@@ -284,6 +293,8 @@ export async function marketPage(ui: Ui) {
   const bids = m.book.bids as any[], asks = m.book.asks as any[], trades = (m.trades ?? []) as any[];
   const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   const recent = (m.recent as any[]).filter(r => r.usdPerHour !== null).slice(0, 10);
+  const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
+  const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
   const hour = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   app.innerHTML = `
     <h1>Market</h1>
@@ -295,22 +306,29 @@ export async function marketPage(ui: Ui) {
       <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
       <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
+      ${priceChart(trades)}
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
         ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : ''}
     </div>
     <div class="card">
       <h2>Order book</h2>
       <p class="small muted">Standing orders, aggregated by price, per reference hour; no identities.</p>
+      ${bookChart(bids, asks)}
+      ${waiting ? `<div class="notice small"><b>Why no trade right now?</b> The prices match: a buyer pays up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
+        But a trade needs work to sell: an auction runs only while a reader of a selling site is online and has said yes to lending.
+        No such reader is lending right now. Open <a href="https://demo.pagewatt.com/" target="_blank" rel="noopener">demo.pagewatt.com</a>, accept, and keep the tab visible: a trade follows within a minute.</div>` : ''}
+      <details><summary class="small">Show as a table</summary>
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
         <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
-        <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table>
+        <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table></details>
       ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's,
         for work on public pages. Its budget renews each day, so the book always has a buyer.</p>` : ''}
     </div>
     <div class="card">
       <h2>Recent trades</h2>
-      ${trades.length ? `<table><tr><th>Hour</th><th>Market</th><th>Work</th><th>Paid</th><th>Average price /h</th></tr>
-        ${trades.map(t => `<tr><td>${hour(t.hour)}</td><td>${label(t.market)}</td><td>${(t.referenceSeconds as number).toFixed(1)} s</td><td>${usd(t.usd, 4)}</td><td>${usd(t.usdPerHour)}</td></tr>`).join('')}</table>
+      ${trades.length ? `${pagedTable('trades', ['Hour', 'Market', 'Work', 'Paid', 'Average price /h'],
+          trades.map(t => [hour(t.hour), label(t.market), `${(t.referenceSeconds as number).toFixed(1)} s`, usd(t.usd, 4), usd(t.usdPerHour)]),
+          trades.map(t => [new Date(t.hour).toISOString(), markets.get(t.market)?.model ?? t.market, t.referenceSeconds, t.usd, t.usdPerHour]), 'pagewatt-market-trades.csv')}
         <p class="small muted">Each row becomes a receipt signed by PageWatt once its hour closes.</p>`
         : `<p class="small muted">No trade yet. Trades happen when a reader of a selling site lends while bids are open:
           open <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a>, accept, and keep the tab visible for a minute.</p>`}

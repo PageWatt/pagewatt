@@ -9,13 +9,17 @@ import { INLINE_SNIPPET } from '../../../packages/runner/src/lend.ts';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KEY = (site: string) => `pagewatt-banner:${site}`;
 
+/** Banner languages (packages/runner/i18n): "Auto" picks the visitor's first preferred one, else English. */
+const LANG_NAMES: Array<[string, string]> = [['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'],
+  ['pt', 'Português'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['ar', 'العربية'], ['hi', 'हिन्दी'],
+  ['zh', '中文（简体）'], ['ja', '日本語'], ['ko', '한국어'], ['id', 'Bahasa Indonesia'], ['vi', 'Tiếng Việt']];
 const opt = (v: string, label: string) => `<option value="${v}">${label}</option>`;
 
 export function bannerCard(): string {
   const color = (name: string, label: string) =>
     `<label>${label} <span class="row"><input type="color" data-pick="${name}"><input type="text" name="${name}" placeholder="default" size="12" class="mono"></span></label>`;
-  return `<div class="card" id="banner-card">
-    <h2>Banner</h2>
+  return `<details class="card collapsible" id="banner-card">
+    <summary><h2>Banner</h2><span class="muted small">Colors, position, language and wording of the consent banner. Optional: the default works as is.</span></summary>
     <p class="muted small">Match the consent banner and meter to your site. The settings travel in the snippet, so the
     banner renders without any extra request. The consent explanation itself stays PageWatt's reviewed wording.</p>
     <form id="banner-form" class="banner-form">
@@ -31,7 +35,7 @@ export function bannerCard(): string {
         <label><input type="checkbox" name="logo" checked> Show the PageWatt logo</label>
       </fieldset>
       <fieldset><legend>Wording</legend>
-        <label>Language <select name="lang">${opt('', "Auto (visitor's browser)")}${opt('en', 'English')}${opt('fr', 'Français')}</select></label>
+        <label>Language <select name="lang">${opt('', "Auto (visitor's browser)")}${LANG_NAMES.map(([v, l]) => opt(v, l)).join('')}</select></label>
         <label><input type="checkbox" name="ads"> Offer: lend compute instead of seeing ads</label>
         <label>Heading <input type="text" name="intro" maxlength="80" placeholder="Support example.org without ads?"></label>
         <label>Yes button <select name="yes">${opt('lend', 'Lend compute')}${opt('lend-ads', 'Lend compute, hide ads')}${opt('support', 'Support with compute')}</select></label>
@@ -41,7 +45,7 @@ export function bannerCard(): string {
     <div class="row" style="margin:10px 0"><b>Preview</b>
       <button type="button" data-view="banner">Banner</button><button type="button" data-view="meter">Meter</button>
       <span class="muted small">Drawn by the real runner. Nothing runs here.</span></div>
-    <div id="banner-preview" style="position:relative;height:440px;overflow:hidden;border:1px solid var(--border, #d6d6d1);border-radius:8px;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(127,127,127,.12) 22px 23px)"></div>
+    <div id="banner-preview" style="position:relative;height:440px;overflow:hidden;transform:translateZ(0);contain:paint;isolation:isolate;z-index:0;border:1px solid var(--border, #d6d6d1);border-radius:8px;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(127,127,127,.12) 22px 23px)"></div>
     <p id="banner-errors" class="small"></p>
     <h3>Your snippet</h3>
     <pre id="banner-snippet"></pre><button id="copy-banner">Copy</button>
@@ -58,7 +62,7 @@ function loadAds() { /* your ad tag */ }
 if (!document.documentElement.classList.contains('pagewatt-lending')) loadAds();
 document.addEventListener('pagewatt:stop', loadAds);`)}</pre>
     </div>
-  </div>`;
+  </details>`;
 }
 
 /** Reads the form into a validated config (the same parser the runner uses). */
@@ -129,5 +133,7 @@ export function bindBanner(site: string, baseSnippet: string, copy: (text: strin
   document.querySelectorAll<HTMLButtonElement>('#banner-card [data-view]').forEach(b => b.onclick = () => { view = b.dataset.view as typeof view; render(); });
   document.getElementById('copy-banner')!.onclick = e => void copy(document.getElementById('banner-snippet')!.textContent!, e.target as HTMLButtonElement);
   document.getElementById('copy-inline')!.onclick = e => void copy(INLINE_SNIPPET, e.target as HTMLButtonElement);
-  render();
+  // The preview draws the banner: only once the card is opened.
+  const card = document.getElementById('banner-card') as HTMLDetailsElement;
+  if (card.open) render(); else card.addEventListener('toggle', () => { if (card.open) render(); }, { once: true });
 }

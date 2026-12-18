@@ -1,0 +1,44 @@
+{
+ "heading": "Ủng hộ {site} mà không cần quảng cáo?",
+ "adsHeading": "Cho mượn sức mạnh tính toán thay vì xem quảng cáo?",
+ "leadGpu": "Thay vì hiển thị quảng cáo, trang này có thể mượn một phần nhỏ chip đồ họa của máy tính bạn trong lúc bạn đọc.",
+ "leadCpu": "Thay vì hiển thị quảng cáo, trang này có thể mượn một phần nhỏ bộ xử lý của máy tính bạn trong lúc bạn đọc.",
+ "builds": "Phần này được dùng để tạo {what} từ các trang công khai của trang web.",
+ "buildsWhere": "Khi trang web không có việc gì, chính phần đó giúp {where}.",
+ "gives": "Trang web này dành phần đó cho {where}.",
+ "market": "khách hàng trả phí, với dữ liệu công khai hoặc các đoạn văn bản đã được ẩn danh hóa (trang web được trả tiền)",
+ "exchange": "các trang web khác, với trang công khai của họ (họ trả cho trang này bằng tín dụng)",
+ "cause": "các dự án dữ liệu mở, như chỉ mục tìm kiếm miễn phí cho sách thuộc phạm vi công cộng",
+ "or": ", hoặc ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "bộ xử lý",
+ "points": [
+  "Dùng tối đa {cap}% {device} của bạn, chỉ khi thẻ này đang mở và hiển thị.",
+  "Tải một mô hình AI một lần duy nhất (khoảng {mb} MB, từ Hugging Face).",
+  "Chỉ chạy các mô hình AI đã được duyệt và cách ly. Không đào tiền ảo, không dữ liệu cá nhân.",
+  "1 trên 100 tác vụ (1%) dành cho các công việc dữ liệu công khai của PageWatt, giúp duy trì máy chủ.",
+  "Đồng hồ đo luôn hiển thị và bạn có thể dừng chỉ với một cú nhấp."
+ ],
+ "yes": {
+  "lend": "Cho mượn tính toán",
+  "lend-ads": "Cho mượn, ẩn quảng cáo",
+  "support": "Ủng hộ bằng tính toán"
+ },
+ "no": {
+  "no": "Không, cảm ơn",
+  "later": "Để sau",
+  "ads": "Không, hiện quảng cáo"
+ },
+ "model": "Mô hình",
+ "fine": "Chỉ xử lý nội dung công khai. Vận hành bởi PageWatt.",
+ "pause": "Tạm dừng",
+ "resume": "Tiếp tục",
+ "stop": "Dừng",
+ "stopTitle": "Dừng và không hỏi lại trên trang này",
+ "impact": "Đóng góp",
+ "impactTitle": "Những gì sức tính toán bạn cho mượn đã làm (trang riêng, không cần tài khoản)",
+ "manage": "Quản lý tệp tải về",
+ "wipe": "Xóa dữ liệu PageWatt của trang này",
+ "wipeConfirm": "Dừng PageWatt và xóa mọi thứ nó đã lưu trong trình duyệt này cho trang này (lựa chọn của bạn, khóa người đóng góp ngẫu nhiên, các mô hình AI đã tải)? Các trang khác vẫn giữ bản sao của họ cho đến khi bạn xóa ở đó.",
+ "wiped": "PageWatt đã dừng và dữ liệu của nó cho trang này đã bị xóa."
+}

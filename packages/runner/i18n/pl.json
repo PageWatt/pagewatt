@@ -1,0 +1,44 @@
+{
+ "heading": "Wesprzeć {site} bez reklam?",
+ "adsHeading": "Pożyczyć moc obliczeniową zamiast oglądać reklamy?",
+ "leadGpu": "Zamiast pokazywać reklamy, ta strona może podczas czytania pożyczyć niewielką część układu graficznego twojego komputera.",
+ "leadCpu": "Zamiast pokazywać reklamy, ta strona może podczas czytania pożyczyć niewielką część procesora twojego komputera.",
+ "builds": "Służy ona do tworzenia {what} z publicznych stron tej witryny.",
+ "buildsWhere": "Gdy strona nie ma nic do zrobienia, ta sama część pomaga: {where}.",
+ "gives": "Ta strona przekazuje tę część: {where}.",
+ "market": "płacącym klientom, przy danych publicznych lub spseudonimizowanych fragmentach tekstu (strona dostaje zapłatę)",
+ "exchange": "innym stronom, przy ich publicznych stronach (płacą tej stronie kredytami)",
+ "cause": "projektom otwartych danych, np. darmowej wyszukiwarce książek z domeny publicznej",
+ "or": " lub ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "procesora",
+ "points": [
+  "Używa najwyżej {cap}% twojego {device}, tylko gdy ta karta jest otwarta i widoczna.",
+  "Pobiera model AI tylko raz (około {mb} MB, z Hugging Face).",
+  "Uruchamia tylko zatwierdzone, odizolowane modele AI. Bez kopania kryptowalut, bez danych osobowych.",
+  "1 zadanie na 100 (1%) trafia do zadań PageWatt na danych publicznych, które utrzymują jego serwery.",
+  "Licznik jest cały czas widoczny, a zatrzymasz go jednym kliknięciem."
+ ],
+ "yes": {
+  "lend": "Pożycz moc",
+  "lend-ads": "Pożycz moc, bez reklam",
+  "support": "Wesprzyj mocą"
+ },
+ "no": {
+  "no": "Nie, dziękuję",
+  "later": "Nie teraz",
+  "ads": "Nie, pokaż reklamy"
+ },
+ "model": "Model",
+ "fine": "Przetwarzane są tylko treści publiczne. Działa dzięki PageWatt.",
+ "pause": "Pauza",
+ "resume": "Wznów",
+ "stop": "Zatrzymaj",
+ "stopTitle": "Zatrzymaj i nie pytaj więcej na tej stronie",
+ "impact": "Wpływ",
+ "impactTitle": "Co zrobiła twoja pożyczona moc (prywatna strona, bez konta)",
+ "manage": "Zarządzaj pobranymi",
+ "wipe": "Usuń dane PageWatt z tej strony",
+ "wipeConfirm": "Zatrzymać PageWatt i usunąć wszystko, co zapisał w tej przeglądarce dla tej strony (twój wybór, losowy klucz współtwórcy, pobrane modele AI)? Inne strony zachowują swoją kopię, dopóki jej tam nie usuniesz.",
+ "wiped": "PageWatt został zatrzymany, a jego dane dla tej strony usunięte."
+}

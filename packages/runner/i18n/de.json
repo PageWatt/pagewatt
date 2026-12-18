@@ -1,0 +1,44 @@
+{
+ "heading": "{site} ohne Werbung unterstützen?",
+ "adsHeading": "Rechenleistung leihen statt Werbung sehen?",
+ "leadGpu": "Statt dir Werbung zu zeigen, kann diese Website beim Lesen einen kleinen Teil des Grafikchips deines Computers ausleihen.",
+ "leadCpu": "Statt dir Werbung zu zeigen, kann diese Website beim Lesen einen kleinen Teil des Prozessors deines Computers ausleihen.",
+ "builds": "Damit entsteht {what} aus den öffentlichen Seiten dieser Website.",
+ "buildsWhere": "Hat die Website nichts zu tun, hilft derselbe Anteil {where}.",
+ "gives": "Diese Website gibt diesen Anteil an {where}.",
+ "market": "zahlenden Kunden bei Aufgaben mit öffentlichen Daten oder pseudonymisierten Textfragmenten (die Website wird bezahlt)",
+ "exchange": "anderen Websites bei ihren öffentlichen Seiten (sie bezahlen diese Website in Credits)",
+ "cause": "Open-Data-Projekten, etwa einer freien Suche in gemeinfreien Büchern",
+ "or": " oder ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "Prozessors",
+ "points": [
+  "Nutzt höchstens {cap} % deines {device}, nur solange dieser Tab offen und sichtbar ist.",
+  "Lädt einmalig ein KI-Modell herunter (etwa {mb} MB, von Hugging Face).",
+  "Führt nur geprüfte, abgeschottete KI-Modelle aus. Kein Mining, keine personenbezogenen Daten.",
+  "1 von 100 Aufgaben (1 %) geht an die Open-Data-Aufgaben von PageWatt, die seine Server finanzieren.",
+  "Eine Anzeige ist die ganze Zeit sichtbar, und du stoppst mit einem Klick."
+ ],
+ "yes": {
+  "lend": "Rechenleistung leihen",
+  "lend-ads": "Leihen, Werbung ausblenden",
+  "support": "Mit Rechenleistung unterstützen"
+ },
+ "no": {
+  "no": "Nein danke",
+  "later": "Später",
+  "ads": "Nein, Werbung zeigen"
+ },
+ "model": "Modell",
+ "fine": "Es werden nur öffentliche Inhalte verarbeitet. Bereitgestellt von PageWatt.",
+ "pause": "Pause",
+ "resume": "Weiter",
+ "stop": "Stopp",
+ "stopTitle": "Stoppen und auf dieser Website nicht mehr fragen",
+ "impact": "Wirkung",
+ "impactTitle": "Was deine geliehene Rechenleistung bewirkt hat (private Seite, kein Konto)",
+ "manage": "Downloads verwalten",
+ "wipe": "PageWatt-Daten dieser Website löschen",
+ "wipeConfirm": "PageWatt stoppen und alles löschen, was es in diesem Browser für diese Website gespeichert hat (deine Wahl, den zufälligen Beitragsschlüssel, heruntergeladene KI-Modelle)? Andere Websites behalten ihre Kopie, bis du sie dort löschst.",
+ "wiped": "PageWatt ist gestoppt, und seine Daten für diese Website sind gelöscht."
+}

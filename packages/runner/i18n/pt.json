@@ -1,0 +1,44 @@
+{
+ "heading": "Apoiar {site} sem anúncios?",
+ "adsHeading": "Emprestar capacidade de processamento em vez de ver anúncios?",
+ "leadGpu": "Em vez de mostrar anúncios, este site pode pegar emprestada uma pequena parte do chip gráfico do seu computador enquanto você lê.",
+ "leadCpu": "Em vez de mostrar anúncios, este site pode pegar emprestada uma pequena parte do processador do seu computador enquanto você lê.",
+ "builds": "Ela serve para criar {what} a partir das páginas públicas deste site.",
+ "buildsWhere": "Quando o site não tem nada para fazer, a mesma parte ajuda {where}.",
+ "gives": "Este site doa essa parte para {where}.",
+ "market": "clientes pagantes, com dados públicos ou fragmentos de texto pseudonimizados (o site é pago)",
+ "exchange": "outros sites, com suas páginas públicas (eles pagam este site em créditos)",
+ "cause": "causas de dados abertos, como uma busca gratuita em livros de domínio público",
+ "or": " ou ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "processador",
+ "points": [
+  "Usa no máximo {cap}% da sua {device}, só enquanto esta aba estiver aberta e visível.",
+  "Baixa um modelo de IA uma única vez (cerca de {mb} MB, do Hugging Face).",
+  "Executa apenas modelos de IA aprovados e isolados. Sem mineração, sem dados pessoais.",
+  "1 tarefa em cada 100 (1%) vai para os trabalhos de dados públicos da PageWatt, que mantêm seus servidores.",
+  "Um medidor fica visível o tempo todo e você para com um clique."
+ ],
+ "yes": {
+  "lend": "Emprestar processamento",
+  "lend-ads": "Emprestar, sem anúncios",
+  "support": "Apoiar com processamento"
+ },
+ "no": {
+  "no": "Não, obrigado",
+  "later": "Agora não",
+  "ads": "Não, mostrar anúncios"
+ },
+ "model": "Modelo",
+ "fine": "Só conteúdo público é processado. Com tecnologia PageWatt.",
+ "pause": "Pausar",
+ "resume": "Retomar",
+ "stop": "Parar",
+ "stopTitle": "Parar e não perguntar de novo neste site",
+ "impact": "Impacto",
+ "impactTitle": "O que o seu processamento emprestado fez (página privada, sem conta)",
+ "manage": "Gerenciar downloads",
+ "wipe": "Apagar os dados da PageWatt deste site",
+ "wipeConfirm": "Parar a PageWatt e apagar tudo o que ela guardou neste navegador para este site (sua escolha, a chave aleatória de colaborador, os modelos de IA baixados)? Os outros sites mantêm a cópia deles até você apagá-la lá.",
+ "wiped": "A PageWatt parou e os dados dela para este site foram apagados."
+}

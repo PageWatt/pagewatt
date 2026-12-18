@@ -383,7 +383,7 @@ export class Market {
       levels.set(s.reserve, l);
     }
     const totals = this.sql.exec<{ work: number | null; amount: number | null }>('SELECT SUM(work) AS work, SUM(amount) AS amount FROM sales WHERE hour >= ?', this.hour() - 23 * 3600)[0]!;
-    const trades = this.trades(24);
+    const trades = this.trades(168); // a week of hours: the market page charts the price
     return { bids: bidLevels, asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 }, trades, lastTrade: trades[0]?.price ?? null };
   }
 

@@ -1,0 +1,44 @@
+{
+ "heading": "Sostenere {site} senza pubblicità?",
+ "adsHeading": "Prestare potenza di calcolo invece di vedere pubblicità?",
+ "leadGpu": "Invece di mostrarti pubblicità, questo sito può prendere in prestito una piccola parte del chip grafico del tuo computer mentre leggi.",
+ "leadCpu": "Invece di mostrarti pubblicità, questo sito può prendere in prestito una piccola parte del processore del tuo computer mentre leggi.",
+ "builds": "Serve a creare {what} dalle pagine pubbliche di questo sito.",
+ "buildsWhere": "Quando il sito non ha nulla da fare, la stessa parte aiuta {where}.",
+ "gives": "Questo sito dona questa parte a {where}.",
+ "market": "clienti paganti, su dati pubblici o frammenti di testo pseudonimizzati (il sito viene pagato)",
+ "exchange": "altri siti, sulle loro pagine pubbliche (pagano questo sito in crediti)",
+ "cause": "progetti di dati aperti, come un motore di ricerca gratuito di libri di pubblico dominio",
+ "or": " o ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "processore",
+ "points": [
+  "Usa al massimo il {cap}% della tua {device}, solo mentre questa scheda è aperta e visibile.",
+  "Scarica un modello di IA una sola volta (circa {mb} MB, da Hugging Face).",
+  "Esegue solo modelli di IA approvati e isolati. Niente mining, nessun dato personale.",
+  "1 attività su 100 (1%) va ai lavori su dati pubblici di PageWatt, che mantengono i suoi server.",
+  "Un indicatore resta visibile tutto il tempo e puoi fermare con un clic."
+ ],
+ "yes": {
+  "lend": "Presta calcolo",
+  "lend-ads": "Presta calcolo, niente pubblicità",
+  "support": "Sostieni con il calcolo"
+ },
+ "no": {
+  "no": "No, grazie",
+  "later": "Non ora",
+  "ads": "No, mostra pubblicità"
+ },
+ "model": "Modello",
+ "fine": "Viene elaborato solo contenuto pubblico. Realizzato con PageWatt.",
+ "pause": "Pausa",
+ "resume": "Riprendi",
+ "stop": "Ferma",
+ "stopTitle": "Ferma e non chiedere più su questo sito",
+ "impact": "Impatto",
+ "impactTitle": "Cosa ha fatto il calcolo che hai prestato (pagina privata, senza account)",
+ "manage": "Gestisci download",
+ "wipe": "Elimina i dati di PageWatt per questo sito",
+ "wipeConfirm": "Fermare PageWatt ed eliminare tutto ciò che ha salvato in questo browser per questo sito (la tua scelta, la chiave casuale di contributore, i modelli di IA scaricati)? Gli altri siti conservano la loro copia finché non la elimini lì.",
+ "wiped": "PageWatt è fermo e i suoi dati per questo sito sono stati eliminati."
+}

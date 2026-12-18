@@ -1,0 +1,44 @@
+{
+ "heading": "{site} steunen zonder advertenties?",
+ "adsHeading": "Rekenkracht uitlenen in plaats van advertenties zien?",
+ "leadGpu": "In plaats van advertenties te tonen, kan deze site tijdens het lezen een klein deel van de grafische chip van je computer lenen.",
+ "leadCpu": "In plaats van advertenties te tonen, kan deze site tijdens het lezen een klein deel van de processor van je computer lenen.",
+ "builds": "Daarmee wordt {what} gemaakt van de openbare pagina's van deze site.",
+ "buildsWhere": "Als de site niets te doen heeft, helpt hetzelfde deel {where}.",
+ "gives": "Deze site geeft dat deel aan {where}.",
+ "market": "betalende klanten, met openbare gegevens of gepseudonimiseerde tekstfragmenten (de site wordt betaald)",
+ "exchange": "andere sites, met hun openbare pagina's (zij betalen deze site in credits)",
+ "cause": "open-dataprojecten, zoals een gratis zoekmachine voor boeken uit het publieke domein",
+ "or": " of ",
+ "deviceGpu": "GPU",
+ "deviceCpu": "processor",
+ "points": [
+  "Gebruikt hoogstens {cap}% van je {device}, alleen zolang dit tabblad open en zichtbaar is.",
+  "Downloadt één keer een AI-model (ongeveer {mb} MB, van Hugging Face).",
+  "Draait alleen goedgekeurde, afgeschermde AI-modellen. Geen mining, geen persoonsgegevens.",
+  "1 op de 100 taken (1%) gaat naar de openbare-datataken van PageWatt, die de servers betalen.",
+  "Je ziet de hele tijd een meter en stopt met één klik."
+ ],
+ "yes": {
+  "lend": "Rekenkracht lenen",
+  "lend-ads": "Lenen, geen advertenties",
+  "support": "Steunen met rekenkracht"
+ },
+ "no": {
+  "no": "Nee, bedankt",
+  "later": "Niet nu",
+  "ads": "Nee, toon advertenties"
+ },
+ "model": "Model",
+ "fine": "Alleen openbare inhoud wordt verwerkt. Mogelijk gemaakt door PageWatt.",
+ "pause": "Pauze",
+ "resume": "Hervatten",
+ "stop": "Stoppen",
+ "stopTitle": "Stoppen en niet meer vragen op deze site",
+ "impact": "Impact",
+ "impactTitle": "Wat je uitgeleende rekenkracht deed (privépagina, geen account)",
+ "manage": "Downloads beheren",
+ "wipe": "PageWatt-gegevens van deze site verwijderen",
+ "wipeConfirm": "PageWatt stoppen en alles verwijderen wat het in deze browser voor deze site heeft opgeslagen (je keuze, de willekeurige bijdragerssleutel, gedownloade AI-modellen)? Andere sites houden hun kopie tot je die daar verwijdert.",
+ "wiped": "PageWatt is gestopt en de gegevens voor deze site zijn verwijderd."
+}

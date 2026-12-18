@@ -82,6 +82,10 @@ export class UI {
   private card = document.createElement('div');
 
   private t: Words;
+  /** Resolves when the visitor's language is loaded (or English is kept). */
+  ready: Promise<void> = Promise.resolve();
+  /** Where runner.js was served from: translations sit next to it, in i18n/<lang>.json. */
+  static base = 'https://cdn.pagewatt.com/';
 
   /** cfg: validated banner options (style.ts). into: draw inside this element instead of the page (the dashboard's preview). */
   constructor(private cfg: BannerConfig = {}, private into?: HTMLElement) {
@@ -90,8 +94,13 @@ export class UI {
     const pos = { 'bottom-left': 'bl', bottom: 'bar', top: 'top', center: 'mid' }[cfg.position as string] ?? '';
     this.card.className = ['card', cfg.theme ?? 'auto', pos, cfg.size ?? '', cfg.logo === false ? 'nologo' : '', into ? 'preview' : ''].filter(Boolean).join(' ');
     for (const [k, v] of Object.entries(cssVars(cfg))) this.host.style.setProperty(k, v);
-    const lang = cfg.lang ?? (navigator.language?.startsWith('fr') ? 'fr' : 'en');
-    this.t = lang === 'fr' ? FR : EN;
+    this.t = EN;
+    const lang = cfg.lang ?? visitorLang();
+    // Other languages than English: a small file next to runner.js, loaded only when needed. Until it
+    // arrives (or if it can't), English. Every string from it is escaped before it is shown.
+    this.ready = lang === 'en' ? Promise.resolve() : loadWords(lang).then(w => {
+      if (w) { this.t = w; this.card.lang = lang; if (RTL.has(lang)) this.card.dir = 'rtl'; }
+    });
     this.card.setAttribute('role', 'region');
     this.card.setAttribute('aria-label', 'PageWatt');
     this.root.append(style, this.card);
@@ -102,6 +111,9 @@ export class UI {
 
   /** The opt-in. Nothing runs until the visitor presses the yes button. */
   askConsent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
+    return this.ready.then(() => this.consent(site, device, cap, jobs, extra));
+  }
+  private consent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
     this.mount();
     const t = this.t, c = this.cfg;
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
@@ -144,6 +156,9 @@ export class UI {
 
   /** The meter: always visible while consent is on. */
   showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
+    void this.ready.then(() => this.meter(handlers, impactUrl));
+  }
+  private meter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
     this.mount();
     this.card.classList.remove('mid'); // a centered consent popup: the meter goes back to the corner
     this.card.innerHTML = `
@@ -205,6 +220,7 @@ interface Words {
 }
 
 // The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
+// English is built in; the other languages are packages/runner/i18n/<lang>.json, served next to runner.js.
 const EN: Words = {
   heading: s => `Support ${s} without ads?`,
   adsHeading: 'Lend compute instead of seeing ads?',
@@ -229,26 +245,51 @@ const EN: Words = {
   wiped: 'PageWatt stopped and its data for this site was removed.'
 };
 
-const FR: Words = {
-  heading: s => `Soutenir ${s} sans publicité ?`,
-  adsHeading: 'Prêter du calcul au lieu de voir des publicités ?',
-  lead: gpu => `Au lieu de vous montrer des publicités, ce site peut emprunter une petite part ${gpu ? 'de la puce graphique' : 'du processeur'} de votre ordinateur pendant votre lecture.`,
-  builds: (what, where) => `Elle sert à produire <b>${what}</b> à partir des pages publiques du site.${where ? ` Quand le site n'a rien à faire, cette part aide ${where}.` : ''}`,
-  gives: where => `Ce site donne cette part à ${where}.`,
-  market: 'des clients payants, sur des données publiques ou des fragments de texte pseudonymisés (le site est payé)', exchange: "d'autres sites, sur leurs pages publiques (ils paient ce site en crédits)",
-  cause: 'des causes open data, comme un index de recherche gratuit de livres du domaine public', or: ', ou ',
-  points: (cap, device, mb) => [
-    `Utilise au plus ${cap} % de votre ${device === 'GPU' ? 'GPU' : 'processeur'}, seulement quand cet onglet est ouvert et visible.`,
-    `Télécharge un modèle d'IA une seule fois (environ ${mb} Mo, depuis Hugging Face).`,
-    "Exécute seulement des modèles d'IA approuvés, isolés. Pas de minage, aucune donnée personnelle.",
-    '1 tâche sur 100 (1 %) va aux tâches de données publiques de PageWatt, qui financent ses serveurs.',
-    "Un compteur reste visible tout le temps et vous arrêtez d'un clic."],
-  yes: { lend: 'Prêter du calcul', 'lend-ads': 'Prêter du calcul, sans pub', support: 'Soutenir avec du calcul' },
-  no: { no: 'Non merci', later: 'Plus tard', ads: 'Non, afficher les pubs' },
-  model: 'Modèle', fine: 'Seul du contenu public est traité. Propulsé par PageWatt.',
-  pause: 'Pause', resume: 'Reprendre', stop: 'Arrêter', stopTitle: 'Arrêter et ne plus demander sur ce site',
-  impact: 'Impact', impactTitle: 'Ce que votre calcul a produit (page privée, sans compte)',
-  manage: 'Gérer les téléchargements', wipe: 'Supprimer les données PageWatt de ce site',
-  wipeConfirm: 'Arrêter PageWatt et supprimer tout ce qu\'il a stocké dans ce navigateur pour ce site (votre choix, la clé de contributeur aléatoire, les modèles d\'IA téléchargés) ? Les autres sites gardent leur copie tant que vous ne la supprimez pas là-bas.',
-  wiped: 'PageWatt est arrêté et ses données pour ce site sont supprimées.'
-};
+
+/** Languages with a translation file (packages/runner/i18n). */
+export const LANGS = ['en', 'fr', 'es', 'de', 'it', 'pt', 'nl', 'pl', 'ru', 'tr', 'ar', 'hi', 'zh', 'ja', 'ko', 'id', 'vi'] as const;
+const RTL = new Set(['ar']);
+
+/** The visitor's first preferred language that has a translation, else English. */
+function visitorLang(): string {
+  for (const l of navigator.languages ?? [navigator.language]) {
+    const code = (l ?? '').toLowerCase().split('-')[0]!;
+    if ((LANGS as readonly string[]).includes(code)) return code;
+  }
+  return 'en';
+}
+
+/** A translation file: plain strings with {placeholders}; no markup (everything is escaped). */
+interface WordsFile {
+  heading: string; adsHeading: string; leadGpu: string; leadCpu: string; builds: string; buildsWhere: string; gives: string;
+  market: string; exchange: string; cause: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
+  yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
+  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
+  manage: string; wipe: string; wipeConfirm: string; wiped: string;
+}
+
+/** Fills {name} placeholders of an escaped template with values (already escaped by the caller, as for English). */
+const fill = (tpl: string, v: Record<string, string | number>) => esc(tpl).replace(/\{(\w+)\}/g, (m, k: string) => k in v ? String(v[k]) : m);
+
+export function fromFile(f: WordsFile): Words {
+  const e = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, esc(v)]));
+  return {
+    heading: site => fill(f.heading, { site }), adsHeading: esc(f.adsHeading),
+    lead: gpu => esc(gpu ? f.leadGpu : f.leadCpu),
+    builds: (what, where) => fill(f.builds, { what: `<b>${what}</b>` }) + (where ? ' ' + fill(f.buildsWhere, { where }) : ''),
+    gives: where => fill(f.gives, { where }),
+    market: f.market, exchange: f.exchange, cause: f.cause, or: f.or,
+    points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
+    yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
+    model: esc(f.model), fine: esc(f.fine), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),
+    impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped
+  };
+}
+
+async function loadWords(lang: string): Promise<Words | null> {
+  if (!(LANGS as readonly string[]).includes(lang)) return null;
+  try {
+    const r = await fetch(new URL(`i18n/${lang}.json`, UI.base).href);
+    return r.ok ? fromFile(await r.json() as WordsFile) : null;
+  } catch { return null; }
+}
