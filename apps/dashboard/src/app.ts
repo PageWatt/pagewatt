@@ -2,6 +2,7 @@
 // API keys and webhooks; organizations, members and sharing (org.ts). Plain DOM, no framework.
 // Everything acts on the current organization, chosen in the header's organization picker.
 
+import { composerHtml, wireComposer, type Composer } from './prompt.ts';
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
 import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
@@ -238,6 +239,15 @@ async function sitePage(id: string) {
           </div>
         </form>
       </details>
+      ${may('jobs.manage') ? `<details style="margin-top:12px" id="prompt-box"><summary><b>Run a prompt over your pages</b> <span class="muted small">(summaries, FAQ, labels, fields, tags, translation drafts, or your own instruction)</span></summary>
+        <form id="new-prompt" style="margin-top:8px">
+          ${composerHtml(esc, 'site-prompt', { canSave: true, watch: true })}
+          <div class="row"><input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required><button class="primary">Start the prompt job</button></div>
+          <p class="small muted">One task per page (long pages are cut into pieces). Results download as JSONL from the job.
+          A small model runs in readers' browsers: good for drafts and bulk labelling, check before publishing.</p>
+        </form>
+      </details>` : ''}
+      <p class="small muted">Search index too: tick "keep it running" in a prompt job, or use the API (<code>watchHours</code>), to process new and changed pages automatically.</p>
       <div id="job-msg"></div>
     </div>
     ${cap ? `<div class="${may('site.manage') ? '' : 'ro'}">${capacityCard(cap)}</div>` : ''}
@@ -295,6 +305,19 @@ async function sitePage(id: string) {
     const f = e.target as HTMLFormElement;
     try { await api('POST', `/sites/${id}/jobs/from-sitemap`, { sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value }); void route(); }
     catch (x) { err('job-msg')(x); }
+  });
+  let composer: Composer | null = null;
+  on('#prompt-box', 'toggle', async () => { if (!composer) composer = await wireComposer({ api, esc }, 'site-prompt').catch(x => { err('job-msg')(x); return null; }); });
+  on('#new-prompt', 'submit', async e => {
+    e.preventDefault();
+    if (!composer) return;
+    const f = e.target as HTMLFormElement;
+    const watch = (f.querySelector('[name="watch"]') as HTMLInputElement).checked;
+    const hours = Number((f.querySelector('[name="hours"]') as HTMLInputElement).value);
+    try {
+      await api('POST', `/sites/${id}/jobs/prompt`, { draft: composer.draft(), sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value, ...(watch ? { watchHours: hours } : {}) });
+      void route();
+    } catch (x) { err('job-msg')(x); }
   });
   on('#new-transcribe', 'submit', async e => {
     e.preventDefault();
@@ -470,7 +493,7 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
-      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : ''
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` + (j.name?.startsWith('transcripts') ? '' : ` · <a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results?format=jsonl">JSONL</a>`) : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
       <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>

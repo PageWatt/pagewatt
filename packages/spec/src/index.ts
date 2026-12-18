@@ -342,6 +342,7 @@ export * from './audio.ts';
 export * from './market.ts';
 export * from './order.ts';
 export * from './generate.ts';
+export * from './prompts.ts';
 
 /** Kind of a job's results: the task's output kind, or for preset "generate" the job's output.kind (text or json). */
 export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {

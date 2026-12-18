@@ -74,10 +74,16 @@ export function extractPage(html: string): PageText {
 }
 
 /** Page and nested sitemap URLs of a sitemap (urlset or sitemapindex). */
-export function parseSitemap(xml: string): { pages: string[]; sitemaps: string[] } {
+export function parseSitemap(xml: string): { pages: string[]; sitemaps: string[]; lastmod: Record<string, string> } {
   const locs = (block: string) => [...xml.matchAll(new RegExp(`<${block}\\b[^>]*>([\\s\\S]*?)<\\/${block}>`, 'gi'))]
     .map(m => m[1]!.match(/<loc>\s*([\s\S]*?)\s*<\/loc>/i)?.[1]).filter((x): x is string => !!x).map(x => decodeEntities(x.replace(/<!\[CDATA\[|\]\]>/g, '').trim()));
-  return { pages: locs('url'), sitemaps: locs('sitemap') };
+  // <lastmod> per page URL, when the sitemap gives it (watched jobs re-read only changed pages).
+  const lastmod: Record<string, string> = {};
+  for (const m of xml.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi)) {
+    const loc = m[1]!.match(/<loc>\s*([\s\S]*?)\s*<\/loc>/i)?.[1], mod = m[1]!.match(/<lastmod>\s*([^<]*?)\s*<\/lastmod>/i)?.[1];
+    if (loc && mod) lastmod[decodeEntities(loc.replace(/<!\[CDATA\[|\]\]>/g, '').trim())] = mod;
+  }
+  return { pages: locs('url'), sitemaps: locs('sitemap'), lastmod };
 }
 
 /** Is this URL on the verified domain (or one of its subdomains), over https? */

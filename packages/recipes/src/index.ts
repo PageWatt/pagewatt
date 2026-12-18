@@ -11,6 +11,7 @@ import { toJson, textOf } from './normalize.ts';
 
 export { wordErrorRate, normalizeWords } from '@pagewatt/spec';
 export { toJson, textOf, encodeWav } from './normalize.ts';
+export { loadGenerator, loadGenerateTask, answerOf, type ChatMessage, type Generator, type Generation, type GenerateStats } from './generate.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
 export const AUDIO_RATE = 16000;
@@ -50,6 +51,8 @@ export async function loadTask(
   backend: Backend,
   onProgress?: (p: LoadProgress) => void
 ): Promise<LoadedTask> {
+  // Prompt over pages: its own path (chat template, greedy decoding, strict output modes).
+  if (job.preset === 'generate') return (await import('./generate.ts')).loadGenerateTask(tf, job, backend, onProgress);
   const task = taskInfo(job);
   const unit = workUnit(job);
   const dtype = dtypeFor(job, backend);

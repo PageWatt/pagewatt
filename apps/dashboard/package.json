@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@pagewatt/design": "workspace:*",
-    "@pagewatt/spec": "workspace:*"
+    "@pagewatt/spec": "workspace:*",
+    "@pagewatt/runner": "workspace:*"
   }
 }

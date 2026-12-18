@@ -68,6 +68,10 @@ const store = {
   set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
 };
 
+/** Models this browser has downloaded and verified (kept in its cache): big models may go past the download budget. */
+const cachedModels = (): string[] => { try { return JSON.parse(store.get('cached') ?? '[]').slice(-20); } catch { return []; } };
+const rememberCached = (id: string) => { const l = cachedModels().filter(x => x !== id); l.push(id); store.set('cached', JSON.stringify(l.slice(-20))); };
+
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>(resolve => {
   const t = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
@@ -89,6 +93,7 @@ export function describeJob(j: { task: string; preset?: string }): string {
   if (j.preset === 'embed') return 'a search index';
   if (j.preset === 'transcribe') return 'transcripts of its audio';
   if (j.preset === 'translate') return 'draft translations';
+  if (j.preset === 'generate') return 'AI-written summaries, labels or fields from its public pages';
   const words: Record<string, string> = {
     'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
     'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',
@@ -159,7 +164,8 @@ export class Runner {
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
       for (const backend of this.device.backends) {
-        const probe = { model: { dtype: job.dtype, bytes: job.bytes } } as JobSpec;
+        const probe = { model: { id: job.model, dtype: job.dtype, bytes: job.bytes } } as JobSpec;
+        this.device.cachedModels = cachedModels();
         if (fitsDevice(probe, backend, this.device).ok) { out.push({ job, backend }); break; }
       }
     }
@@ -249,7 +255,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cachedModels: cachedModels() },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
@@ -265,6 +271,7 @@ export class Runner {
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
     this.status('loading', 'Preparing the AI model', job.model.id, true);
     await sandbox.load(job, backend);
+    rememberCached(job.model.id);
 
     const results: SubmitRequest['results'] = [];
     let busy = 0;

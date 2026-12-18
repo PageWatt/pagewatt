@@ -25,6 +25,8 @@ import { d1 } from './db.ts';
 import { can, currentMember, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
 import { canPay } from './pay.ts';
+import { promptSpec } from './prompts.ts';
+import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import type { Owners } from './owners.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
@@ -33,7 +35,9 @@ const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
 const PRESETS: Array<{ id: string; label: string; job: JobSpec }> = [
   { id: 'embed', label: 'Search embeddings (text, MiniLM)', job: embedJob as unknown as JobSpec },
   { id: 'transcribe-en', label: 'Transcription, English audio (Moonshine tiny)', job: transcribeEn as unknown as JobSpec },
-  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec }
+  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec },
+  // Prompt over pages (preset "generate"): the built-in templates; the console lets buyers write their own prompt.
+  ...PROMPT_TEMPLATES.map(t => ({ id: `prompt-${t.id}`, label: `Prompt: ${t.label} (Qwen2.5 0.5B)`, job: promptSpec(t.draft, { type: 'urls', urls: ['https://example.org/'] }).spec }))
 ];
 
 const isAdmin = async (req: Request, env: Env) =>
