@@ -24,6 +24,7 @@
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
 // Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
+// Public network impact (network.ts): GET /v1/network (pagewatt.com/impact/), cached 10 minutes.
 // Dashboard overview (overview.ts): GET /v1/me/overview, the current organization's numbers only (cached 60 s).
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below; organizations, members, invitations,
 //   sessions and site sharing in org-routes.ts). Every /v1/me route acts on the session's current organization
@@ -33,6 +34,7 @@
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
 import { checkBudget } from './budget.ts';
+import { networkRoute } from './network.ts';
 import { feedEpisodes } from './feed.ts';
 import {
   fitsDevice, validateJob, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
@@ -448,6 +450,7 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    if (parts[1] === 'network' && parts.length === 2 && req.method === 'GET') return networkRoute(req, env);
     // Forget a contributor key: whoever holds the random key may delete its stats (docs/wipe/).
     if (parts[1] === 'contributors' && parts.length === 3 && req.method === 'DELETE') {
       const key = decodeURIComponent(parts[2]!);
