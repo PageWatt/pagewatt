@@ -52,6 +52,7 @@
         "zero-shot-object-detection",
         "image-segmentation",
         "image-to-text",
+        "image-text-to-text",
         "document-question-answering",
         "depth-estimation",
         "image-to-image",
@@ -62,7 +63,10 @@
       "enum": [
         "embed",
         "translate",
-        "transcribe"
+        "transcribe",
+        "alt-text",
+        "ocr",
+        "image-embed"
       ]
     },
     "model": {
@@ -153,7 +157,10 @@
               "format": "uri"
             },
             "extract": {
-              "const": "main-text"
+              "enum": [
+                "main-text",
+                "images"
+              ]
             }
           }
         },

@@ -5,7 +5,8 @@
 // passage at most 0.76. Text from different builds can legitimately differ (opus-mt: 1 sentence in
 // 10), so text is only compared between results from the same backend.
 
-import type { OutputKind } from './index.ts';
+import type { JobSpec, OutputKind } from './index.ts';
+import { captionDistance, charErrorRate } from './image.ts';
 
 /** Default tolerance per output kind, used when the job's verification.tolerance is not set. */
 export const DEFAULT_TOLERANCE: Record<OutputKind, number> = {
@@ -79,15 +80,25 @@ function deepClose(a: unknown, b: unknown, tol: number): boolean {
   return ka.length === kb.length && ka.every((k, i) => k === kb[i] && deepClose((a as any)[k], (b as any)[k], tol));
 }
 
+/** How two text results are compared: word error rate (default), character error rate (OCR), caption word overlap (alt text). */
+export type TextMetric = 'wer' | 'cer' | 'caption';
+
+/** The text metric a job's results are compared with. */
+export function textMetric(job: Pick<JobSpec, 'preset'>): TextMetric {
+  return job.preset === 'ocr' ? 'cer' : job.preset === 'alt-text' ? 'caption' : 'wer';
+}
+
+const TEXT_DISTANCE: Record<TextMetric, (a: string, b: string) => number> = { wer: wordErrorRate, cer: charErrorRate, caption: captionDistance };
+
 /** Do two results for the same task agree? */
-export function sameResult(kind: OutputKind, a: unknown, b: unknown, tolerance = DEFAULT_TOLERANCE[kind]): boolean {
+export function sameResult(kind: OutputKind, a: unknown, b: unknown, tolerance = DEFAULT_TOLERANCE[kind], metric: TextMetric = 'wer'): boolean {
   switch (kind) {
     case 'embedding': {
       const x = flatten(a), y = flatten(b);
       return !!x && !!y && x.length === y.length && x.length > 0 && 1 - cosine(x, y) <= tolerance;
     }
     case 'text':
-      return typeof a === 'string' && typeof b === 'string' && wordErrorRate(a, b) <= tolerance;
+      return typeof a === 'string' && typeof b === 'string' && TEXT_DISTANCE[metric](a, b) <= tolerance;
     case 'json':
       return deepClose(a, b, tolerance);
     case 'image':
