@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buyer orders and signing · PageWatt docs</title>
+<meta name="description" content="The PageWatt buyer order format, Ed25519 signing, automated checks, review, limits and kill switches.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
+<h1>Buyer orders and signing</h1>
+<p class="lead">An order is a job spec, its public inputs and a bid, signed with the buyer's own Ed25519 key. The signature is the authentication: no one, PageWatt included, can order in a buyer's name.</p>
+</header>
+<article class="prose">
+<h2>Format</h2>
+<div class="code"><div class="code__head"><span>ts</span></div><pre><code>interface BuyOrder {
+  v: 1;
+  kid: string;            // id of the registered key that signed it
+  created: string;        // ISO 8601; orders older than 24 h are refused
+  job: JobSpec;           // source: { type: &quot;urls&quot;, urls: [...] } (up to 50 public https URLs)
+  inputs: Array&lt;{ ref: string; input: string; title?: string; url?: string }&gt;;
+  bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
+}</code></pre></div>
+<h2>Signing</h2>
+<p>The signed bytes are the <strong>exact UTF-8 text</strong> of the order as sent: no re-encoding, so any JSON formatting works. Signatures are base64url. Keys come from the dashboard (made in the browser) or <code>apps/platform/scripts/buy.ts key</code>; only the public <code>x</code> is registered. Without the script:</p>
+<div class="code"><div class="code__head"><span>js</span></div><pre><code>import { readFileSync } from &#x27;node:fs&#x27;;
+
+// The buyer&#x27;s private key (JWK), as written by &quot;buy.ts key&quot;.
+const { kid, privateJwk } = JSON.parse(readFileSync(&#x27;pagewatt-buyer-key-&lt;kid&gt;.json&#x27;, &#x27;utf8&#x27;));
+const key = await crypto.subtle.importKey(&#x27;jwk&#x27;, privateJwk, { name: &#x27;Ed25519&#x27; }, false, [&#x27;sign&#x27;]);
+
+const order = JSON.stringify({ ...JSON.parse(readFileSync(&#x27;order.json&#x27;, &#x27;utf8&#x27;)), kid, created: new Date().toISOString() });
+const sig = new Uint8Array(await crypto.subtle.sign(&#x27;Ed25519&#x27;, key, new TextEncoder().encode(order)));
+const signature = btoa(String.fromCharCode(...sig)).replace(/\+/g, &#x27;-&#x27;).replace(/\//g, &#x27;_&#x27;).replace(/=+$/, &#x27;&#x27;);
+
+const r = await fetch(&#x27;https://api.pagewatt.com/v1/buy/orders&#x27;, {
+  method: &#x27;POST&#x27;, headers: { &#x27;content-type&#x27;: &#x27;application/json&#x27; },
+  body: JSON.stringify({ order, signature })   // order: the exact text that was signed
+});
+console.log(r.status, await r.json());</code></pre></div>
+<h2>Automated checks</h2>
+<ul>
+<li>Valid job; approved runtime; hash-pinned model with a reference speed.</li>
+<li><code>source</code> of type urls, at most 50 public https URLs; every input's <code>ref</code> a public https page (media: a public file URL).</li>
+<li>Price and budget limits: new buyers $100 open in total, trusted buyers $10,000 per order.</li>
+<li>Three sampled pages fetched anonymously: unreachable → refused; input text not found on its page → flagged.</li>
+<li>Personal data patterns (email, phone, card number with Luhn check, IBAN with checksum) → flagged.</li>
+<li>The same signed text can't be sent twice (409). Change anything after signing, even the budget, and it is refused (401).</li>
+</ul>
+<h2>Review and kill switches</h2>
+<p>Orders from new buyers, or with a flag, wait in review with their job created and paused and no bid. Approval places the bid; rejection comes with a note. Each order and each buyer has a kill switch: blocking a buyer stops all their open orders at once.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/api/"><small>Previous</small>API reference</a><a class="next" href="/docs/receipts/"><small>Next</small>Receipts</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

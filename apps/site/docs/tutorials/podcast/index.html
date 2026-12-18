@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transcribe your podcast · PageWatt docs</title>
+<meta name="description" content="Tutorial: transcripts of your public audio, made by your readers&#x27; browsers, in English or French.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
+<h1>Transcribe your podcast</h1>
+<p class="lead">Turn public episodes into text for search, captions drafts and accessibility. English uses Moonshine tiny, French uses Whisper small.</p>
+</header>
+<article class="prose">
+<h2>What you need</h2>
+<ul>
+<li>A verified site with the runner installed.</li>
+<li>Episodes as public audio files on your verified domain (MP3 works best: long files are cut by byte range).</li>
+<li>Optionally, the public page of each episode.</li>
+</ul>
+<ol class="steps">
+<li><h3>Create the job</h3>
+<p>Dashboard → your site → <strong>Transcribe audio</strong>: choose the language and list the files. Or with the API:</p>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/transcribe \
+  -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
+  -d &#x27;{
+    &quot;language&quot;: &quot;en&quot;,
+    &quot;name&quot;: &quot;podcast-season-1&quot;,
+    &quot;files&quot;: [
+      { &quot;audio&quot;: &quot;https://example.org/audio/ep1.mp3&quot;, &quot;page&quot;: &quot;https://example.org/ep1&quot;, &quot;title&quot;: &quot;Episode 1&quot; },
+      { &quot;audio&quot;: &quot;https://example.org/audio/ep2.mp3&quot;, &quot;page&quot;: &quot;https://example.org/ep2&quot;, &quot;title&quot;: &quot;Episode 2&quot; }
+    ]
+  }&#x27;</code></pre></div>
+<p>MP3s are measured and cut into 30-second windows at job creation. Each reader's browser fetches only its window by HTTP range.</p></li>
+<li><h3>Readers transcribe</h3>
+<p>A reader on a laptop GPU transcribes roughly 20 minutes of audio per three-minute visit with the English preset. Runaway transcripts are rejected; a window that fails five times is given up so the job can finish.</p></li>
+<li><h3>Get the text</h3>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/transcript</code></pre></div>
+<p>Plain text, one block per audio file, windows in order. Public, because the audio is public.</p></li>
+</ol>
+<div class="note note--warn"><p>Expect about one word in ten wrong on clear speech (9.9% WER in English, 11.5% in French on LibriVox readings), more on hard audio. Good for search and first drafts, review before publishing verbatim.</p></div>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/search-box/"><small>Previous</small>Add a search box in 10 minutes</a><a class="next" href="/docs/tutorials/first-order/"><small>Next</small>Place your first market order</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
