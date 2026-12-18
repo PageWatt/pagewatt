@@ -84,7 +84,7 @@ export class UI {
     this.mount();
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
-    const where = [extra.market ? "paying customers' jobs on public data (this site is paid)" : '', extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
+    const where = [extra.market ? "paying customers' jobs on public data or pseudonymized text fragments (this site is paid)" : '', extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
     const chip = device === 'GPU' ? 'graphics chip' : 'processor';
     const intro = what
       ? `It builds <b>${esc(what)}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${esc(where)}.` : ''}`
