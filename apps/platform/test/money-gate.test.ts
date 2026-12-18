@@ -1,7 +1,7 @@
 // The M5 money gate against real Stripe (test mode): PAGEWATT_STRIPE_GATE=1 npx vitest run apps/platform/test/money-gate.test.ts
 // Reads STRIPE_SECRET_KEY from apps/platform/.prod.vars (never printed). Refuses anything but a test key.
 // Simulates a day of market sales by 3 buyers on 2 sites, charges hourly, refunds a dispute, pays out
-// (when Connect accounts can be created), then reconciles every charge, refund and transfer with Stripe.
+// (to PAGEWATT_GATE_ACCOUNT, an onboarded test Connect account), then reconciles every charge, refund and transfer with Stripe.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -36,8 +36,8 @@ describe.skipIf(!run)('money gate (real Stripe, test mode)', () => {
       const site = await owners.addSite(s.id, `gate-${i}.pagewatt.com`);
       if ('error' in site) throw new Error(site.error);
       await owners.markVerified(site); sites.push(site.id);
-      const acct = await stripe('POST', '/accounts', { type: 'express', country: 'US', capabilities: { transfers: { requested: true } }, metadata: { pagewatt: 'gate' } }).catch(() => null);
-      if (acct) await m.setAccount(s.id, acct.id, true);
+      // An onboarded test Connect account (transfers active) receives the payouts: PAGEWATT_GATE_ACCOUNT=acct_…
+      if (process.env.PAGEWATT_GATE_ACCOUNT) await m.setAccount(s.id, process.env.PAGEWATT_GATE_ACCOUNT, true);
     }
 
     // 24 hours of sales: random amounts per buyer and site, fee 1%, charged at the end of every hour.
