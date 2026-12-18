@@ -335,3 +335,4 @@ export * from './api.ts';
 export * from './text.ts';
 export * from './credits.ts';
 export * from './audio.ts';
+export * from './market.ts';
