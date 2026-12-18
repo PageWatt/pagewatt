@@ -4,9 +4,18 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Db } from '../src/db.ts';
 
-export function memoryDb(): Db {
+export const MIGRATIONS = ['0001_owners.sql', '0002_exchange.sql', '0003_contributors.sql', '0004_buyers.sql', '0006_money.sql', '0007_orgs.sql'];
+
+/** An in-memory SQLite database with the given migrations applied (all by default). */
+export function sqlite(migrations = MIGRATIONS): DatabaseSync {
   const db = new DatabaseSync(':memory:');
-  for (const m of ['0001_owners.sql', '0002_exchange.sql', '0003_contributors.sql', '0004_buyers.sql', '0006_money.sql', '0007_orgs.sql']) db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', m), 'utf8'));
+  for (const m of migrations) migrate(db, m);
+  return db;
+}
+export const migrate = (db: DatabaseSync, file: string) => db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', file), 'utf8'));
+
+export function memoryDb(raw: DatabaseSync = sqlite()): Db {
+  const db = raw;
   return {
     all: async (q, ...p) => db.prepare(q).all(...p) as any[],
     first: async (q, ...p) => (db.prepare(q).get(...p) as any) ?? null,
@@ -16,4 +25,23 @@ export function memoryDb(): Db {
       try { for (const [q, ...p] of stmts) db.prepare(q).run(...p); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
     }
   };
+}
+
+/** The same database behind the D1 interface the Worker uses (env.DB), for route tests. */
+export function memoryD1(raw: DatabaseSync = sqlite()): D1Database {
+  const statement = (q: string, params: any[] = []): any => ({
+    bind: (...p: any[]) => statement(q, p),
+    all: async () => ({ results: raw.prepare(q).all(...params), success: true }),
+    first: async () => (raw.prepare(q).get(...params) as any) ?? null,
+    run: async () => { raw.prepare(q).run(...params); return { success: true }; },
+    run_: () => raw.prepare(q).run(...params)
+  });
+  return {
+    prepare: (q: string) => statement(q),
+    batch: async (stmts: any[]) => {
+      raw.exec('BEGIN');
+      try { for (const s of stmts) s.run_(); raw.exec('COMMIT'); } catch (e) { raw.exec('ROLLBACK'); throw e; }
+      return [];
+    }
+  } as unknown as D1Database;
 }
