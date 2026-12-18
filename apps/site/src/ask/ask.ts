@@ -14,7 +14,7 @@ import { fitsDevice } from '@pagewatt/spec';
 import { Sandbox } from '@pagewatt/runner/sandbox';
 import { detectDevice } from '@pagewatt/runner/device';
 import { Bm25, decodeVectors, rank, unit, type AskIndex, type Hit } from './retrieve.ts';
-import { EMBED_JOB, LLMS, RUNTIME_BYTES, SEARCH_RUNTIME_BYTES, type Llm } from './models.ts';
+import { EMBED_JOB, LLMS, RUNTIME_BYTES, SEARCH_RUNTIME_BYTES, storedAskModels, type Llm } from './models.ts';
 import { deleteAllThreads, deleteThread, listThreads, newThread, saveThread, titleFrom, type Message, type Source, type Thread } from './store.ts';
 import type { FromLlm, ToLlm } from './llm-worker.ts';
 import { esc, formatAnswer } from './format.ts';
@@ -71,8 +71,21 @@ class Engine {
     else if (!fits.length) this.noLlm = fitsDevice(LLMS[1]!.job, 'webgpu', profile).reason ?? 'this device is too small';
     // Phones get the small model even when the large one fits: it answers about twice as fast.
     this.choice = device.mobile ? fits[fits.length - 1] ?? null : fits[0] ?? null;
+    // Downloaded once, then kept: a model already in this browser is preferred and loads without asking again
+    // (the visitor chose it on an earlier visit; nothing is fetched, it is read from this device).
+    try {
+      const stored = new Set((await storedAskModels()).map(m => m.id));
+      const saved = localStorage.getItem('pagewatt:ask-model');
+      const have = fits.filter(m => stored.has(m.job.model.id));
+      const pick = have.find(m => m.job.model.id === saved) ?? have[0];
+      if (pick && stored.has(EMBED_JOB.model.id)) { this.choice = pick; this.cached = true; }
+    } catch { /* storage unavailable: offer the download as usual */ }
     this.onChange();
+    if (this.cached) void this.start();
   }
+
+  /** The chosen model is already stored in this browser: starting reads it from the device. */
+  cached = false;
 
   get downloadMB() { return SEARCH_MB + (this.choice ? llmMB(this.choice) + mb(RUNTIME_BYTES) : 0); }
 
@@ -80,11 +93,16 @@ class Engine {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     this.onChange();
-    let embedMB = 0, gotLlmMB = 0, fraction = 0, note = this.choice ? 'Preparing the model (the first start can take a minute or two).' : '';
+    try { if (this.choice) localStorage.setItem('pagewatt:ask-model', this.choice.job.model.id); } catch { /* blocked */ }
+    // Ask the browser to keep the files (not evicted under storage pressure), so the download stays once-only.
+    void navigator.storage?.persist?.().catch(() => false);
+    let embedMB = 0, gotLlmMB = 0, fraction = 0, note = this.cached
+      ? 'Already on this device: nothing is downloaded, the model is being prepared on the GPU.'
+      : this.choice ? 'Preparing the model (the first start can take a minute or two).' : '';
     const want = EMBED_MB + (this.choice ? llmMB(this.choice) : 0);
     const show = () => {
       const got = embedMB + (this.choice ? Math.max(gotLlmMB, fraction * llmMB(this.choice)) : 0);
-      this.onProgress(`Loading on this device: ${Math.round(Math.min(got, want))} of ${want} MB.${note ? ` ${note}` : ''}`, Math.min(1, got / want));
+      this.onProgress(this.cached ? `Loading from this device (${want} MB, already downloaded). ${note}` : `Loading on this device: ${Math.round(Math.min(got, want))} of ${want} MB.${note ? ` ${note}` : ''}`, Math.min(1, got / want));
     };
     show();
     try {
