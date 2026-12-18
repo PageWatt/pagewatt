@@ -7,8 +7,13 @@
   "scripts": {
     "build": "node scripts/build.ts",
     "known-answers": "node scripts/known-answers.ts",
-    "create-job": "node scripts/create-job.ts"
+    "create-job": "node scripts/create-job.ts",
+    "deploy": "node scripts/build.ts prod && wrangler deploy"
   },
-  "dependencies": { "@pagewatt/spec": "workspace:*" },
-  "devDependencies": { "@huggingface/transformers": "3.8.1" }
+  "dependencies": {
+    "@pagewatt/spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "3.8.1"
+  }
 }
