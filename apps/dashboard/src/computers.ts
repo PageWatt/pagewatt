@@ -3,7 +3,7 @@
 // 3 minutes. /computers/connect approves a new one (the worker opened that page with a pairing code).
 
 import type { Ui } from './buy.ts';
-import { confirmDialog, toast, type MeInfo } from './org.ts';
+import { confirmDialog, dialog, toast, type MeInfo } from './org.ts';
 
 interface Settings {
   private: boolean; exchange: boolean; market: boolean; gpu: number; battery: boolean; idleMinutes: number;
@@ -80,7 +80,7 @@ export async function computersPage(ui: Ui) {
       <div class="toolbar"><div>
         <h2><span class="dot-state ${state[0]}" aria-hidden="true"></span> ${esc(c.label)} <span class="tag">${state[1]}</span></h2>
         <p class="small muted">${c.online ? esc(c.status?.detail ?? '') : `Last seen ${ago(c.seen)}`}${c.status?.gpu ? ` · ${esc(c.status.gpu)}` : ''}${c.status?.os ? ` · ${esc(c.status.os)}` : ''}${c.mine ? '' : ` · ${esc(c.member)}'s computer`}</p>
-      </div>${c.editable ? `<div><button type="button" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>` : ''}</div>
+      </div>${c.editable ? `<div class="computer-actions"><button type="button" data-act="rename">Rename…</button><button type="button" data-act="pause">${s.paused ? 'Resume' : 'Pause'}</button></div>` : ''}</div>
       <form class="computer-form">
         <fieldset${dis}><legend>Work it takes</legend>
           <label class="check"><input type="checkbox" name="private"${s.private ? ' checked' : ''}> Your organization's private jobs <span class="muted small">(first, when there are any)</span></label>
@@ -136,6 +136,18 @@ export async function computersPage(ui: Ui) {
     el.querySelector<HTMLButtonElement>('[data-act="pause"]')?.addEventListener('click', () => {
       const c = d.computers.find(x => x.id === id)!;
       void save({ paused: !c.settings.paused });
+    });
+    el.querySelector<HTMLButtonElement>('[data-act="rename"]')?.addEventListener('click', async () => {
+      const c = d.computers.find(x => x.id === id)!;
+      const r = await dialog({
+        title: `Rename ${c.label}`, esc, confirm: 'Rename',
+        body: `<label>Name <input name="label" maxlength="60" required value="${esc(c.label)}"></label><p class="small muted">Shown here and in the worker's menu. Letters, digits, spaces and . _ - ' ( ).</p>`
+      });
+      if (!r) return;
+      const label = String(r.label ?? '').trim();
+      if (!label || label === c.label) return;
+      try { await api('PUT', `/me/computers/${id}`, { label }); toast(`Renamed to ${label}.`); await computersPage(ui); }
+      catch (e) { toast((e as Error).message, 'error'); }
     });
     el.querySelector<HTMLButtonElement>('[data-act="remove"]')?.addEventListener('click', async () => {
       const c = d.computers.find(x => x.id === id)!;

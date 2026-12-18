@@ -68,6 +68,10 @@ describe('desktop worker pairing', () => {
     expect((await put({ gpu: 3 }))!.status).toBe(400);
     expect((await put({ creditSite: 'not-ours' }))!.status).toBe(400);
     expect((await put({ gpu: 60, creditSite: 'blog-acme', private: false }))!.status).toBe(200);
+    // Renamed from the dashboard.
+    expect((await put({ label: '<b>' }))!.status).toBe(400);
+    expect(await (await put({ label: '  Office   desktop ' }))!.json()).toMatchObject({ label: 'Office desktop' });
+    expect(await db.first('SELECT label FROM fleet_devices WHERE id = ?', id)).toEqual({ label: 'Office desktop' });
     const lease = (t: string) => device(db, 'lease', { contributor: CONTRIB, device: { backends: ['webgpu'] } }, t);
     calls.length = 0;
     expect(await (await lease(tok.token)).json()).toMatchObject({ lease: null });

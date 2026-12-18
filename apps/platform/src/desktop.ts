@@ -193,11 +193,17 @@ export async function computerRoutes(req: Request, env: Env, db: Db, me: Me, par
     if (d.owner !== me.id && !can(me, 'fleet.admin')) return fail(403, 'Only its member or a fleet admin changes a computer.');
     const b = await body<Record<string, unknown>>(req);
     if (!b) return fail(400, 'settings: a JSON object');
+    // A new name, optional: same rule as the name the worker sends when pairing.
+    let label = d.label;
+    if (b.label !== undefined) {
+      label = typeof b.label === 'string' ? b.label.trim().replace(/\s+/g, ' ') : '';
+      if (!LABEL.test(label)) return fail(400, 'label: 1–60 letters, digits, spaces, . _ - \' ( )');
+    }
     const out = checkSettings(readSettings(d.settings), b, (await orgSites(db, me.org)).map(x => x.id));
     if (typeof out === 'string') return fail(400, out);
-    await db.run('UPDATE fleet_devices SET settings = ? WHERE id = ?', JSON.stringify(out), id);
+    await db.run('UPDATE fleet_devices SET settings = ?, label = ? WHERE id = ?', JSON.stringify(out), label, id);
     settingsCache.delete(id);
-    return json({ ok: true, settings: out });
+    return json({ ok: true, settings: out, label });
   }
   return fail(404, 'not found');
 }

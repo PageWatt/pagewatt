@@ -192,3 +192,4 @@ details.collapsible.sub > summary h3 { margin: 0; }
 .computer-form .row { display: flex; align-items: center; gap: var(--pw-space-3); flex-wrap: wrap; margin-top: var(--pw-space-4); }
 .computer-form .row .spacer { flex: 1; }
 .computer-form fieldset[disabled] { opacity: .7; }
+.computer-actions { display: flex; gap: var(--pw-space-2); flex-wrap: wrap; }
