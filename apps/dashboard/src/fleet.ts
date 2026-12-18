@@ -73,7 +73,9 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key so it can't read new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
     <div class="card">
       <h2>This device</h2>
-      ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">waiting for an admin to approve it</span>'}</p>
+      ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : provider ? '' : !f.keyVersion && can('fleet.admin')
+          ? '<span class="badge warn">no organization key yet</span></p><p class="small">Your organization has no private-fleet key yet. Create it on this device: it is made in this browser, and only wrapped copies leave it. <button id="makekey" class="primary">Create the organization key</button>'
+          : '<span class="badge warn">waiting for an admin to approve it</span></p><p class="small muted">An admin approves it under Devices below, from a device that already holds the organization key.'}</p>
         <p class="small muted">${provider || f.idle === 'sell' ? 'It runs public-content market jobs when you start it.' : 'It runs your organization\'s private jobs when you start it, with the same rules as everywhere: a visible meter, stops when the tab is hidden, a usage cap.'}</p>
         <label class="small"><input type="checkbox" id="consent"> I agree to lend this device's ${'GPU'} (capped, stops when this tab is hidden) to ${provider ? 'paying buyers\' public-content jobs' : "my organization's private jobs"}.</label>
         <p><button class="primary" id="start" ${mine.approved || provider ? '' : 'disabled'}>Start lending this device</button>
@@ -151,6 +153,15 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       let wrapped: WrappedKey | undefined;
       if (!f.keyVersion && can('fleet.admin') && !provider) wrapped = await wrapFor(await newDataKey(), keys.publicJwk, 1);
       await api('POST', '/me/fleet/devices', { label, publicKey: keys.publicJwk, contributor: contributorKey(), wrapped });
+      ui.go(location.pathname);
+    } catch (e) { msg('dev-msg')(e); }
+  });
+
+  // A device enrolled from "Sell capacity" (no key needed there) becomes the first key holder here.
+  document.getElementById('makekey')?.addEventListener('click', async () => {
+    try {
+      const wrapped = await wrapFor(await newDataKey(), keys.publicJwk, 1);
+      await api('POST', '/me/fleet/devices', { label: mine!.label, publicKey: keys.publicJwk, contributor: contributorKey(), wrapped });
       ui.go(location.pathname);
     } catch (e) { msg('dev-msg')(e); }
   });
