@@ -297,7 +297,7 @@ async function overviewPage() {
   const switches = o.switches.paused
     ? `<div class="notice crit"><b>Global pause is on.</b> No contributor gets any work. <a href="#/controls">Controls</a></div>` : '';
 
-  $app.innerHTML = `${head('Overview', `Today so far (${esc(o.day)}, UTC), from work the platform has recorded. 1 reference second = 1 second of work on the reference laptop = 1 credit.`, { live: true, at: o.at })}
+  $app.innerHTML = `${head('Overview', `Today so far (${esc(o.day)}, UTC), from work the platform has recorded. 1 reference second = a standard second of GPU work (typical laptop graphics chip) = 1 credit.`, { live: true, at: o.at })}
     ${switches}
     <div class="grid kpis">
       ${kpi('Tasks today', num(t.tasks), '', `${nf(minutes > 0 ? t.tasks / minutes : 0, 1)} per min on average today`)}

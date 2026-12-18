@@ -54,7 +54,7 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
         ${reserve === null ? '' : '<button type="button" class="danger" id="sell-stop">Stop selling</button>'}
       </form>
       <div id="sell-msg"></div>
-      <p class="small muted">A reference hour is one hour of work on PageWatt's reference laptop GPU (Intel Iris Xe class); faster devices do more in an hour.
+      <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour; faster devices do more in an hour.
       Your price is a floor: you are paid the clearing price, never less than it.</p>
     </div>`;
 }

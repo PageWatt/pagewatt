@@ -522,7 +522,7 @@ async function sitePage(id: string) {
       const v = await dialog({ title: 'Get outside help', confirm: 'Set credits aside', esc, body: `
         <p>Other sites' idle readers help with this job, paid with your credits. Unspent credits come back when the job ends.</p>
         <label class="field">Credits to spend<input type="number" name="credits" min="0.001" step="any" value="60" required></label>
-        <p class="small muted">Your balance: <b>${credits(cap?.balance ?? 0)}</b> credits. 1 credit = 1 second of work on the reference device; 60 credits = 1 minute.</p>` });
+        <p class="small muted">Your balance: <b>${credits(cap?.balance ?? 0)}</b> credits. 1 credit = 1 reference second of GPU work; 60 credits = 1 reference minute.</p>` });
       if (!v) return;
       try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/exchange`, { credits: Number(v.credits) }); toast('Credits set aside for outside help.'); void route(); } catch (x) { err('job-msg')(x); }
       return;
@@ -638,7 +638,7 @@ function capacityCard(cap: any, siteId = 'site'): string {
   return `
     <div class="card">
       <h2>Capacity and credits</h2>
-      <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 second of work on a reference laptop GPU; credits are not money and can't be transferred)</span></p>
+      <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 reference second, a standard unit of GPU work; credits are not money and can't be transferred)</span></p>
       <p class="muted small">When your own jobs are done, your readers' lent compute can:</p>
       ${choice('bank', 'Bank it', "help other sites' jobs; you earn their credits, to spend on outside help for your own jobs.")}
       ${choice('off', 'Stop', 'readers only ever work for this site (the default).')}

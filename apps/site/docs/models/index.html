@@ -52,13 +52,13 @@
 </ul>
 
 <h2>Prices for models nobody measured</h2>
-<p>The market trades reference seconds (1 credit = 1 second on the reference device), so a model needs a speed. Presets have measured speeds. For any other model:</p>
+<p>The market trades reference seconds (1 credit = 1 reference second of GPU work), so a model needs a speed. Presets have measured speeds. For any other model:</p>
 <ol>
 <li>It runs immediately on your own traffic and your private fleet (free, no price needed).</li>
 <li>Every accepted lease adds its work (characters, audio seconds or images) and busy seconds to the model's sample. Once 20 tasks are in, the speed is <b>estimated</b> and the model can be traded; orders that use it are flagged for review.</li>
 <li>The estimate stays marked "estimated" until it is confirmed (by a measurement or the admin). Measured speeds always win over estimates.</li>
 </ol>
-<p>Devices differ in speed: each sample can be normalized by the device's speed ratio to the reference device. Until runners report that ratio, samples count as reference-speed, and the estimate is the average over all devices.</p>
+<p>Devices differ in speed: each sample can be normalized by the device's speed relative to the reference unit. Until runners report that ratio, samples count as reference-speed, and the estimate is the average over all devices.</p>
 
 <h2>Verifiable results</h2>
 <p>LLM runtimes decode greedily (temperature 0), so the same input on the same backend gives the same output, and duplicate checks compare results per backend as for every other job.</p>

@@ -62,7 +62,7 @@ function view(t: Impact, mine: boolean): string {
       <div class="table-wrap"><table><tr><th>For</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
         ${MODES.map(([m, label]) => `<tr><td>${label}</td><td class="num">${num(t.byMode[m]?.tasks ?? 0)}</td><td class="num">${credits(t.byMode[m]?.credits ?? 0)}</td></tr>`).join('')}
       </table></div>
-      <p class="small muted">1 credit = 1 second of AI work on a reference laptop GPU. ${mine ? 'Your credits are a record of what you gave: they are not money, and they can never be sold or transferred.' : ''}</p>
+      <p class="small muted">1 credit = 1 reference second, a standard unit of GPU work. ${mine ? 'Your credits are a record of what you gave: they are not money, and they can never be sold or transferred.' : ''}</p>
     </div>
     ${t.sites.length ? `<div class="card"><h2>Sites</h2><div class="table-wrap"><table><tr><th>Site</th><th class="num">Tasks</th></tr>
       ${t.sites.map(s => `<tr><td>${esc(s.domain)}</td><td class="num">${num(s.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}

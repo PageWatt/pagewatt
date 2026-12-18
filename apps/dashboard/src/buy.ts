@@ -304,7 +304,7 @@ export async function marketPage(ui: Ui) {
     <div class="card">
       <h2>Last price</h2>
       <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
-      <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
+      <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour.
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
       ${priceChart(trades)}
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
