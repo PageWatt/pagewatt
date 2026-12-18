@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add alt text to your images · PageWatt docs</title>
+<meta name="description" content="Tutorial: find the images on your site with no alt text, have your readers draft it, review the export and apply it.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
+<h1>Add alt text to your images</h1>
+<p class="lead">Find every image on your site with no alt text, let your consenting readers draft a description, then review the drafts and apply them.</p>
+</header>
+<article class="prose">
+<h2>What you need</h2>
+<ul>
+<li>A verified site with the runner installed, and a sitemap.</li>
+<li>Images served over https. If they are on another host than your pages, that host must send <code>Access-Control-Allow-Origin</code> (see <a href="/docs/images/">the guide</a>).</li>
+</ul>
+<ol class="steps">
+<li><h3>Create the job</h3>
+<p>Dashboard → your site → <strong>Alt text, OCR and image search</strong>: choose <em>Alt text, short</em>, keep <em>Only images with no alt attribute</em> checked, and confirm the sitemap. Or with the API:</p>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/images \
+  -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
+  -d &#x27;{ &quot;preset&quot;: &quot;alt-text&quot;, &quot;onlyMissingAlt&quot;: true }&#x27;</code></pre></div>
+<p>PageWatt reads your pages and lists their images; the job shows how many it found.</p></li>
+<li><h3>Readers describe the images</h3>
+<p>Readers who said yes download the model once (219 MB, shown in the banner first) and each describes a few images while reading. Progress shows in the Workload tab. Images their browsers can't read are skipped with a reason.</p></li>
+<li><h3>Download the export</h3>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl https://api.pagewatt.com/v1/sites/your-site-id/jobs/&lt;job-id&gt;/alt-text &gt; alt-text.json</code></pre></div>
+<p>A JSON object: image URL → <code>alt</code>, the <code>page</code> it was found on, and whether two browsers agreed (<code>verified</code>).</p></li>
+<li><h3>Review, then apply</h3>
+<p>Read each draft next to its image. Fix what's wrong, add what matters on your page (names, purpose), and use <code>alt=""</code> for decorative images. Then apply it the way your site is built:</p>
+<ul>
+<li><strong>Static site or CMS templates:</strong> load <code>alt-text.json</code> at build time and set <code>alt</code> where it is missing.</li>
+<li><strong>WordPress:</strong> paste into each image's <em>Alternative text</em> field in the Media Library (or script it with WP-CLI: <code>wp post meta update &lt;id&gt; _wp_attachment_image_alt "…"</code>).</li>
+<li><strong>MediaWiki:</strong> add <code>|alt=…</code> to the file links.</li>
+</ul>
+<div class="code"><div class="code__head"><span>js</span></div><pre><code>// Build step: fill missing alt attributes from the reviewed export.
+import alt from &#x27;./alt-text.json&#x27; with { type: &#x27;json&#x27; };
+for (const img of document.querySelectorAll(&#x27;img:not([alt])&#x27;)) {
+  const hit = alt.images[img.src];
+  if (hit) img.alt = hit.alt;
+}</code></pre></div>
+<p>Apply it in your build or CMS, not with JavaScript in readers' pages: screen readers and search engines should get the alt in the HTML.</p></li>
+</ol>
+<div class="note note--warn"><p>Drafts, not final text: the model says what it sees ("a man at a desk"), not why the image is there ("our new director"). Review every one before publishing.</p></div>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/podcast/"><small>Previous</small>Transcribe your podcast</a><a class="next" href="/docs/tutorials/first-order/"><small>Next</small>Place your first market order</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
