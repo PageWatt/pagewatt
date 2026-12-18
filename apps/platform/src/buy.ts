@@ -40,7 +40,7 @@ const PRESETS: Array<{ id: string; label: string; job: JobSpec }> = [
   { id: 'transcribe-en', label: 'Transcription, English audio (Moonshine tiny)', job: transcribeEn as unknown as JobSpec },
   { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec },
   // Prompt over pages (preset "generate"): the built-in templates; the console lets buyers write their own prompt.
-  ...PROMPT_TEMPLATES.map(t => ({ id: `prompt-${t.id}`, label: `Prompt: ${t.label} (Qwen2.5 0.5B)`, job: promptSpec(t.draft, { type: 'urls', urls: ['https://example.org/'] }).spec })),
+  ...PROMPT_TEMPLATES.map(t => ({ id: `prompt-${t.id}`, label: `Prompt: ${t.label} (Qwen2.5 0.5B, 1.5B on devices that fit)`, job: promptSpec(t.draft, { type: 'urls', urls: ['https://example.org/'] }).spec })),
   { id: 'alt-text', label: 'Alt text, short captions for public images (Florence-2)', job: IMAGE_PRESETS['alt-text']! },
   { id: 'alt-text-detailed', label: 'Alt text, detailed descriptions of public images (Florence-2)', job: IMAGE_PRESETS['alt-text-detailed']! },
   { id: 'ocr', label: 'OCR, text of public scanned pages (Florence-2)', job: IMAGE_PRESETS.ocr! },

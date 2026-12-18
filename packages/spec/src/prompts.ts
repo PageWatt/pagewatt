@@ -8,10 +8,15 @@ import type { JobSpec, ParamValue } from './index.ts';
 import { validateJob } from './index.ts';
 import { GENERATE_DEFAULT_TOKENS, type GenerateMode } from './generate.ts';
 
-/** Models a prompt job may use, by short name (pinned specs in packages/spec/examples). */
+/**
+ * Models a prompt job may use, by short name (pinned specs in packages/spec/examples). Both run on WebLLM
+ * (MLC builds, GPU). The default is a model ladder: Qwen2.5 0.5B on every device that can run a prompt job,
+ * Qwen2.5 1.5B on the devices that fit it (bigger download budget, 8 GB class memory). Measured 18 Dec 2026 on
+ * an Intel Iris Xe laptop (Chrome): 0.5B about 14 tokens/s, 1.5B about 7 (bench/RESULTS.md).
+ */
 export const GENERATE_MODELS = {
-  'qwen2.5-0.5b': { id: 'onnx-community/Qwen2.5-0.5B-Instruct', label: 'Qwen2.5 0.5B Instruct (multilingual, 493 MB, default)' },
-  'smollm2-360m': { id: 'HuggingFaceTB/SmolLM2-360M-Instruct', label: 'SmolLM2 360M Instruct (English, 276 MB, faster)' }
+  'qwen2.5-0.5b': { id: 'mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 0.5B, 1.5B on devices that fit (WebLLM; 290 MB / 880 MB; default)' },
+  'qwen2.5-1.5b': { id: 'mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B only (WebLLM; 880 MB; better answers, fewer devices)' }
 } as const;
 export type GenerateModelName = keyof typeof GENERATE_MODELS;
 export const DEFAULT_GENERATE_MODEL: GenerateModelName = 'qwen2.5-0.5b';
@@ -29,8 +34,8 @@ export interface PromptDraft {
   maxNewTokens?: number;
   model?: GenerateModelName;
   /**
-   * Any Hugging Face chat model instead of a built-in one (SPEC §5.1): ONNX (transformers.js), GGUF (wllama)
-   * or MLC (WebLLM). The platform resolves and pins it itself; variant = the picker's key (dtype or GGUF file).
+   * Any Hugging Face chat model instead of a built-in one (SPEC §5.1): MLC (WebLLM), GGUF (wllama) or ONNX
+   * (transformers.js; not q4f16, see Q4F16_LLM_PROBLEM). The platform resolves and pins it itself; variant = the picker's key (dtype or GGUF file).
    */
   hfModel?: { id: string; variant?: string; revision?: string };
   /** Characters of page text per task (whole short pages). Default 3000. */
@@ -85,9 +90,10 @@ export function specFromDraft(base: JobSpec, d: PromptDraft, source: JobSpec['so
   return { spec, errors: validateJob(spec).errors };
 }
 
-/** A base spec running another pinned model (from a model pick): same job, other runtime and model. */
+/** A base spec running another pinned model (from a model pick): same job, other runtime and model, no ladder. */
 export function baseWithModel(base: JobSpec, pick: { runtime: string; model: JobSpec['model'] }): JobSpec {
-  return { ...structuredClone(base), runtime: pick.runtime, model: structuredClone(pick.model) };
+  const { main_weight: _, ...verification } = base.verification;
+  return { ...structuredClone(base), runtime: pick.runtime, model: structuredClone(pick.model), alternates: undefined, verification };
 }
 
 // ---- "Describe what you want" → a draft ----

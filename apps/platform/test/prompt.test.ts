@@ -12,19 +12,40 @@ function memorySql(): Sql {
   const db = new DatabaseSync(':memory:');
   return { exec(q, ...p) { const st = db.prepare(q); return (/^\s*SELECT/i.test(q) ? st.all(...p) : (st.run(...p), [])) as any[]; } };
 }
-// A device that already holds the model (the generate models are over the default download budget).
-const device = (cached = true) => ({ backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true, cachedModels: cached ? ['onnx-community/Qwen2.5-0.5B-Instruct'] : [] });
-const lease = (q: Queue, who: string, cached = true) => q.lease({ site: 't', contributor: who.padEnd(16, '0'), device: device(cached) });
+// A GPU with 16-bit math and the default download budget: the 0.5B model (290 MB) fits, the 1.5B rung (880 MB) does not.
+const device = (more: Record<string, unknown> = {}) => ({ backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true, ...more });
+const BIG = { downloadBudgetMB: 1000 };
+const lease = (q: Queue, who: string, more: Record<string, unknown> = {}) => q.lease({ site: 't', contributor: who.padEnd(16, '0'), device: device(more) });
 
 describe('prompt jobs in the queue', () => {
-  it('only goes to browsers that cached the model (or set a bigger budget)', async () => {
+  it('runs on WebLLM: the 0.5B model for any GPU with 16-bit math, the 1.5B rung for devices that fit it', async () => {
     const q = new Queue(memorySql(), () => 1e6, () => 0.99, 0);
-    await q.createJob({ spec: example('classify-qwen2.5-0.5b'), inputs: [{ ref: 'https://a.example/x', input: 'About stars.', title: 'Stars', url: 'https://a.example/x' }] });
-    expect(lease(q, 'a', false).lease).toBeNull();
+    await q.createJob({ spec: example('classify-qwen2.5-0.5b'), inputs: [
+      { ref: 'https://a.example/x', input: 'About stars.', title: 'Stars', url: 'https://a.example/x' },
+      { ref: 'https://a.example/y', input: 'About kings.', title: 'Kings', url: 'https://a.example/y' }] });
+    expect(lease(q, 'a', { shaderF16: false }).lease).toBeNull();
     const l = lease(q, 'a');
     expect(l.lease).not.toBeNull();
     if (!l.lease) return;
+    expect(l.job.runtime).toBe('webllm@0.2');
+    expect(l.job.model.id).toBe('mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC');
     expect(decodeGenerateInput(l.tasks[0]!.input)).toEqual({ text: 'About stars.', title: 'Stars', url: 'https://a.example/x' });
+    const b = lease(q, 'b', BIG);
+    expect(b.lease && b.job.model.id).toBe('mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC');
+  });
+
+  it('checks a duplicate against a second result of the same model', async () => {
+    const q = new Queue(memorySql(), () => 1e6, () => 0, 0); // every task duplicated
+    const { id } = await q.createJob({ spec: example('classify-qwen2.5-0.5b'), inputs: [{ ref: 'r0', input: 'About stars.' }] }) as { id: string };
+    const answer = (who: string, output: unknown, more: Record<string, unknown> = {}) => {
+      const l = lease(q, who, more);
+      if (!l.lease) return null;
+      return q.submit({ site: 't', lease: l.lease, contributor: who.padEnd(16, '0'), busySeconds: 1, results: l.tasks.filter(t => t.input === 'About stars.').map(t => ({ id: t.id, output })) });
+    };
+    expect(answer('a', 'science', BIG)).toMatchObject({ accepted: 1 }); // 1.5B
+    expect(answer('b', 'history')).toBeNull(); // a 0.5B device is not asked to check a 1.5B answer
+    expect(answer('c', 'science', BIG)).toMatchObject({ accepted: 1 });
+    expect(q.results(id)).toEqual([expect.objectContaining({ output: 'science', verified: true })]);
   });
 
   it('refuses labels outside the set and JSON that breaks the schema; duplicates compare per mode', async () => {
@@ -50,7 +71,7 @@ describe('prompt jobs in the queue', () => {
 
 describe('templates and drafts', () => {
   it('every built-in template makes a valid spec for both models', () => {
-    for (const t of PROMPT_TEMPLATES) for (const model of ['qwen2.5-0.5b', 'smollm2-360m'] as const)
+    for (const t of PROMPT_TEMPLATES) for (const model of ['qwen2.5-0.5b', 'qwen2.5-1.5b'] as const)
       expect(promptSpec({ ...t.draft, model }, { type: 'sitemap', url: 'https://a.example/sitemap.xml', extract: 'main-text' }).errors).toEqual([]);
   });
   it('reads drafts from untrusted JSON', () => {

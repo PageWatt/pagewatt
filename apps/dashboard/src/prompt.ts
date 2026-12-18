@@ -42,8 +42,10 @@ export function composerHtml(esc: ComposerUi['esc'], p: string, opts: { canSave:
     <label class="block" data-show="json">JSON schema (flat object: strings, numbers, booleans, enums, lists) <textarea name="schema" rows="3" class="mono"></textarea></label>
     ${opts.watch ? `<label><input type="checkbox" name="watch"> Keep it running: check the sitemap again every <input type="number" name="hours" min="6" max="720" value="24" style="width:5em"> hours and process new or changed pages</label>` : ''}
     <details><summary>Preview on up to 3 pages, in this browser</summary>
-      <p class="small muted">Runs the job here with the same model readers will use (first time: a ${'~'}300–500 MB download, then cached).
-      Needs WebGPU (Chrome or Edge). Public pages only.</p>
+      <p class="small muted">Runs the job here with the job's main model, in the same sandbox readers use. Built-in models run on WebLLM:
+      Qwen2.5 0.5B is a 290 MB download (about 14 tokens/s on an integrated laptop GPU), Qwen2.5 1.5B is 880 MB (about 7 tokens/s);
+      downloaded once, then cached. With the default model, readers' devices that fit the 1.5B model run that one instead.
+      Needs WebGPU with 16-bit math (Chrome or Edge). Public pages only.</p>
       <textarea name="sample" rows="3" class="mono" placeholder="https://example.org/a-public-page"></textarea>
       <button type="button" data-act="preview">Run preview</button>
       <div data-out="preview"></div>
@@ -78,7 +80,7 @@ export async function wireComposer(ui: ComposerUi, p: string, opts: { market?: b
     el('max').value = String(d.maxNewTokens ?? (d.output === 'label' ? 12 : d.output === 'json' ? 200 : 160));
     el('labels').value = (d.labels ?? []).join(', ');
     el<HTMLTextAreaElement>('schema').value = d.schema ? JSON.stringify(JSON.parse(d.schema), null, 1) : '';
-    if (d.model) el<HTMLSelectElement>('model').value = d.model;
+    if (d.model && d.model in GENERATE_MODELS) el<HTMLSelectElement>('model').value = d.model;
     else if (d.hfModel) {
       el<HTMLSelectElement>('model').value = 'hf';
       // A saved recipe with its own model: pin it again (the platform re-reads Hugging Face).
@@ -149,7 +151,7 @@ export async function wireComposer(ui: ComposerUi, p: string, opts: { market?: b
       if (!picked) throw new Error('Pick a Hugging Face model first (or choose a built-in model).');
       return baseWithModel(bases['qwen2.5-0.5b'], picked);
     }
-    return bases[d.model ?? 'qwen2.5-0.5b'];
+    return bases[d.model ?? 'qwen2.5-0.5b'] ?? bases['qwen2.5-0.5b'];
   }
 }
 

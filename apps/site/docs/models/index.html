@@ -20,9 +20,9 @@
 <article class="prose">
 <h2>Which models run</h2>
 <div class="table-wrap"><table><thead><tr><th>Format on Hugging Face</th><th>Runtime</th><th>Runs on</th><th>Tasks</th></tr></thead><tbody>
-<tr><td>ONNX (library <code>transformers.js</code>, an <code>onnx/</code> folder)</td><td><code>transformers.js@3</code></td><td>GPU (WebGPU) or CPU (WASM)</td><td>all 26 tasks: embeddings, classification, translation, transcription, image tasks, text generation…</td></tr>
+<tr><td>ONNX (library <code>transformers.js</code>, an <code>onnx/</code> folder)</td><td><code>transformers.js@3</code></td><td>GPU (WebGPU) or CPU (WASM)</td><td>all 26 tasks: embeddings, classification, translation, transcription, image tasks, text generation… (decoder LLMs not in <code>q4f16</code>: on an Intel Iris Xe GPU that build wrote broken text, so it is refused)</td></tr>
 <tr><td>GGUF (llama.cpp files, e.g. <code>…-Q4_K_M.gguf</code>)</td><td><code>wllama@4</code> (llama.cpp in WebAssembly)</td><td>GPU or CPU (multi-threaded when the page is cross-origin isolated)</td><td>text generation (prompts, chat)</td></tr>
-<tr><td>MLC (repos ending in <code>-MLC</code>)</td><td><code>webllm@0.2</code></td><td>GPU only</td><td>text generation; only models whose compiled library was reviewed (Llama 3.2 1B, Llama 3.1 8B, Qwen2.5 0.5B/1.5B/7B, Phi-3.5 mini, Gemma 2 2B, Mistral 7B, SmolLM2 360M; all q4f16_1)</td></tr>
+<tr><td>MLC (repos ending in <code>-MLC</code>)</td><td><code>webllm@0.2</code></td><td>GPU only</td><td>text generation, the runtime of the built-in prompt models (Qwen2.5 0.5B and 1.5B); only models whose compiled library was reviewed (Llama 3.2 1B, Llama 3.1 8B, Qwen2.5 0.5B/1.5B/7B, Phi-3.5 mini, Gemma 2 2B, Mistral 7B, SmolLM2 360M; all q4f16_1, which needs <code>shader-f16</code>)</td></tr>
 </tbody></table></div>
 <p>Models are data, so they need no review. Runtimes are programs: each one is pinned file by file and was reviewed before it entered the registry (what the code does, what it may fetch). That is why an MLC model also needs its compiled model library on the reviewed list: that library is code.</p>
 

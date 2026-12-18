@@ -82,7 +82,9 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   'ALTER TABLE leases ADD COLUMN variant INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE results ADD COLUMN variant INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE results ADD COLUMN outlier INTEGER NOT NULL DEFAULT 0',
   // Crowd-voted transcripts: the consensus words with their confidence (JSON).
-  'ALTER TABLE tasks ADD COLUMN detail TEXT'];
+  'ALTER TABLE tasks ADD COLUMN detail TEXT',
+  // Model ladder without crowd voting: a duplicate check compares two results of the same model (the first result's).
+  'ALTER TABLE tasks ADD COLUMN variant_lock INTEGER'];
 
 /** A crowd task that keeps drawing outliers stops asking after this many extra results. */
 export const CROWD_EXTRA = 2;
@@ -551,9 +553,10 @@ export class Queue {
         const queued = (variant: number, n: number, fresh: boolean) => this.sql.exec<{ id: string; input: string }>(
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
              AND (backend_lock IS NULL OR backend_lock = ?)
+             AND (variant_lock IS NULL OR variant_lock = ?)
              AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
              ${fresh ? 'AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?)' : 'AND ? IS NOT NULL'}
-           ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, variant, n);
+           ORDER BY seq LIMIT ?`, row.id, backend, variant, req.contributor, variant, n);
         // Crowd jobs: votes should come from different models. The device takes the best model it
         // fits that has not voted on some queued task yet; only if every model it fits has, the best one.
         let pick = ranked[0]!, work: Array<{ id: string; input: string }> = [];
@@ -563,8 +566,13 @@ export class Queue {
             if (work.length) { pick = v; break; }
           }
         }
+        // Otherwise the best model it fits that has work: duplicate checks wait for a second result of the
+        // same model (variant_lock), so a device may serve a lower rung of the ladder when the top one has none.
+        if (!work.length) for (const v of ranked) {
+          work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)]), false);
+          if (work.length) { pick = v; break; }
+        }
         const run = pick.job;
-        if (!work.length) work = queued(pick.index, leaseSize(req.rates?.[leaseRateKey(run.model.sha256, backend)]), false);
         let cost = 0;
         if (outside?.mode === 'exchange' || outside?.mode === 'market') {
           const fit: typeof work = [];
@@ -671,7 +679,7 @@ export class Queue {
       if (crowd > 1) this.settleCrowd(task, spec, crowd);
       else {
         if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
-        this.settle(task, kind, same, lease.backend, text);
+        this.settle(task, kind, same, lease.backend, text, lease.variant ?? 0);
       }
       accepted++;
       workDone++;
@@ -813,9 +821,9 @@ export class Queue {
 
 
   /** Decides a work task's state after a new result. */
-  private settle(task: TaskRow, kind: OutputKind, same: (a: unknown, b: unknown) => boolean, backend: Backend, text: string) {
-    const results = this.sql.exec<{ contributor: string; output: string; backend: Backend }>(
-      'SELECT contributor, output, backend FROM results WHERE task = ? ORDER BY at, contributor', task.id);
+  private settle(task: TaskRow, kind: OutputKind, same: (a: unknown, b: unknown) => boolean, backend: Backend, text: string, variant: number) {
+    const results = this.sql.exec<{ contributor: string; output: string; backend: Backend; variant: number }>(
+      'SELECT contributor, output, backend, variant FROM results WHERE task = ? ORDER BY at, contributor', task.id);
     const lock = SAME_BACKEND_ONLY.has(kind) ? backend : null;
 
     if (!task.dup) {
@@ -823,8 +831,9 @@ export class Queue {
       return;
     }
     if (results.length === 1) {
-      // Needs a second, independent result (from the same backend when outputs only compare that way).
-      this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = ? WHERE id = ?`, lock, task.id);
+      // Needs a second, independent result (from the same backend when outputs only compare that way,
+      // and from the same model of the job's ladder: two different models do not give the same answer).
+      this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = ?, variant_lock = ? WHERE id = ?`, lock, variant, task.id);
       return;
     }
     const out = results.map(r => JSON.parse(r.output));
@@ -832,7 +841,8 @@ export class Queue {
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
       if (!same(out[i], out[j])) continue;
       this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 1 WHERE id = ?`, results[i]!.output, task.id);
-      this.growKnownAnswer(task, results[i]!, results[j]!);
+      // Known answers are checked against the main model only (canaries go to main-model leases).
+      if (results[i]!.variant === 0 && results[j]!.variant === 0) this.growKnownAnswer(task, results[i]!, results[j]!);
       results.forEach((r, k) => { if (k !== i && k !== j && !same(out[k], out[i])) this.strike(r.contributor, 1); });
       return;
     }
@@ -843,7 +853,7 @@ export class Queue {
     }
     // Three results, no two agree: start the task over.
     this.sql.exec('DELETE FROM results WHERE task = ?', task.id);
-    this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = NULL, disputes = disputes + 1 WHERE id = ?`, task.id);
+    this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL, backend_lock = NULL, variant_lock = NULL, disputes = disputes + 1 WHERE id = ?`, task.id);
   }
 
   /**
@@ -878,7 +888,7 @@ export class Queue {
     for (const t of own) this.sql.exec(`UPDATE tasks SET state = 'queued', result = NULL, lease = NULL WHERE id = ?`, t.id);
     // Their results on every unfinished task (just re-queued, or awaiting a second opinion) are dropped.
     this.sql.exec(`DELETE FROM results WHERE contributor = ? AND task IN (SELECT id FROM tasks WHERE kind = 'work' AND state != 'done')`, key);
-    this.sql.exec(`UPDATE tasks SET backend_lock = NULL WHERE kind = 'work' AND state = 'queued' AND id NOT IN (SELECT task FROM results)`);
+    this.sql.exec(`UPDATE tasks SET backend_lock = NULL, variant_lock = NULL WHERE kind = 'work' AND state = 'queued' AND id NOT IN (SELECT task FROM results)`);
     // Jobs that looked finished may have work again.
     this.sql.exec(`UPDATE jobs SET state = 'active' WHERE state = 'done' AND id IN (SELECT job FROM tasks WHERE kind = 'work' AND state = 'queued')`);
   }

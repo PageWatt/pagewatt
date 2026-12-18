@@ -14,7 +14,7 @@ import {
   type GenerateModelName, type JobSpec, type PromptDraft
 } from '@pagewatt/spec';
 import qwen from '../../../packages/spec/examples/generate-qwen2.5-0.5b.job.json';
-import smollm from '../../../packages/spec/examples/generate-smollm2-360m.job.json';
+import qwenLarge from '../../../packages/spec/examples/generate-qwen2.5-1.5b.job.json';
 import { d1 } from './db.ts';
 import { resolvePick } from './models.ts';
 import { fetchPage, type FetchPage } from './buyers.ts';
@@ -25,10 +25,10 @@ import { can, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
 import type { Me } from './owners.ts';
 
-/** Pinned base spec per model name. */
+/** Pinned base spec per model name (WebLLM; the default carries the 1.5B model as its ladder's upper rung). */
 export const GENERATE_BASES: Record<GenerateModelName, JobSpec> = {
   'qwen2.5-0.5b': qwen as unknown as JobSpec,
-  'smollm2-360m': smollm as unknown as JobSpec
+  'qwen2.5-1.5b': qwenLarge as unknown as JobSpec
 };
 
 /** Saved recipes per organization: enough for real use, small enough for the free plan. */

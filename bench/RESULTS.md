@@ -301,17 +301,50 @@ as it does in ~5 s, only for models within its download budget and memory class 
 MobileViT, 5 audio chunks for Whisper tiny, 1 image for YOLOS; NLLB and the 961 MB captioning build
 are never sent to it (the 249 MB CPU captioning build is).
 
-## Prompt over pages (preset `generate`): to be measured
+## Prompt over pages (preset `generate`): runtime choice (18 December 2026)
 
-Built 18 Dec 2026, not yet run on the reference laptop. Jobs in the bench: `generate-qwen2-5-0-5b`
-(summary), `classify-qwen2-5-0-5b` (6 topics, expected labels shown), `extract-qwen2-5-0-5b` (JSON
-schema), `generate-smollm2-360m` (summary). GPU only (q4f16, needs shader-f16). Downloads: Qwen2.5-0.5B
-493 MB, SmolLM2-360M 276 MB.
+Device: Intel Iris Xe laptop (integrated GPU, shader-f16), Chrome, Windows. Same two tasks for every
+build: a summary ("Summarize this web page in two plain sentences." + a 450-character page) and a
+label classification of the same page (expected label: `science`). Greedy decoding (temperature 0).
 
-Record per job: prompt tokens/s and output tokens/s (busy), seconds per page, characters/s at 30%,
-quality (labels: matches out of 6; JSON: refused answers; summaries: OK / minor / serious).
-Then replace the estimates in `packages/spec/src/credits.ts`: `REFERENCE_SPEEDS` (now 2,000 and 3,000
-characters/s) and `GENERATED_TOKEN_CHARS` (now 130 = prompt characters/s ÷ output tokens/s).
+| Runtime and build | Download | Load (first time) | Decode speed | Summary | Classification |
+|---|---|---|---|---|---|
+| transformers.js, `onnx-community/Qwen2.5-0.5B-Instruct` q4f16, WebGPU | 493 MB | — | — | **broken**: repetition loops and nonsense | — |
+| same, with `repetition_penalty` 1.15 | 493 MB | — | — | **broken** | — |
+| transformers.js, same model q4 (`onnx/model_q4.onnx`), WebGPU and Node CPU | 786 MB | — | ~3.7 tokens/s | correct, identical on GPU and CPU | — |
+| **WebLLM 0.2.89, `mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC`** | 290 MB | 28 s | **13.7 tokens/s** | correct | `science`, correct, 0.6 s |
+| **WebLLM 0.2.89, `mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC`** | 880 MB | 78 s | **6.9 tokens/s** | very good, 13 s | `science`, correct, 1.8 s |
+
+`model_q4.onnx`: sha256 `09235a3b1c135cd04ef570e5053b5c079e028078a2cc5f76ba6a251e91bf3296`, 786,156,820 bytes.
+
+What this means:
+
+1. **The q4f16 ONNX build of a decoder LLM is not safe on this GPU.** The fault is in the numerics of
+   that file on this GPU (16-bit activations), not in the prompt: the q4 file of the same model gives
+   correct text. Broken output looks like ordinary text to the result checks, so it cannot be caught
+   after the fact. `validateJob` now refuses transformers.js `text-generation` jobs in q4f16, and the
+   model picker shows why (`Q4F16_LLM_PROBLEM` in `packages/spec/src/llm-runtimes.ts`). Encoder-decoder
+   models (Florence-2, Whisper) are not concerned. SmolLM2-360M q4f16 was dropped from the examples
+   for the same reason (same build type, not measured).
+2. **The q4 ONNX build is correct but too heavy for a default** (786 MB, 3.7 tokens/s).
+3. **WebLLM is the runtime of every prompt preset.** The MLC build of the same 0.5B model is smaller
+   (290 MB) and 3.7× faster than the correct ONNX build. The examples (`generate-`, `classify-`,
+   `extract-qwen2.5-0.5b`) run the 0.5B model and carry the 1.5B model as the upper rung of their model
+   ladder: devices that fit it (download budget ≥ 880 MB, 8 GB memory class, shader-f16) run the 1.5B,
+   every other GPU with shader-f16 runs the 0.5B. `generate-qwen2.5-1.5b` is the 1.5B alone.
+4. **Duplicates compare within one model.** A duplicate check waits for a second result of the same
+   rung (`variant_lock` in the platform queue). Text answers agree when their word error rate is at most
+   0.25, or when they share their opening (at least 8 words and 30% of the shorter answer): greedy
+   decoding writes the same tokens until the first one that flips between two GPUs.
+5. **Prices** (`REFERENCE_SPEEDS` in `packages/spec/src/credits.ts`) are set from the decode speeds:
+   1,780 characters/s for the 0.5B and 900 for the 1.5B (130 characters per generated token,
+   `GENERATED_TOKEN_CHARS`, kept). A classified page is priced 0.9 s (0.5B) and 1.8 s (1.5B); measured
+   0.6 s and 1.8 s.
+
+Still to record in the bench (`pnpm bench`, jobs `generate-qwen2-5-0-5b`, `generate-qwen2-5-1-5b`,
+`classify-qwen2-5-0-5b`, `extract-qwen2-5-0-5b`, GPU): prompt and output tokens/s at the 30% cap,
+seconds per page, and the quality samples (labels: matches out of 6; JSON: refused answers;
+summaries: OK / minor / serious).
 
 ## Image presets (alt text, OCR, image embeddings) — to measure
 
