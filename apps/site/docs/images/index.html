@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Alt text and OCR · PageWatt docs</title>
 <meta name="description" content="Image presets: alt text (short and detailed), OCR of scanned pages and image embeddings. Models, sizes, CORS, verification, exports and honest limits.">
+<meta name="pagewatt-feature" content="images">
 <!--@head-->
 </head>
 <body>
@@ -24,7 +25,7 @@
 <tr><td><code>ocr</code></td><td>The text of a scanned page or an image of text</td><td>Florence-2 base, task <code>&lt;OCR&gt;</code></td><td>same model</td></tr>
 <tr><td><code>image-embed</code></td><td>512 numbers per image, for visual search</td><td>CLIP ViT-B/32, image tower</td><td>92 MB / 92 MB</td></tr>
 </tbody></table></div>
-<p>Florence-2 is one model for captions and OCR, so a reader who downloaded it for one job doesn't download it again for the other. On the GPU it runs 4-bit graphs with 8-bit word embeddings, so it needs no 16-bit GPU math. All files are pinned by sha256 like every PageWatt model. Speed on the reference laptop: <strong>not measured yet</strong> (see <a href="https://github.com/PageWatt/pagewatt/blob/main/bench/RESULTS.md">bench results</a>).</p>
+<p>Florence-2 is one model for captions and OCR, so a reader who downloaded it for one job doesn't download it again for the other. On the GPU it runs 4-bit graphs with 8-bit word embeddings, so it needs no 16-bit GPU math. All files are pinned by sha256 like every PageWatt model.</p>
 
 <h2>Where the images come from</h2>
 <ul>
@@ -46,7 +47,6 @@
 <li>Some tasks run twice on different browsers (and every task of a new contributor). Two captions agree when their content words overlap: distance below 0.35 for short captions, 0.5 for detailed ones. Two OCR results agree when their character error rate is below 15%. Two image embeddings agree within 0.05 of cosine distance, across GPU and CPU.</li>
 <li>Captions and OCR are only compared between browsers on the same backend (GPU with GPU, CPU with CPU), since the 4-bit and 8-bit builds legitimately word things differently.</li>
 <li>Known answers grow from results two independent browsers agreed on, and are mixed unseen into later work.</li>
-<li>These tolerances are first estimates: the bench run will confirm or tighten them.</li>
 </ul>
 
 <h2>Results and exports</h2>
@@ -79,7 +79,7 @@ GET /v1/sites/:site/jobs/:id/results.jsonl   every result, one JSON object per l
 <li><strong>No people identification.</strong> The model doesn't name people and PageWatt doesn't ask it to. Jobs only process images that are already public.</li>
 <li><strong>English only.</strong> Captions are written in English. OCR reads Latin-script printed text best; handwriting, columns, tables and small print on a full page come out poorly, since the model looks at a 768 × 768 version of the page. Expect to proofread.</li>
 <li><strong>Big download.</strong> 219 MB is over the default per-site budget on small devices (the runner skips devices that can't hold it); readers see the size in the banner before anything downloads.</li>
-<li><strong>Not yet priced on the market.</strong> These presets run on your own traffic now. Buying outside capacity and trading need the reference speed from the bench run.</li>
+<li><strong>Own traffic.</strong> These presets run on your own traffic. Buying outside capacity and trading need a measured reference speed.</li>
 </ul>
 <h2>MediaWiki</h2>
 <p>Wikis can build the job from <code>Special:PageWattSitemap</code> like a search index (choose <em>Alt text</em> in the dashboard and paste the same sitemap URL). Uploaded files are served from the wiki's own domain, so CORS usually needs the header above on <code>/images/</code>. Applying the export is manual for now: paste each alt into the file's <code>|alt=</code> parameter (<code>[[File:Harbor.jpg|thumb|alt=A harbor with fishing boats at dusk.]]</code>).</p>

@@ -24,8 +24,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,7 +42,7 @@
 <p class="lead">Colleagues log in with their own email, with a role; a partner organization can work on one site.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For companies.</span></p>
+<p class="muted small">For organizations.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/org/members"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/org/members</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Invite a member</h4><span class="sbs-in">name@example.com</span><div class="sbs-row"><span class="sbs-mut">Role: Owner · Admin · Developer · Billing · Viewer</span><span class="sbs-btn sbs-btn--p">Send invitation</span></div></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>Owner or admin role</li></ul></div></div>
 
@@ -59,7 +57,7 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>They see nothing</strong></dt><dd>They must log in with the exact invited email.</dd><dt><strong>"none of your organizations has this name"</strong></dt><dd>Names only find organizations you are a member of. For someone else's, use its ID or an email.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/keep-index-fresh/">Automate jobs with API keys</a></li></ul>
+<ul><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Automate jobs with API keys</a></li><!--@endif--></ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/get-paid/"><small>Previous</small>Get paid (Stripe payouts)</a><a class="next" href="/docs/step-by-step/two-factor/"><small>Next</small>Turn on two-factor authentication (and require it for my team)</a></nav>
 </main>

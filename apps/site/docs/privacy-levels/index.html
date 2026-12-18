@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Privacy levels · PageWatt docs</title>
-<meta name="description" content="Every PageWatt job picks a privacy level: open, private fleet, fragmented or encrypted. Who runs the work, what it may contain, and the honest limits of each.">
+<meta name="description" content="Every PageWatt job has a privacy level: who runs the work, what it may contain, and the honest limits of each.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Privacy levels</h1>
-<p class="lead">Every job picks a privacy level. You decide which work runs at which level: public pages on anyone's browser, internal documents on your own colleagues' devices only.</p>
+<p class="lead">Every job has a privacy level, which decides whose browsers may run it. Public pages run on anyone's browser; internal documents never leave people who may already see them.</p>
 </header>
 <article class="prose">
 <p>Anything sent to a browser can be read by the person using it. So the real question is always <em>whose</em> browser. The level answers it.</p>
@@ -22,14 +22,16 @@
 <table>
 <tr><th>Level</th><th>Who runs it</th><th>What it may contain</th><th>Honest limits</th></tr>
 <tr><td><b>Open</b> (default)</td><td>Any visitor who agreed, on any site; the market</td><td>Public content only: pages, audio, images anyone can already read</td><td>Contributors can read every input. Never for anything that is not already public.</td></tr>
-<tr><td><b>Private fleet</b></td><td>Only your organization's members, on devices they enrolled themselves</td><td>Any content those members may see</td><td>Members can read what their device processes (they are insiders). Throughput is your own devices'. Never on the market.</td></tr>
-<tr><td><b>Fragmented</b></td><td>Any visitor who agreed; the market</td><td>Text you pseudonymized on your side, cut into small shuffled fragments</td><td>Partial privacy, <b>not encryption</b>. Words around placeholders stay readable; detection misses some names. For low-sensitivity text.</td></tr>
-<tr><td><b>Encrypted</b></td><td>Any visitor who agreed, whose browser can run the encryption runtime</td><td>Numbers you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results</td><td>Small linear models only (classification, scoring). Contributors see the model weights and item counts. Prototype: see <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr>
+<!--@if privateFleet--><tr><td><b>Private fleet</b></td><td>Only your organization's members, on devices they enrolled themselves</td><td>Any content those members may see</td><td>Members can read what their device processes (they are insiders). Throughput is your own devices'. Never on the market.</td></tr><!--@endif-->
+<!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any visitor who agreed; the market</td><td>Text you pseudonymized on your side, cut into small shuffled fragments</td><td>Partial privacy, <b>not encryption</b>. Words around placeholders stay readable; detection misses some names. For low-sensitivity text.</td></tr><!--@endif-->
+<!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any visitor who agreed, whose browser can run the encryption runtime</td><td>Numbers you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results</td><td>Small linear models only (classification, scoring). Contributors see the model weights and item counts. See <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr><!--@endif-->
 </table>
 
-<p>In the job spec it is one field, <code>privacy</code> (see the <a href="/docs/job-spec/">job spec</a>). Jobs without it are open, as before.</p>
+<p>In the job spec it is one field, <code>privacy</code> (see the <a href="/docs/job-spec/">job spec</a>). Jobs without it are open.</p>
+<h2 id="self-hosted">Private content: self-host</h2>
+<p>Content that is not public never goes to the open network. Run the coordinator inside your own network (see <a href="/docs/self-hosting/">Self-hosting</a>) and point your colleagues' browsers at it: tasks, inputs and results then stay within your deployment, and models can load from an internal mirror (<code>data-model-mirror</code>, <code>data-runtime-mirror</code>), every file still checked against its pinned sha256. The people whose browsers process a task can read it, so enroll only those who may already see the data.</p>
 
-<h2 id="private-fleet">Private fleet</h2>
+<!--@if privateFleet--><h2 id="private-fleet">Private fleet</h2>
 <p>For a company intranet, a newsroom's drafts, a support inbox: work that must stay inside the organization, run on the laptops it already has. No ads, no market, no earnings: the point is savings on AI work you would otherwise pay a cloud for. Own-fleet work is free.</p>
 <h3>Who contributes</h3>
 <ul>
@@ -69,7 +71,7 @@ Vary: Origin</code></pre></div>
 <h3 id="duplicate-check">Optional duplicate check</h3>
 <p>PageWatt can't compare encrypted results, so private-fleet work is not double-checked by default: your members are trusted. To check anyway, tick <b>Duplicate check</b> when you create an end-to-end job (or set <code>"fleet": {"data": "e2e", "duplicate_check": 0.1}</code>): 1 task in 10 runs on two different devices, and <b>Check duplicates</b> on the Private fleet page decrypts both results in your browser and shows how many agree. It needs at least two active devices; with one, the doubled tasks wait.</p>
 
-<h2 id="fragmented">Fragmented</h2>
+<!--@endif--><!--@if fragmented--><h2 id="fragmented">Fragmented</h2>
 <p>For text that is not secret but should not travel in one piece with names attached: support tickets to label, old newsletters to index. The customer-side library <code>@pagewatt/fragment</code> (Node and browsers; the dashboard uses it when you upload) does four things, all on your machine:</p>
 <ol>
 <li>Replaces emails, phone numbers, IBANs, card numbers, URLs, numbers and names with placeholders such as <code>[NAME_2]</code>. Names are found by heuristics (capitalized words, titles, company suffixes) <b>plus your own list</b> of names to hide.</li>
@@ -82,16 +84,16 @@ const { inputs, key } = fragmentDocs(docs, { maxChars: 400, entities: ['Acme', '
 // send inputs with "privacy": "fragmented"; keep key
 const restored = restore(key, results);</code></pre></div>
 <p>The platform refuses fragments longer than the job's <code>fragment.max_chars</code>, fragments with URLs, and fragments where its personal data patterns still find an email, phone, card or IBAN.</p>
-<h3>Measured (18 Dec 2026)</h3>
+<h3>Measured</h3>
 <ul>
 <li><b>Leakage</b>, on a 32-sentence test corpus of invented business text in English and French with 70 annotated sensitive values: <b>10% survive</b> with heuristics alone (7 of 70: all person names, mostly a single first name at the start of a sentence or written in lowercase); <b>1.4%</b> with the entity list (one product code). Emails, phones, IBANs, cards and organizations: 0 survived.</li>
 <li><b>Quality cost</b> on search (MiniLM embeddings): a pseudonymized sentence keeps a cosine of 0.63 with its original on average; for 18 topic queries without names, the top result is the same document in 89% of cases (mean reciprocal rank 0.93). Searching by a person's or company's name no longer works, by design.</li>
 <li>Tasks that need the whole document (summaries, translation of long text) lose context at fragment boundaries. Labels, embeddings and short-text tasks suffer least.</li>
 </ul>
-<p>Use it for low-sensitivity text. For anything confidential, use the private fleet.</p>
+<p>Use it for low-sensitivity text. For anything confidential, keep it inside your own deployment.</p><!--@endif-->
 
 <h2 id="market">On the market</h2>
-<p>Buyer orders may be <b>open</b> (public pages, as before) or <b>fragmented</b> (fragments with opaque refs instead of page URLs). Private-fleet work is never sold. Units do not change: fragments are priced by their characters, placeholders included, which is close to the original text's length. Capacity providers' devices (see <a href="/for/providers/">For providers</a>) and fleets selling idle time take open-level work only.</p>
+<p>Buyer orders are <b>open</b> (public pages)<!--@if fragmented--> or <b>fragmented</b> (fragments with opaque refs instead of page URLs; priced by their characters, placeholders included)<!--@endif-->. Private content is never sold.<!--@if providers--> Capacity providers' devices (see <a href="/for/providers/">For providers</a>) and fleets selling idle time take open-level work only.<!--@endif--></p>
 </article>
 </main>
 </div>

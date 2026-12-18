@@ -18,7 +18,7 @@
 </header>
 <article class="prose">
 <h2 id="reference-hour">Reference hour</h2>
-<p>One hour of work on PageWatt's reference device, a common laptop graphics chip (Intel Iris Xe class). It lets everyone price the same amount of work whatever the device: a fast desktop GPU does several reference hours in one hour of real time, an old laptop less than one. Prices for selling capacity, and the market's headline price, are in dollars per reference hour.</p>
+<p>One hour of work on PageWatt's reference device, a common integrated laptop graphics chip. It lets everyone price the same amount of work whatever the device: a fast desktop GPU does several reference hours in one hour of real time, an old laptop less than one. Prices for selling capacity, and the market's headline price, are in dollars per reference hour.</p>
 <h2 id="credit">Credit</h2>
 <p>1 credit = 1 second of work on the reference device (so 3,600 credits = 1 reference hour). Your site earns credits when its readers help other sites ("Bank it"), and spends them on outside help for its own jobs ("Get outside help"). Credits are not money: they cannot be bought, sold, cashed out or transferred.</p>
 <h2 id="market-unit">Market unit</h2>
@@ -26,9 +26,9 @@
 <div class="table-wrap"><table><thead><tr><th>Job</th><th>Unit</th><th>Roughly</th></tr></thead><tbody>
 <tr><td>Text embeddings (search index)</td><td>1M tokens</td><td>about 750,000 English words</td></tr>
 <tr><td>Transcription</td><td>1 hour of audio</td><td>one long podcast episode</td></tr>
-<tr><td>Other text tasks (prompts, labels)</td><td>1M characters</td><td>about 170,000 words</td></tr>
-<tr><td>Image tasks (alt text, OCR)</td><td>1,000 images</td><td></td></tr>
-<tr><td>Encrypted scoring</td><td>1,000 items</td><td></td></tr>
+<!--@if prompts--><tr><td>Other text tasks (prompts, labels)</td><td>1M characters</td><td>about 170,000 words</td></tr><!--@endif-->
+<!--@if images--><tr><td>Image tasks (alt text, OCR)</td><td>1,000 images</td><td></td></tr><!--@endif-->
+<!--@if encrypted--><tr><td>Encrypted scoring</td><td>1,000 items</td><td></td></tr><!--@endif-->
 </tbody></table></div>
 <p>The dashboard converts between dollars per unit and dollars per reference hour using each model's measured speed.</p>
 <h2 id="clearing-price">Clearing price</h2>

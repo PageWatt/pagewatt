@@ -24,8 +24,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,10 +42,10 @@
 <p class="lead">Your wiki gets a consent banner, a &quot;Lend compute&quot; footer link and a search by meaning.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of your.wiki/Special:PageWattSearch"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>your.wiki/Special:PageWattSearch</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Search by meaning</h4><div class="sbs-row"><span class="sbs-in">how do I reset my router?</span><span class="sbs-btn sbs-btn--p">Search</span></div></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>15 minutes</div><div><b>You need</b><ul><li>Shell or FTP access to your MediaWiki server</li><li>A public wiki</li></ul></div></div>
-<p class="note">Tested on a local wiki; a test on a live public wiki is still pending.</p>
+
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Copy the extension</h3><p>Copy the folder <code>integrations/mediawiki</code> from the PageWatt repository into your wiki as <code>extensions/PageWatt</code>.</p></li>
@@ -60,7 +58,7 @@ $wgPageWattSiteId = 'your-site-id';</code></pre></div><p class="sbs-check">the b
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Sitemap refused</strong></dt><dd>The address must be on the verified domain.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/keep-index-fresh/">Keep the index fresh</a></li></ul>
+<ul><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Keep the index fresh</a></li><!--@endif--></ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/verify-receipt/"><small>Previous</small>Verify a receipt</a><a class="next" href="/docs/step-by-step/overnight/"><small>Next</small>Run overnight mode</a></nav>
 </main>

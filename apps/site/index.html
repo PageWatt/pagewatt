@@ -2,141 +2,97 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt: readerpower for your website</title>
-<meta name="description" content="People who say yes lend a capped, visible slice of their browser's GPU. On a public site it replaces ads and builds AI features for your pages; in a company it turns idle staff laptops into a private AI cluster.">
+<title>PageWatt: a protocol for AI jobs on browsers that opt in</title>
+<meta name="description" content="PageWatt is an open protocol and runner for running AI jobs on browsers that opt in: declarative jobs, hash-pinned models, a sandbox, consent, verification and signed receipts. On a website's pages, or self-hosted inside an organization.">
 <!--@head-->
 </head>
 <body>
 <!--@header-->
-<main id="main">
+<main id="main" class="paper">
 
-  <!-- ===== Hero ===== -->
-  <section class="hero">
-    <div class="wrap hero__grid">
-      <div class="hero__copy">
-        <span class="eyebrow reveal">Readerpower for your website</span>
-        <h1 class="display reveal" style="--d:80">Swap ads for a slice of your readers' GPU.</h1>
-        <p class="lead reveal" style="--d:160">People who say yes lend a capped, visible slice of their browser's graphics chip. On a public website, readers do it instead of seeing ads, and it builds AI features for your pages: search by meaning, transcripts, tags. In a company, idle staff laptops run your own AI batch work, privately, instead of a cloud GPU bill.</p>
-        <div class="actions reveal" style="--d:240">
-          <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Add your site <span class="arrow" aria-hidden="true">&rarr;</span></a>
-          <a class="btn btn--lg" href="https://demo.pagewatt.com/">Try the demo</a>
-          <a class="link-arrow" href="/manifesto/">Read the manifesto <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        </div>
-        <ul class="hero__facts reveal" style="--d:320">
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Opt-in only</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>30% cap by default</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Stops when the tab is hidden</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Private work stays private</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>No arbitrary code</li>
-        </ul>
+  <!-- ===== Title and abstract ===== -->
+  <section class="paper__title">
+    <div class="wrap wrap--narrow">
+      <span class="eyebrow reveal">Protocol overview</span>
+      <h1 class="h1 reveal" style="--d:80">PageWatt: a protocol for running AI jobs on browsers that opt in.</h1>
+      <div class="paper__abstract reveal" style="--d:160">
+        <h2>Abstract</h2>
+        <p>Most browsers can now run small AI models on the device's graphics chip, and most of that capacity sits idle while people read. PageWatt defines how that capacity can be borrowed openly. A job is a declarative document naming an approved runtime and a model pinned by its hash. A small runner asks the person first, shows a meter while it works, and executes tasks in a sandbox with no network of its own. A coordinator cuts jobs into tasks sized to each device, checks results with duplicates and known answers, and signs a receipt for every hour of traded work. The same protocol serves two settings: public websites, whose readers lend compute instead of seeing ads, and organizations, which run the coordinator themselves on their own devices.</p>
       </div>
-
-      <div class="hero__visual reveal" style="--d:200">
-        <div class="mock" data-mock data-state="working" role="img" aria-label="Illustration: a reader is asked first, says yes, and a small meter shows the work being done. When the tab is hidden, the work pauses.">
-          <div class="mock__bar"><div class="mock__dots"><i></i><i></i><i></i></div><div class="mock__url"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>yoursite.com/stories/the-tortoise</div></div>
-          <div class="mock__page" aria-hidden="true">
-            <div class="mock__title"></div>
-            <div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div>
-            <div class="mock__media"></div>
-            <div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div>
-          </div>
-          <div class="mock__tag" aria-hidden="true">Tab hidden: work paused</div>
-          <div class="consent" aria-hidden="true">
-            <span class="consent__brand"><svg viewBox="0 0 120 128"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2Z"/></svg>PageWatt</span>
-            <b>Support yoursite.com without ads?</b>
-            <p>Instead of showing you ads, this site can borrow a small slice of your graphics chip while you read. At most 30%, only while this tab is open and in view.</p>
-            <div class="consent__row"><span class="consent__btn consent__btn--yes">Lend compute</span><span class="consent__btn">No thanks</span></div>
-          </div>
-          <div class="meter" aria-hidden="true">
-            <span class="meter__dot"></span>
-            <div class="meter__text"><b>PageWatt</b> &middot; Working: <span data-job>search index</span><small data-count>48 tasks done</small></div>
-            <span class="meter__stop">Stop</span>
-            <div class="meter__bar" style="--fill:62%"><i></i></div>
-          </div>
-        </div>
-        <div class="mock-caption" aria-hidden="true"><span data-for="consent accept">1 &middot; Asked first</span><span data-for="working">2 &middot; Visible meter</span><span data-for="hidden">3 &middot; Paused when hidden</span></div>
-      </div>
+      <p class="paper__links reveal" style="--d:240"><a href="/how-it-works/">How it works</a><a href="/docs/job-spec/">Job spec</a><a href="/docs/">Documentation</a><a href="/manifesto/">Manifesto</a></p>
     </div>
   </section>
 
-  <!-- ===== Two audiences ===== -->
-  <section class="section--tight" aria-labelledby="audiences">
-    <div class="wrap">
-      <h2 id="audiences" class="sr-only">Two ways to use PageWatt</h2>
-      <div class="grid grid--2 audiences">
-        <a class="card card--link reveal" href="/for/site-owners/">
-          <span class="card__kicker">For public websites &middot; blogs, media, wikis, nonprofits</span>
-          <h3>Replace ads with readerpower.</h3>
-          <p>Readers lend a slice of their GPU instead of seeing ads. Your site gets free AI features (search, alt text, transcripts, summaries) and can bank, donate or sell what's left.</p>
-          <span class="link-arrow">For site owners <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-        <a class="card card--link reveal" style="--d:80" href="/for/enterprises/">
-          <span class="card__kicker">For companies &middot; intranets and internal tools <span class="badge badge--plan">In development</span></span>
-          <h3>Turn idle laptops into a private AI cluster.</h3>
-          <p>Staff who opt in run your own AI batch work on hardware you already paid for: meeting transcripts, summaries, classification, search over internal docs. Data never leaves your network, or leaves it only encrypted with your key.</p>
-          <span class="link-arrow">For companies <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-      </div>
+  <!-- ===== 1. Overview diagram ===== -->
+  <section class="section section--tight" aria-labelledby="overview">
+    <div class="wrap wrap--narrow">
+      <header class="paper__head">
+        <span class="paper__n">1</span>
+        <h2 id="overview" class="h2">The system in one figure</h2>
+      </header>
+      <figure class="figure reveal">
+        <svg class="diagram draw" viewBox="0 0 720 300" role="img" aria-label="A job document goes to a coordinator, which leases tasks to browsers that said yes; each browser runs them in a sandbox with a model checked by hash from a public CDN; results come back, are checked, and become the site's results and signed receipts.">
+          <g class="f" style="--d:0"><rect x="10" y="40" width="150" height="96" rx="10" class="box"/>
+          <text x="26" y="66" class="t-bold">Job</text>
+          <text x="26" y="88" class="t-mono t-muted">runtime</text>
+          <text x="26" y="104" class="t-mono t-muted">model sha256</text>
+          <text x="26" y="120" class="t-mono t-muted">public source</text></g>
+          <path class="d line" pathLength="1" d="M160 88H220" style="--d:200"/>
+          <g class="f" style="--d:300"><rect x="220" y="40" width="190" height="96" rx="10" class="box-ink"/>
+          <text x="238" y="66" class="t-bold on-ink">Coordinator</text>
+          <text x="238" y="88" class="t-small on-ink" opacity=".75">queue · leases sized to</text>
+          <text x="238" y="104" class="t-small on-ink" opacity=".75">each device · checks</text>
+          <text x="238" y="120" class="t-small on-ink" opacity=".75">hosted, or your own</text></g>
+          <path class="d line-accent" pathLength="1" d="M410 70C450 70 450 40 480 40" style="--d:500"/>
+          <path class="d line-accent" pathLength="1" d="M410 88H480" style="--d:550"/>
+          <path class="d line-accent" pathLength="1" d="M410 106C450 106 450 136 480 136" style="--d:600"/>
+          <text x="418" y="24" class="t-mono t-accent f" style="--d:900">lease</text>
+          <g class="f" style="--d:700"><rect x="480" y="22" width="230" height="36" rx="8" class="box-accent"/><text x="496" y="45" class="t-small t-bold">Browser · said yes · meter on</text>
+          <rect x="480" y="70" width="230" height="36" rx="8" class="box-accent"/><text x="496" y="93" class="t-small t-bold">Browser · said yes · meter on</text>
+          <rect x="480" y="118" width="230" height="36" rx="8" class="box-accent"/><text x="496" y="141" class="t-small t-bold">Browser · said yes · meter on</text></g>
+          <g class="f" style="--d:900"><rect x="480" y="190" width="230" height="56" rx="10" class="box-soft"/>
+          <text x="496" y="214" class="t-small t-bold">Public CDN</text>
+          <text x="496" y="232" class="t-small t-muted">model files, checked by sha256</text></g>
+          <path class="d line dash" pathLength="1" d="M595 190V154" style="--d:1000"/>
+          <path class="d line-ok" pathLength="1" d="M480 150C420 200 380 220 340 220" style="--d:1100"/>
+          <text x="368" y="198" class="t-mono f" style="--d:1300">submit</text>
+          <g class="f" style="--d:1300"><rect x="110" y="190" width="230" height="76" rx="10" class="box"/>
+          <text x="126" y="214" class="t-bold">Checked results</text>
+          <text x="126" y="234" class="t-small t-muted">duplicates · known answers</text>
+          <text x="126" y="252" class="t-small t-muted">signed hourly receipts</text></g>
+        </svg>
+        <figcaption>Only the page talks to the coordinator. The sandboxed worker computes, and loads nothing but the runtime, the hashed model files and the inputs it was leased.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <!-- ===== Running now ===== -->
-  <section class="section--tight" aria-labelledby="running">
-    <div class="wrap">
-      <h2 id="running" class="sr-only">Running now</h2>
-      <div class="grid grid--4">
-        <a class="card card--link reveal" href="https://demo.pagewatt.com/"><span class="card__kicker"><span class="badge badge--ok"><span class="dot dot--ok"></span>Live</span></span><h3>Demo site</h3><p>284 public-domain fables, indexed for search by the browsers of the people reading them.</p><span class="link-arrow">demo.pagewatt.com <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-        <a class="card card--link reveal" style="--d:80" href="https://dashboard.pagewatt.com/"><span class="card__kicker"><span class="badge badge--ok"><span class="dot dot--ok"></span>Live</span></span><h3>Dashboard</h3><p>Add and verify a site, create jobs, set what idle capacity does, sell it, buy compute.</p><span class="link-arrow">dashboard.pagewatt.com <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-        <a class="card card--link reveal" style="--d:160" href="https://dashboard.pagewatt.com/market"><span class="card__kicker"><span class="badge badge--ok"><span class="dot dot--ok"></span>Live, test mode</span></span><h3>Market</h3><p>A public order book and a batch auction at most every 10 seconds. Payments in Stripe test mode.</p><span class="link-arrow">See the market <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-        <a class="card card--link reveal" style="--d:240" href="https://overnight.pagewatt.com/"><span class="card__kicker"><span class="badge badge--ok"><span class="dot dot--ok"></span>Live</span></span><h3>Overnight mode</h3><p>Lend a charging computer's GPU to open-data causes while you sleep. Stops when unplugged.</p><span class="link-arrow">overnight.pagewatt.com <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-      </div>
+  <!-- ===== 2. Definitions ===== -->
+  <section class="section section--tight" aria-labelledby="definitions">
+    <div class="wrap wrap--narrow">
+      <header class="paper__head">
+        <span class="paper__n">2</span>
+        <h2 id="definitions" class="h2">Definitions</h2>
+      </header>
+      <dl class="paper__defs reveal">
+          <dt>Job</dt><dd>A JSON document, not code: an approved runtime, a task that runtime supports, a model pinned by hash, a public source, plain parameters, an output cap and verification rates.</dd>
+          <dt>Runtime</dt><dd>An inference engine reviewed into the runtime registry (today transformers.js). A hash proves which program runs, not what it does, so programs need review; models are data and need only their hash.</dd>
+          <dt>Task</dt><dd>One small piece of a job: a passage of text, at most 30 seconds of audio. A browser is leased as many tasks as it can do in about five seconds.</dd>
+          <dt>Contributor</dt><dd>A browser that said yes. It is known only by a random key stored on the device; the coordinator sees a hash of that key.</dd>
+          <dt>Coordinator</dt><dd>The service that holds job queues, leases tasks, checks results and settles trades. PageWatt runs one on Cloudflare; anyone can run their own.</dd>
+          <dt>Receipt</dt><dd>An hourly record of traded work, signed with Ed25519, that buyer and seller can verify against a published key.</dd>
+      </dl>
     </div>
   </section>
 
-  <!-- ===== Who it's for ===== -->
-  <section class="section" aria-labelledby="for">
-    <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Who it's for</span>
-        <h2 id="for" class="h2 reveal">One page view, four winners. Plus your own fleet.</h2>
-        <p class="lead reveal">Readers stop paying with their attention. Sites get useful work done. Buyers get cheap batch compute on public data. Causes get what's left. And companies can keep all of it in-house: <a class="link-arrow" href="/for/enterprises/">PageWatt for companies <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
-      </div>
-      <div class="grid grid--4">
-        <a class="card card--link reveal" href="/for/site-owners/">
-          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18M7 6.25h.01M9.5 6.25h.01M8 13h8M8 16h5"/></svg></span>
-          <h3>Site owners</h3>
-          <p>One script tag. Your readers' browsers build AI features for your own site: search by meaning, transcripts. Free on your own traffic. Sell or bank the rest.</p>
-          <span class="link-arrow">For site owners <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-        <a class="card card--link reveal" style="--d:80" href="/for/readers/">
-          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3-1 5.5-.6 8 1 2.5-1.6 5-2 8-1V19c-3-1-5.5-.6-8 1-2.5-1.6-5-2-8-1Z"/><path d="M12 6.5V20"/></svg></span>
-          <h3>Readers</h3>
-          <p>Say yes once per site. A meter shows what runs, a button stops it. No account, no personal data, a private impact page if you want one.</p>
-          <span class="link-arrow">For readers <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-        <a class="card card--link reveal" style="--d:160" href="/for/buyers/">
-          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
-          <h3>Buyers</h3>
-          <p>Batch AI work on public data: embeddings, transcription, labels. Signed orders, a uniform-price auction, signed receipts, pay only for verified work.</p>
-          <span class="link-arrow">For buyers <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-        <a class="card card--link reveal" style="--d:240" href="/for/causes/">
-          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.5 5.3 3.5 8.5s-1.1 6-3.5 8.5c-2.4-2.5-3.5-5.3-3.5-8.5s1.1-6 3.5-8.5Z"/></svg></span>
-          <h3>Causes and open data</h3>
-          <p>Capacity that no one buys can be donated. First cause: a free, CC0 search index of public-domain books.</p>
-          <span class="link-arrow">For causes <span class="arrow" aria-hidden="true">&rarr;</span></span>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== How it works (scrollytelling) ===== -->
+  <!-- ===== 3. How a task runs ===== -->
   <section class="section section--sunken" aria-labelledby="how">
     <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">How it works</span>
-        <h2 id="how" class="h2 reveal">Consent, meter, jobs, results.</h2>
-        <p class="lead reveal">Four steps, all of them visible to the reader. <a class="link-arrow" href="/how-it-works/">The full architecture <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+      <div class="wrap--narrow" style="margin-inline:auto">
+      <header class="paper__head">
+        <span class="paper__n">3</span>
+        <h2 id="how" class="h2">How a task runs</h2>
+        <p class="lead">Four steps, each visible to the person lending. The <a href="/how-it-works/">full description</a> covers leases, verification, credits, the auction and receipts.</p>
+      </header>
       </div>
       <div class="scrolly" data-scrolly>
         <div class="scrolly__figure">
@@ -218,7 +174,7 @@
           <div class="scrolly__step" data-step="1">
             <span class="scrolly__num">01 &middot; Consent</span>
             <h3>Nothing runs until the reader says yes.</h3>
-            <p>A banner, like a cookie banner but honest: what runs, how much, for whom, the model and its download size. "No thanks" is one click and is remembered.</p>
+            <p>A banner states what runs, how much, for whom, the model and its download size. "No thanks" is one click and is remembered.</p>
           </div>
           <div class="scrolly__step" data-step="2">
             <span class="scrolly__num">02 &middot; Meter</span>
@@ -228,117 +184,143 @@
           <div class="scrolly__step" data-step="3">
             <span class="scrolly__num">03 &middot; Jobs</span>
             <h3>Small tasks, in a locked sandbox.</h3>
-            <p>Jobs are declarative: an approved runtime plus a model pinned by hash. No arbitrary code. Each browser gets only a few seconds of work it can actually do, and about 5% of tasks go to two browsers to catch cheats.</p>
+            <p>Jobs are declarative: an approved runtime plus a model pinned by hash. No arbitrary code. Each browser gets only a few seconds of work it can actually do. Some tasks go to two browsers, some carry hidden known answers, to catch cheats.</p>
           </div>
           <div class="scrolly__step" data-step="4">
             <span class="scrolly__num">04 &middot; Results</span>
             <h3>Your site gets the finished work.</h3>
-            <p>A search box that understands meaning, transcripts of your audio, labels for your images. Widgets read the results directly; the API and webhooks hand them to your own code.</p>
+            <p>A search box that understands meaning, transcripts and subtitles of your audio. Widgets read the results directly; the API and webhooks hand them to your own code.</p>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ===== Capacity: own / exchange / causes / market ===== -->
+  <!-- ===== 4. Two settings ===== -->
+  <section class="section" aria-labelledby="settings">
+    <div class="wrap wrap--narrow">
+      <header class="paper__head">
+        <span class="paper__n">4</span>
+        <h2 id="settings" class="h2">Two settings</h2>
+        <p class="lead">The runner, the job format, the sandbox and the checks are the same in both. What differs is whose browsers lend and who runs the coordinator.</p>
+      </header>
+      <div class="split split--even usecases">
+        <div class="usecase reveal">
+          <span class="paper__sub">4.1</span>
+          <h3>Web pages</h3>
+          <p>A site adds one script tag and verifies its domain on the hosted coordinator. Readers who say yes lend a capped slice of their graphics chip while they read, in place of advertising. The work is built from the site's own public pages and returns to the site.</p>
+          <ul class="list-check">
+            <li>Search by meaning over the site, through the <code>&lt;pagewatt-search&gt;</code> widget</li>
+            <li>Transcripts and subtitles of public audio, English and French</li>
+            <li>A signal the site can use to hide ads for readers who lend</li>
+            <li>A MediaWiki extension</li>
+          </ul>
+          <p class="small muted">Free on a site's own traffic. <a href="/for/site-owners/">For site owners</a> · <a href="https://demo.pagewatt.com/">Demo site</a></p>
+        </div>
+        <div class="usecase reveal" style="--d:80">
+          <span class="paper__sub">4.2</span>
+          <h3>Inside an organization</h3>
+          <p>An organization runs the coordinator itself, inside its own network, and points the runner at it. Colleagues' browsers run the organization's jobs under the same rules: asked first, a visible meter, stopped on a click. Data, models and results stay within the deployment.</p>
+          <ul class="list-check">
+            <li>One Worker: on Cloudflare, or on <code>workerd</code> in your own network</li>
+            <li>Internal mirrors for models and runtime; every file still checked by hash</li>
+            <li>On the hosted dashboard: organizations, roles, audit log, sessions, two-factor authentication</li>
+            <li>Data export, account and organization deletion</li><!--@if privateFleet-->
+            <li>Private fleet: hosted jobs only your members' devices may run</li><!--@endif-->
+          </ul>
+          <p class="small muted"><a href="/docs/self-hosting/">Self-hosting</a> · <a href="/for/enterprises/">For organizations</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 5. Properties ===== -->
+  <section class="section section--sunken" aria-labelledby="properties">
+    <div class="wrap">
+      <div class="wrap--narrow" style="margin-inline:auto">
+      <header class="paper__head">
+        <span class="paper__n">5</span>
+        <h2 id="properties" class="h2">Properties</h2>
+        <p class="lead">Browser compute has a bad history: several initiatives mined crypto in people&rsquo;s tabs, often without asking. These properties are enforced in the runner and the coordinator, not promised in a policy.</p>
+      </header>
+      </div>
+      <div class="principles reveal">
+        <div class="principle"><span class="principle__n">5.1</span><h3>Consent before compute</h3><p>No task runs before an explicit yes. A meter stays on screen with Pause and Stop. Work stops when the tab is hidden, and phones are off by default.</p></div>
+        <div class="principle"><span class="principle__n">5.2</span><h3>Bounded use</h3><p>At most 30% of the GPU by default, CPU at most 30%, a model download budget stated in the banner (320 MB by default).</p></div>
+        <div class="principle"><span class="principle__n">5.3</span><h3>No arbitrary code</h3><p>Jobs name a reviewed runtime and hashed model files. Work runs in a Web Worker with no network of its own; only the page talks to the coordinator.</p></div>
+        <div class="principle"><span class="principle__n">5.4</span><h3>Only what they may see</h3><p>Anything sent to a browser can be read by its owner, so the open network processes only public content. Private data stays inside your own deployment.<!--@if privateFleet--> On the hosted network, private jobs go only to the organization's own devices.<!--@endif--></p></div>
+        <div class="principle"><span class="principle__n">5.5</span><h3>Checked results</h3><p>Duplicates on two browsers and hidden known answers catch bad results. A key with two strikes gets no more work, and its unconfirmed results are redone.</p></div>
+        <div class="principle"><span class="principle__n">5.6</span><h3>No token</h3><p>Contributor credits are a non-transferable record, never cash. Money, where there is any, moves buyer to site through Stripe.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 6. Spare capacity ===== -->
   <section class="section" aria-labelledby="capacity">
     <div class="wrap split">
       <div class="split__sticky">
-        <span class="eyebrow reveal">Your traffic is a resource</span>
-        <h2 id="capacity" class="h2 reveal">Readers' browsers can do far more than one site needs.</h2>
-        <p class="lead reveal">On the reference laptop, one three-minute visit at full speed embeds about 1,160 pages. So nothing is wasted: when your own queue is empty, you choose where your readers' spare capacity goes.</p>
-        <ul class="legend reveal" aria-label="Legend">
-          <li><i class="k-own"></i>Your own jobs</li>
-          <li><i class="k-exchange"></i>Other sites (credits)</li>
-          <li><i class="k-cause"></i>Open-data causes</li>
-          <li><i class="k-market"></i>Paying buyers</li>
+        <span class="paper__n">6</span>
+        <h2 id="capacity" class="h2">Spare capacity</h2>
+        <p>A reader's browser can do more work than one site needs. When a site's own queue is empty, its owner chooses what happens to the rest, and the banner says so before anything runs.</p>
+        <dl class="paper__defs paper__defs--compact">
+          <dt>Exchange</dt><dd>Readers help other sites; the site earns credits (1 credit = 1 second of work on the reference device) to spend on outside help later.</dd>
+          <dt>Causes</dt><dd>Capacity is donated to open-data jobs, such as a CC0 search index of public-domain books.</dd>
+          <dt>Market</dt><dd>Buyers place signed bids on public data; a uniform-price batch auction runs at most every 10 seconds; sellers are paid for verified work through Stripe, minus a 0.1% fee.</dd>
+        </dl>
+        <ul class="legend" aria-label="Legend">
+          <li><i class="k-own"></i>Own jobs</li>
+          <li><i class="k-exchange"></i>Other sites</li>
+          <li><i class="k-cause"></i>Causes</li>
+          <li><i class="k-market"></i>Buyers</li>
           <li><i class="k-idle"></i>Idle</li>
         </ul>
       </div>
       <div class="stack-6">
         <div class="reveal"><div class="net" data-net data-cols="24" data-rows="9" role="img" aria-label="Illustration of many readers' browsers, each working for its own site, another site, a cause or a buyer."></div>
           <p class="small muted mt-6">Illustration, not live data: each square is a reader's browser.</p></div>
-        <div class="grid grid--2">
-          <div class="card reveal"><span class="card__kicker">Own traffic</span><h3>Free</h3><p>Your visitors work on your jobs first. No fee, ever, for your own traffic.</p></div>
-          <div class="card reveal" style="--d:80"><span class="card__kicker">Exchange</span><h3>Bank credits</h3><p>Idle readers help other sites; you earn credits (1 credit = 1 second of reference work) to spend on outside help later.</p></div>
-          <div class="card reveal" style="--d:160"><span class="card__kicker">Market</span><h3>Sell it</h3><p>Set a reserve price. Buyers' bids meet it in a batch auction; you're paid for verified work, minus a 1% fee.</p></div>
-          <div class="card reveal" style="--d:240"><span class="card__kicker">Causes</span><h3>Donate it</h3><p>Send what no one buys to open-data causes, such as a free search index of public-domain books.</p></div>
-        </div>
       </div>
     </div>
   </section>
 
-  <!-- ===== Proof ===== -->
+  <!-- ===== 7. The live network ===== -->
   <section class="section section--sunken" aria-labelledby="proof" data-live>
     <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Proof, not promises</span>
-        <h2 id="proof" class="h2 reveal">Running in production, measured in the open.</h2>
-        <p class="small muted reveal" data-live-status>Live numbers load from api.pagewatt.com.</p>
+      <div class="wrap--narrow" style="margin-inline:auto">
+      <header class="paper__head">
+        <span class="paper__n">7</span>
+        <h2 id="proof" class="h2">The hosted network</h2>
+        <p class="lead">Read from api.pagewatt.com when this page loads.</p>
+      </header>
+        <p class="small muted" data-live-status></p>
       </div>
       <div class="stats reveal">
         <div class="stat"><span class="stat__label">Demo index <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="demo.done">339</span><span class="stat__note" data-live-field="demo.note">passages of the demo site, indexed by readers' browsers.</span></div>
         <div class="stat"><span class="stat__label">Open books <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="cause.done">3,080</span><span class="stat__note" data-live-field="cause.note">passages of public-domain books indexed by donated capacity, CC0.</span></div>
         <div class="stat"><span class="stat__label">Market price <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.price">&mdash;</span><span class="stat__note" data-live-field="market.price.note">Last clearing price, per reference GPU-hour.</span></div>
-        <div class="stat"><span class="stat__label">Last 24 h <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.day">&mdash;</span><span class="stat__note" data-live-field="market.day.note">Traded in the market (Stripe test mode).</span></div>
+        <div class="stat"><span class="stat__label">Last 24 h <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.day">&mdash;</span><span class="stat__note" data-live-field="market.day.note">Traded in the market.</span></div>
       </div>
-      <div class="grid grid--4 mt-8">
-        <div class="card card--flat reveal"><span class="card__kicker">Runner size</span><h3 class="tnum">11.9 KB</h3><p>runner.js, gzipped, models excluded. Models load from public CDNs, never from your server.</p></div>
-        <div class="card card--flat reveal" style="--d:80"><span class="card__kicker">Transcription quality</span><h3 class="tnum">4.6% WER</h3><p>English audiobook readings on a reader's device with the default download budget (8.5% with the smallest model). French: 10.4%, 4.4% on devices that take the large model. <a href="/docs/transcription/">All tiers</a></p></div>
-        <div class="card card--flat reveal" style="--d:160"><span class="card__kicker">Transcription value</span><h3 class="tnum">~1.7&ndash;1.8&times; an ad</h3><p>Per three-minute visit at the default 30% cap, at self-hosted GPU prices and a $2 CPM.</p></div>
-        <div class="card card--flat reveal" style="--d:240"><span class="card__kicker">Embedding value</span><h3 class="tnum">~19% of an ad</h3><p>Search embeddings alone don't pay for an ad at self-hosted prices. They pay for your search box. We say so.</p></div>
-      </div>
-      <p class="small muted mt-6 reveal">Bench numbers: one laptop with an Intel Iris Xe class GPU, Chrome, December 2026. More devices will be measured before launch. <a class="link-arrow" href="/how-it-works/#numbers">How we measure <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
-    </div>
-  </section>
-
-  <!-- ===== Principles ===== -->
-  <section class="section" aria-labelledby="principles">
-    <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Principles</span>
-        <h2 id="principles" class="h2 reveal">The lines we don't cross.</h2>
-        <p class="lead reveal">Browser compute has a bad history: several initiatives mined crypto in people's tabs, often without asking. PageWatt is built so it can't become that.</p>
-      </div>
-      <div class="principles reveal">
-        <div class="principle"><span class="principle__n">01</span><h3>Opt-in, visible, stoppable</h3><p>No compute without an explicit yes. A meter the whole time. Stops when the tab is hidden. Off on phones by default.</p></div>
-        <div class="principle"><span class="principle__n">02</span><h3>Only what they may see</h3><p>Anything sent to a browser can be read by its owner. On the open network, jobs only process content that is already public. Private data goes only to a company's own enrolled devices, end-to-end encrypted. Strangers' browsers may also get pseudonymized fragments (partial privacy, never called encryption) or, for tiny models, data under real homomorphic encryption. <a href="/docs/privacy-levels/">Privacy levels</a>.</p></div>
-        <div class="principle"><span class="principle__n">03</span><h3>No arbitrary code</h3><p>Jobs name an approved runtime and a model pinned by hash. They run in a sandboxed worker with no network of its own. That's what keeps miners out.</p></div>
-        <div class="principle"><span class="principle__n">04</span><h3>No token, no crypto</h3><p>Contributor credits are a record, not money: non-transferable, never cash. Real payments go buyer to site through Stripe.</p></div>
-        <div class="principle"><span class="principle__n">05</span><h3>Open-source core</h3><p>Runner, job spec, presets, widgets and a self-hostable collector are open source (published at launch). Own-traffic use is free.</p></div>
-        <div class="principle"><span class="principle__n">06</span><h3>Disclosed economics</h3><p>1% of contributed tasks keeps PageWatt's servers running; a 1% fee on market sales. Both shown in the banner and the dashboard.</p></div>
+      <div class="wrap--narrow" style="margin-inline:auto">
+        <p class="small muted mt-6">Services: <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a> · <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> · <a href="https://dashboard.pagewatt.com/market">market</a> · <a href="https://overnight.pagewatt.com/">overnight.pagewatt.com</a> · <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a></p>
       </div>
     </div>
   </section>
 
-  <!-- ===== Manifesto teaser ===== -->
-  <section class="section section--inverse" aria-labelledby="manifesto-teaser">
-    <div class="wrap split">
-      <div>
-        <span class="eyebrow reveal">Manifesto</span>
-        <h2 id="manifesto-teaser" class="quote reveal mt-6">Ads rent your attention. We ask to borrow a little <em>electricity</em>, and only if you say yes.</h2>
-      </div>
-      <div class="stack-6 reveal" style="--d:120">
-        <p class="lead">Ads slow pages, follow readers around, and pay publishers less every year. A reader's idle graphics chip can do real work instead: work the site needs, work the commons needs. Capped, visible, and their choice.</p>
-        <a class="btn btn--primary" href="/manifesto/">Read "GPU, not ads" <span class="arrow" aria-hidden="true">&rarr;</span></a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== CTA ===== -->
-  <section class="section">
-    <div class="wrap">
-      <div class="cta-band reveal">
-        <div>
-          <h2>Put your readers' idle GPUs to work.</h2>
-          <p>Add one script tag, verify your domain, build a search index from your sitemap. A test site went from sign-up to readers working in well under 10 minutes.</p>
-        </div>
-        <div class="actions">
-          <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Add your site <span class="arrow" aria-hidden="true">&rarr;</span></a>
-          <a class="btn btn--ghost btn--lg" href="/docs/quick-start/">Quick start</a>
-          <a class="link-arrow" href="/docs/step-by-step/">Step-by-step walkthroughs <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        </div>
-      </div>
+  <!-- ===== 8. Further reading ===== -->
+  <section class="section" aria-labelledby="reading">
+    <div class="wrap wrap--narrow">
+      <header class="paper__head">
+        <span class="paper__n">8</span>
+        <h2 id="reading" class="h2">Further reading</h2>
+      </header>
+      <ul class="paper__refs reveal">
+        <li><a href="/how-it-works/">How it works</a><span>The protocol in the order work flows through it.</span></li>
+        <li><a href="/docs/job-spec/">Job spec</a><span>Every field of a declarative job, runtimes, tasks and units.</span></li>
+        <li><a href="/security/">Security model</a><span>Threats, and what stops each one.</span></li>
+        <li><a href="/docs/self-hosting/">Self-hosting</a><span>Run the coordinator on your own infrastructure.</span></li>
+        <li><a href="/docs/quick-start/">Quick start</a><span>One script tag, a verified domain, a first search index.</span></li>
+        <li><a href="/manifesto/">Manifesto</a><span>Why a reader's attention is worth more than their GPU.</span></li>
+      </ul>
+      <p class="paper__links mt-6"><a href="https://dashboard.pagewatt.com/">Get started</a><a href="/docs/self-hosting/">Self-host</a></p>
     </div>
   </section>
 

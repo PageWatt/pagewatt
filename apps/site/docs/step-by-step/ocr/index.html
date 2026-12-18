@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Get the text of scanned pages (OCR) (step by step) · PageWatt docs</title>
 <meta name="description" content="The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.">
+<meta name="pagewatt-feature" content="images">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -24,8 +25,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,7 +43,7 @@
 <p class="lead">The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Scanned image on your page</span><em aria-hidden="true">&rarr;</em><span>Reader's browser reads the text (OCR)</span><em aria-hidden="true">&rarr;</em><span>Text per image, ready to publish or index</span></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>Scans published as images on your pages</li></ul></div></div>
 
@@ -59,9 +58,9 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Text is jumbled</strong></dt><dd>OCR works best on clean, straight scans at a readable size. Very small or handwritten text is hard.</dd><dt><strong>Scans are PDFs</strong></dt><dd>Only images on your pages are read today; publish page images (JPEG, PNG, WebP) alongside the PDF.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/alt-text/">Add alt text to my images</a></li><li><a href="/docs/step-by-step/search-box/">Make the text searchable</a></li></ul>
+<ul><!--@if images--><li><a href="/docs/step-by-step/alt-text/">Add alt text to my images</a></li><!--@endif--><li><a href="/docs/step-by-step/search-box/">Make the text searchable</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

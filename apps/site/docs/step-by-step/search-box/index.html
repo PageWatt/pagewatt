@@ -24,8 +24,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,7 +42,7 @@
 <p class="lead">A search box that understands meaning (&quot;a story about patience&quot;), built by your own readers.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>3. Search box</h4><span class="sbs-mut">Put this where the search box should appear:</span><div class="sbs-row"><span class="sbs-in">&lt;pagewatt-search site=&quot;…&quot; job=&quot;latest&quot;&gt;</span><span class="sbs-btn sbs-btn--p">Copy</span></div></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>10 minutes, then a few hours of reader visits</div><div><b>You need</b><ul><li>A blog or website you can edit</li><li>A sitemap (most blogs have one at /sitemap.xml)</li><li>An email address</li></ul></div></div>
 
@@ -63,7 +61,7 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>"Check now" says not verified</strong></dt><dd>DNS changes can take up to an hour. Or use the file method: it works at once.</dd><dt><strong>Nobody sees the banner</strong></dt><dd>The banner only shows when there is work. Start the index first, then open your site in a new tab.</dd><dt><strong>Search finds nothing</strong></dt><dd>The index may still be "preparing" or have zero verified tasks. Keyword results still show.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/keep-index-fresh/">Keep the index up to date</a></li><li><a href="/docs/step-by-step/ad-free-option/">Give readers an ad-free option</a></li></ul>
+<ul><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Keep the index up to date</a></li><!--@endif--><li><a href="/docs/step-by-step/ad-free-option/">Give readers an ad-free option</a></li></ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/"><small>Back</small>Step by step</a><a class="next" href="/docs/step-by-step/podcast-transcripts/"><small>Next</small>Get transcripts of my podcast</a></nav>
 </main>

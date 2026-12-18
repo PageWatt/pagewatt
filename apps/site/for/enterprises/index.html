@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt for companies: your idle laptops as a private AI cluster</title>
-<meta name="description" content="Run AI batch work (transcripts, summaries, classification, search over internal documents) on your own staff's laptops instead of paying for cloud GPUs. Opt-in per device. Your data never leaves your network, or leaves it only encrypted with your key.">
+<title>PageWatt inside an organization: AI jobs on your own devices</title>
+<meta name="description" content="Run the PageWatt coordinator inside your own network. Colleagues' browsers that opt in run your organization's AI jobs under the same rules as on the web: asked first, a visible meter, a sandbox, hash-pinned models. Data, models and results stay inside your deployment.">
 <!--@head-->
 </head>
 <body>
@@ -11,56 +11,65 @@
 <main id="main">
   <section class="page-hero">
     <div class="wrap page-hero__inner">
-      <span class="eyebrow reveal">For companies and intranets <span class="badge badge--plan">In development</span></span>
-      <h1 class="h1 reveal" style="--d:80">Your company's idle laptops, as a private AI cluster.</h1>
-      <p class="lead reveal" style="--d:160">You already paid for the hardware. Staff who opt in lend a capped slice of their laptop's graphics chip to your organization's own AI batch work: meeting transcripts, summaries, classification, search over internal documents, any task the approved runtime supports. Your data never leaves your network, or leaves it only encrypted with your key.</p>
-      <div class="actions reveal" style="--d:240">
-        <a class="btn btn--primary btn--lg" href="#savings">Estimate your savings <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        <a class="btn btn--lg" href="#deployment">Where your data goes</a>
-        <a class="link-arrow" href="#security">Security review answers <span class="arrow" aria-hidden="true">&rarr;</span></a>
-      </div>
-      <p class="small muted reveal" style="--d:300">No ads, no reselling, no payouts. A private fleet does your own work only; idle capacity is never donated or sold unless an admin of your organization turns that on.</p>
+      <span class="eyebrow reveal">Inside an organization</span>
+      <h1 class="h1 reveal" style="--d:80">The protocol, on your own devices.</h1>
+      <p class="lead reveal" style="--d:160">An organization can run the PageWatt coordinator itself, inside its own network. Colleagues who opt in lend a capped slice of their computer's graphics chip to the organization's own AI jobs, under the same rules as on the public web: asked first, a visible meter, a sandbox, models pinned by hash. The data, the models and the results stay inside the deployment.</p>
+      <p class="paper__links reveal" style="--d:240"><a href="/docs/self-hosting/">Self-hosting guide</a><a href="#controls">Account controls</a><a href="#security">Security questions</a></p>
     </div>
   </section>
 
   <section class="section">
-    <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Why</span>
-        <h2 class="h2 reveal">Savings and privacy, not ad revenue.</h2>
-        <p class="lead reveal">A public website uses PageWatt to replace ads. A company uses it to stop renting GPUs for work its own machines can do.</p>
-      </div>
-      <div class="grid grid--3">
-        <div class="card reveal"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><h3>Hardware you already own</h3><p>Most office laptops have a graphics chip that sits idle all day. On our reference laptop (Intel Iris Xe class), a 30% slice transcribes about 7 seconds of audio per second.</p></div>
-        <div class="card reveal" style="--d:80"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6Z"/><path d="M9 11.5h6v4.5H9zM10 11.5V10a2 2 0 0 1 4 0v1.5"/></svg></span><h3>Data stays inside</h3><p>At the private-fleet level, tasks only go to your organization's enrolled devices, and the content never crosses the internet in the clear.</p></div>
-        <div class="card reveal" style="--d:160"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg></span><h3>Any batch task</h3><p>Jobs are task-agnostic: transcription, summaries, labels, extraction, embeddings for search, alt text, and prompts you write yourself, on hash-pinned open models.</p></div>
-      </div>
+    <div class="wrap wrap--narrow">
+      <header class="paper__head"><span class="paper__n">1</span><h2 class="h2">Why run it inside</h2></header>
+      <dl class="paper__defs reveal">
+        <dt>Hardware already owned</dt><dd>Most office computers have a graphics chip that sits idle for most of the day. A browser can run small AI models on it, with nothing to install.</dd>
+        <dt>Data stays inside</dt><dd>With your own coordinator, tasks, inputs and results never cross the internet. Models and the runtime can load from an internal mirror; every file is still checked against its sha256.</dd>
+        <dt>Same rules as the web</dt><dd>Each device opts in with its user's own click, shows a meter with a stop button, and stops when the tab is hidden. An organization cannot switch it on remotely.</dd>
+        <dt>Same job format</dt><dd>Declarative jobs: an approved runtime, a task it supports, a model pinned by hash. Transcription and embeddings for search are the tested presets.</dd>
+      </dl>
     </div>
   </section>
 
   <section class="section section--sunken">
     <div class="wrap split">
       <div class="split__sticky">
-        <span class="eyebrow reveal">How a private fleet works</span>
-        <h2 class="h2 reveal">Same runner, your own members only.</h2>
-        <p class="lead reveal">The machinery is the one already live for public sites. The difference is who may receive a task, and where its data travels.</p>
+        <span class="paper__n">2</span>
+        <h2 class="h2">The self-hosted deployment</h2>
+        <p>The coordinator is one Cloudflare Worker with a Durable Object per queue. The same code runs on <code>workerd</code>, Cloudflare's open-source runtime, so it can live entirely inside your network.</p>
+        <p class="small"><a class="link-arrow" href="/docs/self-hosting/">Step-by-step self-hosting <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
-      <ol class="list-check reveal">
-        <li><b>You create a job at the private-fleet level.</b> It names an approved runtime, a model pinned by hash, and your inputs: recordings, documents, tickets.</li>
-        <li><b>Employees opt in, per device.</b> They open the PageWatt page on your intranet (or overnight mode on a charging machine) while signed in to your organization, and say yes. A meter shows what runs; a button stops it.</li>
-        <li><b>Tasks go only to your enrolled devices.</b> Each lease is sized to the device, a few seconds of work, and only for models that device can hold.</li>
-        <li><b>Results come back verified.</b> Duplicates and known-answer tasks catch broken or tampered results, as on the open network.</li>
-        <li><b>Nothing leaves unless you say so.</b> Idle capacity is off by default for organizations. An admin can choose to bank, donate or sell it later.</li>
-      </ol>
+      <div class="stack-6">
+        <figure class="figure reveal">
+          <svg class="diagram draw" viewBox="0 0 480 300" role="img" aria-label="Self-hosted: inside your network, the coordinator, an internal model mirror, your data and your colleagues' browsers. Nothing crosses the network boundary.">
+            <rect x="10" y="10" width="460" height="280" rx="16" class="box-soft"/>
+            <text x="30" y="38" class="t-small t-muted t-bold">YOUR NETWORK</text>
+            <g class="f" style="--d:100"><rect x="160" y="56" width="160" height="50" rx="10" class="box-ink"/><text x="240" y="86" text-anchor="middle" class="t-bold on-ink">Your coordinator</text></g>
+            <g class="f" style="--d:300"><rect x="30" y="200" width="120" height="50" rx="10" class="box"/><text x="90" y="230" text-anchor="middle" class="t-small">Model mirror</text>
+            <rect x="180" y="200" width="120" height="50" rx="10" class="box-accent"/><text x="240" y="222" text-anchor="middle" class="t-small t-bold">Browsers</text><text x="240" y="238" text-anchor="middle" class="t-small t-muted">said yes</text>
+            <rect x="330" y="200" width="120" height="50" rx="10" class="box"/><text x="390" y="230" text-anchor="middle" class="t-small">Your data</text></g>
+            <path class="d line-accent" pathLength="1" d="M240 106V200" style="--d:500"/>
+            <path class="d line dash" pathLength="1" d="M180 225H150" style="--d:700"/>
+            <path class="d line" pathLength="1" d="M300 225H330" style="--d:800"/>
+            <text x="250" y="160" class="t-mono t-accent f" style="--d:900">lease / submit</text>
+            <text x="240" y="278" text-anchor="middle" class="t-small t-muted f" style="--d:1000">nothing leaves the network</text>
+          </svg>
+        </figure>
+        <ul class="list-check reveal">
+          <li><b>Coordinator.</b> <code>wrangler dev --local</code> runs it on one machine for a team; for a service, run <code>workerd</code> in a container behind your reverse proxy, with persistent storage.</li>
+          <li><b>Runner.</b> The same <code>runner.js</code>, pointed at your coordinator with <code>data-api</code>, on an intranet page.</li>
+          <li><b>Mirrors.</b> <code>data-model-mirror</code> and <code>data-runtime-mirror</code> load the pinned files from internal servers. Hashes are checked as usual.</li>
+          <li><b>Jobs.</b> Created through the API with an admin token: a runtime, a pinned model and your inputs. Results by API or webhook.</li>
+        </ul>
+      </div>
     </div>
   </section>
-
+<!--@if privateFleet-->
   <section class="section" id="deployment">
     <div class="wrap">
       <div class="section__head">
-        <span class="eyebrow reveal">Deployment modes <span class="badge badge--plan">In development</span></span>
+        <span class="eyebrow reveal">Deployment modes</span>
         <h2 class="h2 reveal">Why would internal work go through the internet? It doesn't have to.</h2>
-        <p class="lead reveal">Your data never leaves your network, or leaves it only encrypted with your key. Pick the mode your security team is comfortable with.</p>
+        <p class="lead reveal">Your data never leaves your network, or leaves it only encrypted with your key.</p>
       </div>
       <figure class="reveal diagram-scroll">
         <svg class="diagram" viewBox="0 0 960 300" role="img" aria-label="Three deployment modes. Hosted: devices exchange encrypted data through PageWatt, which cannot read it. Hybrid: devices fetch and post data inside the company network; only task ids go to PageWatt. Self-hosted: the coordinator and model mirror run inside the company network; nothing goes out.">
@@ -103,7 +112,7 @@
       <div class="grid grid--3 mt-8">
         <div class="card reveal"><span class="card__kicker">1 · Nothing to install</span><h3>Hosted, end-to-end encrypted</h3><p>PageWatt coordinates the queue but only relays data encrypted with your organization's own key, shared only among your enrolled devices. PageWatt can't read it. What we do see: task ids, sizes, timing, which devices worked.</p></div>
         <div class="card reveal" style="--d:80"><span class="card__kicker">2 · Data stays on your network</span><h3>Hybrid</h3><p>Devices fetch inputs from, and post results to, internal addresses you control. Only task ids and status reach PageWatt; the content never crosses the internet. You run one small internal endpoint.</p></div>
-        <div class="card reveal" style="--d:160"><span class="card__kicker">3 · Enterprise edition</span><h3>Self-hosted or air-gapped</h3><p>The coordinator runs inside your network, and models load from an internal mirror instead of public CDNs. No connection to PageWatt at all.</p></div>
+        <div class="card reveal" style="--d:160"><span class="card__kicker">3 · No connection to PageWatt</span><h3>Self-hosted or air-gapped</h3><p>The coordinator runs inside your network, and models load from an internal mirror instead of public CDNs. No connection to PageWatt at all.</p></div>
       </div>
     </div>
   </section>
@@ -117,116 +126,59 @@
       </div>
       <div class="table-wrap reveal">
         <table>
-          <thead><tr><th>Level</th><th>Who computes</th><th>What they can read</th><th>Good for</th><th>Status</th></tr></thead>
+          <thead><tr><th>Level</th><th>Who computes</th><th>What they can read</th><th>Good for</th></tr></thead>
           <tbody>
-            <tr><td><b>Open</b></td><td>Any consenting browser</td><td>Everything, so public content only</td><td>Search, transcripts and alt text of public pages</td><td><span class="badge badge--ok">Live</span></td></tr>
-            <tr><td><b>Private fleet</b></td><td>Your organization's signed-in members and their overnight machines</td><td>Everything, but they are insiders who can already see it</td><td>Internal documents, meeting recordings you own, drafts, customer data staff already handle</td><td><span class="badge badge--plan">In development</span></td></tr>
-            <tr><td><b>Fragmented</b></td><td>Any consenting browser</td><td>Small pseudonymized fragments, never a whole document. Names, numbers and emails are replaced on your side and restored there.</td><td>Low-sensitivity business text: single fields, short tickets</td><td><span class="badge badge--plan">In development</span></td></tr>
-            <tr><td><b>Encrypted</b></td><td>Any consenting browser</td><td>Nothing: homomorphic encryption</td><td>Tiny models only (classification, scoring). Far slower than plain work.</td><td><span class="badge badge--plan">In development</span></td></tr>
+            <tr><td><b>Open</b></td><td>Any consenting browser</td><td>Everything, so public content only</td><td>Search, transcripts and alt text of public pages</td></tr>
+            <tr><td><b>Private fleet</b></td><td>Your organization's signed-in members and their overnight machines</td><td>Everything, but they are insiders who can already see it</td><td>Internal documents, meeting recordings you own, drafts, customer data staff already handle</td></tr>
+            <!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any consenting browser</td><td>Small pseudonymized fragments, never a whole document. Names, numbers and emails are replaced on your side and restored there.</td><td>Low-sensitivity business text: single fields, short tickets</td></tr><!--@endif-->
+            <!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any consenting browser</td><td>Nothing: homomorphic encryption</td><td>Tiny models only (classification, scoring). Far slower than plain work.</td></tr><!--@endif-->
           </tbody>
         </table>
       </div>
-      <p class="note reveal"><span>Fragmented is <b>partial</b> privacy, not encryption: a fragment can still reveal something on its own. For anything sensitive, use the private fleet. Encrypted runs only the tiny models homomorphic encryption can handle today; it will not run a transcription or a summary.</span></p>
+      <!--@if fragmented--><p class="note reveal"><span>Fragmented is <b>partial</b> privacy, not encryption: a fragment can still reveal something on its own. For anything sensitive, use the private fleet. Encrypted runs only the tiny models homomorphic encryption can handle today; it will not run a transcription or a summary.</span></p><!--@endif-->
     </div>
   </section>
 
-  <section class="section" id="savings">
-    <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Savings, worked example</span>
-        <h2 class="h2 reveal">What would a fleet of laptops replace?</h2>
-        <p class="lead reveal">An illustration with one measured number and labeled assumptions. Change the inputs to match your company. It is not a quote, and your hardware will differ.</p>
-      </div>
-      <form class="calc reveal" data-savings aria-label="Savings calculator for meeting transcription">
-        <div class="calc__inputs">
-          <label>Laptops that opt in <input type="number" name="devices" value="200" min="1" max="100000" step="1" inputmode="numeric"></label>
-          <label>Hours a day each lends <small>assumption</small><input type="number" name="hours" value="2" min="0" max="24" step="0.5" inputmode="decimal"></label>
-          <label>Working days a month <small>assumption</small><input type="number" name="days" value="21" min="1" max="31" step="1" inputmode="numeric"></label>
-          <label>Meeting audio, hours a month <small>assumption</small><input type="number" name="audio" value="2000" min="0" max="10000000" step="10" inputmode="numeric"></label>
-          <label>Cloud price per audio hour, USD <small>cited below</small><input type="number" name="price" value="0.36" min="0" max="100" step="0.01" inputmode="decimal"></label>
-        </div>
-        <div class="stats calc__out" aria-live="polite">
-          <div class="stat"><span class="stat__label">Fleet capacity</span><span class="stat__value"><span data-out="capacity">57,960</span><small>audio h / month</small></span><span class="stat__note">at 6.9 audio seconds per second per laptop</span></div>
-          <div class="stat"><span class="stat__label">Laptop-hours needed</span><span class="stat__value"><span data-out="needed">290</span><small>h / month</small></span><span class="stat__note" data-out="share">3% of what the fleet lends</span></div>
-          <div class="stat"><span class="stat__label">Cloud bill avoided</span><span class="stat__value"><span data-out="month">$720</span><small>/ month</small></span><span class="stat__note" data-out="year">$8,640 a year</span></div>
-          <div class="stat"><span class="stat__label">PageWatt fee</span><span class="stat__value">$0</span><span class="stat__note">Own-organization work is free, like own traffic.</span></div>
-        </div>
-      </form>
-      <div class="grid grid--2 mt-8">
-        <div class="reveal">
-          <h3 class="h3">Measured</h3>
-          <ul class="list-check mt-6">
-            <li><b>6.9 audio seconds per second</b>: Moonshine tiny (our English preset) on one laptop, Intel Iris Xe class integrated GPU, Chrome on Windows, plugged in, at the default 30% cap. PageWatt job bench, 17 December 2026.</li>
-            <li><b>4.6% word error rate</b> on English audiobook speech on a reader's device with the default download budget, 14% on phone-quality calls with crowd verification (three readers vote). Fine for search and drafts; review before using as verbatim minutes. <a href="/docs/transcription/">All tiers</a></li>
-          </ul>
-        </div>
-        <div class="reveal" style="--d:80">
-          <h3 class="h3">Assumed or cited</h3>
-          <ul class="list-check mt-6">
-            <li><b>Cloud price $0.36 per audio hour</b>: OpenAI Whisper API list price, $0.006 a minute, checked December 2026. AssemblyAI Universal-2 lists $0.15 an hour; self-hosted Whisper on rented GPUs runs about $0.007 to $0.02 an hour.</li>
-            <li><b>Not measured:</b> other laptop models, meeting audio (noisier than audiobooks), your opt-in rate, how long staff keep the page open. Electricity is not counted.</li>
-            <li><b>Honest takeaway:</b> transcription is cheap in the cloud, so the saving here is real but modest. The stronger reasons are usually privacy (recordings never leave the company) and heavier work such as summaries and prompts, whose browser speed we have not measured yet.</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--sunken">
-    <div class="wrap split">
-      <div class="split__sticky">
-        <span class="eyebrow reveal">What IT controls</span>
-        <h2 class="h2 reveal">Built on the organization model that is already live.</h2>
-      </div>
-      <ul class="list-check reveal">
-        <li><b>Organizations and roles.</b> Owner, admin, developer, billing and viewer, one permission check on every API route. Invitations by email, single use, 7 days. <span class="badge badge--ok">Live</span></li>
-        <li><b>Audit log.</b> Who did what, to what, when, and the country of the request; IP addresses are never stored. Export as CSV. <span class="badge badge--ok">Live</span></li>
-        <li><b>Sessions.</b> Every signed-in session with device and last activity; end any of them, or all others at once. <span class="badge badge--ok">Live</span></li>
-        <li><b>Kill switches.</b> Pause, resume or cancel any job, any time. API keys per site with a read or jobs role. <span class="badge badge--ok">Live</span></li>
-        <li><b>Who may compute, and where data travels.</b> Private-fleet jobs, enrolled devices, the three deployment modes; idle capacity off by default. <span class="badge badge--plan">In development</span></li>
-        <li><b>Two-factor authentication.</b> Authenticator app (TOTP) with one-time recovery codes and optional 30-day trusted devices. Owners and admins can require it for every member, with a grace period; the member list shows who has it; owners can reset a lost device. Every event is in the audit log. <span class="badge badge--ok">Live</span></li>
-        <li><b>Deletion and export.</b> Download all your data as JSON; delete an organization or an account with a 30-day restore window, blocked while money is still in flight. <span class="badge badge--ok">Live</span></li>
-        <li><b>Single sign-on (SAML, OIDC), SCIM, custom roles.</b> Not available yet. Sign-in today is by email link, GitHub or Google, plus two-factor. <span class="badge">Not yet</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap">
-      <div class="section__head">
-        <span class="eyebrow reveal">Deploy</span>
-        <h2 class="h2 reveal">Four steps, once private fleets ship.</h2>
-      </div>
-      <ol class="grid grid--4" style="list-style:none">
-        <li class="card reveal"><span class="card__kicker">Step 1</span><h3>Create the organization</h3><p>Sign in at dashboard.pagewatt.com, create an organization, invite your admins. This part is live today.</p></li>
-        <li class="card reveal" style="--d:80"><span class="card__kicker">Step 2</span><h3>Choose a mode</h3><p>Hosted with your key, hybrid with an internal endpoint, or self-hosted inside your network.</p></li>
-        <li class="card reveal" style="--d:160"><span class="card__kicker">Step 3</span><h3>Staff opt in</h3><p>One <code>&lt;script&gt;</code> tag on an intranet page, or overnight mode. Each device enrolls with its owner's own click.</p></li>
-        <li class="card reveal" style="--d:240"><span class="card__kicker">Step 4</span><h3>Create private-fleet jobs</h3><p>From the dashboard or the API, with a runtime, a pinned model and your inputs. Results by API or signed webhook.</p></li>
-      </ol>
-      <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/how-it-works/">How the system works <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/security/">Security model <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/step-by-step/team/">Step by step: invite your team <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+<!--@endif-->
+  <section class="section" id="controls">
+    <div class="wrap wrap--narrow">
+      <header class="paper__head"><span class="paper__n">3</span><h2 class="h2">Account controls on the hosted dashboard</h2>
+        <p class="lead">For teams that also use the hosted network, at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>.</p></header>
+      <dl class="paper__defs reveal">
+        <dt>Organizations and roles</dt><dd>Owner, admin, developer, billing and viewer, one permission check on every API route. Invitations by email, single use, valid 7 days. <a href="/docs/step-by-step/team/">Invite a team</a>.</dd>
+        <dt>Audit log</dt><dd>Who did what, to what, when, and the country of the request; IP addresses are never stored. Export as CSV.</dd>
+        <dt>Sessions</dt><dd>Every signed-in session with device and last activity; end any of them, or all others at once.</dd>
+        <dt>Two-factor authentication</dt><dd>Authenticator app (TOTP) with one-time recovery codes and optional 30-day trusted devices. Owners and admins can require it for every member, with a grace period. <a href="/docs/two-factor/">Two-factor guide</a>.</dd>
+        <dt>Kill switches</dt><dd>Pause, resume or cancel any job, any time. API keys per site, with a read or jobs role.</dd>
+        <dt>Export and deletion</dt><dd>All your data as JSON; an organization or an account deleted with a 30-day restore window. <a href="/docs/delete/">Deletion guide</a>.</dd>
+        <dt>Sign-in</dt><dd>Email link, GitHub or Google, plus two-factor authentication.</dd>
+      </dl>
     </div>
   </section>
 
   <section class="section section--sunken" id="security">
     <div class="wrap wrap--narrow">
-      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Security review questions.</h2></div>
+      <header class="paper__head"><span class="paper__n">4</span><h2 class="h2">Security review questions</h2></header>
       <div class="faq reveal">
-        <details><summary>Why would internal work go through the internet?</summary><div class="faq__a"><p>It doesn't have to. In <b>hosted</b> mode PageWatt only relays data encrypted with your organization's key, which only your enrolled devices hold, so we can't read it. In <b>hybrid</b> mode devices fetch and post data on your internal network and only task ids reach PageWatt. In <b>self-hosted</b> mode the whole coordinator and a model mirror run inside your network. All three are in development.</p></div></details>
+        <details><summary>Does internal work go through the internet?</summary><div class="faq__a"><p>Not when you self-host. The coordinator, your inputs and results stay inside your network, and models can load from an internal mirror.<!--@if privateFleet--> On the hosted network, a private-fleet job relays data only encrypted with your organization's key, or keeps it on your network in hybrid mode.<!--@endif--></p></div></details>
         <details><summary>What exactly runs on employee devices?</summary><div class="faq__a"><p>A small script (the runner, about 12 KB gzipped) and, after the employee says yes, an approved runtime (transformers.js on ONNX Runtime Web) with a model pinned by sha256. The runner refuses any model file that isn't listed in the job or doesn't match its hash.</p></div></details>
-        <details><summary>Which models can we run?</summary><div class="faq__a"><p>Any public Hugging Face model an approved runtime reads: ONNX (transformers.js, every task), GGUF (llama.cpp, GPU or CPU) and reviewed MLC builds (WebLLM). Members' overnight machines and fleet devices take models up to 5 GB, so 7–8B chat models in 4-bit run on your own hardware. Models are pinned by sha256; repos that need their own code are refused. See <a href="/docs/models/">Use any Hugging Face model</a>.</p></div></details>
-        <details><summary>Can a job ship its own code?</summary><div class="faq__a"><p>No. Jobs are declarative: they name an approved runtime and a hashed model, never JavaScript. A hashed model is data. A hashed program (for example a WASM module) runs only after review into the runtime registry.</p></div></details>
+<!--@if anyModel-->        <details><summary>Which models can we run?</summary><div class="faq__a"><p>Any public Hugging Face model an approved runtime reads: ONNX (transformers.js, every task), GGUF (llama.cpp, GPU or CPU) and reviewed MLC builds (WebLLM). Members' overnight machines and fleet devices take models up to 5 GB, so 7–8B chat models in 4-bit run on your own hardware. Models are pinned by sha256; repos that need their own code are refused. See <a href="/docs/models/">Use any Hugging Face model</a>.</p></div></details>
+<!--@else-->        <details><summary>Which models can we run?</summary><div class="faq__a"><p>Models the approved runtime (transformers.js, ONNX) reads, pinned by sha256: the transcription and embedding presets, or another model of a supported task named in the job. Repositories that need their own code are refused.</p></div></details>
+<!--@endif-->        <details><summary>Can a job ship its own code?</summary><div class="faq__a"><p>No. Jobs are declarative: they name an approved runtime and a hashed model, never JavaScript. A hashed model is data. A hashed program (for example a WASM module) runs only after review into the runtime registry.</p></div></details>
         <details><summary>What can the sandbox reach on the network?</summary><div class="faq__a"><p>Work runs in a Web Worker with no network access except the job queue and the runtime's pinned model files (public CDNs such as Hugging Face and jsDelivr, or your internal mirror in self-hosted mode). It can't read the page, cookies or other tabs.</p></div></details>
-        <details><summary>Battery, heat and fan noise?</summary><div class="faq__a"><p>GPU work is capped at 30% by default and CPU work always at 30%. It stops when the tab is hidden and is off on battery-only phones by default. Overnight mode stops when the machine is unplugged. On our test laptop the GPU stayed silent even at 100%; CPU work at high load is noisy, which is why it is capped.</p></div></details>
+        <details><summary>Battery, heat and fan noise?</summary><div class="faq__a"><p>GPU work is capped at 30% by default and CPU work always at 30%. It stops when the tab is hidden and is off on battery-only phones by default. Overnight mode stops when the machine is unplugged.</p></div></details>
         <details><summary>Is employee consent real?</summary><div class="faq__a"><p>Yes. Each device opts in with the employee's own click, shows a visible meter and a stop button, and can stop at any time. An organization can't switch it on remotely. We recommend you mention it in your IT policy too.</p></div></details>
-        <details><summary>Where is our data hosted?</summary><div class="faq__a"><p>The hosted platform runs on Cloudflare (Workers, Durable Objects, D1, R2). In hosted mode, task content there is encrypted with your key; in hybrid and self-hosted modes it isn't there at all. Region-pinned storage (for example EU-only) is not offered yet.</p></div></details>
         <details><summary>Do you store employee personal data?</summary><div class="faq__a"><p>Members are identified by their verified email, as for any dashboard user. Devices are a random key kept in the browser; only a hash of it reaches the server. No analytics, no tracking.</p></div></details>
-        <details><summary>Do you support SSO?</summary><div class="faq__a"><p>Not yet. Sign-in is by email link, GitHub or Google. Two-factor authentication with an authenticator app is live and can be required for a whole organization; SAML/OIDC single sign-on and SCIM provisioning are not built yet.</p></div></details>
         <details><summary>Can it be used for crypto mining?</summary><div class="faq__a"><p>No. No arbitrary code, a runtime registry, hashes for every file, and a sandbox with no network of its own. PageWatt has no token and never will.</p></div></details>
       </div>
     </div>
   </section>
 
-  <section class="section"><div class="wrap"><div class="cta-band reveal"><div><h2>Private fleets are in development.</h2><p>Organizations, roles, the audit log and kill switches are live today. Create an organization now and tell us about your workload.</p></div><div class="actions"><a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/">Create an organization <span class="arrow" aria-hidden="true">&rarr;</span></a></div></div></div></section>
+  <section class="section">
+    <div class="wrap wrap--narrow">
+      <p class="paper__links"><a href="/docs/self-hosting/">Self-host</a><a href="/how-it-works/">How it works</a><a href="/security/">Security model</a></p>
+    </div>
+  </section>
 </main>
 <!--@footer-->
 </body>

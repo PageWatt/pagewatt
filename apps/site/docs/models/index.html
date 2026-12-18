@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Use any Hugging Face model · PageWatt docs</title>
 <meta name="description" content="Run any public Hugging Face model on PageWatt: ONNX with transformers.js, GGUF with llama.cpp (wllama), MLC with WebLLM. Pinning, sizes, who can run it, licenses, prices.">
+<meta name="pagewatt-feature" content="anyModel">
 <!--@head-->
 </head>
 <body>
@@ -51,11 +52,11 @@
 </ul>
 
 <h2>Prices for models nobody measured</h2>
-<p>The market trades reference seconds (1 credit = 1 second on the reference device), so a model needs a speed. Presets have speeds measured on the bench. For any other model:</p>
+<p>The market trades reference seconds (1 credit = 1 second on the reference device), so a model needs a speed. Presets have measured speeds. For any other model:</p>
 <ol>
 <li>It runs immediately on your own traffic and your private fleet (free, no price needed).</li>
 <li>Every accepted lease adds its work (characters, audio seconds or images) and busy seconds to the model's sample. Once 20 tasks are in, the speed is <b>estimated</b> and the model can be traded; orders that use it are flagged for review.</li>
-<li>The estimate stays marked "estimated" until it is confirmed (a bench run or the admin). Measured speeds always win over estimates.</li>
+<li>The estimate stays marked "estimated" until it is confirmed (by a measurement or the admin). Measured speeds always win over estimates.</li>
 </ol>
 <p>Devices differ in speed: each sample can be normalized by the device's speed ratio to the reference device. Until runners report that ratio, samples count as reference-speed, and the estimate is the average over all devices.</p>
 

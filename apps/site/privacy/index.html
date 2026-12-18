@@ -18,24 +18,23 @@
   </section>
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
-<div class="note"><p>Plain-language summary of how the system works today. A formal privacy policy comes with the legal check before launch.</p></div>
+<div class="note"><p>A plain-language description of what the system stores.</p></div>
 <h2>Readers (contributors)</h2>
 <ul>
 <li><strong>A random key</strong>, made in the browser and kept in that site's local storage. The platform never stores it: contributions are recorded under its <strong>SHA-256 hash</strong>, per day, site and kind of work.</li>
 <li><strong>Remove it all:</strong> see <a href="/docs/wipe/">Remove everything PageWatt stored</a> (one click per site, or by hand).</li>
 <li><strong>The consent answer</strong>, in the site's local storage (for example <code>yes:own,exchange,cause</code>, or <code>no</code> with a date). No cookie.</li>
 <li><strong>A coarse device profile</strong> sent with each work request: available backends (GPU or CPU), a memory class, whether the GPU does 16-bit math, the cap, and measured speed per model. No fingerprint, nothing that identifies you.</li>
-<li><strong>Nothing about what you read</strong> beyond the site you are on, and no personal data. What readers' browsers process is public content, or pseudonymized fragments (<a href="/docs/privacy-levels/">privacy levels</a>).</li>
+<li><strong>Nothing about what you read</strong> beyond the site you are on, and no personal data. What readers' browsers process is public content<!--@if fragmented-->, or pseudonymized fragments<!--@endif--> (<a href="/docs/privacy-levels/">privacy levels</a>).</li>
 <li><strong>Search queries</strong> typed in <code>&lt;pagewatt-search&gt;</code> are embedded in your browser and never sent to PageWatt.</li>
 <li><strong>Impact page:</strong> the meter's Impact link carries your key in the URL fragment, which browsers never send to servers. The impact page keeps keys in its own local storage. A public page is opt-in and can be made private again.</li>
-<li>Planned network statistics (for the operator) use <strong>country-level aggregates only</strong>, from Cloudflare request headers.</li>
 </ul>
 <h2>Site owners and buyers</h2>
 <ul>
 <li><strong>Account:</strong> only your verified email (from the email link, GitHub or Google), and a session cookie for the dashboard. Sessions keep a device label (such as "Chrome on Windows") and a country, never an IP address.</li>
 <li><strong>Two-factor authentication</strong> (if you turn it on): your authenticator secret, encrypted; your recovery codes, hashed; and, if you choose "Trust this device", a random cookie on that device, stored hashed on our side.</li>
 <li><strong>Sites:</strong> domain, verification state, idle choice, reserve price; API keys stored hashed; your webhook URL and secret.</li>
-<li><strong>Private fleet:</strong> your enrolled devices (the name you typed, a public key, a hash of the runner's local key), and your organization's data key <em>wrapped</em> for each device, which PageWatt can't open. Private inputs and results are stored as ciphertext (end-to-end mode) or not at all (hybrid mode: only URLs and acknowledgments).</li>
+<!--@if privateFleet--><li><strong>Private fleet:</strong> your enrolled devices (the name you typed, a public key, a hash of the runner's local key), and your organization's data key <em>wrapped</em> for each device, which PageWatt can't open. Private inputs and results are stored as ciphertext (end-to-end mode) or not at all (hybrid mode: only URLs and acknowledgments).</li><!--@endif-->
 <li><strong>Buyers:</strong> buyer name, registered <em>public</em> signing keys, orders with their signature and the results of automated checks.</li>
 <li><strong>Payments:</strong> handled by Stripe. Cards, bank details, invoices and payouts live on Stripe's side; PageWatt keeps Stripe ids, amounts and receipts, never card or bank numbers.</li>
 </ul>

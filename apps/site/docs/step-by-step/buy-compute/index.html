@@ -24,8 +24,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,15 +42,15 @@
 <p class="lead">Thousands of browsers embed or transcribe public data for you, paid by the hour, with signed receipts.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For buyers.</span></p>
+<p class="muted small">For buyers.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/buy"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/buy</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>New order</h4><div class="sbs-row"><span class="sbs-mut">Job: Embed text</span><span class="sbs-in">dickens-index</span></div><span class="sbs-in">{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best…&quot;}</span><div class="sbs-row"><span class="sbs-mut">Max price · Budget $ · Deadline</span><span class="sbs-btn sbs-btn--p">Sign and send</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>You need</b><ul><li>Public data only (anyone can read it)</li><li>A card (test mode for now: use Stripe test card 4242 4242 4242 4242)</li></ul></div></div>
-<div class="note note--warn"><p>Stripe test mode: orders fill and receipts are signed, but no real money moves yet.</p></div>
+<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>You need</b><ul><li>Public data only (anyone can read it)</li><li>A payment card</li></ul></div></div>
+
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open Buy compute</h3><p>Log in at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>. In the top menu, press <strong>Buy compute</strong>.</p></li>
 <li><h3>Become a buyer</h3><p>Type your name or organization. Press <strong>Become a buyer</strong>.</p></li>
-<li><h3>Add a card</h3><p>Top menu <strong>Billing</strong>, then <strong>Add a card on Stripe</strong>. Stripe keeps the card; PageWatt never sees it.</p><p class="sbs-check">"Card: Visa ···4242".</p></li>
+<li><h3>Add a card</h3><p>Top menu <strong>Billing</strong>, then <strong>Add a card on Stripe</strong>. Stripe keeps the card; PageWatt never sees it.</p><p class="sbs-check">"Card:" with your card's brand and last four digits.</p></li>
 <li><h3>Make a signing key</h3><p>Back in <strong>Buy compute</strong>, under <strong>Signing keys</strong>, type a label like <code>laptop</code>, press <strong>Create a key</strong>. Your browser downloads a key file. Keep it safe: it places orders in your name.</p></li>
 <li><h3>Fill in the order</h3><p>Under <strong>New order</strong>: pick the <strong>Job</strong> (embed or transcribe), give it a short name, paste your inputs (one JSON line per item, each with the public page it comes from).</p><div class="code"><div class="code__head"><span>json</span></div><pre><code>{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best of times, it was the worst of times...&quot;}</code></pre></div></li>
 <li><h3>Set price and budget</h3><p><strong>Max price</strong>: the most you pay per unit (look at <strong>Market</strong> for the last price). <strong>Budget $</strong>: the most you spend in total.</p></li>
@@ -64,7 +62,7 @@
 <h2>Next</h2>
 <ul><li><a href="/docs/step-by-step/verify-receipt/">Verify a receipt</a></li><li><a href="/docs/tutorials/first-order/">Order from a script</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/keep-index-fresh/"><small>Previous</small>Keep my site index up to date automatically</a><a class="next" href="/docs/step-by-step/sell-capacity/"><small>Next</small>Sell my site's spare capacity</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if perpetualJobs--><a class="prev" href="/docs/step-by-step/keep-index-fresh/"><small>Previous</small>Keep my site index up to date automatically</a><!--@else--><!--@if prompts--><a class="prev" href="/docs/step-by-step/own-task/"><small>Previous</small>Write my own task in plain words</a><!--@else--><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><!--@endif--><a class="next" href="/docs/step-by-step/sell-capacity/"><small>Next</small>Sell my site's spare capacity</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

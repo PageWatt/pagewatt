@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Keep my site index up to date automatically (step by step) · PageWatt docs</title>
 <meta name="description" content="PageWatt checks your sitemap on a schedule and processes only new or changed pages. The search box uses the result by itself.">
+<meta name="pagewatt-feature" content="perpetualJobs">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -24,8 +25,6 @@
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
 .sbs-check::before{content:"You should now see: ";font-weight:600}
-.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
-.sbs-coming::before{content:"Coming: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -44,10 +43,10 @@
 <p class="lead">PageWatt checks your sitemap on a schedule and processes only new or changed pages. The search box uses the result by itself.</p>
 </header>
 <article class="prose">
-<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<p class="muted small">For website owners.</p>
 <figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Every 24 hours</span><em aria-hidden="true">&rarr;</em><span>PageWatt reads your sitemap again</span><em aria-hidden="true">&rarr;</em><span>New and changed pages only</span><em aria-hidden="true">&rarr;</em><span>Search box and results stay current</span></div></div></figure>
 <div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>A verified site</li><li>A sitemap with <code>&lt;lastmod&gt;</code> dates (most blogs have them)</li><li>For the search index: an API key</li></ul></div></div>
-<p class="note">Prompt jobs (summaries, tags, your own task) have a dashboard checkbox. For the search index it is one API call today; the dashboard form for it is coming.</p>
+<p class="note">Prompt jobs (summaries, tags, your own task) have a dashboard checkbox. For the search index it is one API call.</p>
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Prompt jobs: tick the box</h3><p>Your site, <strong>2. Workload</strong>, <strong>Run a prompt</strong>. Before you press <strong>Start the prompt job</strong>, tick <strong>Keep it running</strong> and choose how often (every 6 to 720 hours; 24 is a good start).</p><p class="sbs-check">the job stays "running" after it catches up, and grows when you publish.</p></li>
@@ -61,9 +60,9 @@
 <h2>If something goes wrong</h2>
 <dl><dt><strong>Pages are processed again every time</strong></dt><dd>Your sitemap has no lastmod dates, so PageWatt cannot tell what changed. Add them (most CMS plugins can).</dd><dt><strong>401 error</strong></dt><dd>The key is wrong or revoked. Keys only work on their own site.</dd></dl>
 <h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/search-box/">Back to the search box</a></li><li><a href="/docs/perpetual-jobs/">Perpetual jobs reference</a></li></ul>
+<ul><li><a href="/docs/step-by-step/search-box/">Back to the search box</a></li><!--@if perpetualJobs--><li><a href="/docs/perpetual-jobs/">Perpetual jobs reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/own-task/"><small>Previous</small>Write my own task in plain words</a><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/own-task/"><small>Previous</small>Write my own task in plain words</a><!--@else--><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

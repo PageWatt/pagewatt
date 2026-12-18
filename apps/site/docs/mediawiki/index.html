@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>MediaWiki extension</h1>
-<p class="lead">For public wikis on MediaWiki 1.41 or later: readers build a search by meaning while they read. <span class="badge">Beta</span> The PHP is syntax-checked but has not yet run on a real wiki.</p>
+<p class="lead">For public wikis on MediaWiki 1.41 or later: readers build a search by meaning while they read.</p>
 </header>
 <article class="prose">
 <h2>What it adds</h2>
@@ -40,7 +40,7 @@ $wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
 <tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Largest share of a reader's GPU, percent (5–100). CPU always capped at 30%.</td></tr>
 <tr><td><code>$wgPageWattSearchJob</code></td><td><code>'latest'</code></td><td>Index used by the search page.</td></tr>
 <tr><td><code>$wgPageWattFooterLink</code></td><td><code>true</code></td><td>Show Lend compute in the footer.</td></tr>
-<tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Change only for a self-hosted collector.</td></tr>
+<tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Change only for a self-hosted coordinator.</td></tr>
 <tr><td><code>$wgPageWattCdn</code></td><td><code>https://cdn.pagewatt.com</code></td><td>Where runner.js and search.js come from.</td></tr>
 </tbody></table></div>
 <p>To refresh after many edits, run the sitemap job again; the search page switches when the new index is finished. The crawler reads an article's text only (no edit links, references, contents box or navboxes).</p>

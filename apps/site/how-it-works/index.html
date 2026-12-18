@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>How PageWatt works: runner, sandbox, verification, market</title>
-<meta name="description" content="The architecture of PageWatt: the runner and consent, the sandboxed worker, declarative job specs, fractional leases, verification by duplicates and known answers, credits, the batch auction, signed receipts and payouts.">
+<meta name="description" content="The PageWatt protocol: the runner and consent, the sandboxed worker, declarative job specs, fractional leases, verification by duplicates and known answers, credits, the batch auction, signed receipts and payouts.">
 <!--@head-->
 </head>
 <body>
@@ -13,7 +13,7 @@
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">How it works</span>
       <h1 class="h1 reveal" style="--d:80">From a reader's yes to a signed receipt.</h1>
-      <p class="lead reveal" style="--d:160">Every piece of PageWatt, in the order work flows through it. Each part is small on purpose: a script, a sandbox, a queue, an auction. The same pieces serve a public website's readers and, at the private-fleet level (in development), a company's own staff devices: <a href="/for/enterprises/">PageWatt for companies</a>.</p>
+      <p class="lead reveal" style="--d:160">Every piece of PageWatt, in the order work flows through it. Each part is small on purpose: a script, a sandbox, a queue, an auction. The same pieces serve a public website's readers on the hosted network, and an organization that runs its own coordinator: <a href="/for/enterprises/">PageWatt for organizations</a>.</p>
     </div>
   </section>
 
@@ -58,7 +58,7 @@
           <text x="448" y="264" class="t-bold">D1</text>
           <text x="448" y="282" class="t-small t-muted">accounts · credits ledger · contributions</text>
           <rect x="430" y="316" width="260" height="56" rx="10" class="box"/>
-          <text x="448" y="340" class="t-bold">Stripe Connect (test mode)</text>
+          <text x="448" y="340" class="t-bold">Stripe Connect</text>
           <text x="448" y="358" class="t-small t-muted">buyer charges · site payouts · fee</text>
           <path class="d line" pathLength="1" d="M492 112V136M628 112V136M560 216V240" style="--d:700"/>
 
@@ -72,7 +72,7 @@
 
       <h2 id="runner">1. The runner and the consent banner</h2>
       <p>A site adds one tag: <code data-long>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="…" defer&gt;&lt;/script&gt;</code>. The runner (11.9 KB gzipped) first asks the platform what would run here (<code>GET /v1/sites/:site/info</code>) and checks what this device can do: WebGPU or CPU, a coarse memory class, 16-bit GPU math. Nothing that identifies the visitor leaves the page.</p>
-      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, where idle capacity may go (other sites, causes, paying customers), and that 1 task in 100 goes to PageWatt's own public-data jobs. Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
+      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, and where idle capacity may go (other sites, causes, paying customers). Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
       <p>Then the meter stays on screen: status, a progress bar, an Impact link, Pause and Stop. Work runs only while the tab is visible, at the cap (30% by default: the runner rests between tasks), CPU at most 30%, and not on phones unless the reader turns it on.</p>
 
       <h2 id="sandbox">2. The sandbox</h2>
@@ -80,7 +80,7 @@
       <ul>
         <li>the approved runtime's files, each checked against its sha256 before it runs;</li>
         <li>the model files listed in the job, each checked against its sha256, cached or not;</li>
-        <li>public image or audio URLs that are inputs of the batch being run.</li>
+        <li>public audio URLs that are inputs of the batch being run.</li>
       </ul>
       <p>It never talks to the job queue: the page leases and submits, the worker only computes. That is why a job can't mine, phone home or read the page.</p>
 
@@ -88,28 +88,16 @@
       <p>A job is JSON, not code: an approved <strong>runtime</strong>, a <strong>task</strong> that runtime supports (25 in transformers.js 3, across text, audio and images), a <strong>model</strong> whose every file is pinned by hash, a public <strong>source</strong>, chunking, parameters (plain values only), an output cap and verification rates. A hashed <em>model</em> runs without review because it is data. A hashed <em>program</em> needs review before it joins the registry: a hash proves which code runs, not what it does. <a href="/docs/job-spec/">Job spec reference</a>.</p>
 
       <h2 id="leases">4. Fractional work, sized to each browser</h2>
-      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio, an image. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
-      <figure class="figure reveal">
-        <svg class="diagram draw" viewBox="0 0 720 220" role="img" aria-label="Lease sizes on the reference laptop at 30%: 32 images for image labelling, 5 audio chunks for Whisper tiny, 1 image for object detection.">
-          <text x="10" y="24" class="t-small t-muted t-bold">TASKS PER LEASE, REFERENCE LAPTOP AT 30% CAP</text>
-          <text x="10" y="70" class="t-bold">Image labels</text><text x="10" y="88" class="t-small t-muted">MobileViT</text>
-          <g class="f" style="--d:200"><rect x="160" y="58" width="512" height="24" rx="4" class="fill-accent"/></g><text x="680" y="76" class="t-bold">32</text>
-          <text x="10" y="130" class="t-bold">Transcription</text><text x="10" y="148" class="t-small t-muted">Whisper tiny</text>
-          <g class="f" style="--d:400"><rect x="160" y="118" width="80" height="24" rx="4" class="fill-accent"/></g><text x="250" y="136" class="t-bold">5</text>
-          <text x="10" y="190" class="t-bold">Object detection</text><text x="10" y="208" class="t-small t-muted">YOLOS tiny</text>
-          <g class="f" style="--d:600"><rect x="160" y="178" width="16" height="24" rx="4" class="fill-accent"/></g><text x="186" y="196" class="t-bold">1</text>
-        </svg>
-        <figcaption>Throughput spans 40&times; between image tasks on one laptop, so leases follow measured speed, not a fixed size.</figcaption>
-      </figure>
+      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
 
       <h2 id="verification">5. Verification</h2>
-      <p>On the open network, data is public, so confidentiality is not the risk. <strong>Integrity</strong> is: a poisoned embedding to game a search. (Private work has its own levels and runs only on its organization's devices: see <a href="/docs/privacy-levels/">Privacy levels</a>.) So:</p>
+      <p>On the open network, data is public, so confidentiality is not the risk. <strong>Integrity</strong> is: a poisoned embedding to game a search. <!--@if privateFleet-->(Private work has its own levels and runs only on its organization's devices: see <a href="/docs/privacy-levels/">Privacy levels</a>.)<!--@endif--> So:</p>
       <ul>
         <li><strong>Duplicates.</strong> About 5% of tasks go to two browsers and must agree within tolerance. If they disagree, a third breaks the tie and whoever is outside the agreeing pair gets a strike. Embeddings compare across GPU and CPU (honest fp32 and q8 MiniLM agree at a cosine of 0.977 or more); text, images and audio compare within one backend.</li>
         <li><strong>Known answers.</strong> About 2% of tasks have an answer computed by a trusted run, mixed in unseen. A wrong known answer is two strikes. For owner jobs, known answers grow from results two browsers agreed on.</li>
         <li><strong>Bans.</strong> Two strikes and a contributor key gets no more work; every result it gave that no one confirmed goes back to the queue. New keys need confirmation until 20 accepted results.</li>
         <li><strong>Output limits.</strong> Malformed or oversized outputs are refused before storage; runaway transcripts (the same words looping) are rejected.</li>
-        <li><strong>Crowd voting (transcription).</strong> A crowd-verified job sends each 30-second window to three browsers, on different models where it can. Their transcripts are aligned word by word and each word is decided by a vote, weighted by each model's measured accuracy. The result keeps a confidence per word. A transcript far from the others, or of the wrong length, is set aside and one more browser is asked; a browser that is outvoted again and again gets strikes. On the bench this caught 92% of transcripts of the wrong clip and 80% of half-done ones, and set aside about 1 honest transcript in 100. <a href="/docs/transcription/">Transcription guide</a>.</li>
+        <!--@if crowdTranscription--><li><strong>Crowd voting (transcription).</strong> A crowd-verified job sends each 30-second window to three browsers, on different models where it can. Their transcripts are aligned word by word and each word is decided by a vote, weighted by each model's measured accuracy. The result keeps a confidence per word. A transcript far from the others, or of the wrong length, is set aside and one more browser is asked; a browser that is outvoted again and again gets strikes. In testing this caught 92% of transcripts of the wrong clip and 80% of half-done ones, and set aside about 1 honest transcript in 100. <a href="/docs/transcription/">Transcription guide</a>.</li><!--@endif-->
       </ul>
       <figure class="figure reveal">
         <svg class="diagram draw" viewBox="0 0 720 200" role="img" aria-label="A task goes to two browsers; their results are compared; agreement marks it verified, disagreement goes to a third browser and the outlier gets a strike.">
@@ -126,17 +114,11 @@
           <text x="580" y="194" class="t-small t-bold f" style="--d:1200">outlier gets a strike</text>
         </svg>
       </figure>
-      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why presets are measured for quality in the bench before they ship, and why crowd voting asks different models: their mistakes differ, so the vote can fix some of them.</p></div>
+      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why every preset is checked for quality before it ships<!--@if crowdTranscription-->, and why crowd voting asks different models: their mistakes differ, so the vote can fix some of them<!--@endif-->.</p></div>
 
       <h2 id="credits">6. Credits and the exchange</h2>
-      <p><strong>1 credit = 1 second of work on the reference device</strong> (the bench laptop's GPU). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>
-      <p>Each browser's capacity goes, in order:</p>
-      <ol>
-        <li>to the <strong>platform share</strong>: 1 lease in 20, for PageWatt's own public-data jobs, when the reader's consent named it;</li>
-        <li>to the <strong>site being read</strong>, its own queue;</li>
-        <li>if it is selling, to <strong>buyers' bids</strong> the site won in the current auction;</li>
-        <li>then to the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits, then causes), donate (causes only) or off.</li>
-      </ol>
+      <p><strong>1 credit = 1 second of work on the reference device</strong> (a common integrated laptop GPU). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>
+      <p>A browser works first for the <strong>site being read</strong>, its own queue. When that queue is empty, a site that sells serves the <strong>buyers' bids</strong> it won in the current auction; after that comes the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits, then causes), donate (causes only) or off.</p>
       <p>A site sets credits aside for a job ("Get outside help"); outside leases reserve their price, so a job never pays more than it set aside, and unspent credits come back when it ends. Readers' work is also recorded as contributor credits, keyed by a hash of their random key: a non-transferable record, never cash.</p>
 
       <h2 id="market">7. The market</h2>
@@ -160,24 +142,8 @@
         <li><strong>Receipts.</strong> One per hour for each bid and seller that traded: market, hour, accepted work, amount and fee. Written once the hour's leases can no longer settle, signed with Ed25519, verifiable with the key at <code>GET /v1/market/key</code>. Both sides can download them. <a href="/docs/tutorials/verify-receipt/">Verify one</a>.</li>
         <li><strong>Charges.</strong> Buyers save a card on a Stripe-hosted page. Verified work is charged in hourly batches, capped by the order budget. Invoices and payment methods are handled on Stripe's side.</li>
         <li><strong>Payouts.</strong> Selling sites connect a Stripe Express account; transfers go out weekly from settled batches, minus the fee, after a short dispute window. Sites follow payouts in Stripe's Express dashboard.</li>
-        <li><strong>Fee.</strong> 1% of settled market value by default, kept from the seller's payout. PageWatt never holds money directly and never sees card or bank details.</li>
+        <li><strong>Fee.</strong> 0.1% of settled market value by default, kept from the seller's payout. PageWatt never holds money directly and never sees card or bank details.</li>
       </ul>
-      <div class="note note--warn"><p>Real money is off. Everything runs in Stripe test mode until a legal check (money transmission, operating entity, tax reporting for payouts).</p></div>
-
-      <h2 id="numbers">9. The numbers, and where they come from</h2>
-      <p>All measured on one laptop (Intel Iris Xe class integrated GPU, 16 GB, Chrome, Windows, plugged in), December 2026. Value per visit assumes a three-minute visit and an ad worth $2 per thousand impressions.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Job (GPU, 30% cap)</th><th>Download</th><th class="num">Speed</th><th class="num">Per visit</th><th class="num">vs one ad</th></tr></thead>
-          <tbody>
-            <tr><td>Embeddings (MiniLM)</td><td>90 MB</td><td class="num">2,153 tokens/s</td><td class="num">388k tokens</td><td class="num">19%</td></tr>
-            <tr><td>Transcription (Whisper tiny.en)</td><td>122 MB</td><td class="num">7.3 audio s/s</td><td class="num">22 min of audio</td><td class="num">1.8&times;</td></tr>
-            <tr><td>Transcription (Moonshine tiny)</td><td>79 MB</td><td class="num">6.9 audio s/s</td><td class="num">21 min of audio</td><td class="num">1.7&times;</td></tr>
-            <tr><td>Image labels (MobileViT)</td><td>23 MB</td><td class="num">3.4 images/s</td><td class="num">~610 images</td><td class="num">&mdash;</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>At self-hosted GPU prices ($0.001 per 1M tokens, $0.01 per audio hour). At cheap API prices embeddings reach about 97% of an ad. Translation is postponed: the fast model made serious errors in 3 of 10 sentences, and the good one doesn't fit in a browser.</p>
 
       <div class="cta-band mt-12">
         <div><h2>Read the spec, then try it.</h2><p>The docs cover the job spec, every API route, and step-by-step tutorials.</p></div>
