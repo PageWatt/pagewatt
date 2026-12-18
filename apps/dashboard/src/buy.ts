@@ -329,8 +329,7 @@ export async function marketPage(ui: Ui) {
           trades.map(t => [hour(t.hour), label(t.market), `${(t.referenceSeconds as number).toFixed(1)} s`, usd(t.usd, 4), usd(t.usdPerHour)]),
           trades.map(t => [new Date(t.hour).toISOString(), markets.get(t.market)?.model ?? t.market, t.referenceSeconds, t.usd, t.usdPerHour]), 'pagewatt-market-trades.csv')}
         <p class="small muted">Each row becomes a receipt signed by PageWatt once its hour closes.</p>`
-        : `<p class="small muted">No trade yet. Trades happen when a reader of a selling site lends while bids are open:
-          open <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a>, accept, and keep the tab visible for a minute.</p>`}
+        : `<p class="small muted">No trade yet. Trades happen while readers of selling sites are online and lending, and bids are open.</p>`}
       ${recent.length ? `<h3>Latest auctions</h3><table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
         ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
           <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}
