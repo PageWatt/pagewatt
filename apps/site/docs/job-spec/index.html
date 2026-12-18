@@ -109,6 +109,29 @@
 <tr><td>any image task</td><td>&mdash;</td><td>1,000 images</td></tr>
 </tbody></table></div>
 <p>Credits and the market measure work in <strong>reference seconds</strong>: the input units divided by the model's measured reference speed (MiniLM: 50,400 characters per second). Models without a reference speed run on own traffic but can't buy outside capacity or be traded.</p>
+<h2>Encrypted jobs (runtime <code>fhe</code>, prototype)</h2>
+<p>A job with <code>privacy: "encrypted"</code> uses the <code>fhe</code> runtime (Microsoft SEAL CKKS via node-seal 7.1.0, every file hash-checked) and its only program, <code>linear-score</code>. Inputs are ciphertexts you make with your own keys; see the <a href="/docs/encrypted-jobs/">Encrypted jobs</a> guide.</p>
+<div class="code"><div class="code__head"><span>json</span></div><pre><code>{
+  &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
+  &quot;name&quot;: &quot;risk-score&quot;,
+  &quot;privacy&quot;: &quot;encrypted&quot;,
+  &quot;runtime&quot;: &quot;fhe&quot;,
+  &quot;task&quot;: &quot;linear-score&quot;,
+  &quot;fhe&quot;: {
+    &quot;params&quot;: &quot;n8192&quot;,
+    &quot;block&quot;: 32,
+    &quot;eval_key_sha256&quot;: &quot;&lt;sha256 of your evaluation key&gt;&quot;,
+    &quot;model&quot;: { &quot;weights&quot;: [0.41, -0.12, &quot;&hellip;&quot;], &quot;bias&quot;: -0.3 }
+  }
+}</code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>privacy</code></td><td><code>encrypted</code>. Required with runtime <code>fhe</code>.</td></tr>
+<tr><td><code>fhe.params</code></td><td><code>n8192</code> (default: 128 items of up to 32 features per ciphertext, scores precise to about 1e-6) or <code>n4096</code> (smaller, about 1e-2). Both 128-bit secure.</td></tr>
+<tr><td><code>fhe.block</code></td><td>Features per item, rounded up to a power of two (1 to 1024).</td></tr>
+<tr><td><code>fhe.eval_key_sha256</code></td><td>Hash of your evaluation key (rotation keys only; it cannot decrypt).</td></tr>
+<tr><td><code>fhe.model</code></td><td>Weights (at most <code>block</code>) and bias, <strong>in clear: contributors can read them</strong>.</td></tr>
+</tbody></table></div>
+<p>Unit: 1 encrypted item; market unit: 1,000 encrypted items. Credits per task: compute time per ciphertext (measured) times a bandwidth factor of 5, at least 0.1, plus 1 credit per contributor for the key download.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/self-hosting/"><small>Previous</small>Self-hosting</a><a class="next" href="/docs/api/"><small>Next</small>API reference</a></nav>
 </main>

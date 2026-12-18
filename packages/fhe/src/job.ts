@@ -32,7 +32,7 @@ export const FHE_RUNTIME = {
 } as const;
 
 export interface FheJob {
-  spec: '0.2';
+  spec: 'pagewatt/job@0.2';
   name: string;
   privacy: typeof ENCRYPTED;
   runtime: 'fhe';
@@ -54,7 +54,7 @@ export function validateFheJob(job: unknown): { ok: boolean; errors: string[] } 
   const errors: string[] = [];
   const j = job as Partial<FheJob> | null;
   if (!j || typeof j !== 'object') return { ok: false, errors: ['job: not an object'] };
-  if (j.spec !== '0.2') errors.push('spec: must be "0.2"');
+  if (j.spec !== 'pagewatt/job@0.2') errors.push('spec: must be "pagewatt/job@0.2"');
   if (j.privacy !== ENCRYPTED) errors.push('privacy: must be "encrypted" for runtime fhe');
   if (j.runtime !== 'fhe') errors.push('runtime: must be "fhe"');
   if (j.task !== 'linear-score') errors.push('task: only "linear-score" is approved');

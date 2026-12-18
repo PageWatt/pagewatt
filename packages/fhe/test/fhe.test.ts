@@ -42,7 +42,7 @@ describe('fhe runtime (CKKS, node-seal)', () => {
 
   it('validates encrypted job specs', async () => {
     const job = {
-      spec: '0.2', name: 'x', privacy: 'encrypted', runtime: 'fhe', task: 'linear-score',
+      spec: 'pagewatt/job@0.2', name: 'x', privacy: 'encrypted', runtime: 'fhe', task: 'linear-score',
       fhe: { params: 'n8192', block: 32, eval_key_sha256: await sha256B64(btoa('k')), model }
     };
     expect(validateFheJob(job)).toEqual({ ok: true, errors: [] });
