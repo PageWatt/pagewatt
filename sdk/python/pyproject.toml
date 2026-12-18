@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pagewatt"
+version = "0.1.0"
+description = "Send batches of AI work (embeddings, transcription, alt text…) to the PageWatt market and get the results back."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+fast = ["cryptography>=42"]
+
+[project.urls]
+Homepage = "https://pagewatt.com"
+Documentation = "https://pagewatt.com/docs/"
+
+[tool.setuptools]
+packages = ["pagewatt"]

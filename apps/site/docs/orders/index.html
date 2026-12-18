@@ -23,9 +23,34 @@
   kid: string;            // id of the registered key that signed it
   created: string;        // ISO 8601; orders older than 24 h are refused
   job: JobSpec;           // source: { type: &quot;urls&quot;, urls: [...] } (up to 50 public https URLs)
-  inputs: Array&lt;{ ref: string; input: string; title?: string; url?: string }&gt;;
+  inputs: Array&lt;{ ref: string; input: string; title?: string; url?: string }&gt;;   // [] with from
+  from?:                  // instead of inputs: the platform reads them (any public https URL)
+    | { type: &quot;sitemap&quot;; url: string }                         // every page of a sitemap or sitemap index
+    | { type: &quot;urls&quot;; urls: string[] }                         // up to 20,000 pages, or media files for audio/image tasks
+    | { type: &quot;list&quot;; url: string; format?: &quot;lines&quot; | &quot;jsonl&quot; }; // a file: one URL per line, or JSON Lines of {url} or {ref, input}
   bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
 }</code></pre></div>
+<h2>From Python</h2>
+<p>The <code>pagewatt</code> library (in the repository's <code>sdk/python</code>, no required dependencies) makes the key, signs, slices big batches, and reads results back. Register the key's <code>public_jwk</code> in the dashboard, Buy compute, before ordering.</p>
+<div class="code"><div class="code__head"><span>python</span></div><pre><code>import json, pagewatt
+
+key = pagewatt.Key.new().save(&quot;buyer-key.json&quot;)     # later: pagewatt.Key.load(&quot;buyer-key.json&quot;)
+print(json.dumps(key.public_jwk))                     # paste this in the dashboard
+
+client = pagewatt.Client(key)
+job = pagewatt.preset_job(&quot;embed&quot;)
+print(client.quote(job, sitemap=&quot;https://example.com/sitemap.xml&quot;, usd_per_hour=0.10))
+
+order = client.batch(job, sitemap=&quot;https://example.com/sitemap.xml&quot;, usd_per_hour=0.10, budget_usd=5)
+for r in order.results(wait=True):                    # {seq, ref, output, verified}, in input order
+    print(r[&quot;ref&quot;], r[&quot;output&quot;])
+order.download(&quot;results.jsonl&quot;)</code></pre></div>
+<p>Inline batches larger than <code>chunk</code> (default 5,000 inputs) become several orders, the budget split by size.</p>
+<h2>Quote and results</h2>
+<ul>
+<li><code>POST /v1/buy/quote</code> with <code>{job, inputs? or from?, usdPerHour?}</code>: the market unit and price, the sellers and idle capacity on sale at that price (a forecast, in reference hours per hour), and for inline inputs the work, estimated cost and time. Nothing is signed or stored.</li>
+<li><code>GET /v1/buy/orders/:id/results?after=&amp;limit=</code>: pages of up to 1,000 results, with <code>next</code> (pass it as <code>after</code>) and <code>finished</code>. Add <code>?format=jsonl</code> to download everything as JSON Lines. The order id is the capability.</li>
+</ul>
 <h2>Signing</h2>
 <p>The signed bytes are the <strong>exact UTF-8 text</strong> of the order as sent: no re-encoding, so any JSON formatting works. Signatures are base64url. Keys come from the dashboard (made in the browser) or <code>apps/platform/scripts/buy.ts key</code>; only the public <code>x</code> is registered. Without the script:</p>
 <div class="code"><div class="code__head"><span>js</span></div><pre><code>import { readFileSync } from &#x27;node:fs&#x27;;
@@ -47,6 +72,7 @@ console.log(r.status, await r.json());</code></pre></div>
 <ul>
 <li>Valid job; approved runtime; hash-pinned model with a reference speed.</li>
 <li><code>source</code> of type urls, at most 50 public https URLs; every input's <code>ref</code> a public https page (media: a public file URL).</li>
+<li>With <code>from</code>: the job is privacy open, the sitemap or list file (or three of the listed URLs) is fetched anonymously, and the order waits in review until the buyer is trusted. Pages are read in steps after the order is accepted; private addresses and plain http are skipped; the job runs once its bid is placed.</li>
 <li>Price and budget limits: new buyers $100 open in total, trusted buyers $10,000 per order.</li>
 <li>Three sampled pages fetched anonymously: unreachable → refused; input text not found on its page → flagged.</li>
 <li>Personal data patterns (email, phone, card number with Luhn check, IBAN with checksum) → flagged.</li>

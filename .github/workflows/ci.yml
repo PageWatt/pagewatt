@@ -19,3 +19,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm typecheck
+      - name: Python SDK tests
+        run: python3 -m unittest discover -s sdk/python/tests -t sdk/python
