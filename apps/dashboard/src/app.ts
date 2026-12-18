@@ -14,7 +14,6 @@ import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, r
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 import { securityPage, twoFactorLogin } from './security.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
-import { foldWhenFull } from '@pagewatt/design/fold';
 import { MEASURED_LANGUAGES, WHISPER_LANGUAGES, qualityLabel, transcriptMetric, whisperLanguage } from '@pagewatt/spec';
 
 const $app = document.getElementById('app')!;
@@ -24,7 +23,6 @@ const $org = document.getElementById('org-slot')!;
 // ---- Chrome: theme switch, phone menu, current page in the navigation, tables that scroll ----
 
 initThemeSwitch();
-const $topbar = document.getElementById('topbar')!;
 const $menu = document.getElementById('menu-toggle')!;
 /** What each transcript download is (tooltips in the jobs table). */
 const TRANSCRIPT_HELP: Record<string, string> = {
@@ -35,18 +33,58 @@ const TRANSCRIPT_HELP: Record<string, string> = {
   json: 'Every word with its confidence (share of the vote), alternatives and approximate times'
 };
 
-function setMenu(open: boolean) {
-  $topbar.toggleAttribute('data-open', open);
+// ---- Left menu: on a computer the button shrinks it to icons (remembered in this browser); on a phone
+// it opens as a drawer over the page. Hidden while signed out (login, public market page). ----
+const $side = document.getElementById('side')!;
+const ICON: Record<string, string> = {
+  overview: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-3H4z"/>',
+  sites: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+  fleet: '<rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 16h5M9.5 13v3"/><rect x="17" y="8" width="4" height="12" rx="1"/>',
+  buy: '<path d="M4 5h2l2 10h10l2-7H7.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
+  sell: '<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3"/>',
+  market: '<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',
+  billing: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  org: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3 2.8-5 5.5-5s4.9 2 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 14.3c2.3.2 4 1.9 4.5 4.7"/>',
+  security: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
+};
+const NAV: Array<[string, Array<[string, string, string]>]> = [
+  ['', [['/', 'overview', 'Overview']]],
+  ['Run work', [['/sites', 'sites', 'Sites'], ['/fleet', 'fleet', 'Private fleet'], ['/buy', 'buy', 'Buy compute']]],
+  ['Earn', [['/sell-capacity', 'sell', 'Sell capacity'], ['/market', 'market', 'Market']]],
+  ['Account', [['/billing', 'billing', 'Billing'], ['/org', 'org', 'Organization'], ['/security', 'security', 'Account security']]]
+];
+$side.innerHTML = NAV.map(([group, items]) => `${group ? `<h6>${group}</h6>` : ''}${items.map(([href, icon, label]) =>
+  `<a href="${href}" data-nav title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg><span>${label}</span></a>`).join('')}`).join('')
+  + '<div class="side-foot" id="side-foot"></div>';
+const narrow = matchMedia('(max-width: 860px)');
+const rail = () => document.body.hasAttribute('data-rail');
+function syncToggle() {
+  const open = narrow.matches ? document.body.hasAttribute('data-drawer') : !rail();
   $menu.setAttribute('aria-expanded', String(open));
 }
-$menu.addEventListener('click', () => setMenu(!$topbar.hasAttribute('data-open')));
-foldWhenFull($topbar, $topbar, compact => { if (!compact) setMenu(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $topbar.hasAttribute('data-open')) { setMenu(false); $menu.focus(); } });
+/** Phones: opens or closes the drawer. */
+function setMenu(open: boolean) {
+  document.body.toggleAttribute('data-drawer', open && narrow.matches);
+  syncToggle();
+}
+try { if (localStorage.getItem('pw-side') === 'rail') document.body.setAttribute('data-rail', ''); } catch { /* storage off */ }
+$menu.addEventListener('click', () => {
+  if (narrow.matches) return setMenu(!document.body.hasAttribute('data-drawer'));
+  document.body.toggleAttribute('data-rail', !rail());
+  try { localStorage.setItem('pw-side', rail() ? 'rail' : 'full'); } catch { /* storage off */ }
+  syncToggle();
+});
+document.getElementById('side-scrim')!.addEventListener('click', () => setMenu(false));
+narrow.addEventListener('change', () => setMenu(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.hasAttribute('data-drawer')) { setMenu(false); $menu.focus(); } });
+syncToggle();
+/** The left menu only shows to signed-in members. */
+const showSide = (on: boolean) => document.body.toggleAttribute('data-signed-out', !on);
 
 /** Marks the navigation link of the section being shown. */
 function markNav(path: string) {
   const section = path === '/' ? '/' : '/' + (path.split('/')[1] ?? '');
-  document.querySelectorAll<HTMLAnchorElement>('.nav a').forEach(a => {
+  $side.querySelectorAll<HTMLAnchorElement>('a').forEach(a => {
     if (a.getAttribute('href') === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
@@ -103,6 +141,11 @@ function accountBar(me: MeInfo) {
   document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
   $org.innerHTML = orgPicker(ui(), me);
   bindOrgPicker(ui(), me);
+  // On phones the top bar hides the admin shortcut and Log out: the drawer keeps them.
+  const foot = document.getElementById('side-foot')!;
+  foot.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="side-admin">Admin console ↗</a>' : ''}<button type="button" class="side-logout">Log out</button>`;
+  foot.querySelector('button')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
+  showSide(true);
 }
 
 // ---- Routes ----
@@ -113,11 +156,11 @@ async function route() {
   setMenu(false);
   markNav(path);
   try {
-    if (path === '/login') { lastMe = null; $org.innerHTML = ''; return await loginPage(); }
+    if (path === '/login') { lastMe = null; $org.innerHTML = ''; showSide(false); return await loginPage(); }
     const me = lastMe = await api<MeInfo>('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
     // The market page is public: signed out it has no account bar; signed in, the same bar as every other page.
     if (path === '/market') {
-      if (me && !me.restricted) accountBar(me); else { $who.textContent = ''; $org.innerHTML = ''; }
+      if (me && !me.restricted) accountBar(me); else { $who.textContent = ''; $org.innerHTML = ''; showSide(false); }
       return await marketPage(ui());
     }
     if (!me) {
