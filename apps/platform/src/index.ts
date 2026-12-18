@@ -49,7 +49,9 @@ import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
-import { actionsOf, can, currentMember, denied, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { securityRoutes } from './security.ts';
+import { deletionRoutes, purgeDeleted } from './deletion.ts';
 import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
 import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompts.ts';
 import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
@@ -154,7 +156,7 @@ async function access(req: Request, env: Env, owners: Owners | null, siteId: str
     return can(principal, action, { org: site.org }) ? { kind: 'owner', site } : { kind: 'denied', error: 'This API key is read-only: create a key with the "jobs" role to change jobs.' };
   }
   const me = await currentMember(req, owners);
-  if (!me || !env.DB) return null;
+  if (!me || me.restricted || !env.DB) return null;
   const site = await orgsFor(env).siteFor(siteId, me.org);
   if (!site || !site.verified) return null;
   return can(me, action, { org: site.org, shareRole: site.share_role }) ? { kind: 'owner', site } : { kind: 'denied', error: denied(action) };
@@ -209,6 +211,8 @@ function siteView(s: Site) {
 async function handleMe(req: Request, env: Env, owners: Owners, parts: string[]): Promise<Response> {
   const me = await currentMember(req, owners);
   if (!me) return fail(401, 'Log in first.');
+  const sec = await securityRoutes(req, env, owners, me, parts) ?? await deletionRoutes(req, env, owners, me, parts);
+  if (sec) return sec;
   const org = await orgRoutes(req, env, owners, me, parts);
   if (org) return org;
   if (parts[2] === 'recipes') return recipeRoutes(req, env, me, parts);
@@ -218,7 +222,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (!sub && req.method === 'GET') {
     const [own, shared, mine] = await Promise.all([owners.sites(me.org), orgs.sharedWith(me.org), orgs.forOwner(me.id)]);
     return json({
-      email: me.email, id: me.id,
+      email: me.email, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
       org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
       orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
       sites: [...own.map(siteView), ...shared.map(s => ({ ...siteView(s), shared: { from: s.from_name, role: s.share_role } }))]
@@ -397,6 +401,10 @@ export default {
     if (parts[1] === 'auth') {
       if (!owners) return parts[2] === 'providers' ? json({ email: false, github: false, google: false }) : fail(501, 'Accounts are not enabled on this platform.');
       return handleAuth(req, env, owners, parts);
+    }
+    if (parts[1] === 'me' && owners) {
+      const me = await currentMember(req, owners);
+      if (me?.restricted && !allowedWhileRestricted(req.method, parts)) return json({ error: ENROLL_FIRST, code: 'two_factor_required' }, 403);
     }
     if ((parts[1] === 'me' && parts[2] === 'money') || (parts[1] === 'admin' && (parts[2] === 'money' || parts[2] === 'disputes')))
       return owners ? payRoutes(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
@@ -658,6 +666,7 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
     const at = new Date(controller.scheduledTime);
+    ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;

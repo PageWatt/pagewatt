@@ -13,7 +13,7 @@ export const MAX_ORGS_CREATED = 20;
 
 export interface Org { id: string; name: string; personal: number; created: number }
 export interface MyOrg extends Org { role: Role }
-export interface MemberRow { owner: string; email: string; role: Role; created: number; invited_by: string | null }
+export interface MemberRow { owner: string; email: string; role: Role; created: number; invited_by: string | null; totp_enabled?: number | null }
 export interface InviteRow { id: string; org: string; email: string; role: Role; invited_by: string; created: number; expires: number; accepted: number | null; revoked: number | null }
 export interface ShareRow { site: string; org: string; role: Role; created: number; created_by: string; name: string }
 export interface AuditRow { id: number; org: string; at: number; actor: string | null; actor_email: string | null; action: string; target: string | null; detail: string | null; country: string | null }
@@ -36,9 +36,9 @@ export class Orgs {
 
   /** The organizations a person belongs to, with their role: personal first. */
   forOwner(owner: string) {
-    return this.db.all<MyOrg>('SELECT g.id, g.name, g.personal, g.created, m.role FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? ORDER BY g.personal DESC, g.name', owner);
+    return this.db.all<MyOrg>('SELECT g.id, g.name, g.personal, g.created, m.role FROM members m JOIN orgs g ON g.id = m.org WHERE m.owner = ? AND g.deleted_at IS NULL ORDER BY g.personal DESC, g.name', owner);
   }
-  org(id: string) { return this.db.first<Org>('SELECT id, name, personal, created FROM orgs WHERE id = ?', id); }
+  org(id: string) { return this.db.first<Org & { require_2fa?: number; require_2fa_since?: number | null; require_2fa_grace?: number }>('SELECT id, name, personal, created, require_2fa, require_2fa_since, require_2fa_grace FROM orgs WHERE id = ?', id); }
 
   async create(owner: string, nameInput: unknown): Promise<Org | { error: string }> {
     const name = cleanName(nameInput);
@@ -60,7 +60,7 @@ export class Orgs {
   // ---- Members ----
 
   members(org: string) {
-    return this.db.all<MemberRow>(`SELECT m.owner, o.email, m.role, m.created, m.invited_by FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ?
+    return this.db.all<MemberRow>(`SELECT m.owner, o.email, m.role, m.created, m.invited_by, o.totp_enabled FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ?
       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'developer' THEN 2 WHEN 'billing' THEN 3 ELSE 4 END, o.email`, org);
   }
   member(org: string, owner: string) {

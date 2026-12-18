@@ -34,7 +34,7 @@ function platform() {
 
 describe('migration 0007', () => {
   it('gives every existing account a personal organization with the same id, and backfills sites, keys, sessions and billing', async () => {
-    const raw = sqlite(MIGRATIONS.filter(m => m !== '0007_orgs.sql'));
+    const raw = sqlite(MIGRATIONS.filter(m => m < '0007_orgs.sql'));
     const token = 'session-token-of-ada';
     raw.exec(`INSERT INTO owners (id, email, created, stripe_customer, stripe_payment_method, card, stripe_account, payouts_enabled)
       VALUES ('ada', 'ada@example.org', 1, 'cus_a', 'pm_a', 'visa •••• 4242', 'acct_a', 1), ('bob', 'bob@example.org', 2, NULL, NULL, NULL, NULL, 0)`);
@@ -43,6 +43,7 @@ describe('migration 0007', () => {
     raw.exec(`INSERT INTO sessions (hash, owner, expires) VALUES ('${await sha256(token)}', 'ada', ${Date.now() + 864e5})`);
     raw.exec(`INSERT INTO buyers (owner, site, name, state, created) VALUES ('bob', 'buyer--bob', 'Bob Lab', 'blocked', 6)`);
     migrate(raw, '0007_orgs.sql');
+    for (const m of MIGRATIONS.filter(m => m > '0007_orgs.sql')) migrate(raw, m);
 
     const db = memoryDb(raw);
     expect(await db.all('SELECT id, name, personal FROM orgs ORDER BY id')).toEqual([

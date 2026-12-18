@@ -9,6 +9,7 @@ import { billingPage } from './money.ts';
 import { term } from './glossary.ts';
 import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
+import { securityPage, twoFactorLogin } from './security.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
 
 const $app = document.getElementById('app')!;
@@ -88,9 +89,9 @@ async function route() {
   setMenu(false);
   markNav(path);
   try {
-    if (path === '/login') { $org.innerHTML = ''; return await loginPage(); }
+    if (path === '/login') { lastMe = null; $org.innerHTML = ''; return await loginPage(); }
     if (path === '/market') { $who.textContent = ''; $org.innerHTML = ''; return await marketPage(ui()); }
-    const me = await api<MeInfo>('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
+    const me = lastMe = await api<MeInfo>('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
     if (!me) {
       // An invitation link opened before logging in: come back to it after the login.
       const token = new URLSearchParams(location.hash.slice(1)).get('token');
@@ -98,10 +99,14 @@ async function route() {
       return go('/login');
     }
     if (path !== '/invite' && sessionStorage.getItem('pw_invite')) return go('/invite');
-    $who.innerHTML = `<span class="who-email">${esc(me.email)}</span> <button id="logout">Log out</button>`;
+    $who.innerHTML = `<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
     document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
     $org.innerHTML = orgPicker(ui(), me);
     bindOrgPicker(ui(), me);
+    if (location.hash === '#restored') { history.replaceState(null, '', path); toast('Welcome back: your account was restored.'); }
+    // An organization requires 2FA (or an owner reset it): only Account security until it is set up.
+    if (me.restricted === 'enroll' && path !== '/security') return go('/security');
+    if (path === '/security') return await securityPage(ui(), me);
     if (path === '/invite') return await invitePage(ui());
     const org = path.match(/^\/org(?:\/([a-z-]+))?$/);
     if (org) return await orgPage(ui(), org[1] ?? 'members');
@@ -114,7 +119,19 @@ async function route() {
     return homePage(me);
   } catch (e) {
     $app.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`;
-  }
+  } finally { graceBanner(); }
+}
+
+/** "Set up 2FA before <date>" on every page while an organization's grace period runs. */
+let lastMe: MeInfo | null = null;
+function graceBanner() {
+  const me = lastMe;
+  document.getElementById('grace')?.remove();
+  if (!me || me.twoFactor || !me.graceUntil || me.restricted || location.pathname === '/security') return;
+  const b = document.createElement('div');
+  b.id = 'grace'; b.className = 'notice';
+  b.innerHTML = `${esc(me.org.name)} requires two-factor authentication. <a href="/security" data-nav>Set it up</a> before ${esc(new Date(me.graceUntil).toLocaleDateString())}, or the dashboard locks until you do.`;
+  $app.prepend(b);
 }
 
 async function loginPage() {
@@ -123,13 +140,15 @@ async function loginPage() {
   if (hash.get('token')) {
     $app.innerHTML = '<div class="card login"><p>Logging you in…</p></div>';
     try {
-      await api('POST', '/auth/email/verify', { token: hash.get('token') });
-      history.replaceState(null, '', '/');
+      const r = await api('POST', '/auth/email/verify', { token: hash.get('token') });
+      if (r.twoFactor) { history.replaceState(null, '', '/login#2fa'); return await twoFactorLogin(ui(), () => void route()); }
+      history.replaceState(null, '', r.restored ? '/#restored' : '/');
       return void route();
     } catch (e) {
       history.replaceState(null, '', '/login#error=' + encodeURIComponent((e as Error).message));
     }
   }
+  if (hash.has('2fa')) return await twoFactorLogin(ui(), () => void route());
   const error = new URLSearchParams(location.hash.slice(1)).get('error');
   const p = await api<{ email: boolean; github: boolean; google: boolean }>('GET', '/auth/providers');
   $app.innerHTML = `

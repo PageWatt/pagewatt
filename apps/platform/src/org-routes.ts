@@ -34,6 +34,7 @@ import { d1 } from './db.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { actionsOf, can, denied, isRole, requestMeta, ROLE_INFO, ROLES, SHARE_ROLES, type Action, type Role } from './iam.ts';
 import { auditCsv, Orgs, type AuditEntry } from './orgs.ts';
+import { isProtected, PROTECTED } from './protected.ts';
 import { normalizeEmail, type Me, type Owners, type Site } from './owners.ts';
 
 export const orgsFor = (env: Env) => new Orgs(d1(env.DB!));
@@ -45,7 +46,7 @@ export async function audit(env: Env, req: Request, me: Me, action: string, targ
   await orgsFor(env).log(e);
 }
 
-const memberView = (m: { owner: string; email: string; role: Role; created: number }) => ({ id: m.owner, email: m.email, role: m.role, joined: m.created });
+const memberView = (m: { owner: string; email: string; role: Role; created: number; totp_enabled?: number | null }) => ({ id: m.owner, email: m.email, role: m.role, joined: m.created, twoFactor: !!m.totp_enabled });
 
 export async function orgRoutes(req: Request, env: Env, owners: Owners, me: Me, parts: string[]): Promise<Response | null> {
   const [, , area, a, b] = parts; // v1 me <area> <a> <b>
@@ -126,6 +127,7 @@ export async function orgRoutes(req: Request, env: Env, owners: Owners, me: Me, 
     ]);
     return json({
       org: { id: org.id, name: org.name, personal: !!org.personal, created: org.created },
+      security: { require2fa: !!org.require_2fa, graceDays: org.require_2fa_grace ?? 0, since: org.require_2fa_since ?? null },
       me: { id: me.id, email: me.email, role: me.role }, permissions: actionsOf(me.role),
       roles: ROLES.map(r => ({ role: r, info: ROLE_INFO[r] })), shareRoles: SHARE_ROLES,
       members: members.map(memberView),
@@ -174,6 +176,8 @@ export async function orgRoutes(req: Request, env: Env, owners: Owners, me: Me, 
     const no = need('members.manage'); if (no) return no;
     const target = await orgs.member(me.org, b);
     if (!target) return fail(404, 'member not found');
+    // The platform owner's ownership can't be taken away by someone else.
+    if (target.role === 'owner' && b !== me.id && isProtected(env, b)) return fail(403, PROTECTED);
     if (req.method === 'PUT') {
       const role = (await body<{ role?: string }>(req))?.role;
       if (!isRole(role)) return fail(400, 'role: owner, admin, developer, billing or viewer');
