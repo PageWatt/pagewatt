@@ -238,6 +238,26 @@ async function sitePage(id: string) {
           </div>
         </form>
       </details>
+      <details style="margin-top:12px"><summary><b>Alt text, OCR and image search</b> <span class="muted small">(public images on your pages)</span></summary>
+        <form id="new-images" style="margin-top:8px">
+          <p class="small muted">PageWatt reads your sitemap's pages for images (https, up to 50 per page, 5,000 per job) and your consenting
+          readers' browsers describe them. Each browser downloads the images itself, so images on another host must allow
+          cross-origin reads (CORS); the others are listed as skipped. Results are drafts: review them before publishing.</p>
+          <div class="row">
+            <label>Job <select name="preset">
+              <option value="alt-text">Alt text, short (one line per image)</option>
+              <option value="alt-text-detailed">Alt text, detailed (a paragraph, for long descriptions)</option>
+              <option value="ocr">OCR (text of scanned pages and images of text)</option>
+              <option value="image-embed">Image embeddings (visual search, similar images)</option>
+            </select></label>
+            <label><input type="checkbox" name="missing" checked> Only images with no alt attribute</label>
+          </div>
+          <p class="small muted">The Florence-2 model is a 219 MB download per reader (alt text and OCR share it); CLIP is 92 MB.
+          alt="" means decorative on purpose, so those images are left alone when the box is checked.</p>
+          <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
+          <button class="primary">Describe the images</button>
+        </form>
+      </details>
       <div id="job-msg"></div>
     </div>
     ${cap ? `<div class="${may('site.manage') ? '' : 'ro'}">${capacityCard(cap)}</div>` : ''}
@@ -305,6 +325,14 @@ async function sitePage(id: string) {
     const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading the files…';
     try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, files }); void route(); }
     catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Transcribe'; }
+  });
+  on('#new-images', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    const field = (n: string) => f.elements.namedItem(n) as HTMLInputElement;
+    const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading your pages…';
+    try { await api('POST', `/sites/${id}/jobs/images`, { preset: (f.elements.namedItem('preset') as HTMLSelectElement).value, sitemap: field('sitemap').value, onlyMissingAlt: field('missing').checked }); void route(); }
+    catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Describe the images'; }
   });
   on('#jobs', 'click', async e => {
     const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
@@ -470,7 +498,9 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
-      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : ''
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : '',
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results.jsonl" target="_blank" rel="noopener" title="Every result, one JSON object per line">JSONL</a>` : '',
+      j.done && /^(alt-text|ocr)/.test(j.name ?? '') ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/alt-text" target="_blank" rel="noopener" title="Image URL → alt text, to apply on your site (see the Alt text guide)">Alt text export</a>` : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
       <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>
