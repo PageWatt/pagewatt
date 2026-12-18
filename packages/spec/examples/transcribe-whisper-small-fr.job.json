@@ -1,0 +1,73 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "transcribe-whisper-small-fr",
+  "runtime": "transformers.js@3",
+  "task": "automatic-speech-recognition",
+  "preset": "transcribe",
+  "model": {
+    "id": "onnx-community/whisper-small",
+    "source": "huggingface",
+    "revision": "36050c46d777d46dc4b5f43f6d90574fc38f8732",
+    "files": {
+      "added_tokens.json": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "config.json": "457854d452f17661e197d74aee12b8e74fb75ba30ebfaa7426d0d61ea1e08a18",
+      "generation_config.json": "f538b28220c6a6d6f1af1458d4141cacb4ef4963df3de98a19490440c412ddf0",
+      "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "onnx/decoder_model_merged_q4.onnx": "795c61b344576719c2b249cc9911c78b4cc552c8c6a5407be21a3380a0791b13",
+      "onnx/decoder_model_merged_quantized.onnx": "ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9",
+      "onnx/decoder_model_q4.onnx": "f9df829aeac7345c9b08c95cdaf8fdf9af82bba9e446c75f840889000afa124c",
+      "onnx/decoder_model_quantized.onnx": "0486afa8eb464bf2210d07aca0cb3f5d91d3f2f01cbe47f9f1e6ff9122abaaf6",
+      "onnx/decoder_with_past_model_q4.onnx": "d4ebca1f524757f3ebea0591412ec15889acf7384c2830f039a824951d765a17",
+      "onnx/decoder_with_past_model_quantized.onnx": "f1eb4ac7fe2b3aeed93a8de8f478af45b8fcef7302491ffcf9c84f33f71b3e7b",
+      "onnx/encoder_model_q4.onnx": "9f088ad0fe15ba2cf094c9fb22ac7fe1111fc9ef317c1e4d1f6a3bca38a931ba",
+      "onnx/encoder_model_quantized.onnx": "a43a83f3c5361cd591cfa7c36f14b43cf7cb22f47a415cc14a8d557be800fa92",
+      "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+      "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+      "special_tokens_map.json": "e67ae3a0aaa99abcd9f187138e12db1f65c16a14761c50ef10eef2c174a7a691",
+      "tokenizer.json": "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566",
+      "tokenizer_config.json": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce",
+      "vocab.json": "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a"
+    },
+    "sha256": "26b6b9926c036719a460c52e29f7461861ea5fc5ad2e7b8e9d260c468b0d05a0",
+    "dtype": {
+      "webgpu": {
+        "encoder_model": "q4",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": "q8"
+    },
+    "bytes": {
+      "webgpu": 303237213,
+      "wasm": 252982787
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/audio/episode-001.mp3"
+    ],
+    "extract": "audio"
+  },
+  "chunking": {
+    "unit": "seconds",
+    "max": 30
+  },
+  "params": {
+    "chunk_length_s": 30,
+    "language": "french",
+    "task": "transcribe"
+  },
+  "output": {
+    "kind": "text"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

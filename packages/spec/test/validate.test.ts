@@ -124,3 +124,13 @@ describe('model pinning', () => {
     expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   });
 });
+
+describe('runaway transcripts', () => {
+  it('flags loops, not ordinary speech', async () => {
+    const { isRunaway } = await import('../src/verify.ts');
+    expect(isRunaway("Votant, je vais m'habiller, elle n'est n'est n'est n'est n'est n'est n'est")).toBe(true);
+    expect(isRunaway("J'ai toujours l'air de l'air de l'air de l'air de l'air de l'air")).toBe(true);
+    expect(isRunaway('He said no, no, no, no, no. Then he left.')).toBe(false);
+    expect(isRunaway('Il est possible qu avant d avoir vécu dans un milieu de gens comme il faut elle ait pu')).toBe(false);
+  });
+});

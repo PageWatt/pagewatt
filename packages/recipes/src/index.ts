@@ -14,6 +14,8 @@ export { toJson, textOf, encodeWav } from './normalize.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
 export const AUDIO_RATE = 16000;
+/** An empty transcript for more audio than this is retried as two halves. */
+export const EMPTY_RETRY_SECONDS = 10;
 
 /** Text, an image URL (https: or data:), or 16 kHz mono audio. */
 export type TaskInput = string | Float32Array;
@@ -107,21 +109,40 @@ export async function loadTask(
     async run(inputs) {
       checkInputs(inputs);
       if (inputs.length === 0) return [];
+      let outs: unknown[];
       if (task.batch && inputs.length > 1) {
         const raw = await pipe(...args(inputs));
         // Embedding pipelines return one tensor for the whole batch: split it into rows.
         const rows = task.output === 'embedding' ? await toJson(raw) : raw;
         if (!Array.isArray(rows) || rows.length !== inputs.length) throw new Error('The model returned the wrong number of results.');
-        return Promise.all(rows.map(r => (task.output === 'embedding' ? checkSize(r) : finish(r))));
+        outs = await Promise.all(rows.map(r => (task.output === 'embedding' ? checkSize(r) : finish(r))));
+      } else {
+        outs = [];
+        for (const x of inputs) {
+          const raw = await pipe(...args(x));
+          outs.push(task.output === 'embedding' ? checkSize(((await toJson(raw)) as unknown[])[0]) : await finish(raw));
+        }
       }
-      const outs: unknown[] = [];
-      for (const x of inputs) {
-        const raw = await pipe(...args(x));
-        outs.push(task.output === 'embedding' ? checkSize(((await toJson(raw)) as unknown[])[0]) : await finish(raw));
+      // Small speech models now and then return nothing for a stretch of speech (Moonshine does,
+      // on some windows). Rather than lose it, transcribe the two halves, again if needed.
+      // Deterministic, so duplicate checks between browsers still agree.
+      for (let i = 0; i < inputs.length; i++) {
+        const x = inputs[i]!;
+        if (x instanceof Float32Array && outs[i] === '' && x.length > EMPTY_RETRY_SECONDS * AUDIO_RATE) outs[i] = await halves(x);
       }
       return outs;
     }
   };
+
+  async function halves(x: Float32Array): Promise<string> {
+    const mid = Math.floor(x.length / 2), parts: string[] = [];
+    for (const half of [x.subarray(0, mid), x.subarray(mid)]) {
+      let t = (await finish(await pipe(...args(half)))) as string;
+      if (t === '' && half.length > EMPTY_RETRY_SECONDS * AUDIO_RATE) t = await halves(half);
+      if (t) parts.push(t);
+    }
+    return parts.join(' ');
+  }
 
   function checkSize(out: unknown) {
     const size = new TextEncoder().encode(JSON.stringify(out)).length;

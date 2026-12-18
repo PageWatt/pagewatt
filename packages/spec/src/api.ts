@@ -51,7 +51,8 @@ export interface SubmitResponse { accepted: number; rejected: number }
 export interface CreateJobRequest {
   spec: JobSpec;
   /** Task inputs, each already chunked (≤ the job's chunking.max). `ref` is the job owner's own id. */
-  inputs: Array<{ ref: string; input: WireInput; title?: string; url?: string }>;
+  /** For audio: a long file is cut into windows of chunking.max seconds (MP3s are measured; other formats need `seconds`). */
+  inputs: Array<{ ref: string; input: WireInput; title?: string; url?: string; seconds?: number }>;
   /**
    * Known-answer tasks: inputs with outputs computed by a trusted reference run, per backend
    * (different builds legitimately differ). Mixed unseen into leases (verification.known_answer_rate).
@@ -68,6 +69,8 @@ export interface JobStatus {
   /** For jobs built from a sitemap. */
   pages?: { found: number; read: number; skipped: number };
   error?: string;
+  /** Tasks given up after repeated failures (bad input, or a model that can't handle it). */
+  failed?: number;
   /** Credits set aside for outside capacity and spent so far, in millicredits. */
   exchange?: { budget: number; spent: number };
   tasks: number;

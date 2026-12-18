@@ -334,3 +334,4 @@ export * from './verify.ts';
 export * from './api.ts';
 export * from './text.ts';
 export * from './credits.ts';
+export * from './audio.ts';

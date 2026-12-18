@@ -24,6 +24,23 @@ export function normalizeWords(s: string): string[] {
   return s.toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 }
 
+/**
+ * A transcript stuck in a loop, a known Whisper failure: the same 1 to 4 words repeated 5 or more
+ * times in a row (6 for a single word). Such output is rejected, never stored.
+ */
+export function isRunaway(text: string): boolean {
+  const w = normalizeWords(text);
+  for (let n = 1; n <= 4; n++) {
+    const need = n === 1 ? 6 : 5;
+    for (let i = 0; i + n * need <= w.length; i++) {
+      let k = 1;
+      while (i + (k + 1) * n <= w.length && w.slice(i + k * n, i + (k + 1) * n).every((x, j) => x === w[i + j])) k++;
+      if (k >= need) return true;
+    }
+  }
+  return false;
+}
+
 /** Word error rate: word-level edit distance divided by the reference length. 0 is perfect. */
 export function wordErrorRate(reference: string, hypothesis: string): number {
   const r = normalizeWords(reference), h = normalizeWords(hypothesis);

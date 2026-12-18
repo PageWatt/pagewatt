@@ -3,6 +3,7 @@
 // units divided by the reference speed of its model, so all tasks share one currency.
 // Credits are non-transferable between people and never cash (CLAUDE.md principle 4).
 
+import { audioSeconds } from './audio.ts';
 import type { JobSpec } from './index.ts';
 import { taskInfo } from './index.ts';
 
@@ -51,7 +52,7 @@ export function taskPrice(job: JobSpec, input: string): number | null {
   const ref = REFERENCE_SPEEDS[job.model.sha256];
   if (!ref) return null;
   const kind = taskInfo(job).input;
-  const units = kind === 'text' ? input.length : kind === 'audio' ? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30) : 1;
+  const units = kind === 'text' ? input.length : kind === 'audio' ? (audioSeconds(input) ?? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30)) : 1;
   return Math.max(1, Math.round((units / ref.perSecond) * MILLI));
 }
 
