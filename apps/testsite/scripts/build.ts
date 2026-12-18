@@ -3,13 +3,14 @@
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
 
 const app = join(import.meta.dirname, '..'), dist = join(app, 'dist'), root = join(app, '..', '..');
 // PageWatt brand: favicons and icons from brand/web (rendered by brand/render.ts), inline logo for the header.
 const brand = join(root, 'brand');
 const brandHead = readFileSync(join(brand, 'head.html'), 'utf8');
 const logoPath = /d="([^"]+)"/.exec(readFileSync(join(brand, 'logo.svg'), 'utf8'))![1];
-const logo = (size: number) => `<svg viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true" style="vertical-align:-2px"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
+const logo = (size: number) => `<svg class="logo" viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
 const copyBrand = (to: string) => { for (const f of readdirSync(join(brand, 'web'))) copyFileSync(join(brand, 'web', f), join(to, f)); };
 
 const URL_BASE = 'https://tales.pagewatt.com';
@@ -60,13 +61,11 @@ const head = readFileSync(join(app, 'head.html'), 'utf8');
 const search = readFileSync(join(app, 'search.html'), 'utf8');
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const page = (title: string, main: string) => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8">${themeHeadScript()}<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<style>body{margin:0 auto;max-width:720px;padding:0 18px 40px;font:18px/1.6 Georgia,serif;color:#222;background:#fffdf8}
-nav{padding:14px 0;border-bottom:1px solid #e5e0d5;font:15px system-ui,sans-serif}h1{font-size:32px;line-height:1.2}
-ul{columns:2 240px}li{font-size:16px}footer{margin-top:40px;font:13px system-ui,sans-serif;color:#777}</style>
+<link rel="stylesheet" href="/style.css"><script src="/theme.js" defer></script>
 ${brandHead}${head}
-</head><body><nav><a href="/">Grimms' Fairy Tales</a></nav>
+</head><body><nav><a href="/">Grimms' Fairy Tales</a>${themeSwitchHtml}</nav>
 <main>${main}</main>
 <footer>Grimms' Fairy Tales, English translation (19th century). Public domain. ${logo(12)} A PageWatt test site.</footer></body></html>
 `;
@@ -75,13 +74,30 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'tales'), { recursive: true });
 mkdirSync(join(dist, 'audio'), { recursive: true });
 copyBrand(dist);
+// Styles: the PageWatt tokens and theme switch (packages/design), then this site's own few rules.
+writeFileSync(join(dist, 'style.css'), themeCss() + `
+body { margin: 0 auto; max-width: 720px; padding: 0 18px 40px; font: 18px/1.65 var(--pw-font-serif); color: var(--pw-text); background: var(--pw-bg); }
+a { color: var(--pw-link); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--pw-focus); outline-offset: 2px; }
+nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--pw-border); font: 600 15px var(--pw-font-sans); }
+nav > a { color: var(--pw-text); text-decoration: none; }
+h1 { font-size: clamp(26px, 5vw, 32px); line-height: 1.2; }
+ul { columns: 2 240px; } li { font-size: 16px; } li a { display: inline-block; padding: 2px 0; }
+audio { width: 100%; max-width: 480px; color-scheme: light dark; }
+figure { margin: 16px 0; } figcaption { font: 13px var(--pw-font-sans); color: var(--pw-text-muted); }
+footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--pw-border); font: 13px/1.5 var(--pw-font-sans); color: var(--pw-text-muted); }
+.logo { vertical-align: -2px; }
+:root { --pagewatt-text: var(--pw-text); --pagewatt-muted: var(--pw-text-muted); --pagewatt-border: var(--pw-border-strong); --pagewatt-bg: var(--pw-surface); --pagewatt-link: var(--pw-link); --pagewatt-focus: var(--pw-focus); }
+@media (pointer: coarse) { li a { padding: 8px 0; } }
+`);
+writeFileSync(join(dist, 'theme.js'), themeSwitchScript());
 for (const file of audio.values()) copyFileSync(join(cache, file), join(dist, 'audio', file));
 writeFileSync(join(dist, 'index.html'), page("Grimms' Fairy Tales", `<h1>Grimms' Fairy Tales</h1>
 <p>${tales.length} tales collected by the Brothers Grimm.</p>
 ${search}
 <ul>${tales.map(t => `<li><a href="/tales/${t.slug}">${esc(t.title)}</a></li>`).join('')}</ul>`));
 const player = (file: string) => `<figure><audio controls preload="none" src="/audio/${file}"></audio>
-<figcaption style="font:13px system-ui,sans-serif;color:#777">Read by a LibriVox volunteer (public domain).</figcaption></figure>`;
+<figcaption>Read by a LibriVox volunteer (public domain).</figcaption></figure>`;
 for (const t of tales) writeFileSync(join(dist, 'tales', `${t.slug}.html`), page(`${t.title} · Grimms' Fairy Tales`,
   `<article><h1>${esc(t.title)}</h1>${audio.has(t.slug) ? player(audio.get(t.slug)!) : ''}${t.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}</article>`));
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${tales.map(t => `<url><loc>${URL_BASE}/tales/${t.slug}</loc></url>`).join('\n')}\n</urlset>\n`);
