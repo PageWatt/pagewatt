@@ -315,8 +315,7 @@ export async function marketPage(ui: Ui) {
       <p class="small muted">Standing orders, aggregated by price, per reference hour; no identities.</p>
       ${bookChart(bids, asks)}
       ${waiting ? `<div class="notice small"><b>Why no trade right now?</b> The prices match: a buyer pays up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
-        But a trade needs work to sell: an auction runs only while a reader of a selling site is online and has said yes to lending.
-        No such reader is lending right now. Open <a href="https://demo.pagewatt.com/" target="_blank" rel="noopener">demo.pagewatt.com</a>, accept, and keep the tab visible: a trade follows within a minute.</div>` : ''}
+        A trade also needs readers online: the auction runs while readers of selling sites are on a page and lending. None are right now; trades resume when they are.</div>` : ''}
       <details><summary class="small">Show as a table</summary>
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
         <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
