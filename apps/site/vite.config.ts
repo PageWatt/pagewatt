@@ -15,6 +15,9 @@ import { buildAskIndex, collectPassages } from './src/ask/build.ts';
 // <meta name="pagewatt-feature" content="flag"> is only built when the flag is on, and
 // <!--@if flag-->…<!--@else-->…<!--@endif--> keeps one side of a passage (also in partials).
 // Icons and the link-preview image come from brand/web.
+// Files in public/ are copied to the site root as they are (e.g. public/pagewatt-whitepaper.pdf, written
+// by whitepaper/build.mjs). The flag "whitepaper" is on only when that PDF exists, so links to it are
+// wrapped in <!--@if whitepaper--> and never point at a missing file.
 
 const root = import.meta.dirname;
 const ORIGIN = 'https://pagewatt.com';
@@ -29,10 +32,18 @@ function allPages(dir = root): string[] {
   });
 }
 
+/** Files copied as they are to the site root (outside Vite's publicDir, which is brand/web). */
+const PUBLIC = join(root, 'public');
+const publicFiles = () => (existsSync(PUBLIC) ? readdirSync(PUBLIC).filter(f => statSync(join(PUBLIC, f)).isFile()) : []);
+/** Flags computed from files at build time rather than set in src/features.ts. */
+const fileFlags = (): Record<string, boolean> => ({ whitepaper: existsSync(join(PUBLIC, 'pagewatt-whitepaper.pdf')) });
+
 /** "a,!b": true when every flag named is on (and every "!flag" is off). Unknown names stop the build. */
 function flagsOn(expr: string, where: string): boolean {
+  const files = fileFlags();
   return expr.split(',').map(t => t.trim()).filter(Boolean).every(t => {
     const name = t.replace(/^!/, '');
+    if (name in files) return files[name] !== t.startsWith('!');
     if (!(name in FEATURES)) throw new Error(`${where}: unknown feature flag "${name}" (see src/features.ts)`);
     return FEATURES[name as Feature] !== t.startsWith('!');
   });
@@ -113,8 +124,18 @@ function layout(): Plugin {
         return flagged;
       }
     },
-    // robots.txt and a sitemap of every page (404 excluded).
+    // public/ in development: serve its files at the root, like the build does.
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = decodeURIComponent((req.url ?? '').split('?')[0]!.slice(1));
+        if (!publicFiles().includes(name)) return next();
+        if (name.endsWith('.pdf')) res.setHeader('content-type', 'application/pdf');
+        res.end(readFileSync(join(PUBLIC, name)));
+      });
+    },
+    // robots.txt and a sitemap of every page (404 excluded); public/ copied to the root.
     generateBundle() {
+      for (const f of publicFiles()) this.emitFile({ type: 'asset', fileName: f, source: readFileSync(join(PUBLIC, f)) });
       if (problems.length) this.error(`Links to pages left out by src/features.ts (wrap them in <!--@if flag-->):\n  ${[...new Set(problems)].join('\n  ')}`);
       const urls = pages().map(siteUrl).filter(u => u !== '/404').sort();
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source:

@@ -11,3 +11,10 @@ coverage/
 .wrangler-local/
 .claude/worktrees/
 bench/eval/data/
+whitepaper/*.pdf
+whitepaper/*.aux
+whitepaper/*.log
+whitepaper/*.out
+whitepaper/*.fls
+whitepaper/*.fdb_latexmk
+whitepaper/*.xdv
