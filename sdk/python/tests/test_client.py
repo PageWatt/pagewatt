@@ -40,7 +40,7 @@ class Keys(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    @unittest.skipUnless(shutil.which("node") and os.path.isdir(os.path.join(ROOT, "node_modules")), "node or the repo packages not installed")
     def test_platform_verifies_python_signatures(self):
         k = pagewatt.Key.new()
         text = json.dumps({"v": 1, "note": "é ✓"}, ensure_ascii=False)
