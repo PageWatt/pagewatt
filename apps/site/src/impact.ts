@@ -15,6 +15,8 @@ interface Network {
   causes: Array<{ site: string; name: string; what: string; license: string; tasks: number; done: number; verified: number;
     jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }>;
     documents: Array<{ title: string; url: string; total: number; done: number }>;
+    samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[] }>;
+    searchJob: string | null;
     insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null } }>;
 }
 
@@ -83,6 +85,19 @@ function render(n: Network) {
       </div>
       <h4 class="impact__h4">Passages donated per day, last 30 days</h4>
       <div class="impact__chart impact__chart--small" data-cause-chart role="img" aria-label="Passages done per day for causes, last 30 days"></div>
+      ${c.samples.length ? `<h4 class="impact__h4">Real passages from the index</h4>
+      <p class="impact__muted small">Picked at random among passages readers' browsers have finished. Each one became a list of 384 numbers that captures its meaning; that is what makes search by meaning work.</p>
+      <div class="impact__samples">${c.samples.map(x => `<figure class="impact__sample">
+        <blockquote>${esc(x.text.startsWith(`${x.title}. `) ? x.text.slice(x.title.length + 2) : x.text)}${x.text.length >= 420 ? '…' : ''}</blockquote>
+        <figcaption><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a> · Project Gutenberg
+          <span class="impact__muted">${x.verified ? 'Double-checked by a second browser.' : 'Done by one browser, spot-checked with known answers.'}</span>
+          ${x.preview.length ? `<code class="impact__vec">[${x.preview.map(v => v.toFixed(3)).join(', ')}, … 384 numbers]</code>` : ''}</figcaption>
+      </figure>`).join('')}</div>` : ''}
+      ${c.searchJob ? `<h4 class="impact__h4">Search the books yourself</h4>
+      <div class="impact__try" data-try-site="${esc(c.site)}" data-try-job="${esc(c.searchJob)}">
+        <p class="impact__muted small">The search box below uses the index readers built. Your question is turned into numbers in your browser (a 23 MB model, downloaded once); nothing you type is sent anywhere.</p>
+        <button type="button" class="btn btn--primary btn--sm" data-try>Open the search box</button>
+      </div>` : ''}
       <h4 class="impact__h4">Books</h4>
       <ul class="impact__books">${books.map(b => {
         const p = Math.round(b.done / b.total * 100);
@@ -92,6 +107,15 @@ function render(n: Network) {
       ${c.jobs.length ? `<ul class="impact__jobs">${c.jobs.map(j => `<li><span>${esc(j.name)}</span> <span class="impact__muted">${fmt(j.done)} / ${fmt(j.tasks)}</span> <a href="${esc(j.results)}">Vectors (JSON)</a> <a href="${esc(j.catalog)}">Passages (JSON)</a></li>`).join('')}</ul>` : ''}
     </article>`;
   }).join('') || '<p>No cause is running right now.</p>';
+  document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach(b => b.addEventListener('click', () => {
+    const box = b.closest<HTMLElement>('[data-try-site]')!;
+    const el = document.createElement('pagewatt-search');
+    el.setAttribute('site', box.dataset.trySite!);
+    el.setAttribute('job', box.dataset.tryJob!);
+    el.setAttribute('placeholder', 'Try “a child falls down a hole” or “a ghost at Christmas”');
+    b.replaceWith(el);
+    if (!customElements.get('pagewatt-search')) document.head.append(Object.assign(document.createElement('script'), { src: 'https://cdn.pagewatt.com/search.js', defer: true }));
+  }, { once: true }));
   const causeChart = $('[data-cause-chart]');
   if (causeChart) chart(causeChart, n.days.map(d => ({ ...d, own: 0, exchange: 0, market: 0, platform: 0 })));
 }

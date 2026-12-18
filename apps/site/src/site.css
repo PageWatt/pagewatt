@@ -657,3 +657,12 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .impact__bar-mini { height: 5px; border-radius: 3px; background: var(--pw-bg-sunken, var(--pw-border)); overflow: hidden; }
 .impact__bar-mini i { display: block; height: 100%; background: var(--pw-accent); }
 @media (max-width: 520px) { .impact__cause { padding: var(--pw-space-5); } .impact__big { justify-items: start; } .impact__books li { grid-template-columns: 1fr 60px 64px; } }
+.impact__samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--pw-space-4); }
+.impact__sample { margin: 0; padding: var(--pw-space-5); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-md); background: var(--pw-bg); display: grid; gap: var(--pw-space-3); align-content: space-between; }
+.impact__sample blockquote { margin: 0; font-family: var(--pw-font-serif, Georgia, serif); font-size: var(--pw-text-sm); line-height: 1.6; }
+.impact__sample figcaption { display: grid; gap: 4px; font-size: var(--pw-text-sm); }
+.impact__sample figcaption a { font-weight: 600; }
+.impact__vec { font-size: 11px; overflow-wrap: anywhere; color: var(--pw-text-muted); }
+.impact__try { padding: var(--pw-space-5); border: 1px dashed var(--pw-border); border-radius: var(--pw-radius-md); display: grid; gap: var(--pw-space-3); justify-items: start; }
+.impact__try pagewatt-search { width: 100%; }
+.small { font-size: var(--pw-text-sm); }

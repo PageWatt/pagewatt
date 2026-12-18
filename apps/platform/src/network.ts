@@ -38,6 +38,10 @@ export interface NetworkImpact {
     jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }>;
     /** Source documents (books), with their progress. */
     documents: Array<{ title: string; url: string; total: number; done: number }>;
+    /** Real finished passages, picked at random on each refresh. */
+    samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[] }>;
+    /** The latest job: the one the search box opens. */
+    searchJob: string | null;
     /** Insights: who gave, how much, how fast. Counts only. */
     insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null };
   }>;
@@ -86,10 +90,11 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
       catalog: `https://api.pagewatt.com/v1/sites/${c.site}/jobs/${j.id}/catalog`
     }));
     const documents = (await Promise.all(jobs.map(j => stub.documents(j.id).catch(() => [])))).flat();
+    const samples = (await Promise.all(jobs.map(j => stub.samples(j.id, 2).catch(() => [])))).flat().slice(0, 4);
     const tasks = jobs.reduce((a, j) => a + j.tasks, 0), done = jobs.reduce((a, j) => a + j.done, 0);
     // One cause today: the donated capacity is all its own. With more causes, split by site.
     const perDay7 = Math.round(causeTasks7 / 7);
-    return { ...c, tasks, done, verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs, documents,
+    return { ...c, tasks, done, verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs, documents, samples, searchJob: jobs.find(j => j.done > 0)?.id ?? null,
       insights: { donatingSites: donatingSites?.n ?? 0, contributors30Days: causeContributors?.n ?? 0, referenceHours: Math.round((byPurpose.cause?.referenceHours ?? 0) * 1000) / 1000,
         tasksLast7Days: causeTasks7, perDay7, daysToFinish: perDay7 > 0 && tasks > done ? Math.ceil((tasks - done) / perDay7) : null } };
   }));

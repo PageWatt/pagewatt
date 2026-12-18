@@ -11,7 +11,7 @@ describe('network impact', () => {
     ins.run('b', day, 'earned', 7_200_000, 5); ins.run('c', day, 'bought', 7_200_000, 5); // one exchange, two sides
     ins.run('a', day, 'donated', 3_600_000, 7);
     raw.prepare('INSERT INTO contributions (who, day, site, mode, tasks) VALUES (?, ?, ?, ?, ?)').run('k1', day, 'a', 'own', 3);
-    const env = { DB: memoryD1(raw), SITES: { idFromName: (n: string) => n, get: () => ({ jobs: async () => [{ id: 'j', name: 'Books', state: 'active', tasks: 100, done: 40, verified: 4 }], documents: async () => [{ url: 'https://www.gutenberg.org/ebooks/11', title: 'Alice', total: 100, done: 40 }] }) } } as any;
+    const env = { DB: memoryD1(raw), SITES: { idFromName: (n: string) => n, get: () => ({ jobs: async () => [{ id: 'j', name: 'Books', state: 'active', tasks: 100, done: 40, verified: 4 }], documents: async () => [{ url: 'https://www.gutenberg.org/ebooks/11', title: 'Alice', total: 100, done: 40 }], samples: async () => [] }) } } as any;
     const n = await networkImpact(env, Date.parse('2026-12-18T12:00:00Z'));
     expect(n.total.tasks).toBe(22);
     expect(n.total.referenceHours).toBe(4);
