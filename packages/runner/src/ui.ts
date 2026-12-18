@@ -26,6 +26,7 @@ const CSS = `
 .card.bar, .card.top { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 0; border-width: 1px 0 0; }
 .card.top { top: 0; bottom: auto; border-width: 0 0 1px; }
 .card.bar .banner, .card.top .banner { max-width: 960px; margin: 0 auto; }
+.card.mid { inset: 0; margin: auto; height: fit-content; max-height: calc(100% - 32px); overflow: auto; box-shadow: var(--s), 0 0 0 100vmax rgba(0,0,0,.4); }
 .card.preview { position: absolute; }
 .card.compact { font-size: 13px; } .card.compact .banner { padding: 11px 13px; } .card.compact .banner ul { display: none; }
 .card.large { font-size: 15.5px; } .card.large .banner { padding: 20px 22px; } .card.large .banner h2 { font-size: 18px; }
@@ -86,7 +87,7 @@ export class UI {
   constructor(private cfg: BannerConfig = {}, private into?: HTMLElement) {
     const style = document.createElement('style');
     style.textContent = CSS;
-    const pos = { 'bottom-left': 'bl', bottom: 'bar', top: 'top' }[cfg.position as string] ?? '';
+    const pos = { 'bottom-left': 'bl', bottom: 'bar', top: 'top', center: 'mid' }[cfg.position as string] ?? '';
     this.card.className = ['card', cfg.theme ?? 'auto', pos, cfg.size ?? '', cfg.logo === false ? 'nologo' : '', into ? 'preview' : ''].filter(Boolean).join(' ');
     for (const [k, v] of Object.entries(cssVars(cfg))) this.host.style.setProperty(k, v);
     const lang = cfg.lang ?? (navigator.language?.startsWith('fr') ? 'fr' : 'en');
@@ -141,6 +142,7 @@ export class UI {
   /** The meter: always visible while consent is on. */
   showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
     this.mount();
+    this.card.classList.remove('mid'); // a centered consent popup: the meter goes back to the corner
     this.card.innerHTML = `
       <div class="meter">
         <span class="dot"></span>

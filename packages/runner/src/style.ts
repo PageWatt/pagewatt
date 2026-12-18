@@ -3,7 +3,7 @@
 // CSS or HTML through its snippet, and the consent wording itself is not configurable
 // (only a one-line intro and a choice among honest button labels).
 
-export type Position = 'bottom-right' | 'bottom-left' | 'bottom' | 'top';
+export type Position = 'bottom-right' | 'bottom-left' | 'bottom' | 'top' | 'center';
 export type Size = 'compact' | 'normal' | 'large';
 export type Theme = 'auto' | 'light' | 'dark';
 export type Lang = 'en' | 'fr';
@@ -53,7 +53,7 @@ export function parseConfig(d: Record<string, string | undefined>): BannerConfig
   const font = d.font?.trim();
   if (font && isFont(font)) c.font = font;
   if (d.radius && /^\d{1,2}$/.test(d.radius)) c.radius = Math.min(24, Number(d.radius));
-  c.position = pick(d.position, ['bottom-right', 'bottom-left', 'bottom', 'top'] as const);
+  c.position = pick(d.position, ['bottom-right', 'bottom-left', 'bottom', 'top', 'center'] as const);
   c.size = pick(d.size, ['compact', 'normal', 'large'] as const);
   c.theme = pick(d.theme, ['auto', 'light', 'dark'] as const);
   c.lang = pick(d.lang, ['en', 'fr'] as const);

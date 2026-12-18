@@ -25,7 +25,7 @@ export function bannerCard(): string {
       <fieldset><legend>Shape and type</legend>
         <label>Font <input type="text" name="font" placeholder='Georgia, "Times New Roman", serif' class="mono"></label>
         <label>Corner radius <input type="number" name="radius" min="0" max="24" placeholder="12"> px</label>
-        <label>Position <select name="position">${opt('bottom-right', 'Bottom right card')}${opt('bottom-left', 'Bottom left card')}${opt('bottom', 'Bottom bar')}${opt('top', 'Top bar')}</select></label>
+        <label>Position <select name="position">${opt('bottom-right', 'Bottom right card')}${opt('bottom-left', 'Bottom left card')}${opt('bottom', 'Bottom bar')}${opt('top', 'Top bar')}${opt('center', 'Centered popup')}</select></label>
         <label>Size <select name="size">${opt('normal', 'Normal')}${opt('compact', 'Compact (hides the bullet list)')}${opt('large', 'Large')}</select></label>
         <label>Theme <select name="theme">${opt('auto', "Auto (visitor's light/dark setting)")}${opt('light', 'Light')}${opt('dark', 'Dark')}</select></label>
         <label><input type="checkbox" name="logo" checked> Show the PageWatt logo</label>
