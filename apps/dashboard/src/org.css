@@ -54,7 +54,7 @@
 .id-line code { overflow-wrap: anywhere; }
 .sep { margin: 0 6px; color: var(--pw-border-strong); }
 button.link { border: 0; background: none; padding: 0 4px; min-height: 0; color: var(--pw-link); cursor: pointer; font: inherit; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--pw-border); margin: 0 0 18px; overflow-x: auto; scrollbar-width: thin; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--pw-border); margin: 0 0 18px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs a { flex: none; padding: 10px 14px; min-height: 40px; color: var(--pw-text-muted); text-decoration: none; font-size: 14px; font-weight: 500;
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a:hover { color: var(--pw-text); }
@@ -162,3 +162,5 @@ pre.codes { columns: 2; max-width: 360px; padding: 12px 16px; border: 1px solid 
 label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 form.stack { display: grid; gap: 10px; }
 ul.blockers { padding-left: 18px; display: grid; gap: 8px; }
+.tabs::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) { .tabs { overflow: visible; flex-wrap: wrap; } }
