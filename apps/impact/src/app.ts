@@ -70,6 +70,8 @@ function view(t: Impact, mine: boolean): string {
       ${[...t.daily].reverse().slice(0, 14).map(d => `<tr><td>${esc(d.day)}</td><td class="num">${num(d.tasks)}</td><td class="num">${credits(d.credits)}</td></tr>`).join('')}</table></div></div>` : ''}`;
 }
 
+const LOGO = 'M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM9.9 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM22.3 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM34.8 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2ZM64.3 51.8l-4.4 17.4h17.4L56.2 94.5l4.4-17.6H43.3Z';
+
 /** The share card: a 1200×630 image drawn in the browser, downloadable as PNG. */
 function drawCard(canvas: HTMLCanvasElement, t: Impact) {
   canvas.width = 1200; canvas.height = 630;
@@ -77,7 +79,11 @@ function drawCard(canvas: HTMLCanvasElement, t: Impact) {
   g.fillStyle = '#fbfbfa'; g.fillRect(0, 0, 1200, 630);
   g.fillStyle = '#2563eb'; g.fillRect(0, 0, 1200, 12);
   const font = (w: number, px: number) => `${w} ${px}px "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif`;
-  g.fillStyle = '#141413'; g.font = font(700, 40); g.fillText('PageWatt', 70, 100);
+  // The PageWatt logo (brand/logo.svg, viewBox 120×128), 48 px tall, left of the name.
+  g.save(); g.translate(70, 62); g.scale(48 / 128, 48 / 128);
+  g.fillStyle = '#141413'; g.fill(new Path2D(LOGO), 'evenodd');
+  g.restore();
+  g.fillStyle = '#141413'; g.font = font(700, 40); g.fillText('PageWatt', 70 + 45 + 16, 100);
   g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText('I lend my browser instead of seeing ads.', 70, 150);
   const stats: Array<[string, string]> = [
     [num(t.tasks), 'AI tasks done'], [duration(t.busySeconds), 'computing power lent'],
