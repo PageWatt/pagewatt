@@ -227,10 +227,19 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   const [, , sub, siteId, what, extra] = parts; // v1 me sites :id what extra
   const orgs = orgsFor(env);
 
+  if (sub === 'name' && !siteId && req.method === 'PUT') {
+    // The display name shown instead of the email in the dashboard. Empty clears it.
+    const body = await req.json().catch(() => null) as { name?: unknown } | null;
+    const name = typeof body?.name === 'string' ? body.name.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim() : null;
+    if (name === null) return fail(400, 'name: a string (empty to remove it)');
+    if (name.length > 40) return fail(400, 'name: 40 characters at most');
+    await owners.setDisplayName(me.id, name || null);
+    return json({ ok: true, name: name || null });
+  }
   if (!sub && req.method === 'GET') {
     const [own, shared, mine] = await Promise.all([owners.sites(me.org), orgs.sharedWith(me.org), orgs.forOwner(me.id)]);
     return json({
-      email: me.email, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
+      email: me.email, name: me.displayName ?? null, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
       org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
       orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
       // A convenience link to the admin console in the dashboard, not a permission: the console keeps its own Access login.

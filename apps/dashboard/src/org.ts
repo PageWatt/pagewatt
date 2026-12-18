@@ -11,6 +11,8 @@ import './org.css';
 
 export interface MeInfo {
   id: string; email: string;
+  /** Display name the person chose (PUT /me/name); the email shows when there is none. */
+  name?: string | null;
   org: { id: string; name: string; personal: boolean; role: string };
   orgs: Array<{ id: string; name: string; personal: boolean; role: string }>;
   permissions: string[];

@@ -30,16 +30,21 @@ function bindCodes(codes: string[]) {
 const codeField = (label = 'Code from your authenticator app (or a recovery code)') =>
   `<label class="field">${label}<input name="code" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="14" spellcheck="false"></label>`;
 
-export async function securityPage(ui: Ui, me: { email: string; restricted?: string | null; graceUntil?: number | null }) {
+export async function securityPage(ui: Ui, me: { email: string; name?: string | null; restricted?: string | null; graceUntil?: number | null }) {
   const { app, api, esc } = ui;
   const [s, deleted] = await Promise.all([api('GET', '/me/security'), api('GET', '/me/account/deleted-orgs').then(r => r.orgs as any[]).catch(() => [])]);
   const fail = (e: unknown) => toast((e as Error).message, 'error');
   const reload = () => void securityPage(ui, me);
   app.innerHTML = `
-    <div class="page-head"><div class="crumbs">Account</div><h1>Account security</h1>
-      <p class="muted">${esc(me.email)}: these settings follow you in every organization.</p></div>
+    <div class="page-head"><div class="crumbs">Account</div><h1>Your account</h1>
+      <p class="muted">${esc(me.email)}. These settings follow you in every organization.</p></div>
     ${s.restricted === 'enroll' ? `<div class="error"><b>Two-factor authentication required.</b> ${s.requiredBy.length ? `${s.requiredBy.map((o: any) => `"${esc(o.name)}"`).join(', ')} requires it for every member.` : 'An owner of your organization reset it.'} Set it up below to continue; until then the rest of the dashboard is locked.</div>`
       : !s.enabled && s.requiredBy.length ? `<div class="notice">${s.requiredBy.map((o: any) => `"${esc(o.name)}"`).join(', ')} requires two-factor authentication. Set it up before ${day(Math.min(...s.requiredBy.map((o: any) => o.graceUntil)))}.</div>` : ''}
+    ${s.restricted === 'enroll' ? '' : `<div class="card">
+      <h2>Name</h2>
+      <p class="small muted">Shown at the top of the dashboard and in its greeting, instead of your email. Members of your organizations still see your email.</p>
+      <form class="row" id="name-form"><input type="text" name="name" class="w-name" maxlength="40" placeholder="e.g. the operator" value="${esc(me.name ?? '')}" autocomplete="nickname" aria-label="Your name"> <button>Save</button></form>
+    </div>`}
     <div class="card">
       <div class="toolbar"><div><h2>Two-factor authentication</h2>
         <p class="small muted">After your email link, GitHub or Google, PageWatt also asks for a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy, Aegis…).</p></div>
@@ -64,6 +69,17 @@ export async function securityPage(ui: Ui, me: { email: string; restricted?: str
       <div class="danger-row"><div><b>Delete my account</b><p class="small muted">You leave every organization. Your personal organization is deleted. You can come back by logging in within 30 days; after that it is erased.</p></div>
         <button class="danger" id="delete-account">Delete account…</button></div></div>`;
 
+  const nameForm = document.getElementById('name-form') as HTMLFormElement | null;
+  if (nameForm) nameForm.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await api('PUT', '/me/name', { name: (nameForm.elements.namedItem('name') as HTMLInputElement).value });
+      me.name = r.name;
+      const top = document.querySelector('.who-email');
+      if (top) top.textContent = r.name || me.email;
+      toast(r.name ? `Saved: the dashboard calls you ${r.name}.` : 'Name removed: the dashboard shows your email.');
+    } catch (err) { fail(err); }
+  };
   const tfa = document.getElementById('tfa')!;
   if (!s.available) tfa.innerHTML = '<p class="small muted">Not available on this platform yet.</p>';
   else if (!s.enabled) {

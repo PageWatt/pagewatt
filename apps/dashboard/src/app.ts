@@ -51,7 +51,7 @@ const NAV: Array<[string, Array<[string, string, string]>]> = [
   ['', [['/', 'overview', 'Overview']]],
   ['Run work', [['/sites', 'sites', 'Sites'], ['/fleet', 'fleet', 'Private fleet'], ['/buy', 'buy', 'Buy compute']]],
   ['Earn', [['/sell-capacity', 'sell', 'Sell capacity'], ['/market', 'market', 'Market']]],
-  ['Account', [['/billing', 'billing', 'Billing'], ['/org', 'org', 'Organization'], ['/security', 'security', 'Account security']]]
+  ['Account', [['/billing', 'billing', 'Billing'], ['/org', 'org', 'Organization'], ['/security', 'security', 'Your account']]]
 ];
 $side.innerHTML = NAV.map(([group, items]) => `${group ? `<h6>${group}</h6>` : ''}${items.map(([href, icon, label]) =>
   `<a href="${href}" data-nav title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[icon]}</svg><span>${label}</span></a>`).join('')}`).join('')
@@ -137,7 +137,7 @@ const ui = (): Ui => ({ app: $app, api, esc, when, go });
 /** The signed-in part of the top bar: organization picker, admin shortcut, email, log out. */
 function accountBar(me: MeInfo) {
   // Platform admins only (the platform says so): a shortcut, not a permission. The console keeps its own Access login.
-  $who.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="admin-link" title="PageWatt admin console (Cloudflare Access login)">Admin console</a> ' : ''}<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
+  $who.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="admin-link" title="PageWatt admin console (Cloudflare Access login)">Admin console</a> ' : ''}<a href="/security" data-nav class="who-email" title="${esc(me.email)}: your account">${esc(me.name || me.email)}</a> <button id="logout">Log out</button>`;
   document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
   $org.innerHTML = orgPicker(ui(), me);
   bindOrgPicker(ui(), me);
@@ -187,7 +187,7 @@ async function route() {
     const m = path.match(/^\/sites\/([a-z0-9-]+)$/);
     if (m) return await sitePage(m[1]!);
     if (path === '/sites') return homePage(me);
-    return await overviewPage(ui());
+    return await overviewPage(ui(), me.name);
   } catch (e) {
     $app.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`;
   } finally { graceBanner(); }

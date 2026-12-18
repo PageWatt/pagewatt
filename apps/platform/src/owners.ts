@@ -13,7 +13,7 @@ const LINK_GAP_MS = 60_000, LINKS_PER_HOUR = 5;
 /** Sessions refresh their "last seen" time at most this often (one write an hour, not one per request). */
 const SEEN_EVERY_MS = 3600_000;
 
-export interface Owner { id: string; email: string }
+export interface Owner { id: string; email: string; /** Display name the person chose, if any. */ displayName?: string | null }
 /** A logged-in person, the organization they are working on (kept with the session) and their role there. */
 export interface Me extends Owner {
   session: string; org: string; orgName: string; personal: boolean; role: Role;
@@ -97,6 +97,11 @@ export class Owners {
     return token;
   }
 
+  /** Sets or clears (null) the display name shown instead of the email. */
+  async setDisplayName(owner: string, name: string | null): Promise<void> {
+    await this.db.run('UPDATE owners SET name = ? WHERE id = ?', name, owner);
+  }
+
   /**
    * The logged-in person, their current organization and role: one read. If they are no longer a member
    * of the session's organization (removed, or left), the session moves to another of theirs; someone
@@ -105,9 +110,9 @@ export class Owners {
   async sessionOwner(token: string | null, moved = false): Promise<Me | null> {
     if (!token) return null;
     const hash = await sha256(token);
-    const row = await this.db.first<{ id: string; email: string; org: string | null; last_seen: number | null; role: Role | null; joined: number | null; gid: string | null; name: string | null; personal: number | null;
+    const row = await this.db.first<{ id: string; email: string; display_name: string | null; org: string | null; last_seen: number | null; role: Role | null; joined: number | null; gid: string | null; name: string | null; personal: number | null;
       totp_enabled: number | null; totp_reset: number | null; require_2fa: number | null; require_2fa_since: number | null; require_2fa_grace: number | null }>(
-      `SELECT o.id, o.email, s.org, s.last_seen, m.role, m.created AS joined, g.id AS gid, g.name, g.personal, o.totp_enabled, o.totp_reset, g.require_2fa, g.require_2fa_since, g.require_2fa_grace
+      `SELECT o.id, o.email, o.name AS display_name, s.org, s.last_seen, m.role, m.created AS joined, g.id AS gid, g.name, g.personal, o.totp_enabled, o.totp_reset, g.require_2fa, g.require_2fa_since, g.require_2fa_grace
        FROM sessions s JOIN owners o ON o.id = s.owner
        LEFT JOIN members m ON m.org = s.org AND m.owner = s.owner LEFT JOIN orgs g ON g.id = m.org AND g.deleted_at IS NULL
        WHERE s.hash = ? AND s.expires > ? AND s.pending = 0 AND o.deleted_at IS NULL`, hash, this.now());
@@ -120,7 +125,7 @@ export class Owners {
         graceUntil = Math.max(row.require_2fa_since ?? 0, row.joined ?? 0) + (row.require_2fa_grace ?? 0) * 864e5;
         if (this.now() >= graceUntil) restricted = 'enroll';
       }
-      return { id: row.id, email: row.email, session: hash, org: row.org, orgName: row.name ?? '', personal: !!row.personal, role: row.role, twoFactor, restricted, graceUntil };
+      return { id: row.id, email: row.email, displayName: row.display_name, session: hash, org: row.org, orgName: row.name ?? '', personal: !!row.personal, role: row.role, twoFactor, restricted, graceUntil };
     }
     if (moved) return null;
     let first = await this.db.first<{ org: string }>(

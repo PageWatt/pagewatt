@@ -1,8 +1,9 @@
 // Overview: the dashboard's home page. The admin console's overview, scoped to the current organization
-// (GET /v1/me/overview): "Your account" for the personal organization, "Organization: <name>" otherwise.
+// (GET /v1/me/overview): a greeting ("Good morning, the operator", greeting.ts) for the personal organization, "Organization: <name>" otherwise.
 // It follows the organization picker. Read-only; money tiles only for roles with billing.view, the
 // per-member table only for owners and admins. The platform decides both; this page shows what it gets.
 
+import { greeting } from './greeting.ts';
 import type { Ui } from './buy.ts';
 import { roleBadge } from './org.ts';
 
@@ -31,7 +32,7 @@ const credits = (n: number) => int(n);
 const KIND_LABEL: Record<string, string> = { search: 'Search index', transcript: 'Transcription', images: 'Images', prompt: 'Prompt', other: 'Job' };
 const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export async function overviewPage(ui: Ui) {
+export async function overviewPage(ui: Ui, name?: string | null) {
   const { app, api, esc, when } = ui;
   app.innerHTML = '<p class="muted">Loading the overview…</p>';
   const o = await api<Overview>('GET', '/me/overview');
@@ -52,7 +53,7 @@ export async function overviewPage(ui: Ui) {
   ].join('');
 
   app.innerHTML = `
-    <h1>${esc(o.scope.label)} ${roleBadge(o.scope.role)}</h1>
+    <h1>${o.scope.personal ? esc(greeting(name)) : `${esc(o.scope.label)} ${roleBadge(o.scope.role)}`}</h1>
     <p class="muted small">${o.scope.personal
       ? 'Your personal account: your own sites, devices, credits and spending.'
       : `Numbers for this organization only. Switch organization in the picker at the top to see another.`}

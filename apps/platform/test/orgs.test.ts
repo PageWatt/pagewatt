@@ -90,6 +90,17 @@ describe('roles', () => {
 });
 
 describe('organizations through the API', () => {
+  it('a display name, shown instead of the email', async () => {
+    const p = platform();
+    const ada = await p.login('ada@example.org');
+    expect((await p.call(ada, 'GET', '/v1/me')).data.name).toBeNull();
+    expect((await p.call(ada, 'PUT', '/v1/me/name', { name: '  Ada   <b>Lovelace</b> ' })).data.name).toBe('Ada bLovelace/b');
+    expect((await p.call(ada, 'GET', '/v1/me')).data.name).toBe('Ada bLovelace/b');
+    expect((await p.call(ada, 'PUT', '/v1/me/name', { name: 'x'.repeat(41) })).status).toBe(400);
+    expect((await p.call(ada, 'PUT', '/v1/me/name', { name: '' })).data.name).toBeNull();
+    expect((await p.call(ada, 'GET', '/v1/me')).data.name).toBeNull();
+  });
+
   it('invitations, roles, ownership, leaving and the audit log', async () => {
     const p = platform();
     const ada = await p.login('ada@example.org'), bob = await p.login('bob@example.org'), eve = await p.login('eve@example.org');
