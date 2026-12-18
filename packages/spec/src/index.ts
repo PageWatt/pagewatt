@@ -5,6 +5,7 @@
 import { manifestText, sha256Hex } from './pin.ts';
 import { validateGenerateParams } from './generate.ts';
 import { imagePresetProblems } from './image.ts';
+import { GGUF_QUANT, MLC_QUANT, WEBLLM, WEBLLM_LIBS, WLLAMA } from './llm-runtimes.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -70,7 +71,15 @@ export interface TaskInfo {
   batch?: boolean;
 }
 
+export type RuntimeKind = 'transformers' | 'wllama' | 'webllm';
+/** Model file format a runtime reads: ONNX (transformers.js), GGUF (llama.cpp), MLC (WebLLM). */
+export type ModelFormat = 'onnx' | 'gguf' | 'mlc';
+
 export interface RuntimeInfo {
+  kind: RuntimeKind;
+  format: ModelFormat;
+  /** Backends the runtime can use. */
+  backends: Backend[];
   /** Exact, pinned module URL. The only code allowed to execute jobs. */
   url: string;
   version: string;
@@ -78,7 +87,7 @@ export interface RuntimeInfo {
    * Every file of the runtime the runner loads, by name in the url's folder, with its sha256.
    * The runner checks each one before running it (the main module, and ONNX Runtime's loader and engine).
    */
-  files: { module: string; wasmLoader: string; wasm: string; sha256: Record<string, string> };
+  files: { module: string; wasmLoader?: string; wasm?: string; sha256: Record<string, string> };
   tasks: Record<string, TaskInfo>;
 }
 
@@ -87,6 +96,9 @@ const LABELS = ['$input', 'candidate_labels'];
 /** Approved runtimes (SPEC.md §12). Versions are pinned so every contributor runs identical code. */
 export const RUNTIMES: Record<string, RuntimeInfo> = {
   'transformers.js@3': {
+    kind: 'transformers',
+    format: 'onnx',
+    backends: ['webgpu', 'wasm'],
     version: '3.8.1',
     url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js',
     files: {
@@ -131,7 +143,10 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
       'image-to-image': { input: 'image', output: 'image' },
       'background-removal': { input: 'image', output: 'image' }
     }
-  }
+  },
+  // Large language models (SPEC §5.1): GGUF on CPU/GPU, MLC on GPU. Text generation only.
+  'wllama@4': WLLAMA,
+  'webllm@0.2': WEBLLM
 };
 
 export function taskInfo(job: Pick<JobSpec, 'runtime' | 'task'>): TaskInfo {
@@ -210,7 +225,12 @@ export function isPublicUrl(s: unknown): boolean {
   return true;
 }
 
-function checkDType(d: unknown, path: string, errors: string[]) {
+function checkDType(d: unknown, path: string, errors: string[], format: ModelFormat = 'onnx') {
+  if (format !== 'onnx') {
+    const re = format === 'gguf' ? GGUF_QUANT : MLC_QUANT;
+    if (typeof d !== 'string' || !re.test(d)) errors.push(`${path}: unknown ${format.toUpperCase()} quantization "${String(d)}"`);
+    return;
+  }
   if (typeof d === 'string') {
     if (!DTYPES.has(d)) errors.push(`${path}: unknown dtype "${d}"`);
   } else if (isObj(d) && Object.keys(d).length > 0) {
@@ -261,8 +281,13 @@ export function validateJob(input: unknown): ValidationResult {
     if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push('model.dtype: give at least one backend (webgpu, wasm)');
     else for (const [b, d] of Object.entries(m.dtype)) {
       if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
-      else checkDType(d, `model.dtype.${b}`, errors);
+      else if (runtime && !runtime.backends.includes(b)) errors.push(`model.dtype.${b}: ${String(j.runtime)} does not run on ${b}`);
+      else checkDType(d, `model.dtype.${b}`, errors, runtime?.format);
     }
+    if (runtime?.format === 'gguf' && isObj(m.files) && !Object.keys(m.files).some(f => f.endsWith('.gguf')))
+      errors.push('model.files: a wllama job needs a .gguf file');
+    if (runtime?.format === 'mlc' && typeof m.id === 'string' && !WEBLLM_LIBS[m.id])
+      errors.push(`model.id: "${m.id}" has no reviewed MLC model library (see WEBLLM_LIBS)`);
     if (!isObj(m.bytes)) errors.push('model.bytes: download size per backend (run pin-model)');
     else {
       for (const [b, n] of Object.entries(m.bytes))
@@ -358,3 +383,5 @@ export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'o
   return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
 }
 export * from './image.ts';
+export * from './llm-runtimes.ts';
+export * from './hf.ts';
