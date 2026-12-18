@@ -21,7 +21,9 @@ describe('market', () => {
     const bid = m.placeBid({ owner: 'buyer:a', site: 'buyer-a', job: 'j1', market: 'feature-extraction@x', price: 100_000, budget: 1e9 });
     for (let i = 0; i < 5; i++) m.observe('tales');
     t += AUCTION_SECONDS * 1000;
-    const c = m.auction(new Map([[bid, 10_000_000]]))!;
+    expect(m.auctionDue()).toBe(true);
+    const c = m.auction(new Map([[bid, 10_000_000]]), 'tales')!;
+    expect(m.auctionDue()).toBe(false); // once per interval
     expect(c.price).toBe(70_000); // between the reserve and the bid
     const claim = m.claim('tales')!;
     expect(claim).toMatchObject({ bid, site: 'buyer-a', job: 'j1' });
@@ -29,6 +31,28 @@ describe('market', () => {
     expect(m.settle('lease-1', 9999)).toEqual({ amount: amountNano(4000, 70_000), fee: Math.round(amountNano(4000, 70_000) * MARKET_FEE) });
     expect(m.settle('lease-1', 4000)).toBeNull(); // once only
     expect(m.claim('nobody')).toBeNull();
+  });
+
+  it('stays idle with no bids, and keeps only one sales row per hour, bid and seller', () => {
+    let t = 1_800_000_000_000;
+    const m = new Market(memorySql(), () => t);
+    m.setSeller('tales', 40_000);
+    expect(m.auctionDue()).toBe(false); // no bids: nothing to run
+    const bid = m.placeBid({ owner: 'buyer:a', site: 'buyer-a', job: 'j1', market: 'm', price: 100_000, budget: 1e12 });
+    for (let k = 0; k < 30; k++) {
+      t += AUCTION_SECONDS * 1000;
+      m.observe('tales');
+      if (m.auctionDue()) m.auction(new Map([[bid, 1e9]]), 'tales');
+      const c = m.claim('tales')!;
+      m.confirm(c.id, `L${k}`, 3000);
+      m.settle(`L${k}`, 3000);
+    }
+    expect(m.nextClose()).not.toBeNull();
+    t += 2 * 3600e3;
+    const receipts = m.closeHours();
+    expect(receipts.length).toBeLessThanOrEqual(2); // 300 s of trading span at most two hours
+    expect(receipts.reduce((a, r) => a + r.work, 0)).toBe(90_000);
+    expect(m.nextClose()).toBeNull();
   });
 
   // The M5 gate runs 24 simulated hours (about 90 s): PAGEWATT_GATE=1 npx vitest run apps/platform/test/market.test.ts
@@ -47,25 +71,29 @@ describe('market', () => {
       { owner: 'buyer:rush', price: 150_000, budget: 2e9 * hours / 24, work: 1e9 * hours / 24, deadline: null }
     ].map(b => ({ ...b, id: m.placeBid({ owner: b.owner, site: `site-of-${b.owner}`, job: `job-${b.owner}`, market: 'feature-extraction@x', price: b.price, budget: b.budget, deadline: b.deadline }), left: b.work }));
     const pending: Array<{ lease: string; bid: string; work: number; at: number }> = [];
-    let leaseNo = 0, traded = 0, intervals = 0;
+    let leaseNo = 0, traded = 0, intervals = 0, auctions = 0;
+    const maxPrice = Math.max(...buyers.map(b => b.price));
 
     for (let k = 0; k < hours * 360; k++) {
       t += AUCTION_SECONDS * 1000;
-      const c = m.auction(new Map(buyers.map(b => [b.id, Math.max(0, b.left)])))!;
       intervals++;
-      if (c.price !== null) {
-        traded++;
-        for (const [id] of c.bids) expect(buyers.find(b => b.id === id)!.price).toBeGreaterThanOrEqual(c.price);
-        for (const [id] of c.asks) expect(sellers.find(s => s.site === id)!.reserve).toBeLessThanOrEqual(c.price);
-        const sum = (x: Map<string, number>) => [...x.values()].reduce((a, v) => a + v, 0);
-        expect(sum(c.bids)).toBe(c.volume);
-        expect(sum(c.asks)).toBe(c.volume);
-      }
-      // Idle visitors of each seller ask for work during the interval.
+      // Idle visitors of each seller ask for work during the interval; the first request runs the auction.
       for (const s of sellers) {
         const requests = Math.floor(s.traffic + random());
         for (let r = 0; r < requests; r++) {
           m.observe(s.site);
+          if (m.auctionDue()) {
+            const c = m.auction(new Map(buyers.map(b => [b.id, Math.max(0, b.left)])), s.site)!;
+            auctions++;
+            if (c.price !== null) {
+              traded++;
+              for (const [id] of c.bids) expect(buyers.find(b => b.id === id)!.price).toBeGreaterThanOrEqual(c.price);
+              for (const [id] of c.asks) expect(sellers.find(x => x.site === id)!.reserve).toBeLessThanOrEqual(c.price);
+              const sum = (x: Map<string, number>) => [...x.values()].reduce((a, v) => a + v, 0);
+              expect(sum(c.bids)).toBe(c.volume);
+              expect(sum(c.asks)).toBe(c.volume);
+            }
+          }
           const claim = m.claim(s.site);
           if (!claim) continue;
           if (random() < 0.05) { m.confirm(claim.id, null, 0); continue; } // the lease found no fitting task
@@ -83,14 +111,17 @@ describe('market', () => {
         if (got && got.amount > 0) buyers.find(b => b.id === p.bid)!.left -= p.work;
       }
     }
-    // Let every lease settle or expire, then close all intervals.
+    // Let every lease settle or expire, then close every hour.
     t += 600_000;
     for (const p of pending) m.settle(p.lease, p.work);
-    m.auction(new Map(buyers.map(b => [b.id, Math.max(0, b.left)])));
-    m.closeIntervals();
+    if (m.auctionDue()) m.auction(new Map(buyers.map(b => [b.id, Math.max(0, b.left)])));
+    t += 2 * 3600e3;
+    m.closeHours();
+    expect(m.nextClose()).toBeNull();
 
     expect(intervals).toBe(hours * 360);
-    expect(traded).toBeGreaterThan(intervals * 0.9); // the market trades nearly every interval
+    expect(auctions).toBeLessThanOrEqual(intervals); // at most one auction per interval
+    expect(traded).toBeGreaterThan(auctions * 0.9); // and nearly every one trades
     for (const b of buyers) {
       const row = m.bid(b.id)!;
       expect(row.spent).toBeLessThanOrEqual(row.budget);
@@ -112,10 +143,10 @@ describe('market', () => {
     expect(all.length).toBe(totals.receipted.count);
     let checked = 0;
     for (const { receipt, signature } of all) {
-      expect(receipt.amount).toBeLessThanOrEqual(amountNano(receipt.work, receipt.price));
+      expect(receipt.amount).toBeLessThanOrEqual(amountNano(receipt.work, maxPrice));
       if (checked++ < 300) expect(await verifyReceipt(receipt, signature!, pub)).toBe(true);
     }
     expect(await verifyReceipt({ ...all[0]!.receipt, work: all[0]!.receipt.work + 1 }, all[0]!.signature!, pub)).toBe(false);
-    console.log(`gate: ${traded}/${intervals} intervals traded, ${(totals.work / 3.6e6).toFixed(1)} reference hours, buyers paid $${(totals.amount / 1e9).toFixed(2)}, fees $${(totals.fee / 1e9).toFixed(2)}, ${all.length} receipts`);
+    console.log(`gate: ${traded}/${auctions} auctions traded, ${(totals.work / 3.6e6).toFixed(1)} reference hours, buyers paid $${(totals.amount / 1e9).toFixed(2)}, fees $${(totals.fee / 1e9).toFixed(2)}, ${all.length} receipts`);
   }, 300_000);
 });

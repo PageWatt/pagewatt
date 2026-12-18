@@ -62,7 +62,7 @@ describe('receipts', () => {
   it('verify with the public key, and fail when any field changes', async () => {
     const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']) as CryptoKeyPair;
     const pub = await crypto.subtle.exportKey('jwk', keys.publicKey) as JsonWebKey;
-    const r: Receipt = { v: 1, interval: 179_756_400, market: 'feature-extraction@ab', bid: 'b1', buyer: 'buyer:x', seller: 'site:y', work: 12_345, price: 50_000, amount: 171, fee: 8 };
+    const r: Receipt = { v: 2, hour: 1_797_566_400, market: 'feature-extraction@ab', bid: 'b1', buyer: 'buyer:x', seller: 'site:y', work: 12_345, amount: 171, fee: 8 };
     const sig = await signReceipt(r, keys.privateKey);
     expect(await verifyReceipt(r, sig, pub)).toBe(true);
     expect(await verifyReceipt({ ...r, amount: 172 }, sig, pub)).toBe(false);

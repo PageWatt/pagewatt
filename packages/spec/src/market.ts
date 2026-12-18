@@ -104,20 +104,19 @@ export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | '
 export const perUnitFromHour = (microPerHour: number, seconds: number) => microPerHour / 1e6 * seconds / 3600;
 export const hourFromPerUnit = (usdPerUnit: number, seconds: number) => Math.round(usdPerUnit * 1e6 * 3600 / seconds);
 
-// ---- Receipts (SPEC §8): signed by the platform with Ed25519, verifiable with its public key ----
+// ---- Receipts (SPEC §8): one per hour, bid and seller, signed by the platform with Ed25519 ----
 
+/** One hour of sales between one bid and one seller (SPEC §8). The average price is amount ÷ work. */
 export interface Receipt {
-  v: 1;
-  /** Auction interval number (start time = interval × AUCTION_SECONDS, Unix seconds). */
-  interval: number;
+  v: 2;
+  /** Start of the hour, Unix seconds. */
+  hour: number;
   market: string;
   bid: string;
   buyer: string;
   seller: string;
-  /** Verified work, millicredits (thousandths of a reference second). */
+  /** Accepted work, millicredits (thousandths of a reference second), each part paid at its auction's clearing price. */
   work: number;
-  /** Clearing price, µUSD per reference hour. */
-  price: number;
   /** Paid by the buyer, nano-dollars. */
   amount: number;
   /** Platform fee, nano-dollars (the seller gets amount − fee). */
@@ -126,8 +125,8 @@ export interface Receipt {
 
 /** The exact bytes that are signed: the receipt's fields in a fixed order. */
 export function receiptBytes(r: Receipt): Uint8Array<ArrayBuffer> {
-  const { v, interval, market, bid, buyer, seller, work, price, amount, fee } = r;
-  return new TextEncoder().encode(JSON.stringify({ v, interval, market, bid, buyer, seller, work, price, amount, fee }));
+  const { v, hour, market, bid, buyer, seller, work, amount, fee } = r;
+  return new TextEncoder().encode(JSON.stringify({ v, hour, market, bid, buyer, seller, work, amount, fee }));
 }
 
 const b64url = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

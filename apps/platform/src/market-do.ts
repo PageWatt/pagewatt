@@ -1,12 +1,12 @@
 // The live market's Durable Object: one for the whole platform (SPEC §7). Every call runs here one
-// at a time, so allocations are never handed out twice. While bids are open, an alarm runs the
-// auction every AUCTION_SECONDS, closes intervals whose leases can no longer settle, and signs
-// their receipts with the platform's Ed25519 key.
+// at a time, so allocations are never handed out twice. Nothing runs on a timer while the market is
+// quiet: the auction runs when a selling site's visitor asks for work while bids are open (at most
+// once per interval), and the only alarm is one per hour with sales, to sign that hour's receipts.
 
 import { DurableObject } from 'cloudflare:workers';
-import { AUCTION_SECONDS, signReceipt, type JobSpec, type Receipt } from '@pagewatt/spec';
+import { signReceipt, type JobSpec, type Receipt } from '@pagewatt/spec';
 import type { Env } from './http.ts';
-import { Market, type BidRow, type NewBid } from './market.ts';
+import { Market, type BidRow, type Claim, type NewBid } from './market.ts';
 
 /** What a bid's job runs, kept with the bid for consent banners and market pages. */
 export interface BidInfo { runtime: JobSpec['runtime']; task: string; preset?: JobSpec['preset']; model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] } }
@@ -17,6 +17,7 @@ export class MarketDO extends DurableObject<Env> {
   private key: Promise<CryptoKey | null> | null = null;
   /** Each bid's remaining work, refreshed at most every 5 minutes (it costs a read of up to 100 of the job's tasks). */
   private remaining = new Map<string, { milli: number; at: number }>();
+  private alarmAt: number | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -24,7 +25,7 @@ export class MarketDO extends DurableObject<Env> {
     this.market = new Market({ exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] });
   }
 
-  async placeBid(b: NewBid) { const id = this.market.placeBid(b); await this.wake(); return id; }
+  placeBid(b: NewBid) { return this.market.placeBid(b); }
   cancelBid(id: string) { return this.market.cancelBid(id); }
   bid(id: string): (Omit<BidRow, 'info'> & { info: BidInfo | null; receipts: Array<{ receipt: Receipt; signature: string | null }> }) | null {
     const b = this.market.bid(id);
@@ -40,46 +41,54 @@ export class MarketDO extends DurableObject<Env> {
     return this.market.openBids().map(b => ({ bid: b.id, site: b.site, job: b.job, market: b.market, info: b.info ? JSON.parse(b.info) as BidInfo : null }));
   }
 
-  /** An idle visitor of a selling site asks for work: counts it as supply, and hands out a claim if the site won some. */
-  claim(seller: string, skip: string[] = []) {
-    if (!skip.length) this.market.observe(seller); // once per visitor request, not per retry
+  /**
+   * An idle visitor of a selling site asks for work: counts it as supply, runs this interval's
+   * auction if bids are open and it hasn't run yet, and hands out a claim if the site won some.
+   */
+  async claim(seller: string, skip: string[] = []): Promise<Claim | null> {
+    if (!skip.length) {
+      this.market.observe(seller); // once per visitor request, not per retry
+      if (this.market.auctionDue()) this.market.auction(await this.remainingWork(), seller);
+    }
     return this.market.claim(seller, skip);
   }
   confirm(claim: string, lease: string | null, cost: number) { this.market.confirm(claim, lease, cost); }
-  settle(lease: string, work: number) { return this.market.settle(lease, work); }
 
+  async settle(lease: string, work: number) {
+    const out = this.market.settle(lease, work);
+    if (out && out.amount > 0) await this.scheduleClose();
+    return out;
+  }
+
+  /** Signs the receipts of hours whose last leases can no longer settle. */
   override async alarm() {
-    const open = this.market.openBids();
-    const remaining = new Map<string, number>();
-    for (const b of open) {
+    this.alarmAt = null;
+    this.market.expire();
+    this.market.closeHours();
+    const key = await this.signingKey();
+    if (key) for (let i = 0, batch; i < 10 && (batch = this.market.unsigned()).length; i++)
+      for (const r of batch) this.market.sign(r, await signReceipt(r, key));
+    await this.scheduleClose();
+  }
+
+  private async scheduleClose() {
+    const at = this.market.nextClose();
+    if (at === null || this.alarmAt === at) return;
+    this.alarmAt = at;
+    await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1000));
+  }
+
+  private async remainingWork(): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    for (const b of this.market.openBids()) {
       const hit = this.remaining.get(b.id);
-      if (hit && Date.now() - hit.at < 300_000) { remaining.set(b.id, hit.milli); continue; }
+      if (hit && Date.now() - hit.at < 300_000) { out.set(b.id, hit.milli); continue; }
       let milli = 0;
       try { milli = await this.env.SITES.get(this.env.SITES.idFromName(b.site)).remainingMilli(b.job); } catch { /* counted as none */ }
       this.remaining.set(b.id, { milli, at: Date.now() });
-      remaining.set(b.id, milli);
+      out.set(b.id, milli);
     }
-    // No open bids: no auction (and no new interval to close), so the alarm winds down.
-    if (open.length) this.market.auction(remaining);
-    else this.market.expire();
-    this.market.closeIntervals();
-    await this.signReceipts();
-    await this.wake();
-  }
-
-  /** Keeps the auction running while there are open bids or receipts to write. */
-  private async wake() {
-    const busy = this.market.openBids().length > 0 || this.market.unsigned(1).length > 0 || this.market.hasOpenIntervals();
-    if (!busy || (await this.ctx.storage.getAlarm()) !== null) return;
-    const next = (Math.floor(Date.now() / 1000 / AUCTION_SECONDS) + 1) * AUCTION_SECONDS * 1000;
-    await this.ctx.storage.setAlarm(next);
-  }
-
-  private async signReceipts() {
-    const key = await this.signingKey();
-    if (!key) return;
-    for (let i = 0, batch; i < 10 && (batch = this.market.unsigned()).length; i++)
-      for (const r of batch) this.market.sign(r, await signReceipt(r, key));
+    return out;
   }
 
   private signingKey(): Promise<CryptoKey | null> {
