@@ -11,13 +11,14 @@ import { taskInfo } from '@pagewatt/spec';
 import { expandAudio } from './audio.ts';
 import { Contributors, whoOf } from './impact.ts';
 import { escrowAccount, Ledger, siteAccount } from './ledger.ts';
-import { LEASE_TTL_SECONDS, Queue, type Settlement } from './queue.ts';
+import type { MarketDO } from './market-do.ts';
+import { LEASE_TTL_SECONDS, Queue, type Outside, type Settlement } from './queue.ts';
 import { sendWebhook } from './webhook.ts';
 
 const MAX_PAGE_BYTES = 2_000_000;
 const UA = 'PageWatt-Collector/0.1 (+https://pagewatt.com)';
 
-interface SiteEnv { DB?: D1Database; DIRECTORY?: DurableObjectNamespace<Directory> }
+interface SiteEnv { DB?: D1Database; DIRECTORY?: DurableObjectNamespace<Directory>; MARKET?: DurableObjectNamespace<MarketDO> }
 
 /** Fetches a public page or sitemap of the site. Refuses redirects to another host, non-text and huge files. */
 async function fetchText(url: string): Promise<string | null> {
@@ -33,7 +34,7 @@ async function fetchText(url: string): Promise<string | null> {
 /** A ledger movement or capacity count, as kept for retry. */
 type LedgerItem =
   | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
-  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform'; milli: number; tasks: number }
+  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market'; milli: number; tasks: number }
   | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number };
 
 export class SiteQueue extends DurableObject<SiteEnv> {
@@ -107,10 +108,11 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
   info() { return this.queue.info(); }
+  remainingMilli(job: string) { return this.queue.remainingMilli(job); }
 
   // ---- Work ----
 
-  lease(req: LeaseRequest, outside?: { via: string; mode: 'exchange' | 'cause' | 'platform' }): LeaseResponse {
+  lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
     if (!outside) this.seen(req.site);
     const out = this.queue.lease(req, outside);
     return out.lease === null ? out : { ...out, site: this.siteId() };
@@ -118,6 +120,9 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   async submit(req: SubmitRequest): Promise<SubmitResponse> {
     const { settlement, ...result } = this.queue.submit(req);
+    // Market work is paid by the market (always told, so an unused claim is released).
+    if (settlement?.mode === 'market' && this.env.MARKET)
+      await this.env.MARKET.get(this.env.MARKET.idFromName('global')).settle(req.lease, settlement.milli).catch(() => null);
     if (settlement && (settlement.tasks > 0 || settlement.visit)) await this.settle(settlement);
     if (settlement && settlement.mode !== 'own') await this.syncDirectory();
     return result;
@@ -135,6 +140,9 @@ export class SiteQueue extends DurableObject<SiteEnv> {
       if (s.milli > 0) items.push({ op: 'transfer', from: escrowAccount(site, s.job), to: siteAccount(s.via), milli: s.milli, kind: 'exchange', memo: `${s.tasks} tasks for ${site}` });
       items.push({ op: 'record', site: s.via, kind: 'earned', milli: s.milli, tasks: s.tasks });
       items.push({ op: 'record', site, kind: 'bought', milli: s.milli, tasks: s.tasks });
+    } else if (s.mode === 'market') {
+      items.push({ op: 'record', site: s.via, kind: 'sold', milli: s.milli, tasks: s.tasks });
+      items.push({ op: 'record', site, kind: 'market', milli: s.milli, tasks: s.tasks });
     } else if (s.mode === 'platform') items.push({ op: 'record', site: s.via, kind: 'platform', milli: s.milli, tasks: s.tasks });
     else items.push({ op: 'record', site: s.via, kind: 'donated', milli: s.milli, tasks: s.tasks });
     for (const item of items) await this.apply(item, true);

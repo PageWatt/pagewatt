@@ -1,12 +1,17 @@
 // Shared HTTP helpers and the Worker's environment.
 
 import type { Directory } from './directory.ts';
+import type { MarketDO } from './market-do.ts';
 import type { SiteQueue } from './site.ts';
 
 export interface Env {
   SITES: DurableObjectNamespace<SiteQueue>;
   /** Jobs open to outside capacity (exchange and causes). */
   DIRECTORY: DurableObjectNamespace<Directory>;
+  /** The live market (one object): order book, auctions, receipts. */
+  MARKET: DurableObjectNamespace<MarketDO>;
+  /** Ed25519 private key (JWK, JSON) that signs market receipts. Its public half is served at /v1/market/key. */
+  RECEIPT_KEY?: string;
   /** Owner accounts (D1). Absent in a single-site self-hosted setup: only the admin token works then. */
   DB?: D1Database;
   ADMIN_TOKEN?: string;

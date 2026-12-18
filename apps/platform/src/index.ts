@@ -12,10 +12,13 @@
 //   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
+// Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
+//   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
+//   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin until buyer accounts exist).
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
 
 import {
-  fitsDevice, hasReferenceSpeed, isPublicUrl, MILLI, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, WELCOME_CREDITS,
+  fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -36,12 +39,47 @@ import { Owners, type Site } from './owners.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
 export { Directory } from './directory.ts';
+export { MarketDO } from './market-do.ts';
 
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 const MAX_INPUTS = 20_000;
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const directory = (env: Env) => env.DIRECTORY.get(env.DIRECTORY.idFromName('global'));
+const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
+
+// ---- Market (SPEC §7) ----
+
+/** Sites selling idle capacity: reserve in µUSD per reference hour, cached a minute. */
+const sellCache = new Map<string, { reserve: number | null; until: number }>();
+async function sellReserve(env: Env, site: string): Promise<number | null> {
+  const hit = sellCache.get(site);
+  if (hit && hit.until > Date.now()) return hit.reserve;
+  const reserve = (await marketDO(env).seller(site))?.reserve ?? null;
+  sellCache.set(site, { reserve, until: Date.now() + 60_000 });
+  return reserve;
+}
+
+/** A selling site's idle visitor: work from a bid this site won in the current auction, if any. */
+async function marketLease(env: Env, r: LeaseRequest): Promise<LeaseResponse | null> {
+  if ((await sellReserve(env, r.site)) === null) return null;
+  const m = marketDO(env), skip: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const c = await m.claim(r.site, skip);
+    if (!c) return null;
+    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit });
+    if (got.lease !== null) { await m.confirm(c.id, got.lease, cost ?? 0); return got; }
+    await m.confirm(c.id, null, 0); // no task of that job fits this device: try another bid
+    skip.push(c.bid);
+  }
+  return null;
+}
+
+/** USD per reference hour → each market's own unit, for people. */
+function marketPrices(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'>, microPerHour: number | null) {
+  const s = unitSeconds(job);
+  return { unit: workUnit(job).marketUnitLabel, usdPerUnit: s === null || microPerHour === null ? null : perUnitFromHour(microPerHour, s) };
+}
 
 // ---- Idle capacity (SPEC §3.3) ----
 
@@ -194,6 +232,16 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
       entries: await ledger.entries(siteAccount(site.id), 30)
     });
   }
+  // Selling idle capacity in the market: a reserve in USD per reference hour (GPU-hour of the reference laptop), or null to stop.
+  if (what === 'sell' && req.method === 'PUT') {
+    const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
+    if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > 100)) return fail(400, 'usdPerHour: a price above 0 and at most 100, or null to stop selling');
+    await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6));
+    sellCache.delete(site.id);
+    return json({ ok: true, usdPerHour: reserve });
+  }
+  if (what === 'receipts' && req.method === 'GET') return json({ receipts: await marketDO(env).sellerReceipts(site.id) });
+
   if (what === 'idle' && req.method === 'PUT') {
     const choice = (await body<{ choice?: string }>(req))?.choice;
     if (choice !== 'bank' && choice !== 'donate' && choice !== 'off') return fail(400, 'choice: bank, donate or off');
@@ -244,6 +292,11 @@ export default {
       }
       const own = await queue(env, r.site).lease(r);
       if (own.lease !== null || !agreed.length) return json(own);
+      // Selling sites: buyers' work this site won in the current auction (SPEC §3.3, §7).
+      if (agreed.includes('market')) {
+        const sold = await marketLease(env, r).catch(() => null);
+        if (sold) return json(sold);
+      }
       // The site has nothing to do: its visitor helps elsewhere, as its owner chose and the visitor agreed.
       const accept = agreed.filter((k): k is 'exchange' | 'cause' => k === 'exchange' || k === 'cause');
       for (const c of (await elsewhere(env, owners, r.site, accept, r.device)).slice(0, 4)) {
@@ -267,6 +320,7 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    if (parts[1] === 'market') return marketRoutes(req, env, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -284,7 +338,16 @@ export default {
       const seen = new Set<string>();
       const other = (await elsewhere(env, owners, siteId, ['exchange', 'cause'])).filter(c => {
         const k = `${c.kind}|${c.model.sha256}`; if (seen.has(k)) return false; seen.add(k); return true;
-      }).map(c => ({ kind: c.kind, task: c.task, preset: c.preset, model: c.model.id, dtype: c.model.dtype, bytes: c.model.bytes }));
+      }).map(c => ({ kind: c.kind as string, task: c.task, preset: c.preset as string | undefined, model: c.model.id, dtype: c.model.dtype, bytes: c.model.bytes }));
+      // Buyers' jobs, when this site sells its idle capacity.
+      if ((await sellReserve(env, siteId).catch(() => null)) !== null) {
+        for (const w of await marketDO(env).openWork()) {
+          const i = w.info;
+          if (!i || seen.has(`market|${i.model.sha256}`)) continue;
+          seen.add(`market|${i.model.sha256}`);
+          other.push({ kind: 'market', task: i.task, preset: i.preset, model: i.model.id, dtype: i.model.dtype, bytes: i.model.bytes });
+        }
+      }
       return json({ jobs: await s.info(), elsewhere: other });
     }
     if (parts[3] !== 'jobs') return fail(404, 'not found');
@@ -405,6 +468,72 @@ export default {
 //   POST   /v1/impact/share    {keys}  makes a public page, returns its id
 //   DELETE /v1/impact/share    {keys}  removes it
 //   GET    /v1/impact/public/:id       totals of a public page
+async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Response> {
+  const m = marketDO(env);
+  const [, , what, id] = parts; // v1 market what id
+  if (!what && req.method === 'GET') {
+    const book = await m.book();
+    const last = book.recent.find(r => r.price !== null)?.price ?? null;
+    // One market per (task, model): the clearing price per reference hour, in each market's unit.
+    const markets = new Map<string, { market: string; model: string; task: string; unit: string; usdPerUnit: number | null; bids: number }>();
+    for (const w of await m.openWork()) {
+      const i = w.info;
+      if (!i) continue;
+      const e = markets.get(w.market) ?? { market: w.market, model: i.model.id, task: i.task, ...marketPrices(i as Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'>, last), bids: 0 };
+      e.bids++;
+      markets.set(w.market, e);
+    }
+    return json({
+      interval: 10, fee: 0.05, usdPerReferenceHour: last === null ? null : last / 1e6,
+      markets: [...markets.values()],
+      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
+      recent: book.recent.map(r => ({ interval: r.n, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / MILLI, demandSeconds: r.demand / MILLI, supplySeconds: r.supply / MILLI })),
+      last24h: { referenceHours: book.day.work / 3.6e6, usd: book.day.amount / 1e9 }
+    }, 200, { 'cache-control': 'public, max-age=5' });
+  }
+  if (what === 'key' && req.method === 'GET') {
+    if (!env.RECEIPT_KEY) return fail(501, 'receipts are not signed on this platform');
+    const { kty, crv, x, kid } = JSON.parse(env.RECEIPT_KEY) as JsonWebKey & { kid?: string };
+    return json({ kty, crv, x, kid, use: 'sig', alg: 'EdDSA', key_ops: ['verify'] }, 200, { 'cache-control': 'public, max-age=3600' });
+  }
+  if (what === 'bids' && id && req.method === 'GET') {
+    const b = await m.bid(id);
+    return b ? json(b) : fail(404, 'bid not found');
+  }
+  // Placing and cancelling bids: admin only until buyer accounts and review exist (M5 part 2).
+  const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer /, '');
+  if (!env.ADMIN_TOKEN || !(await sameSecret(bearer, env.ADMIN_TOKEN))) return fail(401, 'admin token required');
+  if (what === 'bids' && !id && req.method === 'GET') return json({ bids: await m.openWork() });
+  if (what === 'bids' && !id && req.method === 'POST') {
+    const r = await body<{ site?: string; job?: string; owner?: string; usdPerUnit?: number; usdPerHour?: number; budgetUsd?: number; deadline?: string }>(req);
+    if (!r || typeof r.site !== 'string' || !SITE_ID.test(r.site) || typeof r.job !== 'string') return fail(400, 'site and job are required');
+    const spec = await queue(env, r.site).spec(r.job);
+    if (!spec) return fail(404, 'job not found');
+    const seconds = unitSeconds(spec);
+    if (seconds === null) return fail(422, 'This model has no reference speed yet, so it cannot be traded.');
+    const price = typeof r.usdPerHour === 'number' ? Math.round(r.usdPerHour * 1e6) : typeof r.usdPerUnit === 'number' ? hourFromPerUnit(r.usdPerUnit, seconds) : NaN;
+    if (!(price > 0)) return fail(400, 'usdPerUnit (per market unit) or usdPerHour (per reference hour): a positive price');
+    if (typeof r.budgetUsd !== 'number' || !(r.budgetUsd > 0) || r.budgetUsd > 10_000) return fail(400, 'budgetUsd: 0 to 10,000');
+    const deadline = r.deadline ? Date.parse(r.deadline) : null;
+    if (deadline !== null && !(deadline > Date.now())) return fail(400, 'deadline: a future ISO date');
+    const bid = await m.placeBid({
+      owner: r.owner ?? 'admin', site: r.site, job: r.job, market: marketId(spec), price, budget: Math.round(r.budgetUsd * 1e9), deadline,
+      info: { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } }
+    });
+    return json({ id: bid, usdPerHour: price / 1e6, ...marketPrices(spec, price) }, 201);
+  }
+  // Platform-run sites (the demo) have no owner to set a reserve in the dashboard.
+  if (what === 'sellers' && id && SITE_ID.test(id) && req.method === 'PUT') {
+    const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
+    if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0))) return fail(400, 'usdPerHour: a positive price, or null');
+    await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6));
+    sellCache.delete(id);
+    return json({ ok: true, site: id, usdPerHour: reserve });
+  }
+  if (what === 'bids' && id && req.method === 'DELETE') return (await m.cancelBid(id)) ? json({ ok: true }) : fail(404, 'no open bid with that id');
+  return fail(404, 'not found');
+}
+
 async function impactRoutes(req: Request, env: Env, parts: string[]): Promise<Response> {
   if (!env.DB) return fail(501, 'no database');
   const c = new Contributors(d1(env.DB));

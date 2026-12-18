@@ -4,12 +4,13 @@
   "main": "src/index.ts",
   "routes": [{ "pattern": "api.pagewatt.com", "custom_domain": true }],
   "compatibility_date": "2026-11-01",
-  "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue" }, { "name": "DIRECTORY", "class_name": "Directory" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }, { "tag": "v2", "new_sqlite_classes": ["Directory"] }],
+  "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue" }, { "name": "DIRECTORY", "class_name": "Directory" }, { "name": "MARKET", "class_name": "MarketDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteQueue"] }, { "tag": "v2", "new_sqlite_classes": ["Directory"] }, { "tag": "v3", "new_sqlite_classes": ["MarketDO"] }],
   // Site-owner accounts. Leave out for a single-site self-hosted setup (admin token only).
   "d1_databases": [{ "binding": "DB", "database_name": "pagewatt", "database_id": "3ee61146-e268-48e7-8fd2-2a8e184117a6", "migrations_dir": "migrations" }],
   "vars": { "DASHBOARD_ORIGIN": "https://dashboard.pagewatt.com", "EMAIL_FROM": "PageWatt <login@pagewatt.com>" },
-  // Secrets (not in this file): ADMIN_TOKEN, RESEND_API_KEY, GITHUB_CLIENT_ID/SECRET, GOOGLE_CLIENT_ID/SECRET.
+  // Secrets (not in this file): ADMIN_TOKEN, RESEND_API_KEY, GITHUB_CLIENT_ID/SECRET, GOOGLE_CLIENT_ID/SECRET,
+  // RECEIPT_KEY (Ed25519 private JWK that signs market receipts: node scripts/receipt-key.ts).
   // Locally: apps/platform/.dev.vars (DASHBOARD_ORIGIN=http://localhost:8790 and DEV_MODE=1 there).
   "observability": { "enabled": true }
 }

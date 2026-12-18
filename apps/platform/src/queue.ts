@@ -72,7 +72,8 @@ export interface Settlement {
   /** For the contributor's impact: their key, busy time on this lease (capped by its duration), first submission of a page view. */
   contributor: string; busySeconds: number; visit: boolean;
 }
-type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' };
+/** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
+export type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -280,7 +281,7 @@ export class Queue {
    * Leases work. Without `outside`, any active job (the site's own visitors). With it, a visitor of
    * another site: only jobs open to that mode, and for exchange only as much as the job's credits cover.
    */
-  lease(req: LeaseRequest, outside?: Outside): LeaseResponse {
+  lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
     const who = this.contributor(req.contributor);
     if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
     this.expireLeases();
@@ -289,11 +290,13 @@ export class Queue {
     for (const row of jobs) {
       const spec = JSON.parse(row.spec) as JobSpec;
       if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
+      if (outside?.mode === 'market' && row.id !== outside.job) continue;
       let available = Infinity;
       if (outside?.mode === 'exchange') {
         available = this.available(row.id);
         if (available <= 0) continue;
       }
+      if (outside?.mode === 'market') available = outside.limit;
       for (const backend of req.device.backends) {
         if (!fitsDevice(spec, backend, req.device).ok) continue;
         const n = leaseSize(req.rates?.[leaseRateKey(spec.model.sha256, backend)]);
@@ -303,7 +306,7 @@ export class Queue {
              AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
            ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, n);
         let cost = 0;
-        if (outside?.mode === 'exchange') {
+        if (outside?.mode === 'exchange' || outside?.mode === 'market') {
           const fit: typeof work = [];
           for (const t of work) {
             const price = taskPrice(spec, t.input);
@@ -330,7 +333,7 @@ export class Queue {
         for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
         this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost);
-        return { lease, expires, job: spec, backend, tasks, mode: outside?.mode ?? 'own' };
+        return { lease, expires, job: spec, backend, tasks, mode: outside?.mode ?? 'own', ...(outside?.mode === 'market' ? { cost } : {}) };
       }
     }
     return { lease: null, retryAfter: 60, reason: 'No work that fits this device right now.' };
@@ -392,10 +395,24 @@ export class Queue {
       worth = Math.min(worth, lease.cost);
       this.sql.exec('UPDATE exchange SET spent = spent + ? WHERE job = ?', worth, lease.job);
     }
+    // Market work is paid by the market for at most what the claim covered.
+    if (lease.mode === 'market') worth = Math.min(worth, lease.cost);
     this.finishJobIfDone(lease.job);
     const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
     const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true };
     return { accepted, rejected, settlement };
+  }
+
+  /** Lease id and job of a submit, before it is processed (the market settles by lease). */
+  leaseOf(id: string) { return this.sql.exec<{ id: string; mode: LeaseMode }>('SELECT id, mode FROM leases WHERE id = ?', id)[0]; }
+
+  /** Work a job has not finished yet, in millicredits (queued and out on lease), for market bids. */
+  remainingMilli(job: string): number {
+    const row = this.job(job);
+    if (!row || row.state !== 'active') return 0;
+    const spec = JSON.parse(row.spec) as JobSpec;
+    return this.sql.exec<{ input: string }>(`SELECT input FROM tasks WHERE job = ? AND kind = 'work' AND state IN ('queued', 'leased')`, job)
+      .reduce((s, t) => s + (taskPrice(spec, t.input) ?? 0), 0);
   }
 
   // ---- Exchange ----

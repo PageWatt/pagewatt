@@ -86,6 +86,27 @@ describe('jobs', () => {
     expect(q.latestSearch()).toBe(b.id); // and takes over once finished
   });
 
+  it('market leases take only the claimed job, up to the claimed work, and are paid for at most that', async () => {
+    const { q } = setup();
+    const a = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(40) })) as { id: string };
+    const b = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(40) })) as { id: string };
+    const before = q.remainingMilli(b.id);
+    expect(before).toBeGreaterThan(0);
+    const per = Math.ceil(before / 40);
+    const l = q.lease({ ...laptop('m1'), rates: {} }, { via: 'seller', mode: 'market', job: b.id, limit: per * 3 });
+    expect(l.lease && l.job).toBeTruthy();
+    if (l.lease === null) return;
+    expect(l.mode).toBe('market');
+    expect(l.tasks.filter(t => !t.input.includes('canary')).length).toBeLessThanOrEqual(3);
+    expect(l.cost).toBeLessThanOrEqual(per * 3);
+    expect(q.remainingMilli(b.id)).toBe(before); // leased work still counts as not finished
+    const out = q.submit({ site: 'demo', lease: l.lease, contributor: 'm1', busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: vec(t.input) })) });
+    expect(out.settlement).toMatchObject({ mode: 'market', via: 'seller', job: b.id });
+    expect(out.settlement!.milli).toBeLessThanOrEqual(l.cost!);
+    expect(q.remainingMilli(a.id)).toBeGreaterThan(0);
+    expect(q.lease(laptop('m2'), { via: 'seller', mode: 'market', job: 'no-such-job', limit: 1e6 }).lease).toBeNull();
+  });
+
   it('paused jobs hand out no work', async () => {
     const { q } = setup();
     const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(3) })) as { id: string };
