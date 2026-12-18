@@ -15,7 +15,7 @@ interface Network {
   causes: Array<{ site: string; name: string; what: string; license: string; tasks: number; done: number; verified: number;
     jobs: Array<{ id: string; name: string; state: string; tasks: number; done: number; results: string; catalog: string }>;
     documents: Array<{ title: string; url: string; total: number; done: number }>;
-    samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[] }>;
+    samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[]; at: number }>;
     searchJob: string | null;
     insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null } }>;
 }
@@ -90,12 +90,12 @@ function render(n: Network) {
       </div>
       <h4 class="impact__h4">Passages donated per day, last 30 days</h4>
       <div class="impact__chart impact__chart--small" data-cause-chart role="img" aria-label="Passages done per day for causes, last 30 days"></div>
-      ${c.samples.length ? `<h4 class="impact__h4">Real passages from the index</h4>
-      <p class="impact__muted small">Picked at random among passages readers' browsers have finished. Each one became a list of 384 numbers that captures its meaning; that is what makes search by meaning work.</p>
+      ${c.samples.length ? `<h4 class="impact__h4">Examples from the index</h4>
+      <p class="impact__muted small">The ${c.samples.length} passages readers' browsers finished most recently. Each one became a list of 384 numbers that captures its meaning; that is what makes search by meaning work.</p>
       <div class="impact__samples">${c.samples.map(x => `<figure class="impact__sample">
         <blockquote>${esc(x.text.startsWith(`${x.title}. `) ? x.text.slice(x.title.length + 2) : x.text)}${x.text.length >= 420 ? '…' : ''}</blockquote>
         <figcaption><span><a href="${esc(x.url)}" rel="noopener">${esc(x.title)}</a> · Project Gutenberg</span>
-          <span class="impact__muted">${x.verified ? 'Double-checked by a second browser.' : 'Done by one browser, spot-checked with known answers.'}</span>
+          <span class="impact__muted">Finished ${new Date(x.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. ${x.verified ? 'Double-checked by a second browser.' : 'Done by one browser, spot-checked with known answers.'}</span>
           ${x.preview.length ? `<code class="impact__vec">[${x.preview.map(v => v.toFixed(3)).join(', ')}, … 384 numbers]</code>` : ''}</figcaption>
       </figure>`).join('')}</div>` : ''}
       ${c.searchJob ? `<h4 class="impact__h4">Search the books yourself</h4>

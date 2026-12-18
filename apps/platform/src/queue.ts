@@ -456,24 +456,20 @@ export class Queue {
 
   /** All jobs, newest first. */
   /**
-   * A few finished tasks, for showing real work (public causes only): passage, source, whether a second
-   * browser checked it, and the start of the result. Picked at random positions through the tasks_pick index.
+   * The most recently finished tasks of a job, for showing real work (public causes only): passage, source,
+   * whether a second browser checked it, and the start of the result. Reads the newest 200 results through
+   * the results_at index, never the whole table.
    */
-  samples(job: string, n = 4): Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[] }> {
-    const span = this.sql.exec<{ lo: number | null; hi: number | null }>(`SELECT MIN(seq) AS lo, MAX(seq) AS hi FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done'`, job)[0];
-    if (span?.lo == null || span.hi == null) return [];
-    const out = new Map<string, { ref: string; title: string; url: string; text: string; verified: boolean; preview: number[] }>();
-    for (let i = 0; i < n * 3 && out.size < n; i++) {
-      const at = span.lo + Math.floor(this.random() * (span.hi - span.lo + 1));
-      const [t] = this.sql.exec<{ ref: string; input: string; meta: string | null; verified: number; result: string | null }>(
-        `SELECT ref, input, meta, verified, result FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq >= ? ORDER BY seq LIMIT 1`, job, at);
-      if (!t || out.has(t.ref)) continue;
+  samples(job: string, n = 6): Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[]; at: number }> {
+    const rows = this.sql.exec<{ ref: string; input: string; meta: string | null; verified: number; result: string | null; at: number }>(
+      `SELECT t.ref, t.input, t.meta, t.verified, t.result, r.at FROM (SELECT task, MAX(at) AS at FROM (SELECT task, at FROM results ORDER BY at DESC LIMIT 200) GROUP BY task) r
+       JOIN tasks t ON t.id = r.task WHERE t.job = ? AND t.kind = 'work' AND t.state = 'done' ORDER BY r.at DESC LIMIT ?`, job, n);
+    return rows.map(t => {
       const m = JSON.parse(t.meta ?? '{}') as { title?: string; url?: string };
       let preview: number[] = [];
-      try { preview = (JSON.parse(t.result ?? 'null') as unknown[] ?? []).flat(4).slice(0, 6).map(x => Math.round(Number(x) * 1000) / 1000); } catch { /* not a vector */ }
-      out.set(t.ref, { ref: t.ref, title: m.title ?? '', url: m.url ?? '', text: t.input.slice(0, 420), verified: t.verified > 0, preview });
-    }
-    return [...out.values()];
+      try { preview = ((JSON.parse(t.result ?? 'null') as unknown[]) ?? []).flat(4).slice(0, 6).map(x => Math.round(Number(x) * 1000) / 1000); } catch { /* not a vector */ }
+      return { ref: t.ref, title: m.title ?? '', url: m.url ?? '', text: t.input.slice(0, 420), verified: t.verified > 0, preview, at: t.at };
+    });
   }
 
   /** Progress per source document (meta.url / meta.title, e.g. one book of a cause): reads the job's tasks through tasks_pick. */

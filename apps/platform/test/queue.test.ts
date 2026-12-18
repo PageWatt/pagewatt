@@ -380,3 +380,11 @@ describe('documents', () => {
       { url: 'https://example.org/b2', title: 'Book two', total: 1, done: 0 }]);
   });
 });
+
+describe('samples', () => {
+  it('returns nothing for a job with no finished task', async () => {
+    const { q } = setup();
+    const out = await q.createJob({ spec: example('embed-minilm'), inputs: [{ ref: 'b1#0', input: 'one', url: 'https://example.org/b1', title: 'Book one' }] } as any);
+    expect(q.samples((out as { id: string }).id)).toEqual([]);
+  });
+});
