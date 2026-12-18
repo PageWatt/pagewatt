@@ -5,7 +5,7 @@
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
-  sameResult, taskInfo, validateJob,
+  sameResult, sha256Hex, taskInfo, validateJob, outputKind, generateParams, checkGenerated, sameGenerated, encodeGenerateInput,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
@@ -64,6 +64,8 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   // Outside leases: which site's visitor (via), why (mode), and credits reserved for it (cost).
   // Failed attempts (errors, malformed or runaway output): after MAX_FAILURES a task is given up.
   'ALTER TABLE tasks ADD COLUMN failures INTEGER NOT NULL DEFAULT 0',
+  // Watched (perpetual) sitemap jobs: a page's sitemap lastmod and the sha256 of its extracted text.
+  'ALTER TABLE crawl ADD COLUMN lastmod TEXT', 'ALTER TABLE crawl ADD COLUMN hash TEXT',
   'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0'];
 
 /** What a submission settles: who did the work, for whom, and what it was worth. */
@@ -83,7 +85,11 @@ export interface OpenWork {
   available: number | null;
 }
 
-interface JobMeta { domain?: string; sitemap?: string; error?: string }
+interface JobMeta { domain?: string; sitemap?: string; error?: string; watch?: Watch }
+/** Perpetual sitemap job: the sitemap is checked again every `everyHours`; new or changed pages get new tasks. */
+export interface Watch { everyHours: number; lastCheck: number }
+/** Shortest interval between two checks of a watched sitemap (free-plan friendly). */
+export const MIN_WATCH_HOURS = 6;
 
 const PRIORITY = { high: 0, normal: 1, low: 2 } as const;
 
@@ -126,6 +132,8 @@ export class Queue {
   }
 
   private addTask(job: string, spec: JobSpec, seq: number, ref: string, input: string, meta: { title?: string; url?: string } | null) {
+    // Prompt templates may use the page's {title} and {url}: generate tasks carry them in their input.
+    if (spec.preset === 'generate' && meta && !input.startsWith('{"text":')) input = encodeGenerateInput({ text: input, title: meta.title, url: meta.url });
     const dup = this.random() < spec.verification.duplicate_rate ? 1 : 0;
     this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, dup, state, meta) VALUES (?, ?, ?, ?, ?, 'work', ?, 'queued', ?)`,
       crypto.randomUUID(), job, seq, ref, input, dup, meta ? JSON.stringify(meta) : null);
@@ -135,7 +143,9 @@ export class Queue {
    * A job whose tasks come from the site's own public pages: the sitemap is read in steps
    * (crawlStep), then the job becomes active. Only URLs on the verified domain are read.
    */
-  async createSitemapJob(spec: JobSpec, sitemap: string, domain: string): Promise<{ id: string } | { errors: string[] }> {
+  async createSitemapJob(spec: JobSpec, sitemap: string, domain: string, watchHours?: number): Promise<{ id: string } | { errors: string[] }> {
+    if (watchHours !== undefined && (!Number.isFinite(watchHours) || watchHours < MIN_WATCH_HOURS || watchHours > 24 * 30))
+      return { errors: [`watch.everyHours: from ${MIN_WATCH_HOURS} to 720`] };
     const check = validateJob(spec);
     if (!check.ok) return { errors: check.errors };
     if (!(await checkModelHash(spec))) return { errors: ['model.sha256 does not match model.files'] };
@@ -143,14 +153,16 @@ export class Queue {
     if (!onDomain(sitemap, domain)) return { errors: [`sitemap must be an https URL on ${domain}`] };
     const id = crypto.randomUUID();
     this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created, meta) VALUES (?, ?, ?, ?, ?, ?)',
-      id, JSON.stringify(spec), 'preparing', PRIORITY[spec.priority ?? 'normal'], this.now(), JSON.stringify({ domain, sitemap } satisfies JobMeta));
+      id, JSON.stringify(spec), 'preparing', PRIORITY[spec.priority ?? 'normal'], this.now(), JSON.stringify({ domain, sitemap, ...(watchHours ? { watch: { everyHours: watchHours, lastCheck: this.now() } } : {}) } satisfies JobMeta));
     this.sql.exec(`INSERT INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, id, sitemap);
     return { id };
   }
 
   /** Reads up to `budget` URLs of preparing jobs. Returns true while there is more to read. */
   async crawlStep(fetchText: FetchText, budget = PAGES_PER_STEP): Promise<boolean> {
-    const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state, meta FROM jobs WHERE state = 'preparing' ORDER BY created`);
+    // Preparing jobs, and watched jobs being checked again (their sitemap rows were set back to todo).
+    const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state, meta FROM jobs WHERE state = 'preparing'
+      OR (state IN ('active', 'done', 'paused') AND meta LIKE '%"watch"%' AND id IN (SELECT job FROM crawl WHERE state = 'todo')) ORDER BY created`);
     for (const row of jobs) {
       if (budget <= 0) break;
       const spec = JSON.parse(row.spec) as JobSpec;
@@ -160,10 +172,10 @@ export class Queue {
       for (const item of todo) {
         budget--;
         const text = await fetchText(item.url).catch(() => null);
-        if (this.job(row.id)?.state !== 'preparing') break; // cancelled meanwhile
+        if (this.job(row.id)?.state === 'cancelled') break; // cancelled meanwhile
         if (text === null) { this.sql.exec(`UPDATE crawl SET state = 'skipped' WHERE job = ? AND url = ?`, row.id, item.url); continue; }
         if (item.kind === 'sitemap') {
-          const { pages, sitemaps } = parseSitemap(text);
+          const { pages, sitemaps, lastmod } = parseSitemap(text);
           const pageCount = () => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page'`, row.id)[0]!.n;
           for (const u of sitemaps.slice(0, 50)) if (onDomain(u, meta.domain!))
             this.sql.exec(`INSERT OR IGNORE INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, row.id, u);
@@ -171,18 +183,37 @@ export class Queue {
           for (const u of pages) {
             if (room <= 0) break;
             if (!onDomain(u, meta.domain!)) continue;
-            this.sql.exec(`INSERT OR IGNORE INTO crawl (job, url, kind, state) VALUES (?, ?, 'page', 'todo')`, row.id, u.split('#')[0]!);
+            const page = u.split('#')[0]!, mod = lastmod[u] ?? null;
+            const known = this.sql.exec<{ lastmod: string | null }>(`SELECT lastmod FROM crawl WHERE job = ? AND url = ?`, row.id, page)[0];
+            if (known) {
+              // Watched job: read the page again unless the sitemap says it has not changed.
+              if (meta.watch && (mod === null || mod !== known.lastmod)) this.sql.exec(`UPDATE crawl SET state = 'todo', lastmod = ? WHERE job = ? AND url = ?`, mod, row.id, page);
+              continue;
+            }
+            this.sql.exec(`INSERT INTO crawl (job, url, kind, state, lastmod) VALUES (?, ?, 'page', 'todo', ?)`, row.id, page, mod);
             room--;
           }
         } else {
           const page = extractPage(text);
-          const passages = chunkParagraphs(page.paragraphs, PASSAGE_WORDS);
+          // Unchanged text (same hash as last time): nothing to do.
+          const hash = await sha256Hex(page.title + '\n' + page.paragraphs.join('\n'));
+          const before = this.sql.exec<{ hash: string | null }>(`SELECT hash FROM crawl WHERE job = ? AND url = ?`, row.id, item.url)[0]?.hash;
+          this.sql.exec(`UPDATE crawl SET hash = ? WHERE job = ? AND url = ?`, hash, row.id, item.url);
+          if (before === hash) { this.sql.exec(`UPDATE crawl SET state = 'done' WHERE job = ? AND url = ?`, row.id, item.url); continue; }
+          // Generate jobs read bigger pieces (whole short pages): chunking.max characters, ~6 per word.
+          const gen = spec.preset === 'generate';
+          const maxWords = gen && spec.chunking?.unit === 'characters' ? Math.max(50, Math.floor(spec.chunking.max / 6)) : PASSAGE_WORDS;
+          const passages = chunkParagraphs(page.paragraphs, maxWords);
           let seq = this.sql.exec<{ n: number | null }>(`SELECT MAX(seq) AS n FROM tasks WHERE job = ?`, row.id)[0]!.n ?? -1;
-          passages.forEach((p, k) => this.addTask(row.id, spec, ++seq, `${item.url}#${k}`, k === 0 && page.title ? `${page.title}. ${p}` : p, { title: page.title || item.url, url: item.url }));
+          passages.forEach((p, k) => this.addTask(row.id, spec, ++seq, `${item.url}#${k}`, k === 0 && page.title && !gen ? `${page.title}. ${p}` : p, { title: page.title || item.url, url: item.url }));
         }
         this.sql.exec(`UPDATE crawl SET state = 'done' WHERE job = ? AND url = ?`, row.id, item.url);
       }
       const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND state = 'todo'`, row.id)[0]!.n;
+      if (left === 0 && row.state !== 'preparing') {
+        // A watched job's check is over: new tasks (if any) make a finished job active again.
+        this.sql.exec(`UPDATE jobs SET state = 'active' WHERE id = ? AND state = 'done' AND id IN (SELECT job FROM tasks WHERE kind = 'work' AND state = 'queued')`, row.id);
+      }
       if (left === 0 && this.job(row.id)?.state === 'preparing') {
         const tasks = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work'`, row.id)[0]!.n;
         if (tasks > 0) this.sql.exec(`UPDATE jobs SET state = 'active' WHERE id = ?`, row.id);
@@ -190,7 +221,25 @@ export class Queue {
           JSON.stringify({ ...meta, error: 'No readable pages found from the sitemap.' }), row.id);
       }
     }
-    return this.sql.exec(`SELECT 1 FROM jobs WHERE state = 'preparing' LIMIT 1`).length > 0;
+    return this.sql.exec(`SELECT 1 FROM jobs WHERE state = 'preparing' LIMIT 1`).length > 0
+      || this.sql.exec(`SELECT 1 FROM crawl c JOIN jobs j ON j.id = c.job WHERE c.state = 'todo' AND j.state IN ('active', 'done', 'paused') LIMIT 1`).length > 0;
+  }
+
+  /**
+   * Starts the check of every watched job whose interval has passed: its sitemaps are read again on the
+   * next crawl steps. Called on demand (leases, alarms), never on a timer per job. Returns true if any started.
+   */
+  dueWatches(): boolean {
+    let started = false;
+    for (const row of this.sql.exec<JobRow>(`SELECT id, spec, state, meta FROM jobs WHERE state IN ('active', 'done') AND meta LIKE '%"watch"%'`)) {
+      const meta = JSON.parse(row.meta ?? '{}') as JobMeta;
+      if (!meta.watch || this.now() - meta.watch.lastCheck < meta.watch.everyHours * 3600_000) continue;
+      meta.watch.lastCheck = this.now();
+      this.sql.exec(`UPDATE jobs SET meta = ? WHERE id = ?`, JSON.stringify(meta), row.id);
+      this.sql.exec(`UPDATE crawl SET state = 'todo' WHERE job = ? AND kind = 'sitemap'`, row.id);
+      started = true;
+    }
+    return started;
   }
 
   /** All jobs, newest first. */
@@ -248,6 +297,7 @@ export class Queue {
       const p = this.sql.exec<{ state: string; n: number }>(`SELECT state, COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page' GROUP BY state`, id);
       const n = (s: string) => p.find(r => r.state === s)?.n ?? 0;
       st.pages = { found: n('todo') + n('done') + n('skipped'), read: n('done'), skipped: n('skipped') };
+      if (meta.watch) st.watch = { everyHours: meta.watch.everyHours, lastCheck: meta.watch.lastCheck };
     }
     if (meta.error) st.error = meta.error;
     const ex = this.sql.exec<{ budget: number; spent: number }>('SELECT budget, spent FROM exchange WHERE job = ?', id)[0];
@@ -348,8 +398,11 @@ export class Queue {
     this.sql.exec('UPDATE leases SET closed = 1 WHERE id = ?', lease.id);
 
     const spec = JSON.parse(this.job(lease.job)!.spec) as JobSpec;
-    const kind = taskInfo(spec).output;
+    const kind = outputKind(spec);
     const tolerance = spec.verification.tolerance ?? DEFAULT_TOLERANCE[kind];
+    // Preset "generate": outputs are checked against the job's mode (exact label, JSON schema) and compared per mode.
+    const gen = spec.preset === 'generate' ? generateParams(spec.params) : null;
+    const same = (a: unknown, b: unknown) => (gen ? sameGenerated(gen, a, b, spec.verification.tolerance) : sameResult(kind, a, b, tolerance));
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
     // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.
@@ -364,7 +417,7 @@ export class Queue {
       if ('error' in r) { if (task.kind === 'work') this.failed(task.id); rejected++; continue; }
 
       const text = JSON.stringify(r.output);
-      if (text === undefined || text.length > maxBytes || !wellFormed(kind, r.output)
+      if (text === undefined || text.length > maxBytes || !(gen ? checkGenerated(gen, r.output) : wellFormed(kind, r.output))
           || (runawayCheck && typeof r.output === 'string' && isRunaway(r.output))) {
         if (task.kind === 'work') this.failed(task.id);
         rejected++; continue;
@@ -374,7 +427,7 @@ export class Queue {
         const expected = (JSON.parse(task.expected!) as Partial<Record<Backend, unknown>>)[lease.backend];
         this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
           task.id, req.contributor, lease.backend, text, this.now());
-        if (expected !== undefined && !sameResult(kind, r.output, expected, tolerance)) { this.strike(req.contributor, 2); rejected++; }
+        if (expected !== undefined && !same(r.output, expected)) { this.strike(req.contributor, 2); rejected++; }
         else accepted++;
         continue;
       }
@@ -382,7 +435,7 @@ export class Queue {
       this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
         task.id, req.contributor, lease.backend, text, this.now());
       if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
-      this.settle(task, kind, tolerance, lease.backend, text);
+      this.settle(task, kind, same, lease.backend, text);
       accepted++;
       workDone++;
       worth += taskPrice(spec, task.input) ?? 0;
@@ -481,7 +534,7 @@ export class Queue {
   // ---- Verification ----
 
   /** Decides a work task's state after a new result. */
-  private settle(task: TaskRow, kind: OutputKind, tolerance: number, backend: Backend, text: string) {
+  private settle(task: TaskRow, kind: OutputKind, same: (a: unknown, b: unknown) => boolean, backend: Backend, text: string) {
     const results = this.sql.exec<{ contributor: string; output: string; backend: Backend }>(
       'SELECT contributor, output, backend FROM results WHERE task = ? ORDER BY at, contributor', task.id);
     const lock = SAME_BACKEND_ONLY.has(kind) ? backend : null;
@@ -498,10 +551,10 @@ export class Queue {
     const out = results.map(r => JSON.parse(r.output));
     // Find a pair that agrees; anyone outside the agreeing pair gets a strike.
     for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
-      if (!sameResult(kind, out[i], out[j], tolerance)) continue;
+      if (!same(out[i], out[j])) continue;
       this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 1 WHERE id = ?`, results[i]!.output, task.id);
       this.growKnownAnswer(task, results[i]!, results[j]!);
-      results.forEach((r, k) => { if (k !== i && k !== j && !sameResult(kind, out[k], out[i], tolerance)) this.strike(r.contributor, 1); });
+      results.forEach((r, k) => { if (k !== i && k !== j && !same(out[k], out[i])) this.strike(r.contributor, 1); });
       return;
     }
     if (results.length < 3) {

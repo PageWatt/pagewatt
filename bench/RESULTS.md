@@ -200,3 +200,15 @@ as it does in ~5 s, only for models within its download budget and memory class 
 `leaseSize` in `@pagewatt/spec`, SPEC §4.3). With this laptop's numbers: 32 images per lease for
 MobileViT, 5 audio chunks for Whisper tiny, 1 image for YOLOS; NLLB and the 961 MB captioning build
 are never sent to it (the 249 MB CPU captioning build is).
+
+## Prompt over pages (preset `generate`): to be measured
+
+Built 18 Dec 2026, not yet run on the reference laptop. Jobs in the bench: `generate-qwen2-5-0-5b`
+(summary), `classify-qwen2-5-0-5b` (6 topics, expected labels shown), `extract-qwen2-5-0-5b` (JSON
+schema), `generate-smollm2-360m` (summary). GPU only (q4f16, needs shader-f16). Downloads: Qwen2.5-0.5B
+493 MB, SmolLM2-360M 276 MB.
+
+Record per job: prompt tokens/s and output tokens/s (busy), seconds per page, characters/s at 30%,
+quality (labels: matches out of 6; JSON: refused answers; summaries: OK / minor / serious).
+Then replace the estimates in `packages/spec/src/credits.ts`: `REFERENCE_SPEEDS` (now 2,000 and 3,000
+characters/s) and `GENERATED_TOKEN_CHARS` (now 130 = prompt characters/s ÷ output tokens/s).

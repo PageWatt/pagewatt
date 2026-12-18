@@ -3,6 +3,7 @@
 // pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
 import { manifestText, sha256Hex } from './pin.ts';
+import { validateGenerateParams } from './generate.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -145,13 +146,15 @@ export interface WorkUnit {
   marketUnitLabel: string;
 }
 
-export type PresetName = 'embed' | 'translate' | 'transcribe';
+export type PresetName = 'embed' | 'translate' | 'transcribe' | 'generate';
 
 /** Tested presets (SPEC.md §10.2): a task plus its work unit. Not a limit on what can run. */
 export const PRESETS: Record<PresetName, { task: string } & WorkUnit> = {
   embed: { task: 'feature-extraction', unit: 'token', marketUnit: 1e6, marketUnitLabel: '1M tokens' },
   translate: { task: 'translation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' },
-  transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' }
+  transcribe: { task: 'automatic-speech-recognition', unit: 'audio second', marketUnit: 3600, marketUnitLabel: '1 hour of audio' },
+  // Prompt over pages (generate.ts): priced on input characters plus the job's max_new_tokens (credits.ts).
+  generate: { task: 'text-generation', unit: 'character', marketUnit: 1e6, marketUnitLabel: '1M characters' }
 };
 
 /** Work unit of a plain task, by input kind. */
@@ -294,7 +297,8 @@ export function validateJob(input: unknown): ValidationResult {
   if (!isObj(o)) errors.push('output: required');
   else {
     for (const k of Object.keys(o)) if (k !== 'kind' && k !== 'max_bytes') errors.push(`output: unknown field "${k}"`);
-    if (task && o.kind !== task.output) errors.push(`output.kind: task "${String(j.task)}" outputs "${task.output}"`);
+    if (j.preset === 'generate') errors.push(...validateGenerateParams(isObj(params) ? params as Record<string, ParamValue> : undefined, o.kind));
+    else if (task && o.kind !== task.output) errors.push(`output.kind: task "${String(j.task)}" outputs "${task.output}"`);
     if (o.max_bytes !== undefined && (!Number.isInteger(o.max_bytes) || (o.max_bytes as number) < 1 || (o.max_bytes as number) > MAX_OUTPUT_LIMIT))
       errors.push(`output.max_bytes: integer from 1 to ${MAX_OUTPUT_LIMIT}`);
   }
@@ -337,3 +341,10 @@ export * from './credits.ts';
 export * from './audio.ts';
 export * from './market.ts';
 export * from './order.ts';
+export * from './generate.ts';
+export * from './prompts.ts';
+
+/** Kind of a job's results: the task's output kind, or for preset "generate" the job's output.kind (text or json). */
+export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {
+  return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
+}

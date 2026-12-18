@@ -80,7 +80,7 @@
 <tr><td><code>name</code></td><td>Your label.</td></tr>
 <tr><td><code>runtime</code></td><td>On the approved list. Today: <code>transformers.js@3</code> (pinned to 3.8.1, every runtime file hash-checked).</td></tr>
 <tr><td><code>task</code></td><td>A task the runtime supports (table below).</td></tr>
-<tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code> (or <code>translate</code>, postponed). Its unit, prices and quality checks apply.</td></tr>
+<tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code>, <code>generate</code> (prompt over pages), or <code>translate</code> (postponed). Its unit, prices and quality checks apply.</td></tr>
 <tr><td><code>model.id</code>, <code>source</code>, <code>revision</code></td><td>Hugging Face model and its 40-character commit.</td></tr>
 <tr><td><code>model.files</code></td><td>Every file the runtime may fetch, with its sha256. Anything not listed, or not matching, is refused.</td></tr>
 <tr><td><code>model.sha256</code></td><td>Hash of that list (one <code>sha256sum</code> line per file). Identifies the model and its market.</td></tr>
@@ -103,11 +103,26 @@
 <div class="table-wrap"><table><thead><tr><th>Preset or input</th><th>Task</th><th>Market unit</th></tr></thead><tbody>
 <tr><td><code>embed</code></td><td>feature-extraction</td><td>1M tokens</td></tr>
 <tr><td><code>transcribe</code></td><td>automatic-speech-recognition</td><td>1 hour of audio</td></tr>
+<tr><td><code>generate</code></td><td>text-generation</td><td>1M characters (input, plus the allowed answer length)</td></tr>
 <tr><td><code>translate</code> (postponed)</td><td>translation</td><td>1M characters</td></tr>
 <tr><td>any text task</td><td>&mdash;</td><td>1M characters</td></tr>
 <tr><td>any audio task</td><td>&mdash;</td><td>1 hour of audio</td></tr>
 <tr><td>any image task</td><td>&mdash;</td><td>1,000 images</td></tr>
 </tbody></table></div>
+<h2>Preset <code>generate</code> (prompt over pages)</h2>
+<p>A prompt template applied to every page. Guide: <a href="/docs/prompts/">Prompts over pages</a>.</p>
+<div class="table-wrap"><table><thead><tr><th>Param</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>prompt</code></td><td>Required. The instruction, at most 2,000 characters, with <code>{text}</code> and optionally <code>{title}</code>, <code>{url}</code>. No other slots.</td></tr>
+<tr><td><code>system</code></td><td>Optional system message, at most 1,000 characters.</td></tr>
+<tr><td><code>output</code></td><td><code>text</code>, <code>label</code> or <code>json</code>. <code>output.kind</code> is <code>json</code> for json, <code>text</code> otherwise.</td></tr>
+<tr><td><code>labels</code></td><td>Label mode: 2 to 50 distinct labels of at most 60 characters.</td></tr>
+<tr><td><code>schema</code></td><td>JSON mode: a JSON schema as a string. Flat object; fields string, number, integer, boolean or a list of those; <code>enum</code>, <code>maxLength</code>, <code>maxItems</code>, <code>required</code>.</td></tr>
+<tr><td><code>max_new_tokens</code></td><td>1 to 512 (defaults: text 160, label 12, json 200).</td></tr>
+<tr><td><code>do_sample</code></td><td>Only <code>false</code>. Decoding is always greedy so results can be compared. Any other param is refused.</td></tr>
+</tbody></table></div>
+<p>Inputs are the page text, or <code>{"text","title","url"}</code> (sitemap jobs fill it). Results: the text, the exact label, or the parsed object. Answers that do not fit are refused, never stored. Duplicate tolerance: identical labels and JSON fields (numbers within <code>verification.tolerance</code>), word error rate ≤ 0.25 for text unless <code>tolerance</code> says otherwise. Examples: <code>generate-qwen2.5-0.5b</code>, <code>classify-qwen2.5-0.5b</code>, <code>extract-qwen2.5-0.5b</code>, <code>generate-smollm2-360m</code> in <code>packages/spec/examples</code>.</p>
+<h2>Watched sitemap jobs</h2>
+<p>Sitemap jobs created with <code>watchHours</code> (6 to 720) are checked again on that schedule: see <a href="/docs/perpetual-jobs/">Perpetual jobs</a>.</p>
 <p>Credits and the market measure work in <strong>reference seconds</strong>: the input units divided by the model's measured reference speed (MiniLM: 50,400 characters per second). Models without a reference speed run on own traffic but can't buy outside capacity or be traded.</p>
 <h2>Encrypted jobs (runtime <code>fhe</code>, prototype)</h2>
 <p>A job with <code>privacy: "encrypted"</code> uses the <code>fhe</code> runtime (Microsoft SEAL CKKS via node-seal 7.1.0, every file hash-checked) and its only program, <code>linear-score</code>. Inputs are ciphertexts you make with your own keys; see the <a href="/docs/encrypted-jobs/">Encrypted jobs</a> guide.</p>

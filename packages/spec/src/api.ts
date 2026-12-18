@@ -78,6 +78,8 @@ export interface JobStatus {
   verified: number;
   leased: number;
   queued: number;
+  /** Perpetual (watched) sitemap jobs: check interval and last check (ms). */
+  watch?: { everyHours: number; lastCheck: number };
 }
 
 export const leaseRateKey = (sha256: string, backend: Backend) => `${sha256}|${backend}`;

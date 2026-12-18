@@ -6,6 +6,7 @@
 import { audioSeconds } from './audio.ts';
 import type { JobSpec } from './index.ts';
 import { taskInfo } from './index.ts';
+import { GENERATE_DEFAULT_TOKENS, decodeGenerateInput, type GenerateMode } from './generate.ts';
 
 /** Amounts are stored in thousandths of a credit, so the ledger adds up exactly. */
 export const MILLI = 1000;
@@ -32,8 +33,19 @@ export const REFERENCE_SPEEDS: Record<string, ReferenceSpeed> = {
   f0ffd08b27bf093235b8b61dbebbeaf873eb063e8abfe577d8e1464e322e4024: { model: 'Xenova/whisper-base', perSecond: 10.7, unit: 'audio-second', source: 'M1 GPU 30%: 3.2 audio s/s' },
   '4616c9c6c2966a2cbff3a5c275aeb03f5d9320de1af36302710a5fd89129a8c6': { model: 'Xenova/mobilevit-small', perSecond: 11.3, unit: 'image', source: 'M1 GPU 30%: 3.4 images/s' },
   f418d2ec17e681706ee7830133d2dbe6b43b3d5990757b47eaec74635a0c7d61: { model: 'Xenova/yolos-tiny', perSecond: 0.28, unit: 'image', source: 'M1 GPU 30%: 0.085 images/s' },
-  bf55bacaab72d8178032194cca088467e26634b56841419d789f606157b3f689: { model: 'Xenova/vit-gpt2-image-captioning', perSecond: 0.72, unit: 'image', source: 'M1 GPU 30%: 0.215 images/s' }
+  bf55bacaab72d8178032194cca088467e26634b56841419d789f606157b3f689: { model: 'Xenova/vit-gpt2-image-captioning', perSecond: 0.72, unit: 'image', source: 'M1 GPU 30%: 0.215 images/s' },
+  // Preset "generate" (prompt over pages). ESTIMATES until the owner runs the bench (bench/RESULTS.md):
+  // prompt reading ~400 tokens/s × 5.2 characters, and one generated token costs GENERATED_TOKEN_CHARS.
+  '3b03c9fae9922c4775cf6f319245b3c863b4bb419bab13243df92b969a6c1f83': { model: 'onnx-community/Qwen2.5-0.5B-Instruct', perSecond: 2_000, unit: 'character', source: 'estimate, pending bench' },
+  e09053b1d3d7d2d619a6d631f2c6f919b066d02e8576f377b0e8069febb4400b: { model: 'HuggingFaceTB/SmolLM2-360M-Instruct', perSecond: 3_000, unit: 'character', source: 'estimate, pending bench' }
 };
+
+/**
+ * Preset "generate": one generated token takes about as long as reading this many input characters
+ * (decoding is one token at a time; reading the prompt is parallel). Tasks are priced on
+ * input characters + max_new_tokens × this, an upper bound known before the task runs. Estimate, pending bench.
+ */
+export const GENERATED_TOKEN_CHARS = 130;
 
 /** Credits a site gets when its domain is verified, so it can try the exchange before earning. */
 export const WELCOME_CREDITS = 3600;
@@ -52,6 +64,10 @@ export function taskPrice(job: JobSpec, input: string): number | null {
   const ref = REFERENCE_SPEEDS[job.model.sha256];
   if (!ref) return null;
   const kind = taskInfo(job).input;
+  if (job.preset === 'generate') {
+    const max = Number(job.params?.max_new_tokens ?? GENERATE_DEFAULT_TOKENS[(job.params?.output as GenerateMode) ?? 'text'] ?? 160);
+    return Math.max(1, Math.round(((decodeGenerateInput(input).text.length + max * GENERATED_TOKEN_CHARS) / ref.perSecond) * MILLI));
+  }
   const units = kind === 'text' ? input.length : kind === 'audio' ? (audioSeconds(input) ?? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30)) : 1;
   return Math.max(1, Math.round((units / ref.perSecond) * MILLI));
 }

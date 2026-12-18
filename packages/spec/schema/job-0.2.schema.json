@@ -62,7 +62,8 @@
       "enum": [
         "embed",
         "translate",
-        "transcribe"
+        "transcribe",
+        "generate"
       ]
     },
     "model": {
