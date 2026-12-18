@@ -9,3 +9,4 @@ coverage/
 .claude/settings.local.json
 .prod.vars
 .wrangler-local/
+.claude/worktrees/
