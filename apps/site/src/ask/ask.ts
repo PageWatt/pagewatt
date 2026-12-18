@@ -1,0 +1,525 @@
+// "Ask the docs" (/ask/): a chat over PageWatt's own documentation that runs on the visitor's device.
+// Loaded only on that page, never with the site script.
+//
+// Before the visitor starts it, questions are answered by word matching over the index of passages
+// (/ask/index.json, built with the site): no model, nothing downloaded but that file. "Start the local
+// assistant" downloads, after a plain statement of the size:
+//   - the search model (MiniLM, 8-bit, 24 MB), in the PageWatt sandbox (pinned, checked by sha256), to
+//     find passages by meaning;
+//   - with WebGPU and 16-bit GPU math, a small language model (Qwen2.5 1.5B, or 0.5B on smaller devices)
+//     on WebLLM, in a worker with the same pinning rules, which writes a short answer from those passages.
+// Questions and conversations never leave the device: conversations are kept in IndexedDB (store.ts).
+
+import { fitsDevice } from '@pagewatt/spec';
+import { Sandbox } from '@pagewatt/runner/sandbox';
+import { detectDevice } from '@pagewatt/runner/device';
+import { Bm25, decodeVectors, rank, unit, type AskIndex, type Hit } from './retrieve.ts';
+import { EMBED_JOB, LLMS, RUNTIME_BYTES, type Llm } from './models.ts';
+import { deleteAllThreads, deleteThread, listThreads, newThread, saveThread, titleFrom, type Message, type Source, type Thread } from './store.ts';
+import type { FromLlm, ToLlm } from './llm-worker.ts';
+import './ask.css';
+
+const mb = (bytes: number) => Math.round(bytes / 1e6);
+const EMBED_MB = mb(EMBED_JOB.model.bytes!.wasm!);
+const llmMB = (m: Llm) => mb(m.job.model.bytes!.webgpu!);
+
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, s: string) => root.querySelector<T>(s)!;
+
+const SYSTEM = 'You answer questions about PageWatt, using only the numbered sources the user gives. Cite the sources you use by number in square brackets, like [1]. If the sources do not contain the answer, reply exactly: I don\'t know. Never guess or add facts that are not in the sources. Answer in at most five short sentences of plain text, in your own words: do not copy tables or headings.';
+
+// ---- The engine: index, search model, language model ----
+
+type State = 'idle' | 'loading' | 'ready';
+
+class Engine {
+  index: AskIndex | null = null;
+  bm25: Bm25 | null = null;
+  vectors: (Float32Array | null)[] | null = null;
+  ready: Promise<void>;
+  state: State = 'idle';
+  /** The language model offered (null: this device can't run one), and the one loaded. */
+  choice: Llm | null = null;
+  model: Llm | null = null;
+  noLlm = '';
+  private sandbox: Sandbox | null = null;
+  private llm: Worker | null = null;
+  private pending: { id: number; onToken: (t: string) => void; resolve: () => void; reject: (e: Error) => void } | null = null;
+  private nextId = 1;
+  onChange: () => void = () => {};
+  onProgress: (text: string, fraction: number) => void = () => {};
+
+  constructor() {
+    this.ready = (async () => {
+      const r = await fetch('/ask/index.json');
+      if (!r.ok) throw new Error(`the documentation index could not be loaded (${r.status})`);
+      this.index = (await r.json()) as AskIndex;
+      this.bm25 = new Bm25(this.index.passages);
+      this.vectors = this.index.model === EMBED_JOB.model.sha256 ? decodeVectors(this.index) : null;
+    })();
+    this.ready.catch(() => {});
+  }
+
+  /** Which language model this device can run, if any. */
+  async pick() {
+    const device = await detectDevice();
+    const profile = { ...device, memoryGB: device.memoryGB ?? (device.mobile ? 4 : 8), largeModels: true, downloadBudgetMB: 1000 };
+    const fits = LLMS.filter(m => fitsDevice(m.job, 'webgpu', profile).ok);
+    if (!device.backends.includes('webgpu')) this.noLlm = 'this browser has no WebGPU';
+    else if (!device.shaderF16) this.noLlm = "this device's GPU lacks 16-bit math (shader-f16)";
+    else if (!fits.length) this.noLlm = fitsDevice(LLMS[1]!.job, 'webgpu', profile).reason ?? 'this device is too small';
+    // Phones get the small model even when the large one fits: it answers about twice as fast.
+    this.choice = device.mobile ? fits[fits.length - 1] ?? null : fits[0] ?? null;
+    this.onChange();
+  }
+
+  get downloadMB() { return EMBED_MB + (this.choice ? llmMB(this.choice) + mb(RUNTIME_BYTES) : 0); }
+
+  async start() {
+    if (this.state !== 'idle') return;
+    this.state = 'loading';
+    this.onChange();
+    let embedMB = 0, gotLlmMB = 0, fraction = 0, note = '';
+    const want = EMBED_MB + (this.choice ? llmMB(this.choice) : 0);
+    const show = () => {
+      const got = embedMB + (this.choice ? Math.max(gotLlmMB, fraction * llmMB(this.choice)) : 0);
+      this.onProgress(`Loading on this device: ${Math.round(Math.min(got, want))} of ${want} MB.${note ? ` ${note}` : ''}`, Math.min(1, got / want));
+    };
+    show();
+    try {
+      // The search model, in the PageWatt sandbox (CPU build: every device runs it, and it matches the index).
+      this.sandbox = new Sandbox();
+      this.sandbox.onProgress = l => { embedMB = Math.min(EMBED_MB, l / 1e6); show(); };
+      const embed = this.sandbox.load(EMBED_JOB, 'wasm').then(() => { embedMB = EMBED_MB; show(); });
+      let llm: Promise<void> = Promise.resolve();
+      const model = this.choice;
+      if (model) {
+        const worker = new Worker(new URL('./llm-worker.ts', import.meta.url), { type: 'module' });
+        this.llm = worker;
+        llm = new Promise<void>((resolve, reject) => {
+          worker.onmessage = (e: MessageEvent<FromLlm>) => {
+            const m = e.data;
+            if (m.type === 'progress') { gotLlmMB = m.loadedBytes / 1e6; fraction = m.fraction; note = shortText(m.text); show(); }
+            else if (m.type === 'loaded') { this.model = model; resolve(); }
+            else if (m.type === 'error' && m.id === undefined) reject(new Error(m.message));
+            else this.onLlm(m);
+          };
+          worker.onerror = e => { e.preventDefault(); reject(new Error(e.message || 'the model worker stopped')); };
+        });
+        this.post({ type: 'load', job: model.job });
+      }
+      const [e, l] = await Promise.allSettled([embed, llm]);
+      if (this.state !== 'loading') return; // unloaded meanwhile
+      if (e.status === 'rejected') throw e.reason;
+      if (l.status === 'rejected') {
+        this.llm?.terminate(); this.llm = null;
+        this.noLlm = `the language model did not load: ${(l.reason as Error).message}`;
+      }
+      this.state = 'ready';
+      this.onChange();
+    } catch (err) {
+      if (this.state !== 'loading') return;
+      this.unload();
+      this.onProgress(`The local assistant could not start: ${(err as Error).message}. Word matching still works.`, 0);
+    }
+  }
+
+  /** Frees the models (memory and GPU). The downloaded files stay in this browser. */
+  unload() {
+    this.post({ type: 'interrupt' });
+    this.llm?.terminate();
+    this.sandbox?.kill('unloaded');
+    this.llm = null; this.sandbox = null; this.model = null;
+    this.state = 'idle';
+    this.pending?.reject(new Error('unloaded'));
+    this.pending = null;
+    this.onChange();
+  }
+
+  interrupt() { this.post({ type: 'interrupt' }); }
+  private post(m: ToLlm) { this.llm?.postMessage(m); }
+  private onLlm(m: FromLlm) {
+    const p = this.pending;
+    if (!p || !('id' in m) || m.id !== p.id) return;
+    if (m.type === 'token') p.onToken(m.text);
+    else if (m.type === 'done') { this.pending = null; p.resolve(); }
+    else if (m.type === 'error') { this.pending = null; p.reject(new Error(m.message)); }
+  }
+
+  private async questionVector(q: string): Promise<Float32Array | null> {
+    if (!this.sandbox?.alive || this.state !== 'ready' || !this.vectors) return null;
+    const out = await this.sandbox.run([q]).catch(() => null);
+    const first = out?.outcomes[0];
+    if (!first || !('output' in first)) return null;
+    return unit(Float32Array.from((first.output as number[]).flat(4) as number[]));
+  }
+
+  /** Top passages for a question; byMeaning tells whether the question vector was used. */
+  async search(q: string): Promise<{ hits: Hit[]; byMeaning: boolean }> {
+    await this.ready;
+    const qv = await this.questionVector(q);
+    return { hits: rank(this.bm25!.scores(q), this.vectors, qv, 5, 2, this.index!.passages.map(p => p.url)), byMeaning: qv !== null };
+  }
+
+  source(h: Hit, snippet: boolean): Source {
+    const p = this.index!.passages[h.index]!;
+    return { title: p.title, section: p.section, url: p.url, ...(snippet ? { snippet: p.text.slice(0, 280) + (p.text.length > 280 ? '…' : '') } : {}) };
+  }
+
+  /** Streams an answer written from the passages. */
+  generate(q: string, hits: Hit[], onToken: (t: string) => void): Promise<void> {
+    const passages = hits.map(h => this.index!.passages[h.index]!);
+    const sources = passages.map((p, i) => `[${i + 1}] ${p.title}${p.section ? ` — ${p.section}` : ''}\n${p.text}`).join('\n\n');
+    const id = this.nextId++;
+    return new Promise<void>((resolve, reject) => {
+      this.pending = { id, resolve, reject, onToken };
+      this.post({ type: 'ask', id, maxTokens: 300, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Question: ${q}\n\nSources:\n\n${sources}\n\nAnswer the question from the sources: ${q}` }] });
+    });
+  }
+}
+
+/** WebLLM's progress text, shortened ("Fetching param cache[3/20]: …"). */
+function shortText(t: string): string {
+  const m = /cache\[(\d+)\/(\d+)\]/.exec(t);
+  if (m) return `Model part ${m[1]} of ${m[2]}.`;
+  return /shader|gpu/i.test(t) ? 'Preparing the GPU.' : '';
+}
+
+/** An answer: escaped, paragraphs, and [n] as links to the sources. */
+export function formatAnswer(text: string, sources: Array<{ url: string; title: string }>): string {
+  return text.trim().split(/\n{2,}/).map(par => `<p>${esc(par).replace(/\n/g, '<br>').replace(/\[(\d+)\]/g, (m, n: string) => {
+    const s = sources[Number(n) - 1];
+    return s ? `<a class="chat-cite" href="${esc(s.url)}" title="${esc(s.title)}">[${n}]</a>` : m;
+  })}</p>`).join('');
+}
+
+const ICON = {
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>'
+};
+
+// ---- The page ----
+
+class ChatApp {
+  private engine = new Engine();
+  private threads: Thread[] = [];
+  private current: Thread = newThread();
+  private busy = false;
+  private renaming: string | null = null;
+  private confirmAll = false;
+  private progress = { text: '', fraction: 0 };
+
+  constructor(private root: HTMLElement) {
+    root.innerHTML = `
+      <aside class="chat__side" id="chat-side" aria-label="Conversations">
+        <div class="chat__side-head">
+          <button class="btn btn--sm chat__new" type="button" data-new>${ICON.plus}New chat</button>
+          <button class="chat__icon chat__close-side" type="button" data-close-side aria-label="Close the conversation list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <ol class="chat__threads" data-threads></ol>
+        <div class="chat__side-foot" data-side-foot></div>
+      </aside>
+      <div class="chat__scrim" data-scrim hidden></div>
+      <section class="chat__main" aria-label="Conversation">
+        <div class="chat__bar">
+          <button class="chat__icon chat__open-side" type="button" data-open-side aria-controls="chat-side" aria-expanded="false" aria-label="Conversations">${ICON.menu}</button>
+          <h1 class="chat__title" data-title>Ask the docs</h1>
+          <div class="chat__model" data-model></div>
+        </div>
+        <div class="chat__scroll" data-scroll>
+          <div class="chat__log" data-log aria-live="polite"></div>
+        </div>
+        <form class="chat__composer" data-form novalidate>
+          <div class="chat__offer" data-offer hidden></div>
+          <div class="chat__box">
+            <label class="sr-only" for="chat-q">Your question</label>
+            <textarea id="chat-q" rows="1" maxlength="1000" placeholder="Ask a question about PageWatt" enterkeyhint="send"></textarea>
+            <button class="chat__send" type="submit" data-send aria-label="Send">${ICON.send}</button>
+          </div>
+          <p class="chat__hint">Answers come from PageWatt's documentation and can be wrong: follow the links to check. Runs on this device; conversations stay in this browser.</p>
+        </form>
+      </section>`;
+    const input = $<HTMLTextAreaElement>(root, 'textarea');
+    const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 200)}px`; };
+    input.addEventListener('input', grow);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $<HTMLFormElement>(root, 'form').requestSubmit(); }
+    });
+    $<HTMLFormElement>(root, 'form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (this.busy) { this.engine.interrupt(); return; }
+      const q = input.value;
+      if (!q.trim()) return;
+      input.value = ''; grow();
+      void this.ask(q);
+    });
+    $(root, '[data-new]').addEventListener('click', () => { this.select(newThread()); this.drawer(false); input.focus(); });
+    $(root, '[data-open-side]').addEventListener('click', () => this.drawer(true));
+    $(root, '[data-close-side]').addEventListener('click', () => this.drawer(false));
+    $(root, '[data-scrim]').addEventListener('click', () => this.drawer(false));
+    root.addEventListener('keydown', e => { if (e.key === 'Escape' && root.hasAttribute('data-drawer')) this.drawer(false); });
+
+    this.engine.onChange = () => { this.renderModel(); this.refresh(); };
+    this.engine.onProgress = (text, fraction) => { this.progress = { text, fraction }; this.refresh(); };
+    void this.engine.pick();
+    void this.load();
+  }
+
+  private async load() {
+    try { this.threads = await listThreads(); } catch { this.threads = []; }
+    this.renderThreads();
+    this.renderLog();
+  }
+
+  private drawer(open: boolean) {
+    this.root.toggleAttribute('data-drawer', open);
+    $(this.root, '[data-scrim]').hidden = !open;
+    $(this.root, '[data-open-side]').setAttribute('aria-expanded', String(open));
+    if (open) $(this.root, '[data-new]').focus();
+  }
+
+  private select(t: Thread) {
+    this.current = t;
+    this.renaming = null;
+    this.renderThreads();
+    this.renderLog();
+  }
+
+  // ---- Sidebar ----
+
+  private renderThreads() {
+    const list = $(this.root, '[data-threads]');
+    list.innerHTML = this.threads.length ? '' : '<li class="chat__empty-list">No conversations yet.</li>';
+    for (const t of this.threads) {
+      const li = document.createElement('li');
+      li.className = 'chat__thread';
+      if (t.id === this.current.id) li.setAttribute('aria-current', 'true');
+      if (this.renaming === t.id) {
+        li.innerHTML = `<form class="chat__rename"><label class="sr-only" for="rn-${t.id}">Conversation name</label><input id="rn-${t.id}" maxlength="80" value="${esc(t.title)}"></form>`;
+        const input = $<HTMLInputElement>(li, 'input');
+        const done = async (save: boolean) => {
+          if (this.renaming !== t.id) return;
+          this.renaming = null;
+          const title = input.value.trim();
+          if (save && title && title !== t.title) { t.title = title; await saveThread(t); }
+          this.renderThreads();
+          this.renderTitle();
+        };
+        $(li, 'form').addEventListener('submit', e => { e.preventDefault(); void done(true); });
+        input.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); void done(false); } });
+        input.addEventListener('blur', () => void done(true));
+        list.append(li);
+        input.focus(); input.select();
+        continue;
+      }
+      li.innerHTML = `<button class="chat__thread-open" type="button" title="${esc(t.title)}">${esc(t.title)}</button>
+        <span class="chat__thread-actions">
+          <button class="chat__icon" type="button" data-rename aria-label="Rename “${esc(t.title)}”">${ICON.edit}</button>
+          <button class="chat__icon" type="button" data-delete aria-label="Delete “${esc(t.title)}”">${ICON.trash}</button>
+        </span>`;
+      $(li, '.chat__thread-open').addEventListener('click', () => { this.select(t); this.drawer(false); });
+      $(li, '[data-rename]').addEventListener('click', () => { this.renaming = t.id; this.renderThreads(); });
+      $(li, '[data-delete]').addEventListener('click', async () => {
+        await deleteThread(t.id);
+        this.threads = this.threads.filter(x => x.id !== t.id);
+        if (this.current.id === t.id) this.select(newThread()); else this.renderThreads();
+      });
+      list.append(li);
+    }
+    this.renderSideFoot();
+  }
+
+  private renderSideFoot() {
+    const foot = $(this.root, '[data-side-foot]');
+    if (!this.threads.length) { foot.innerHTML = '<p>Conversations are kept in this browser only.</p>'; return; }
+    foot.innerHTML = this.confirmAll
+      ? `<p role="alert">Delete all ${this.threads.length} conversations from this browser? This can't be undone.</p>
+         <p class="chat__confirm"><button class="btn btn--sm chat__danger" type="button" data-all-yes>Delete all</button><button class="btn btn--sm btn--ghost" type="button" data-all-no>Cancel</button></p>`
+      : `<p>Conversations are kept in this browser only.</p><button class="chat__link" type="button" data-all>Delete all conversations</button>`;
+    foot.querySelector('[data-all]')?.addEventListener('click', () => { this.confirmAll = true; this.renderSideFoot(); $(foot, '[data-all-no]').focus(); });
+    foot.querySelector('[data-all-no]')?.addEventListener('click', () => { this.confirmAll = false; this.renderSideFoot(); });
+    foot.querySelector('[data-all-yes]')?.addEventListener('click', async () => {
+      await deleteAllThreads();
+      this.threads = [];
+      this.confirmAll = false;
+      this.select(newThread());
+    });
+  }
+
+  // ---- Model status and the start offer ----
+
+  private renderModel() {
+    const e = this.engine;
+    const el = $(this.root, '[data-model]');
+    if (e.state === 'idle') { el.innerHTML = '<span class="chat__dot"></span>Word matching'; return; }
+    if (e.state === 'loading') { el.innerHTML = '<span class="chat__dot is-loading"></span>Loading…'; return; }
+    el.innerHTML = `<span class="chat__dot is-on"></span><span>${e.model ? esc(e.model.name) : 'MiniLM search'} · on this device</span><button class="chat__link" type="button" data-unload>Unload</button>`;
+    $(el, '[data-unload]').addEventListener('click', () => e.unload());
+  }
+
+  /** After a model state change: the welcome text in an empty conversation, else the line above the composer. */
+  private refresh() {
+    if (!this.current.messages.length) this.renderLog(); else this.renderOffer();
+  }
+
+  /** Above the composer, in a conversation with messages: start reminder or progress. */
+  private renderOffer() {
+    const e = this.engine;
+    const box = $(this.root, '[data-offer]');
+    if (e.state === 'ready' || !this.current.messages.length) { box.hidden = true; return; }
+    box.hidden = false;
+    if (e.state === 'loading') {
+      box.innerHTML = `<div class="chat__bar-progress"><i style="width:${Math.round(this.progress.fraction * 100)}%"></i></div><p aria-live="polite">${esc(this.progress.text)}</p>`;
+      return;
+    }
+    box.innerHTML = `${this.progress.text ? `<p>${esc(this.progress.text)}</p>` : ''}<p>Word matching only. <button class="chat__link" type="button" data-go>Start the local assistant</button> (${e.downloadMB} MB, runs on this device) for answers by meaning${e.choice ? ', written from the passages' : ''}.</p>`;
+    $(box, '[data-go]').addEventListener('click', () => void e.start());
+  }
+
+  private welcome(): string {
+    const e = this.engine;
+    const m = e.choice;
+    const other = m && LLMS.find(x => llmMB(x) < llmMB(m));
+    const starting = e.state === 'loading';
+    return `<div class="chat__welcome">
+      <h2>Ask anything about PageWatt</h2>
+      <p>Answers come from PageWatt's documentation, step-by-step guides and specification, with links to the passages used. Each question is answered on its own.</p>
+      <div class="chat__start">
+        <p><b>The local assistant runs on this device.</b> Your questions are not sent anywhere. Until you start it, questions are matched by words against the docs.</p>
+        <p class="chat__size">${m
+          ? `Download: about <b>${e.downloadMB} MB</b>, once: the search model MiniLM (${EMBED_MB} MB) and the language model ${esc(m.name)} (${llmMB(m)} MB), from Hugging Face and jsDelivr. Every file is checked against its pinned hash and kept in this browser for next time.`
+          : `Download: <b>${EMBED_MB} MB</b>, once: the search model MiniLM, from Hugging Face, checked against its pinned hash and kept in this browser for next time. ${e.noLlm ? `No written answers on this device (${esc(e.noLlm)}): you get the closest passages, with links.` : ''}`}</p>
+        ${e.state === 'ready'
+          ? `<p class="chat__status"><b>Ready.</b> ${e.model ? `${esc(e.model.name)} and MiniLM are loaded on this device.` : `MiniLM is loaded on this device; answers show the closest passages${e.noLlm ? ` (${esc(e.noLlm)})` : ''}.`}</p>`
+          : starting
+          ? `<div class="chat__bar-progress"><i style="width:${Math.round(this.progress.fraction * 100)}%"></i></div><p class="chat__status" aria-live="polite">${esc(this.progress.text)}</p>`
+          : `${this.progress.text ? `<p class="chat__status">${esc(this.progress.text)}</p>` : ''}<p class="chat__actions"><button class="btn btn--primary btn--sm" type="button" data-go>Start the local assistant</button>
+             ${other ? `<button class="chat__link" type="button" data-smaller>Use the smaller model instead (${llmMB(other)} MB, faster, less precise)</button>` : ''}</p>`}
+      </div>
+      <details class="chat__how"><summary>How it works</summary>
+        <p>The documentation index (every page cut into short passages, each with a vector computed when the site was built) comes from pagewatt.com when this page opens. MiniLM turns your question into a vector in the PageWatt sandbox, and the closest passages are picked by meaning and by words. ${m ? `${esc(m.name)} reads the five closest and writes a short answer that cites them, on your GPU through WebLLM ${'0.2.89'}.` : ''}</p>
+        <p>Model files are pinned to fixed revisions and checked against their sha256 before they run, as for any PageWatt job (see <a href="/security/">Security model</a>). <b>Unload</b> frees memory and GPU; to delete the files, use your browser's site data settings. Small models make mistakes: check the linked passages for anything that matters.</p>
+      </details>
+    </div>`;
+  }
+
+  // ---- Conversation ----
+
+  private renderTitle() {
+    $(this.root, '[data-title]').textContent = this.current.messages.length ? this.current.title : 'Ask the docs';
+  }
+
+  private renderLog() {
+    this.renderTitle();
+    const log = $(this.root, '[data-log]');
+    if (!this.current.messages.length) {
+      log.innerHTML = this.welcome();
+      log.querySelector('[data-go]')?.addEventListener('click', () => void this.engine.start());
+      const m = this.engine.choice;
+      log.querySelector('[data-smaller]')?.addEventListener('click', () => { this.engine.choice = LLMS.find(x => m && llmMB(x) < llmMB(m)) ?? m; this.renderLog(); });
+      this.renderOffer();
+      return;
+    }
+    log.innerHTML = '';
+    for (const msg of this.current.messages) log.append(this.messageEl(msg));
+    this.renderOffer();
+    this.scrollDown();
+  }
+
+  private messageEl(msg: Message): HTMLElement {
+    const el = document.createElement('div');
+    el.className = `chat-msg chat-msg--${msg.role}`;
+    if (msg.role === 'user') { el.innerHTML = '<p></p>'; $(el, 'p').textContent = msg.text; return el; }
+    this.fillAnswer(el, msg);
+    return el;
+  }
+
+  private fillAnswer(el: HTMLElement, msg: Message) {
+    const sources = msg.sources ?? [];
+    const list = sources.length ? `<ol class="chat-sources">${sources.map(s => `<li><a href="${esc(s.url)}">${esc(s.title)}${s.section ? ` — ${esc(s.section)}` : ''}</a>${s.snippet ? `<p>${esc(s.snippet)}</p>` : ''}</li>`).join('')}</ol>` : '';
+    if (msg.kind === 'answer') {
+      el.innerHTML = `<div class="chat-msg__text">${formatAnswer(msg.text, sources)}</div>${list ? `<p class="chat-msg__label">Sources</p>${list}` : ''}${msg.model ? `<p class="chat-msg__meta">${esc(msg.model)}, on this device</p>` : ''}`;
+    } else {
+      el.innerHTML = `<div class="chat-msg__text"><p>${esc(msg.text)}</p></div>${list}`;
+    }
+  }
+
+  private scrollDown() {
+    const s = $(this.root, '[data-scroll]');
+    s.scrollTop = s.scrollHeight;
+  }
+
+  private setBusy(busy: boolean) {
+    this.busy = busy;
+    const b = $(this.root, '[data-send]');
+    b.innerHTML = busy ? ICON.stop : ICON.send;
+    b.setAttribute('aria-label', busy ? 'Stop answering' : 'Send');
+    b.classList.toggle('is-stop', busy);
+  }
+
+  private async ask(raw: string) {
+    const q = raw.trim();
+    const t = this.current;
+    if (!t.messages.length) {
+      t.title = titleFrom(q);
+      t.created = Date.now();
+    }
+    t.messages.push({ role: 'user', text: q });
+    this.setBusy(true);
+    const log = $(this.root, '[data-log]');
+    if (t.messages.length === 1) log.innerHTML = '';
+    log.append(this.messageEl(t.messages.at(-1)!));
+    this.renderTitle();
+    this.renderOffer();
+    const el = document.createElement('div');
+    el.className = 'chat-msg chat-msg--assistant';
+    el.innerHTML = '<p class="chat-msg__pending">Searching the docs…</p>';
+    log.append(el);
+    this.scrollDown();
+    let answer: Message;
+    try {
+      const { hits, byMeaning } = await this.engine.search(q);
+      const e = this.engine;
+      if (!hits.length) {
+        answer = { role: 'assistant', kind: 'unknown', text: "I don't know: the documentation doesn't cover this, or the question uses words it doesn't. Try other words, or browse the docs.", sources: [{ title: 'Documentation', section: '', url: '/docs/' }] };
+      } else if (!e.model) {
+        answer = { role: 'assistant', kind: 'passages', text: byMeaning ? 'The closest passages by meaning:' : e.state === 'idle' ? 'Passages that match your words (start the local assistant for answers by meaning):' : 'Passages that match your words:', sources: hits.map(h => e.source(h, true)) };
+      } else {
+        const sources = hits.map(h => e.source(h, false));
+        let text = '';
+        el.innerHTML = '<div class="chat-msg__text"><p class="chat-msg__pending">Writing…</p></div>';
+        const out = $(el, '.chat-msg__text');
+        try {
+          await e.generate(q, hits, tok => { text += tok; out.innerHTML = formatAnswer(text, sources); this.scrollDown(); });
+        } catch (err) {
+          if ((err as Error).message === 'unloaded') text += text ? '\n\n(Stopped: the model was unloaded.)' : '';
+          else throw err;
+        }
+        answer = /^\s*I don['’]t know\b/i.test(text) || !text.trim()
+          ? { role: 'assistant', kind: 'passages', text: "I don't know: the passages I found don't answer this. The closest ones:", sources: hits.map(h => e.source(h, true)) }
+          : { role: 'assistant', kind: 'answer', text, sources, model: e.model?.name ?? '' };
+      }
+    } catch (err) {
+      answer = { role: 'assistant', kind: 'unknown', text: `Something went wrong: ${(err as Error).message}.` };
+    }
+    t.messages.push(answer);
+    t.updated = Date.now();
+    this.fillAnswer(el, answer);
+    this.setBusy(false);
+    this.scrollDown();
+    try {
+      await saveThread(t);
+      this.threads = [t, ...this.threads.filter(x => x.id !== t.id)];
+      if (this.current.id === t.id) this.renderThreads();
+    } catch { /* storage unavailable (private mode): the conversation lives until the page closes */ }
+  }
+}
+
+export function mountPage(host: HTMLElement) {
+  host.removeAttribute('data-nojs');
+  new ChatApp(host);
+}

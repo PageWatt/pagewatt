@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { wipePlugin } from '../../packages/design/wipe.ts';
 import { FEATURES, type Feature } from './src/features.ts';
+import { buildAskIndex, collectPassages } from './src/ask/build.ts';
 
 // pagewatt.com: a static multi-page site. Every page is a plain HTML file (index.html in a folder per
 // URL). Shared parts live in partials/ and are put in at build time by the markers below, so pages
@@ -123,9 +124,32 @@ function layout(): Plugin {
   };
 }
 
+/**
+ * "Ask the docs" (/ask/): after the pages are written, their passages (and SPEC.md's) with MiniLM vectors
+ * go to dist/ask/index.json. The browser fetches it only when the assistant is opened.
+ */
+function askIndex(): Plugin {
+  return {
+    name: 'pagewatt-ask-index',
+    apply: 'build',
+    async writeBundle(options, bundle) {
+      const pages: Record<string, string> = {};
+      for (const [name, out] of Object.entries(bundle)) if (name.endsWith('.html') && out.type === 'asset') pages[name] = String(out.source);
+      const spec = join(root, '../../SPEC.md');
+      const passages = collectPassages(pages, existsSync(spec) ? readFileSync(spec, 'utf8') : null);
+      const job = JSON.parse(readFileSync(join(root, '../../packages/spec/examples/embed-minilm.job.json'), 'utf8'));
+      const index = await buildAskIndex(passages, job, join(root, 'node_modules/.cache/pagewatt-ask'), s => this.info(s));
+      const dir = join(options.dir ?? join(root, 'dist'), 'ask');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'index.json'), JSON.stringify(index));
+      this.info(`ask index: ${passages.length} passages, ${index.vectors.filter(Boolean).length} with vectors`);
+    }
+  };
+}
+
 export default defineConfig({
   publicDir: '../../brand/web',
-  plugins: [layout(), wipePlugin('pagewatt.com')],
+  plugins: [layout(), wipePlugin('pagewatt.com'), askIndex()],
   build: {
     target: 'es2022', outDir: 'dist', emptyOutDir: false, // keep the previous hashed assets: pages cached at the edge during a deploy still find their CSS
     rolldownOptions: { input: Object.fromEntries(pages().map(p => [relative(root, p).split(sep).join('/').replace(/\.html$/, ''), p])) }
