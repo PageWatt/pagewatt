@@ -32,6 +32,7 @@
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
+import { checkBudget } from './budget.ts';
 import { feedEpisodes } from './feed.ts';
 import {
   fitsDevice, validateJob, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
@@ -47,7 +48,7 @@ import crowdFr from '../../../packages/spec/examples/transcribe-crowd-fr.job.jso
 const TRANSCRIBE: Record<string, unknown> = { en: transcribeEn, fr: transcribeFr };
 /** Crowd-verified: several browsers per window, models from a ladder, combined by vote (SPEC §10.4). */
 const TRANSCRIBE_CROWD: Record<string, unknown> = { en: crowdEn, fr: crowdFr };
-import { handleAuth, providers } from './auth.ts';
+import { handleAuth, providers, sendEmail } from './auth.ts';
 import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
 import type { DirectoryEntry } from './directory.ts';
@@ -713,10 +714,21 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
     const at = new Date(controller.scheduledTime);
+    ctx.waitUntil(checkBudget(env, Date.now(), fetch, (subject, text) => notifyAdmins(env, subject, text)).then(r => console.log('budget', JSON.stringify({ ...r, lines: undefined }))));
     ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;
+
+/** Emails the platform admins (PLATFORM_ADMINS, else PROTECTED_ACCOUNTS: account ids, never addresses in config). */
+async function notifyAdmins(env: Env, subject: string, text: string) {
+  if (!env.DB) return;
+  const ids = (env.PLATFORM_ADMINS ?? env.PROTECTED_ACCOUNTS ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  for (const id of ids) {
+    const row = await d1(env.DB).first<{ email: string }>('SELECT email FROM owners WHERE id = ?', id);
+    if (row) await sendEmail(env, row.email, subject, text, `<pre>${text.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')}</pre>`);
+  }
+}
 
 // ---- Contributor impact (SPEC §3.1) ----
 //   POST   /v1/impact          {keys}  private totals for the keys a browser made on each site

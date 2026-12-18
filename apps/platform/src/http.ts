@@ -37,6 +37,11 @@ export interface Env {
   PROTECTED_ACCOUNTS?: string;
   /** Comma-separated account ids shown the dashboard's "Admin console" link (a var, not a secret). Falls back to PROTECTED_ACCOUNTS. */
   PLATFORM_ADMINS?: string;
+  /** Budget guard (budget.ts): account id and an API token with "Account Analytics: Read" only (secrets). */
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_TOKEN?: string;
+  /** USD of usage past the Workers Paid plan per month before work is held (default 5). The admin console can change it. */
+  BUDGET_USD?: string;
 }
 
 export const MAX_BODY = 8_000_000;

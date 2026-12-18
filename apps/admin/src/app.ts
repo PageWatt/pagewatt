@@ -697,6 +697,7 @@ async function controlsPage() {
       ${sw('Market', 'No auctions and no claims. Open bids stay on the book; leases already out still settle.', c.marketPaused === null ? badge('unknown') : c.marketPaused ? badge('paused', 'warn') : badge('running', 'ok'), `<button data-market class="${c.marketPaused ? 'primary' : 'ghost-danger'}">${c.marketPaused ? 'Resume market' : 'Pause market'}</button>`)}
       ${sw('Site, job, contributor key', 'Per site: open it from <a href="#/sites">Sites</a> to stop it, cancel or pause a job, or ban a contributor key by its hash.', '', '<a class="btn" href="#/sites">Open sites</a>')}
       ${sw('Buyer and order', 'Approve, reject or kill orders, and trust or block buyers (blocking kills all their open orders).', '', '<a class="btn" href="#/review">Review queue</a>')}`, { flush: true })}
+    ${panel('Monthly budget (Cloudflare usage)', budgetPanel(c.budget, c.budgetUsd))}
     <div class="grid two">
       ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.</div></div></div><button data-fee class="primary">Change fee</button></div>`)}
       ${panel('Stopped sites', table(['Site', 'Since', 'Note', ''], (c.stoppedSites as Any[]).map(s => [siteLink(s.site), when(s.at), `<span class="wrap">${esc(s.note ?? '')}</span>`, `<button class="small" data-start="${esc(s.site)}">Restart</button>`]), ['No site is stopped']), { flush: true })}
@@ -706,9 +707,53 @@ async function controlsPage() {
     note => api('POST', '/controls/pause', { paused: !c.paused, note }), c.paused ? 'Work resumed.' : 'Global pause is on.');
   $app.querySelector<HTMLButtonElement>('[data-market]')!.onclick = () => marketPause(!c.marketPaused);
   $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(c.fee ?? 0, c.maxFee);
+  $app.querySelector<HTMLButtonElement>('[data-budget]')!.onclick = () => void budgetDialog(c.budgetUsd);
+  $app.querySelector<HTMLButtonElement>('[data-budget-check]')!.onclick = async () => {
+    try { await api('POST', '/controls/budget/check', {}); toast('Usage read from Cloudflare.'); void controlsPage(); } catch (e) { toast((e as Error).message, true); }
+  };
   $app.querySelectorAll<HTMLButtonElement>('[data-start]').forEach(b => (b.onclick = () => act(
     { title: `Restart ${b.dataset.start}?`, body: 'Its visitors get work again and its jobs are leased again.', confirm: 'Restart site', note: true },
     note => api('POST', `/controls/sites/${encodeURIComponent(b.dataset.start!)}`, { stopped: false, note }), 'Site restarted.')));
+}
+
+/** The budget guard (platform budget.ts): usage past the Workers Paid plan this month, and the hold. */
+function budgetPanel(b: Any, usd: number): string {
+  const money = (x: number) => `$${(x ?? 0).toFixed(2)}`;
+  const state = !b || !b.configured
+    ? `<div class="notice warn"><b>Not configured.</b> Nothing caps the Cloudflare bill until the platform has two secrets: <span class="mono">CF_ACCOUNT_ID</span> and <span class="mono">CF_ANALYTICS_TOKEN</span> (an API token with Account Analytics: Read only).</div>`
+    : b.held ? `<div class="notice crit"><b>Budget reached: work is on hold.</b> Browsers take no tasks until the 1st (UTC) or until you raise the budget.</div>`
+    : b.error ? `<div class="notice warn"><b>Last check failed:</b> ${esc(b.error)}. The previous decision stands.</div>` : '';
+  const lines = (b?.lines ?? []) as Any[];
+  return `${state}
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${money(b?.overageUsd)} <span class="muted" style="font-size:.5em">of ${money(usd)}</span></div>
+        <div class="sub">Usage past the $5 plan this month${b?.projectedUsd ? `, projected ${money(b.projectedUsd)} by month end` : ''}. Checked hourly${b?.checked ? `, last ${when(b.checked)}` : ''}. At the budget, every lease answers "no work" until the 1st (UTC). Email at 80%.</div></div>
+      <div class="row"><button data-budget-check>Check now</button><button data-budget class="primary">Change budget</button></div>
+    </div>
+    ${lines.length ? table(['Line', 'Used this month', 'Included', 'Cost past plan'], lines.map(l => [esc(l.label), Math.round(l.used).toLocaleString('en'), Number(l.included).toLocaleString('en'), money(l.usd)]), ['No usage read yet']) : ''}`;
+}
+
+async function budgetDialog(current: number) {
+  clearTimeout(timer);
+  const bg = document.createElement('div');
+  bg.className = 'modal-bg';
+  bg.innerHTML = `<form class="modal"><h3>Monthly budget</h3><div class="body">
+    <p class="muted" style="margin-top:4px">USD of Cloudflare usage past the $5 plan per month. When usage reaches it, every lease answers "no work" until the 1st (UTC). Raising it above this month's usage resumes work at once.</p>
+    <div class="field"><label for="usd">Budget (USD)</label><input id="usd" type="number" min="0" max="10000" step="1" value="${current}" required style="width:140px"></div>
+    <div class="field"><label for="note">Note for the audit log (optional)</label><textarea id="note" maxlength="500"></textarea></div></div>
+    <div class="foot"><button type="button" data-x="cancel">Cancel</button><button class="primary">Save budget</button></div></form>`;
+  document.body.appendChild(bg);
+  const form = bg.querySelector('form')!;
+  const close = () => { bg.remove(); void route(); };
+  bg.querySelector<HTMLButtonElement>('[data-x=cancel]')!.onclick = close;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const v = Number((form.querySelector('#usd') as HTMLInputElement).value);
+    if (!(v >= 0 && v <= 10_000)) return toast('Give a budget from 0 to 10000 USD.', true);
+    try { await api('POST', '/controls/budget', { usd: v, note: (form.querySelector('#note') as HTMLTextAreaElement).value }); toast(`Budget set to $${v}.`); close(); }
+    catch (err) { toast((err as Error).message, true); }
+  };
+  (form.querySelector('#usd') as HTMLInputElement).focus();
 }
 
 // ---- Alerts (§9.6) ----

@@ -25,6 +25,7 @@
 //   PUT /v1/admin/house/asks/:site
 // Not here: GET /v1/admin/money (Stripe charges and payouts, built with M5 part 3).
 
+import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './budget.ts';
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
@@ -42,7 +43,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // ---- Switches on the lease route ----
 
 const HOLD_TTL = 15_000;
-let hold: { paused: boolean; stopped: Set<string>; until: number } | null = null;
+let hold: { paused: boolean; budget: boolean; stopped: Set<string>; until: number } | null = null;
 
 /**
  * Global pause and stopped sites, checked on every lease. One small D1 read per Worker instance every
@@ -54,9 +55,10 @@ export async function leaseHold(env: Env, site: string): Promise<LeaseResponse |
   if (!hold || hold.until < Date.now()) {
     try {
       const s = await new AdminDb(d1(env.DB)).switches();
-      hold = { paused: s.paused, stopped: new Set(s.stopped.map(x => x.site)), until: Date.now() + HOLD_TTL };
-    } catch { hold = { paused: false, stopped: new Set(), until: Date.now() + HOLD_TTL }; }
+      hold = { paused: s.paused, budget: await budgetHeld(env), stopped: new Set(s.stopped.map(x => x.site)), until: Date.now() + HOLD_TTL };
+    } catch { hold = { paused: false, budget: false, stopped: new Set(), until: Date.now() + HOLD_TTL }; }
   }
+  if (hold.budget) return { lease: null, retryAfter: 3600, reason: 'The hosted network has used its compute budget for this month. Nothing runs until it resets.' };
   if (hold.paused) return { lease: null, retryAfter: 300, reason: 'PageWatt is paused for maintenance. Nothing runs right now.' };
   if (hold.stopped.has(site)) return { lease: null, retryAfter: 600, reason: 'Work for this site is stopped by the platform.' };
   return null;
@@ -120,6 +122,11 @@ interface Alert { level: 'critical' | 'warning' | 'info'; code: string; title: s
 async function alerts(env: Env, a: AdminDb, deep: boolean): Promise<Alert[]> {
   const out: Alert[] = [];
   const sw = await a.switches();
+  const b = await budgetState(env).catch(() => null);
+  if (!b || !b.configured) out.push({ level: 'warning', code: 'budget-off', title: 'Budget guard not configured', detail: 'Set the CF_ACCOUNT_ID and CF_ANALYTICS_TOKEN secrets: without them nothing caps the Cloudflare bill.', link: '#/controls' });
+  else if (b.held) out.push({ level: 'critical', code: 'budget-held', title: 'Monthly budget reached: work is on hold', detail: `$${b.overageUsd} of usage past the plan, budget $${b.budgetUsd}. Raise the budget in Controls to resume.`, link: '#/controls' });
+  else if (b.error) out.push({ level: 'warning', code: 'budget-error', title: 'Budget check failed', detail: b.error, link: '#/controls' });
+  else if (b.overageUsd >= b.budgetUsd * 0.8) out.push({ level: 'warning', code: 'budget-80', title: '80% of the monthly budget used', detail: `$${b.overageUsd} of $${b.budgetUsd}.`, link: '#/controls' });
   if (sw.paused) out.push({ level: 'critical', code: 'global-pause', title: 'Global pause is on', detail: 'No contributor gets work anywhere until you resume.', link: '#/controls' });
   if (sw.stopped.length) out.push({ level: 'info', code: 'sites-stopped', title: `${sw.stopped.length} site${sw.stopped.length > 1 ? 's' : ''} stopped`, detail: sw.stopped.map(s => s.site).join(', '), link: '#/controls' });
 
@@ -266,7 +273,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     }
     if (what === 'controls' && !p3) {
       const [sw, paused, fee] = await Promise.all([a.switches(), m.isPaused().catch(() => null), m.fee().catch(() => null)]);
-      return json({ paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped, fee, maxFee: MAX_MARKET_FEE });
+      return json({ paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped, fee, maxFee: MAX_MARKET_FEE, budget: await budgetState(env), budgetUsd: await budgetUsd(env) });
     }
     if (what === 'alerts' && !p3) return json({ at: Date.now(), alerts: await alerts(env, a, true) });
     if (what === 'audit' && !p3) {
@@ -302,6 +309,19 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
   if (what === 'house') return houseRoutes(req, env, d1(env.DB), parts, input, (action, target, detail) => a.log(action, target, note, detail));
   if (what !== 'controls') return fail(404, 'not found');
 
+  if (p3 === 'budget' && !p4 && req.method === 'POST') {
+    const usd = Number(input.usd);
+    if (!Number.isFinite(usd) || usd < 0 || usd > 10_000) return fail(400, 'usd: 0 to 10000 (USD of usage past the plan per month)');
+    await setBudget(env, usd);
+    hold = null;
+    await a.log('budget.set', 'platform', note, { usd });
+    return json({ ok: true, usd, state: await budgetState(env) });
+  }
+  if (p3 === 'budget' && p4 === 'check' && req.method === 'POST') {
+    const state = await checkBudget(env);
+    hold = null;
+    return json({ ok: true, state });
+  }
   if (p3 === 'pause' && !p4 && req.method === 'POST') {
     if (typeof input.paused !== 'boolean') return fail(400, 'paused: true or false');
     await a.setSetting('pause', input.paused ? '1' : null);

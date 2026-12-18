@@ -70,12 +70,18 @@ const SCHEMA = [
   // Row reads are billed: "has this contributor done it?" and "results this hour" must not scan the table.
   `CREATE INDEX IF NOT EXISTS results_by_contributor ON results (contributor, task)`,
   `CREATE INDEX IF NOT EXISTS results_at ON results (at)`,
+  // Every lease first returns expired leases to the queue: read only the leased tasks, not the whole table.
+  `CREATE INDEX IF NOT EXISTS tasks_leased ON tasks (lease_expires) WHERE state = 'leased'`,
   `CREATE TABLE IF NOT EXISTS leases (id TEXT PRIMARY KEY, contributor TEXT NOT NULL, job TEXT NOT NULL, backend TEXT NOT NULL,
      tasks TEXT NOT NULL, expires INTEGER NOT NULL, closed INTEGER NOT NULL DEFAULT 0)`,
+  // Credits still reserved by open leases of a job (exchange), and open leases by mode (stats).
+  `CREATE INDEX IF NOT EXISTS leases_open ON leases (closed, job)`,
   `CREATE TABLE IF NOT EXISTS contributors (key TEXT PRIMARY KEY, accepted INTEGER NOT NULL DEFAULT 0,
      strikes INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0)`,
   // Sitemap jobs: every URL to read. kind: sitemap | page. state: todo | done | skipped.
   `CREATE TABLE IF NOT EXISTS crawl (job TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (job, url))`,
+  // The crawl alarm looks for rows still to read across jobs.
+  `CREATE INDEX IF NOT EXISTS crawl_todo ON crawl (state, job)`,
   `CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   // Encrypted jobs: customers' evaluation keys (rotation keys, cannot decrypt), base64 in parts under the row size limit.
   `CREATE TABLE IF NOT EXISTS fhe_keys (sha TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (sha, part))`,
@@ -924,7 +930,7 @@ export class Queue {
     for (const t of own) this.sql.exec(`UPDATE tasks SET state = 'queued', result = NULL, lease = NULL WHERE id = ?`, t.id);
     // Their results on every unfinished task (just re-queued, or awaiting a second opinion) are dropped.
     this.sql.exec(`DELETE FROM results WHERE contributor = ? AND task IN (SELECT id FROM tasks WHERE kind = 'work' AND state != 'done')`, key);
-    this.sql.exec(`UPDATE tasks SET backend_lock = NULL, variant_lock = NULL WHERE kind = 'work' AND state = 'queued' AND id NOT IN (SELECT task FROM results)`);
+    this.sql.exec(`UPDATE tasks SET backend_lock = NULL, variant_lock = NULL WHERE kind = 'work' AND state = 'queued' AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id)`);
     // Jobs that looked finished may have work again.
     this.sql.exec(`UPDATE jobs SET state = 'active' WHERE state = 'done' AND id IN (SELECT job FROM tasks WHERE kind = 'work' AND state = 'queued')`);
   }

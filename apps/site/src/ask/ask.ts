@@ -251,7 +251,7 @@ class ChatApp {
             <textarea id="chat-q" rows="1" maxlength="1000" placeholder="Ask a question about PageWatt" enterkeyhint="send"></textarea>
             <button class="chat__send" type="submit" data-send aria-label="Send">${ICON.send}</button>
           </div>
-          <p class="chat__hint">Answers come from PageWatt's documentation and can be wrong: follow the links to check. Runs on this device; conversations stay in this browser.</p>
+          <p class="chat__hint">Answers come from PageWatt's documentation and can be wrong: follow the links to check.<br>Runs on this device; conversations stay in this browser.</p>
         </form>
       </section>`;
     const input = $<HTMLTextAreaElement>(root, 'textarea');
