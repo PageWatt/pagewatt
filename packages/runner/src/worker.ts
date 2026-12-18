@@ -9,7 +9,7 @@
 
 import { RUNTIMES, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import { loadTask, type LoadedTask, type TransformersModule } from '@pagewatt/recipes';
-import type { FromSandbox, RunOutcome, ToSandbox } from './protocol.ts';
+import type { FromSandbox, Mirror, RunOutcome, ToSandbox } from './protocol.ts';
 
 // ---- Network lock ----
 const netFetch = self.fetch.bind(self);
@@ -80,6 +80,12 @@ function bump(n: number) {
 
 // ---- Runtime ----
 const runtimes: Record<string, TransformersModule> = {};
+/** Internal mirror bases (self-hosted setups); hashes are checked the same way. */
+let mirror: Mirror = {};
+const HF = 'https://huggingface.co/';
+const viaMirror = (url: string, runtimeBase: string) =>
+  mirror.models && url.startsWith(HF) ? mirror.models.replace(/\/?$/, '/') + url.slice(HF.length)
+  : mirror.runtime && url.startsWith(runtimeBase) ? mirror.runtime.replace(/\/?$/, '/') + url.slice(runtimeBase.length) : url;
 let currentJob: JobSpec | null = null;
 
 async function runtime(name: string): Promise<TransformersModule> {
@@ -88,7 +94,7 @@ async function runtime(name: string): Promise<TransformersModule> {
   if (!info) throw new Error(`runtime ${name} is not approved`);
   const base = info.url.slice(0, info.url.lastIndexOf('/') + 1);
   const blobOf = async (file: string, type: string) =>
-    URL.createObjectURL(new Blob([await verified(base + file, info.files.sha256[file]!, false)], { type }));
+    URL.createObjectURL(new Blob([await verified(viaMirror(base + file, base), info.files.sha256[file]!, false)], { type }));
   const [moduleUrl, loaderUrl, wasmUrl] = await Promise.all([
     blobOf(info.files.module, 'text/javascript'),
     blobOf(info.files.wasmLoader, 'text/javascript'),
@@ -110,7 +116,7 @@ async function runtime(name: string): Promise<TransformersModule> {
       const path = key.slice(prefix.length);
       const sha = job.model.files[path];
       if (!sha) return undefined; // not pinned: the runtime's own fetch is blocked, so it counts as missing
-      const buf = await verified(key, sha, true);
+      const buf = await verified(viaMirror(key, '\0'), sha, true);
       return new Response(buf, { headers: { 'content-length': String(buf.byteLength) } });
     },
     async put() { /* already cached, after verification */ }
@@ -171,7 +177,7 @@ async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: Ru
 self.onmessage = async (e: MessageEvent<ToSandbox>) => {
   const m = e.data;
   try {
-    if (m.type === 'load') post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend) });
+    if (m.type === 'load') { mirror = m.mirror ?? {}; post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend) }); }
     else if (m.type === 'run') post({ type: 'ran', id: m.id, ...(await run(m.inputs)) });
   } catch (err) {
     post({ type: 'failed', id: m.id, message: String((err as Error)?.message ?? err).slice(0, 300) });

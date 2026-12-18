@@ -11,7 +11,7 @@ import {
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { detectDevice, type Device } from './device.ts';
 import { Sandbox } from './sandbox.ts';
-import type { SandboxInput } from './protocol.ts';
+import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
 
 export interface RunnerOptions {
@@ -38,6 +38,8 @@ export interface RunnerOptions {
   countVisit?: boolean;
   /** Private fleet (SPEC §6.5): set only by the dashboard and the overnight app, never on public sites. */
   fleet?: FleetHooks;
+  /** Internal mirrors for models and the runtime (self-hosted, air-gapped). Files are still hash-checked. */
+  mirror?: Mirror;
 }
 
 /**
@@ -292,7 +294,7 @@ export class Runner {
     sandbox.onProgress = (loaded, total) =>
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
     this.status('loading', 'Preparing the AI model', job.model.id, true);
-    await sandbox.load(job, backend);
+    await sandbox.load(job, backend, this.opt.mirror);
 
     const results: SubmitRequest['results'] = [];
     let busy = 0;
