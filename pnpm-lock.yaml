@@ -110,6 +110,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1
         version: 5.20261210.1
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../../packages/fhe
       '@pagewatt/fragment':
         specifier: workspace:*
         version: link:../../packages/fragment
@@ -180,6 +183,9 @@ importers:
 
   packages/runner:
     dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../fhe
       '@pagewatt/recipes':
         specifier: workspace:*
         version: link:../recipes
@@ -191,7 +197,11 @@ importers:
         specifier: ^8.0.0
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
 
-  packages/spec: {}
+  packages/spec:
+    dependencies:
+      '@pagewatt/fhe':
+        specifier: workspace:*
+        version: link:../fhe
 
   packages/widgets:
     dependencies:

@@ -50,9 +50,16 @@
 <h2>How it works</h2>
 <ol>
   <li><code>generateKeys</code> (Node or browser, <code>@pagewatt/fhe</code>): a secret key you keep, an evaluation key you upload.</li>
-  <li><code>encryptRows</code>: pack and encrypt your items.</li>
-  <li>Submit a job with <code>privacy: "encrypted"</code> (see the <a href="/docs/job-spec/">job spec</a>).</li>
-  <li>Contributors return encrypted scores. <code>decryptScores</code> gives you one number per item.</li>
+  <li>Upload the evaluation key: <code>PUT /v1/sites/:site/fhe-keys</code> with <code>{"key": "&lt;base64&gt;"}</code>. The answer is its <code>sha256</code>. It can rotate ciphertexts, not decrypt them, so contributors fetch it openly (once per job).</li>
+  <li><code>encryptRows</code>: pack and encrypt your items. Each ciphertext is one task.</li>
+  <li>Create the job: <code>POST /v1/sites/:site/jobs</code> with <code>{"spec": …, "inputs": [{"ref": "batch-1", "input": "&lt;ciphertext&gt;"}]}</code>, where the spec is:
+<div class="code"><div class="code__head"><span>json</span></div><pre><code>{ "spec": "pagewatt/job@0.2", "name": "risk-scores",
+  "privacy": "encrypted", "runtime": "fhe", "task": "linear-score",
+  "fhe": { "params": "n8192", "block": 32, "eval_key_sha256": "&lt;from the upload&gt;",
+           "model": { "weights": [0.8, -1.2, 0.3], "bias": 0.1 } },
+  "verification": { "duplicate_rate": 0.05 } }</code></pre></div>
+  The platform fills in the rest (units, output limits, visibility <code>"encrypted"</code>). Request bodies are capped at 8 MB, so send large batches in several jobs.</li>
+  <li>Visitors who agreed to lend compute on your site, and whose browser supports the runtime, get the tasks. Results come back as ciphertexts at <code>GET /v1/sites/:site/jobs/:id/results</code>; <code>decryptScores</code> gives you one number per item.</li>
 </ol>
 
 <h2>Integrity</h2>
@@ -60,7 +67,8 @@
 
 <h2>Limits and cautions</h2>
 <ul>
-  <li>Prototype: not yet on the live queue.</li>
+  <li>Prototype: built into the job queue, on your own site's visitors only (no exchange, causes or market yet); not yet switched on at api.pagewatt.com.</li>
+  <li>Only browsers that pass a WebAssembly exception-handling check get encrypted tasks; the others never see them.</li>
   <li>Browsers need WebAssembly exception handling: Chrome and Edge 137+, Firefox 131+, Safari 18.4+.</li>
   <li>Never publish decrypted raw results together with the ciphertexts: approximate schemes like CKKS have a known key-recovery attack in that case.</li>
   <li>A legal freedom-to-operate check on CKKS patents is pending before commercial use.</li>

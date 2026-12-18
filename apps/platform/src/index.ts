@@ -17,6 +17,8 @@
 //   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
 //   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
+//   PUT  /v1/sites/:site/fhe-keys                   upload an encrypted job's evaluation key {key: base64} → {sha256, bytes}
+//   GET  /v1/sites/:site/fhe-keys/:sha256           the evaluation key, for contributors (public: it cannot decrypt)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
@@ -29,7 +31,7 @@
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
 import {
-  fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
+  fitsDevice, hasReferenceSpeed, isFheJob, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -450,6 +452,20 @@ export default {
       }
       return json({ jobs: await s.info(), elsewhere: other });
     }
+    // Encrypted jobs' evaluation keys (SPEC §6.6). Public by nature (rotation keys, no decryption), content-addressed.
+    if (req.method === 'GET' && parts.length === 5 && parts[3] === 'fhe-keys') {
+      if (!/^[0-9a-f]{64}$/.test(parts[4]!)) return fail(400, 'sha256 hex');
+      const key = await s.fheKey(parts[4]!);
+      return key === null ? fail(404, 'no such evaluation key') : new Response(key, { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' } });
+    }
+    if (req.method === 'PUT' && parts.length === 4 && parts[3] === 'fhe-keys') {
+      const who = await access(req, env, owners, siteId);
+      if (!who) return fail(401, 'Use an API key for this site, or log in as a member of its organization.');
+      if (who.kind === 'denied') return fail(403, who.error);
+      const r = await body<{ key?: string }>(req);
+      const out = await s.putFheKey(String(r?.key ?? ''));
+      return 'errors' in out ? json(out, 422) : json(out, 201);
+    }
     if (parts[3] !== 'jobs') return fail(404, 'not found');
     let id = parts[4];
 
@@ -535,7 +551,7 @@ export default {
     if (req.method === 'POST' && parts.length === 4) {
       const r = await body<CreateJobRequest>(req);
       if (!r || typeof r !== 'object') return fail(400, 'body: JSON job request, at most 8 MB');
-      if (who.kind === 'owner') {
+      if (who.kind === 'owner' && !isFheJob(r.spec ?? {})) {
         const problems = ownerJobProblems(r, who.site.domain);
         if (problems.length) return json({ errors: problems }, 422);
         r.knownAnswers = undefined; // owners can't plant answers; they grow from agreeing results

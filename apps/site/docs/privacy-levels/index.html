@@ -24,7 +24,7 @@
 <tr><td><b>Open</b> (default)</td><td>Any visitor who agreed, on any site; the market</td><td>Public content only: pages, audio, images anyone can already read</td><td>Contributors can read every input. Never for anything that is not already public.</td></tr>
 <tr><td><b>Private fleet</b></td><td>Only your organization's members, on devices they enrolled themselves</td><td>Any content those members may see</td><td>Members can read what their device processes (they are insiders). Throughput is your own devices'. Never on the market.</td></tr>
 <tr><td><b>Fragmented</b></td><td>Any visitor who agreed; the market</td><td>Text you pseudonymized on your side, cut into small shuffled fragments</td><td>Partial privacy, <b>not encryption</b>. Words around placeholders stay readable; detection misses some names. For low-sensitivity text.</td></tr>
-<tr><td><b>Encrypted</b></td><td>Any visitor</td><td>Encrypted inputs (homomorphic)</td><td>Not available yet. Much slower, few tasks.</td></tr>
+<tr><td><b>Encrypted</b></td><td>Any visitor who agreed, whose browser can run the encryption runtime</td><td>Numbers you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results</td><td>Small linear models only (classification, scoring). Contributors see the model weights and item counts. Prototype: see <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr>
 </table>
 
 <p>In the job spec it is one field, <code>privacy</code> (see the <a href="/docs/job-spec/">job spec</a>). Jobs without it are open, as before.</p>

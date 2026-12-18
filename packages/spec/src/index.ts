@@ -3,7 +3,8 @@
 // pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
 import { manifestText, sha256Hex } from './pin.ts';
-import { isFetchableUrl, levelOf, privacyProblems, type FleetData, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
+import { validateFheJob, FHE_UNIT, FHE_RUNTIME } from '@pagewatt/fhe/job';
+import { isFetchableUrl, isFheJob, levelOf, privacyProblems, type FleetData, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
 import { validateGenerateParams } from './generate.ts';
 import { imagePresetProblems } from './image.ts';
 
@@ -139,6 +140,12 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
       'image-to-image': { input: 'image', output: 'image' },
       'background-removal': { input: 'image', output: 'image' }
     }
+  },
+  // Encrypted jobs (SPEC §6.6): Microsoft SEAL via node-seal, one reviewed program. Registry: FHE_RUNTIME.
+  fhe: {
+    version: FHE_RUNTIME.version, url: FHE_RUNTIME.url + FHE_RUNTIME.files.module,
+    files: { module: FHE_RUNTIME.files.module, wasmLoader: FHE_RUNTIME.files.module, wasm: FHE_RUNTIME.files.wasm, sha256: FHE_RUNTIME.files.sha256 },
+    tasks: { 'linear-score': { input: 'text', output: 'text' } }
   }
 };
 
@@ -180,6 +187,7 @@ export const INPUT_UNITS: Record<InputKind, WorkUnit> = {
 };
 
 export function workUnit(job: Pick<JobSpec, 'runtime' | 'task' | 'preset'>): WorkUnit {
+  if (job.runtime === 'fhe') return { ...FHE_UNIT } as unknown as WorkUnit;
   if (job.preset) { const { task: _t, ...u } = PRESETS[job.preset]; return u; }
   return INPUT_UNITS[taskInfo(job).input];
 }
@@ -236,6 +244,15 @@ export function validateJob(input: unknown): ValidationResult {
   const errors: string[] = [];
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
+  // Encrypted jobs (privacy "encrypted", runtime "fhe", SPEC §6.6) have their own shape: no model, a fixed
+  // reviewed program. One validator for them, in @pagewatt/fhe.
+  if (isFheJob(j)) {
+    const r = validateFheJob(j);
+    if (typeof j.name !== 'string' || !NAME.test(j.name)) r.errors.push('name: lowercase letters, digits and dashes, max 63');
+    if (j.modes !== undefined && (!Array.isArray(j.modes) || j.modes.some(m => m !== 'own'))) r.errors.push('modes: encrypted jobs run on the site\'s own visitors for now ("own")');
+    if (j.visibility !== undefined && j.visibility !== 'encrypted') r.errors.push('visibility: "encrypted" (or leave it out)');
+    return { ok: r.errors.length === 0, errors: r.errors };
+  }
 
   const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment', 'fleet']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
@@ -343,6 +360,8 @@ export function validateJob(input: unknown): ValidationResult {
 
 /** True when model.sha256 is the hash of model.files' manifest. */
 export async function checkModelHash(job: JobSpec): Promise<boolean> {
+  // Encrypted jobs have no model files: model.sha256 is the evaluation key's hash, checked by the worker.
+  if (job.runtime === 'fhe') return Object.keys(job.model?.files ?? {}).length === 0 && job.model?.sha256 === (job as unknown as { fhe?: { eval_key_sha256?: string } }).fhe?.eval_key_sha256;
   const entries = Object.entries(job.model.files).map(([path, sha256]) => ({ path, sha256 }));
   return (await sha256Hex(manifestText(entries))) === job.model.sha256;
 }
@@ -362,11 +381,13 @@ export * from './audio.ts';
 export * from './market.ts';
 export * from './order.ts';
 export * from './privacy.ts';
+export * from './encrypted.ts';
 export * from './generate.ts';
 export * from './prompts.ts';
 
 /** Kind of a job's results: the task's output kind, or for preset "generate" the job's output.kind (text or json). */
 export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {
+  if (job.runtime === 'fhe') return 'text'; // a base64 ciphertext
   return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
 }
 export * from './image.ts';

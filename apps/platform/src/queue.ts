@@ -6,7 +6,7 @@ import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
   sameResult, sha256Hex, taskInfo, validateJob, outputKind, generateParams, checkGenerated, sameGenerated, encodeGenerateInput,
-  imagesOfPage, isPublicUrl, textMetric, SKIPPED, canLease, fleetInputProblems, fleetOutputOk, fragmentInputProblems, levelOf,
+  imagesOfPage, isPublicUrl, textMetric, SKIPPED, canLease, fleetInputProblems, fleetOutputOk, fragmentInputProblems, levelOf, isFheJob, fheSpec,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse, type TextMetric
 } from '@pagewatt/spec';
@@ -16,6 +16,9 @@ export interface Sql {
   /** Runs one statement and returns its rows (empty for writes). */
   exec<T = Record<string, unknown>>(query: string, ...params: Array<string | number | null>): T[];
 }
+
+/** Evaluation keys: n8192 with 7 rotation steps is ~3.2 MB. Stored in 512 KB parts (SQLite rows stay small). */
+const FHE_KEY_MAX_BYTES = 4_000_000, FHE_KEY_PART = 512 * 1024;
 
 /** Seconds a lease stays valid. Leases are ~5 s of work; the rest covers model loading and slow networks. */
 export const LEASE_TTL_SECONDS = 180;
@@ -57,6 +60,8 @@ const SCHEMA = [
   // Sitemap jobs: every URL to read. kind: sitemap | page. state: todo | done | skipped.
   `CREATE TABLE IF NOT EXISTS crawl (job TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (job, url))`,
   `CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // Encrypted jobs: customers' evaluation keys (rotation keys, cannot decrypt), base64 in parts under the row size limit.
+  `CREATE TABLE IF NOT EXISTS fhe_keys (sha TEXT NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (sha, part))`,
   // Credits a job has set aside for outside capacity (mirrors its escrow account), in millicredits.
   `CREATE TABLE IF NOT EXISTS exchange (job TEXT PRIMARY KEY, budget INTEGER NOT NULL DEFAULT 0, spent INTEGER NOT NULL DEFAULT 0)`,
   // Ledger writes that failed (the account database was unreachable): retried until they succeed.
@@ -124,6 +129,15 @@ export class Queue {
   // ---- Jobs ----
 
   async createJob(req: CreateJobRequest): Promise<{ id: string } | { errors: string[] }> {
+    // Encrypted jobs (SPEC §6.6): the customer's spec gets the common fields; its evaluation key must be uploaded first.
+    if (req.spec && isFheJob(req.spec)) {
+      const raw = req.spec as unknown as Parameters<typeof fheSpec>[0];
+      const fhe = validateJob(raw);
+      if (!fhe.ok) return { errors: fhe.errors };
+      if (this.fheKey(raw.fhe.eval_key_sha256) === null) return { errors: ['fhe.eval_key_sha256: upload the evaluation key first (PUT /v1/sites/:site/fhe-keys)'] };
+      if (req.knownAnswers?.length) return { errors: ['knownAnswers: not for encrypted jobs (mix known items into your own ciphertexts instead)'] };
+      req = { ...req, spec: fheSpec({ ...raw, eval_key_bytes: this.fheKeyBytes(raw.fhe.eval_key_sha256) }) };
+    }
     const check = validateJob(req.spec);
     if (!check.ok) return { errors: check.errors };
     if (!(await checkModelHash(req.spec))) return { errors: ['model.sha256 does not match model.files'] };
@@ -161,6 +175,26 @@ export class Queue {
     if (this.fleetOrg()) return ['privacy: a private fleet queue only takes private-fleet jobs'];
     if (level === 'fragmented') return fragmentInputProblems(req.inputs, req.spec.fragment!);
     return [];
+  }
+
+  /** Stores an evaluation key (base64). Content-addressed: the sha256 of its bytes, which the job pins. */
+  async putFheKey(b64: string): Promise<{ sha256: string; bytes: number } | { errors: string[] }> {
+    if (typeof b64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) return { errors: ['key: base64 text'] };
+    const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    if (raw.length > FHE_KEY_MAX_BYTES) return { errors: [`key: at most ${FHE_KEY_MAX_BYTES / 1e6} MB`] };
+    const sha256 = await sha256Hex(raw.buffer as ArrayBuffer);
+    if (this.fheKey(sha256) === null) {
+      for (let i = 0, part = 0; i < b64.length; i += FHE_KEY_PART, part++)
+        this.sql.exec('INSERT OR REPLACE INTO fhe_keys (sha, part, data) VALUES (?, ?, ?)', sha256, part, b64.slice(i, i + FHE_KEY_PART));
+    }
+    return { sha256, bytes: raw.length };
+  }
+  fheKey(sha: string): string | null {
+    const parts = this.sql.exec<{ data: string }>('SELECT data FROM fhe_keys WHERE sha = ? ORDER BY part', sha);
+    return parts.length ? parts.map(p => p.data).join('') : null;
+  }
+  private fheKeyBytes(sha: string): number {
+    return Math.floor(this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(LENGTH(data)), 0) AS n FROM fhe_keys WHERE sha = ?', sha)[0]!.n * 3 / 4);
   }
 
   /** The organization whose private fleet this queue is, or null for a site's queue. */
@@ -424,7 +458,7 @@ export class Queue {
     for (const row of jobs) {
       const spec = JSON.parse(row.spec) as JobSpec;
       // The privacy lease filter (SPEC §6.5): private-fleet work only to a device proven to be in this queue's organization.
-      if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg })) continue;
+      if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg, encrypted: req.device.fhe === true })) continue;
       // Fleet devices and capacity providers selling idle time take open-level work only.
       if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
       if (outside?.mode === 'cause' && !spec.modes?.includes('cause')) continue;
@@ -490,7 +524,8 @@ export class Queue {
     // Preset "generate": outputs are checked against the job's mode (exact label, JSON schema) and compared per mode.
     const gen = spec.preset === 'generate' ? generateParams(spec.params) : null;
         const metric = textMetric(spec);
-    const same = (a: unknown, b: unknown) => (gen ? sameGenerated(gen, a, b, spec.verification.tolerance) : sameResult(kind, a, b, tolerance, metric));
+    // Encrypted results: SEAL evaluation is deterministic, so honest duplicates match byte for byte.
+    const same = (a: unknown, b: unknown) => spec.runtime === 'fhe' ? a === b : (gen ? sameGenerated(gen, a, b, spec.verification.tolerance) : sameResult(kind, a, b, tolerance, metric));
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
     // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.

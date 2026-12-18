@@ -6,6 +6,7 @@
 //   fragmented     pseudonymized small fragments, shuffled, any consenting visitor (partial privacy)
 //   encrypted      reserved: homomorphic jobs, built separately (LEVEL_RULES.encrypted, canLease hook)
 
+import { validateFheJob } from '@pagewatt/fhe/job';
 import { personalData } from './order.ts';
 
 export type PrivacyLevel = 'open' | 'private-fleet' | 'fragmented' | 'encrypted';
@@ -42,8 +43,8 @@ export const PRIVACY_INFO: Record<PrivacyLevel, { label: string; who: string; wh
   encrypted: {
     label: 'Encrypted',
     who: 'Any consenting visitor.',
-    what: 'Inputs encrypted so contributors compute without reading them (homomorphic encryption).',
-    limits: 'Not available yet. Much slower than plain work, and only for supported tasks.'
+    what: 'Numeric features you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results.',
+    limits: 'Only small linear models (classification, scoring on embeddings you computed). Contributors see the model weights, item counts and timing. Prototype.'
   }
 };
 
@@ -69,6 +70,9 @@ export function isFetchableUrl(s: unknown): boolean {
     return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password;
   } catch { return false; }
 }
+
+/** An encrypted (homomorphic) job: runtime "fhe", privacy "encrypted" (SPEC §6.6). */
+export const isFheJob = (job: { privacy?: unknown; runtime?: unknown }): boolean => job.privacy === 'encrypted' || job.runtime === 'fhe';
 
 export const levelOf = (job: { privacy?: unknown }): PrivacyLevel =>
   PRIVACY_LEVELS.includes(job.privacy as PrivacyLevel) ? job.privacy as PrivacyLevel : 'open';
@@ -105,7 +109,8 @@ export const LEVEL_RULES: Record<PrivacyLevel, Rule> = {
     const s = j.source as Record<string, unknown> | undefined;
     if (s && s.type !== 'upload') errors.push('source.type: fragmented jobs send their fragments as inputs ("upload")');
   },
-  encrypted: (_j, errors) => { errors.push('privacy: "encrypted" is not available yet'); }
+  // Encrypted jobs are validated by @pagewatt/fhe (validateJob delegates to it before the common checks).
+  encrypted: (j, errors) => { errors.push(...validateFheJob(j).errors); }
 };
 
 /** Privacy checks of a job spec (called by validateJob). */
@@ -176,7 +181,7 @@ export interface LeaseContext {
   queueOrg: string | null;
   /** Organization proven by a valid, device-bound fleet token, or null for an anonymous visitor. */
   fleetOrg: string | null;
-  /** Hook for the encrypted level: the device can run homomorphic jobs. */
+  /** The device can run the FHE runtime (device.fhe: WebAssembly exception handling, exnref). */
   encrypted?: boolean;
 }
 
@@ -185,6 +190,7 @@ export function canLease(level: PrivacyLevel, ctx: LeaseContext): boolean {
   switch (level) {
     case 'open': case 'fragmented': return true;
     case 'private-fleet': return !!ctx.fleetOrg && !!ctx.queueOrg && ctx.fleetOrg === ctx.queueOrg;
+    // Any consenting browser that can run the FHE runtime (WASM exception handling); it never sees plaintext.
     case 'encrypted': return ctx.encrypted === true;
   }
 }

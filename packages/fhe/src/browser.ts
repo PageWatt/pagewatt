@@ -11,8 +11,10 @@ async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function fetchChecked(name: string, base: string): Promise<ArrayBuffer> {
-  const res = await fetch(base + name);
+type Get = (url: string) => Promise<Response>;
+
+async function fetchChecked(name: string, base: string, get: Get): Promise<ArrayBuffer> {
+  const res = await get(base + name);
   if (!res.ok) throw new Error(`fhe runtime: ${name} HTTP ${res.status}`);
   const buf = await res.arrayBuffer();
   const want = FHE_RUNTIME.files.sha256[name];
@@ -23,9 +25,10 @@ async function fetchChecked(name: string, base: string): Promise<ArrayBuffer> {
 let loaded: Promise<Seal> | null = null;
 
 /** Loads node-seal's module + wasm from the pinned URL, verified. ~1.5 MB, cached by the browser. */
-export function loadFheRuntime(base: string = FHE_RUNTIME.url): Promise<Seal> {
+/** `get`: the fetch to use (the runner's sandboxed worker passes its own, since its global fetch is locked). */
+export function loadFheRuntime(base: string = FHE_RUNTIME.url, get: Get = url => fetch(url)): Promise<Seal> {
   loaded ??= (async () => {
-    const [js, wasm] = await Promise.all([fetchChecked(FHE_RUNTIME.files.module, base), fetchChecked(FHE_RUNTIME.files.wasm, base)]);
+    const [js, wasm] = await Promise.all([fetchChecked(FHE_RUNTIME.files.module, base, get), fetchChecked(FHE_RUNTIME.files.wasm, base, get)]);
     // Run the verified bytes, not a second download. Emscripten resolves paths from import.meta.url,
     // which a blob: URL breaks, so the verified text gets the pinned base URL in its place.
     const src = new TextDecoder().decode(js).replaceAll('import.meta.url', JSON.stringify(new URL(FHE_RUNTIME.files.module, base).href));

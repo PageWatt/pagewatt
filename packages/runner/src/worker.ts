@@ -10,6 +10,9 @@
 import { RUNTIMES, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import { loadTask, type LoadedTask, type TransformersModule } from '@pagewatt/recipes';
 import type { FromSandbox, Mirror, RunOutcome, ToSandbox } from './protocol.ts';
+// The FHE glue is ~4 KB (the inline worker can't load chunks); SEAL itself (1.5 MB) loads only for encrypted jobs.
+import { loadFheRuntime } from '@pagewatt/fhe/browser';
+import * as ckks from '@pagewatt/fhe/ckks';
 
 // ---- Network lock ----
 const netFetch = self.fetch.bind(self);
@@ -125,12 +128,31 @@ async function runtime(name: string): Promise<TransformersModule> {
   return tf;
 }
 
+// ---- Encrypted jobs (runtime "fhe", SPEC §6.6): SEAL is loaded only when such a task arrives ----
+type FheJob = { runtime: 'fhe'; fhe: { params: 'n8192' | 'n4096'; block: number; eval_key_sha256: string; model: { weights: number[]; bias: number } } };
+let fheLoaded: { sha: string; evaluate: (input: string) => string } | null = null;
+
+async function loadFhe(job: FheJob, key: string | undefined): Promise<number> {
+  if (fheLoaded?.sha === job.fhe.eval_key_sha256 + JSON.stringify(job.fhe.model)) return 0;
+  if (!key) throw new Error('missing evaluation key');
+  const t0 = performance.now();
+  if ((await sha256Hex(ckks.bytes(key).buffer as ArrayBuffer)) !== job.fhe.eval_key_sha256) throw new Error('evaluation key does not match the job: refusing it');
+  // The pinned SEAL files, hash-checked by loadFheRuntime; fetched with the worker's own network (the global fetch is locked).
+  const base = mirror.runtime ? mirror.runtime.replace(/\/?$/, '/') : undefined;
+  const seal = await loadFheRuntime(base, url => netFetch(url, { credentials: 'omit' }));
+  const ev = ckks.prepareEvaluation(seal, { params: job.fhe.params, block: job.fhe.block }, key, job.fhe.model);
+  fheLoaded = { sha: job.fhe.eval_key_sha256 + JSON.stringify(job.fhe.model), evaluate: input => ckks.evaluateLinear(seal, ev, input) };
+  return (performance.now() - t0) / 1000;
+}
+
 // ---- Tasks ----
 let loaded: LoadedTask | null = null;
 
-async function load(job: JobSpec, backend: Backend): Promise<number> {
+async function load(job: JobSpec, backend: Backend, fheKey?: string): Promise<number> {
   const check = validateJob(job);
   if (!check.ok) throw new Error('invalid job spec: ' + check.errors.join('; '));
+  if (job.runtime === 'fhe') { if (loaded) { await loaded.dispose(); loaded = null; } return loadFhe(job as unknown as FheJob, fheKey); }
+  fheLoaded = null;
   if (job.model.source !== 'huggingface') throw new Error('unsupported model source');
   if (!(await checkModelHash(job))) throw new Error('model.sha256 does not match model.files');
   if (loaded && loaded.job.model.sha256 === job.model.sha256 && loaded.backend === backend && loaded.job.task === job.task
@@ -148,6 +170,14 @@ async function load(job: JobSpec, backend: Backend): Promise<number> {
 }
 
 async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: RunOutcome[]; busySeconds: number }> {
+  if (fheLoaded) {
+    const t0 = performance.now(), fhe = fheLoaded;
+    const outcomes: RunOutcome[] = inputs.map(x => {
+      try { if (typeof x !== 'string') throw new Error('encrypted inputs are base64 ciphertexts'); return { output: fhe.evaluate(x) }; }
+      catch (e) { return { error: String((e as Error)?.message ?? e).slice(0, 200) }; }
+    });
+    return { outcomes, busySeconds: (performance.now() - t0) / 1000 };
+  }
   if (!loaded) throw new Error('no model loaded');
   const task = loaded.task;
   allowedInputs.clear();
@@ -177,7 +207,7 @@ async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: Ru
 self.onmessage = async (e: MessageEvent<ToSandbox>) => {
   const m = e.data;
   try {
-    if (m.type === 'load') { mirror = m.mirror ?? {}; post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend) }); }
+    if (m.type === 'load') { mirror = m.mirror ?? {}; post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend, m.fheKey) }); }
     else if (m.type === 'run') post({ type: 'ran', id: m.id, ...(await run(m.inputs)) });
   } catch (err) {
     post({ type: 'failed', id: m.id, message: String((err as Error)?.message ?? err).slice(0, 300) });

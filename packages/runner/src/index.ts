@@ -122,7 +122,8 @@ export function describeJob(j: { task: string; preset?: string }): string {
   const words: Record<string, string> = {
     'image-to-text': 'image descriptions (alt text)', 'image-classification': 'image labels', 'object-detection': 'object labels for images',
     'text-classification': 'text labels', 'zero-shot-classification': 'topic labels', 'summarization': 'summaries',
-    'feature-extraction': 'a search index', 'automatic-speech-recognition': 'transcripts of its audio', 'translation': 'draft translations'
+    'feature-extraction': 'a search index', 'automatic-speech-recognition': 'transcripts of its audio', 'translation': 'draft translations',
+    'linear-score': 'encrypted scores (your browser computes on data it cannot read)'
   };
   return words[j.task] ?? j.task.replace(/-/g, ' ');
 }
@@ -209,6 +210,7 @@ export class Runner {
     const out: Array<{ job: SiteJob; backend: Backend }> = [];
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
+      if (job.task === 'linear-score' && !this.device.fhe) continue; // encrypted job: this browser can't run the FHE runtime
       for (const backend of this.device.backends) {
         const probe = { model: { id: job.model, dtype: job.dtype, bytes: job.bytes } } as JobSpec;
         this.device.cachedModels = cachedModels();
@@ -304,7 +306,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, cachedModels: cachedModels() },
+      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels() },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
@@ -328,7 +330,7 @@ export class Runner {
     sandbox.onProgress = (loaded, total) =>
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);
     this.status('loading', 'Preparing the AI model', job.model.id, true);
-    await sandbox.load(job, backend, this.opt.mirror);
+    await sandbox.load(job, backend, this.opt.mirror, job.runtime === 'fhe' ? await this.fheKey(job, lease.site ?? this.opt.site) : undefined);
     rememberCached(job.model.id);
 
     const results: SubmitRequest['results'] = [];
@@ -363,6 +365,20 @@ export class Runner {
     this.visited = true;
     this.done += s.accepted;
     store.set('done', String(this.done));
+  }
+
+  /** Encrypted jobs: the evaluation key (rotation keys only, it can't decrypt), fetched once per job. The worker checks its sha256. */
+  private fheKeys = new Map<string, Promise<string>>();
+  private fheKey(job: JobSpec, site: string): Promise<string> {
+    const sha = (job as unknown as { fhe: { eval_key_sha256: string } }).fhe.eval_key_sha256;
+    let p = this.fheKeys.get(sha);
+    if (!p) {
+      p = fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(site)}/fhe-keys/${sha}`, { credentials: 'omit' })
+        .then(r => { if (!r.ok) throw new Error(`evaluation key ${r.status}`); return r.text(); });
+      p.catch(() => this.fheKeys.delete(sha));
+      this.fheKeys.set(sha, p);
+    }
+    return p;
   }
 
   private learnRate(key: string, rate: number) {

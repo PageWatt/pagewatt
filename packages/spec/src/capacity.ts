@@ -53,6 +53,8 @@ export interface DeviceProfile {
   downloadBudgetMB?: number;
   /** Models (model.id) this browser already holds in its verified cache: no download, so no budget check. */
   cachedModels?: string[];
+  /** The browser can run the FHE runtime (WebAssembly exception handling, exnref): encrypted jobs (SPEC §6.6). */
+  fhe?: boolean;
 }
 
 export interface Fit { ok: boolean; reason?: string; mb?: number }

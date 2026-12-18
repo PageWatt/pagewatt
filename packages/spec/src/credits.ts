@@ -3,6 +3,7 @@
 // units divided by the reference speed of its model, so all tasks share one currency.
 // Credits are non-transferable between people and never cash (CLAUDE.md principle 4).
 
+import { fheTaskCredits, type ParamName } from '@pagewatt/fhe/job';
 import { audioSeconds } from './audio.ts';
 import type { JobSpec } from './index.ts';
 import { taskInfo } from './index.ts';
@@ -69,6 +70,9 @@ export const hasReferenceSpeed = (job: JobSpec) => referenceSpeed(job) !== undef
 
 /** Price of one task in millicredits (at least 1), or null when the model has no reference speed. */
 export function taskPrice(job: JobSpec, input: string): number | null {
+  // Encrypted jobs: one task is one ciphertext, priced by measured time × a bandwidth factor (SPEC §6.6).
+  const fhe = (job as unknown as { fhe?: { params: ParamName } }).fhe;
+  if (job.runtime === 'fhe' && fhe) return Math.round(fheTaskCredits(fhe.params, 1) * MILLI);
   const ref = referenceSpeed(job);
   if (!ref) return null;
   const kind = taskInfo(job).input;

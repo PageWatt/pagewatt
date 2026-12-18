@@ -36,8 +36,8 @@ describe('privacy levels in the job spec', () => {
     expect(validateJob({ ...frag, fragment: { format: 'pagewatt/pseudo@1', max_chars: 10 } }).ok).toBe(false);
     expect(validateJob({ ...embed(), fragment: { format: 'pagewatt/pseudo@1', max_chars: 400 } }).ok).toBe(false);
   });
-  it('encrypted is reserved behind a hook', () => {
-    expect(validateJob({ ...embed(), privacy: 'encrypted', visibility: 'encrypted' }).errors.join()).toMatch(/not available yet/);
+  it('encrypted jobs are checked by @pagewatt/fhe: a model job cannot claim the level', () => {
+    expect(validateJob({ ...embed(), privacy: 'encrypted', visibility: 'encrypted' }).errors.join()).toMatch(/runtime: must be "fhe"/);
     expect(typeof LEVEL_RULES.encrypted).toBe('function');
   });
 });

@@ -1,4 +1,5 @@
 export * from './ckks.ts';
+export * from './node.ts';
 export * from './model.ts';
 export * from './job.ts';
 

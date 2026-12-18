@@ -9,5 +9,6 @@
     "./schema": "./schema/job-0.2.schema.json",
     "./examples/*": "./examples/*"
   },
-  "scripts": { "typecheck": "tsc -p ." }
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@pagewatt/fhe": "workspace:*" }
 }

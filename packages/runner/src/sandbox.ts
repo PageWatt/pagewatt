@@ -42,8 +42,8 @@ export class Sandbox {
   }
 
   /** Loads the job's model on a backend. Resolves with load seconds (0 if already loaded). */
-  load(job: JobSpec, backend: Backend, mirror?: Mirror): Promise<number> {
-    return this.call({ type: 'load', id: this.nextId++, job, backend, mirror });
+  load(job: JobSpec, backend: Backend, mirror?: Mirror, fheKey?: string): Promise<number> {
+    return this.call({ type: 'load', id: this.nextId++, job, backend, mirror, fheKey });
   }
 
   run(inputs: SandboxInput[]): Promise<{ outcomes: RunOutcome[]; busySeconds: number }> {

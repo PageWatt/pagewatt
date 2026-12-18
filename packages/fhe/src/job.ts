@@ -1,8 +1,8 @@
 // Encrypted jobs: privacy "encrypted", runtime "fhe" (SPEC.md §6.6).
-// Kept in this package so the shared job spec only needs a pointer. If the shared privacy field
-// lands with another name, only ENCRYPTED and validateFheJob need to follow it.
+// The single validator for encrypted jobs: @pagewatt/spec's validateJob delegates here (privacy "encrypted").
 
-import { PARAMS, type ParamName } from './ckks.ts';
+import { PARAMS, type ParamName } from './params.ts';
+export type { ParamName } from './params.ts';
 
 export const ENCRYPTED = 'encrypted' as const;
 
