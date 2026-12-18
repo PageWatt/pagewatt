@@ -11,7 +11,7 @@
 
 import type { JobSpec } from './index.ts';
 import { workUnit } from './index.ts';
-import { MILLI, REFERENCE_SPEEDS } from './credits.ts';
+import { MILLI, referenceSpeed } from './credits.ts';
 
 /** Seconds between two auctions. */
 export const AUCTION_SECONDS = 10;
@@ -89,15 +89,21 @@ function allocate(orders: Order[], volume: number): Map<string, number> {
 /** Nano-dollars for `milli` millicredits at `price` µUSD per reference hour (rounded down). */
 export const amountNano = (milli: number, price: number) => Math.floor(milli * price * 1000 / HOUR_MILLI);
 
-/** A market: one task on one model. */
-export const marketId = (job: Pick<JobSpec, 'task' | 'model'>) => `${job.task}@${job.model.sha256}`;
+/**
+ * A market: one task on one model, and one prompt when the model takes a fixed task prompt (Florence-2
+ * captions and OCR differ a hundredfold in work per image, so they trade separately).
+ */
+export const marketId = (job: Pick<JobSpec, 'task' | 'model' | 'params'>) => {
+  const prompt = job.params?.prompt;
+  return `${job.task}@${job.model.sha256}${typeof prompt === 'string' ? `#${prompt}` : ''}`;
+};
 
 /**
  * µUSD per reference hour ⇄ USD per market unit of a model (e.g. per 1M tokens).
  * One market unit takes marketUnit / perSecond reference seconds (tokens are counted as characters / 5.2).
  */
-export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'>): number | null {
-  const ref = REFERENCE_SPEEDS[job.model.sha256];
+export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model' | 'params'>): number | null {
+  const ref = referenceSpeed(job);
   if (!ref) return null;
   const u = workUnit(job);
   const inRefUnits = u.unit === 'token' ? u.marketUnit * CHARS_PER_TOKEN : u.marketUnit;
