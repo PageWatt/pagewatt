@@ -1,7 +1,7 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
-import { bookChart, priceChart } from './market-charts.ts';
+import { bookChart, priceChart } from '@pagewatt/design/market-charts';
 import { pagedTable } from './table.ts';
 import { term } from './glossary.ts';
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';

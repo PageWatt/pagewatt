@@ -12,7 +12,9 @@
     "./theme-head.js": "./theme-head.js",
     "./static": "./static.ts",
     "./wipe": "./wipe.ts",
-    "./fold": "./fold.ts"
+    "./fold": "./fold.ts",
+    "./market-charts": "./market-charts.ts",
+    "./market-charts.css": "./market-charts.css"
   },
   "files": [
     "tokens.css",
@@ -22,7 +24,9 @@
     "theme-head.js",
     "static.ts",
     "wipe.ts",
-    "fold.ts"
+    "fold.ts",
+    "market-charts.ts",
+    "market-charts.css"
   ],
   "scripts": {
     "typecheck": "tsc -p ."

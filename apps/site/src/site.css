@@ -636,6 +636,12 @@ pre, table { overflow-wrap: normal; }
 .impact__table { margin-top: var(--pw-space-3); font-size: var(--pw-text-sm); }
 .impact__table summary { cursor: pointer; color: var(--pw-text-muted); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.market__card { padding: var(--pw-space-6); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-lg); background: var(--pw-surface); }
+.market__card .chart { margin: 0; }
+.market__lead { max-width: 46rem; margin: calc(-1 * var(--pw-space-3)) 0 var(--pw-space-6); font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
+.market__note { margin-top: var(--pw-space-4); padding: var(--pw-space-3) var(--pw-space-4); border-radius: var(--pw-radius-md); background: var(--pw-bg-sunken); font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
+.market__cta { margin-top: var(--pw-space-16); }
+@media (max-width: 520px) { .market__card { padding: var(--pw-space-4); } }
 .impact__foot { margin-top: var(--pw-space-12); font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
 @media (max-width: 520px) { .impact__chart { height: 220px; padding: var(--pw-space-4); } .impact__bars { gap: 1px; } }
 .small { font-size: var(--pw-text-sm); }
