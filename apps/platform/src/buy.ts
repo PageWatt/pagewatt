@@ -3,6 +3,8 @@
 // Signed orders (the signature is the authentication; no session or API key needed):
 //   POST /v1/buy/orders          {order, signature}   order = the exact JSON text that was signed
 //   GET  /v1/buy/orders/:id      an order's state, spend, progress and receipts (the id is the capability)
+//   GET  /v1/buy/orders/:id/results[?after=&limit=|?format=jsonl]   its results, paged or as JSON Lines
+//   POST /v1/buy/quote           {job, inputs? | from?, usdPerHour?} → work, market price, capacity, estimated cost and time
 //   GET  /v1/buy/presets         job templates buyers can start from, with their market unit and price
 // Buyer account of the session's current organization (dashboard session):
 //   GET  /v1/me/buyer            profile, keys, orders                                       org.view
@@ -15,12 +17,12 @@
 //   GET  /v1/admin/buyers        PUT /v1/admin/buyers/:owner {state: new|trusted|blocked} (blocked kills their orders)
 //   POST /v1/admin/orders/:id/(approve|reject|kill) {note?}
 
-import { marketId, perUnitFromHour, referenceSpeed, unitSeconds, verifyOrder, workUnit, type JobSpec, type BuyOrder } from '@pagewatt/spec';
+import { marketId, perUnitFromHour, referenceSpeed, sourceProblems, taskPrice, unitSeconds, validateJob, verifyOrder, workUnit, type JobSpec, type BuyOrder, type OrderSource } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import { marketTranscribePresets } from './transcribe-presets.ts';
 import crowdEn from '../../../packages/spec/examples/transcribe-crowd-en.job.json';
 import { IMAGE_PRESETS } from './images.ts';
-import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
+import { BUDGET_LIMIT, MAX_ORDER_INPUTS, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
 import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
 import { can, currentMember, denied } from './iam.ts';
@@ -107,7 +109,62 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
         lastUsdPerHour: last === null ? null : last / 1e6
       }, 200, { 'cache-control': 'public, max-age=30' });
     }
-    if (what === 'orders' && id && req.method === 'GET') {
+    if (what === 'quote' && !id && req.method === 'POST') {
+      // Before signing: the work, the price, the capacity on sale at that price, and what it would cost and take.
+      const r = await body<{ job?: JobSpec; inputs?: Array<{ input: string }>; from?: OrderSource; usdPerHour?: number }>(req);
+      if (!r?.job) return fail(400, 'Send {job, inputs? or from?, usdPerHour?}.');
+      const v = validateJob(r.job);
+      if (!v.ok) return json({ errors: v.errors.map(e => `job.${e}`) }, 422);
+      if (r.from) { const p = sourceProblems(r.from); if (p.length) return json({ errors: p }, 422); }
+      const ref = referenceSpeed(r.job);
+      if (!ref) return json({ errors: ["job.model: no measured reference speed yet, so it can't be traded"] }, 422);
+      const book = await marketDO(env).book();
+      const last = book.last === null ? null : book.last / 1e6;
+      const price = typeof r.usdPerHour === 'number' && r.usdPerHour > 0 ? r.usdPerHour : last;
+      // Capacity: sellers' supply forecast (reference milliseconds per 10 s auction) at or below the price.
+      const perInterval = price === null ? 0 : book.asks.filter(a => a.price / 1e6 <= price).reduce((s, a) => s + a.supply, 0);
+      const capacityPerHour = perInterval / 1000 * 360;
+      const inputs = Array.isArray(r.inputs) ? r.inputs.slice(0, MAX_ORDER_INPUTS) : [];
+      const workSeconds = r.from ? null : inputs.reduce((s, x) => s + (taskPrice(r.job!, String(x?.input ?? '')) ?? 0), 0) / 1000;
+      const seconds = unitSeconds(r.job);
+      return json({
+        market: marketId(r.job), unit: workUnit(r.job).marketUnitLabel, unitReferenceSeconds: seconds, measured: !ref.estimated,
+        lastUsdPerHour: last, usdPerHour: price, usdPerUnit: price === null || seconds === null ? null : perUnitFromHour(Math.round(price * 1e6), seconds),
+        sellers: book.asks.filter(a => price !== null && a.price / 1e6 <= price).reduce((s, a) => s + a.n, 0),
+        capacityReferenceHoursPerHour: Math.round(capacityPerHour / 36) / 100,
+        work: workSeconds === null ? null : { inputs: inputs.length, referenceHours: workSeconds / 3600 },
+        estimate: workSeconds === null || price === null ? null : {
+          costUsd: Math.round(workSeconds / 3600 * price * 1e6) / 1e6,
+          hours: capacityPerHour > 0 ? Math.round(workSeconds / capacityPerHour * 100) / 100 : null
+        },
+        note: [r.from ? 'The work of a source is known once its pages are read: the order reports it as the crawl goes.' : '',
+          capacityPerHour > 0 ? '' : 'No idle capacity on sale at this price right now: the order waits until sellers have visitors.',
+          'Capacity is a forecast from recent idle requests; it varies through the day.'].filter(Boolean)
+      }, 200, { 'cache-control': 'no-store' });
+    }
+    if (what === 'orders' && id && action === 'results' && req.method === 'GET') {
+      // The order's results (the id is the capability): pages of {seq, ref, output, verified}, or all as JSON Lines.
+      const o = await buyers.order(id);
+      const b = o ? await buyers.buyer(o.owner) : null;
+      if (!o || !b) return fail(404, 'order not found');
+      const q = queue(env, b.site), url = new URL(req.url);
+      if (url.searchParams.get('format') === 'jsonl') {
+        const lines: string[] = [];
+        for (let after = -1; lines.length < 200_000;) {
+          const page = (await q.results(o.job, after, 1000)) as Array<{ seq: number }>;
+          for (const r of page) lines.push(JSON.stringify(r));
+          if (page.length < 1000) break;
+          after = page[page.length - 1]!.seq;
+        }
+        return new Response(lines.join('\n') + (lines.length ? '\n' : ''), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'content-disposition': `attachment; filename="pagewatt-${o.id}.jsonl"`, 'access-control-allow-origin': '*' } });
+      }
+      const after = Number(url.searchParams.get('after') ?? -1), limit = Number(url.searchParams.get('limit') ?? 500);
+      if (!Number.isInteger(after) || !Number.isInteger(limit) || limit < 1) return fail(400, 'after/limit: integers');
+      const results = (await q.results(o.job, after, Math.min(limit, 1000))) as Array<{ seq: number }>;
+      const status = (await q.status(o.job)) as { state: string } | null;
+      return json({ results, next: results.length ? results[results.length - 1]!.seq : after, finished: !!status && ['done', 'cancelled', 'failed'].includes(status.state) });
+    }
+    if (what === 'orders' && id && !action && req.method === 'GET') {
       const o = await buyers.order(id);
       return o ? json(await orderView(env, buyers, o)) : fail(404, 'order not found');
     }
@@ -134,16 +191,18 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
 
       // The job is created now (its inputs are kept there) but runs only once a bid is placed.
       const spec: JobSpec = { ...o.job, modes: ['market'] };
-      const created = await queue(env, buyer.site).createJob(buyer.site, { spec, inputs: o.inputs });
+      // Inputs listed in the order, or read by the platform from its source (sitemap, URLs, list file).
+      const created = o.from ? await queue(env, buyer.site).createSourceJob(buyer.site, spec, o.from)
+        : await queue(env, buyer.site).createJob(buyer.site, { spec, inputs: o.inputs });
       if ('errors' in created) return json(created, 422);
       await queue(env, buyer.site).setJobState(created.id, 'paused');
       const review = buyer.state !== 'trusted' || checks.flags.length > 0;
       const row: OrderRow & { text: string } = {
         id: crypto.randomUUID(), owner: buyer.owner, kid: key.kid, sha256: '', signature: r.signature, text: r.order, job: created.id, bid: null,
         market: marketId(spec), name: spec.name, price: checks.price, budget: Math.round(o.bid.budgetUsd * 1e9),
-        deadline: o.bid.deadline ? Date.parse(o.bid.deadline) : null, inputs: o.inputs.length, state: review ? 'review' : 'live',
+        deadline: o.bid.deadline ? Date.parse(o.bid.deadline) : null, inputs: o.from ? 0 : o.inputs.length, state: review ? 'review' : 'live',
         checks: JSON.stringify({ flags: checks.flags, pages: checks.pages, personalData: checks.personalData }),
-        sample: JSON.stringify(o.inputs.slice(0, 5).map(x => ({ ref: x.ref, input: x.input.slice(0, 400) }))),
+        sample: JSON.stringify(o.from ? [{ ref: 'from', input: JSON.stringify(o.from).slice(0, 400) }] : o.inputs.slice(0, 5).map(x => ({ ref: x.ref, input: x.input.slice(0, 400) }))),
         note: null, created: 0, decided: null
       };
       if (!(await buyers.addOrder(row))) {

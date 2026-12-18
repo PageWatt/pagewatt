@@ -4,7 +4,7 @@
 // jobs in steps (alarms), and sends webhooks when a job finishes.
 
 import { DurableObject } from 'cloudflare:workers';
-import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
+import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, OrderSource, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
 import { d1, randomToken } from './db.ts';
 import type { Directory } from './directory.ts';
 import { taskInfo } from '@pagewatt/spec';
@@ -26,7 +26,7 @@ async function fetchText(url: string): Promise<string | null> {
   const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/xml,text/xml;q=0.9' }, redirect: 'follow' });
   if (!r.ok || new URL(r.url).hostname !== new URL(url).hostname) return null;
   const type = r.headers.get('content-type') ?? '';
-  if (!/text\/|xml/.test(type)) return null;
+  if (!/text\/|xml|json/.test(type)) return null; // pages, sitemaps, and order source lists (text or JSON Lines)
   if (Number(r.headers.get('content-length') ?? 0) > MAX_PAGE_BYTES) return null;
   const text = await r.text();
   return text.length > MAX_PAGE_BYTES ? null : text;
@@ -72,6 +72,14 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     }
     const out = await this.queue.createJob(req);
     if ('id' in out) await this.syncDirectory();
+    return out;
+  }
+
+  /** A buyer order's job reading its inputs from a source (OrderSource); the crawl starts now. */
+  async createSourceJob(site: string, spec: JobSpec, from: OrderSource) {
+    this.seen(site);
+    const out = this.queue.createSourceJob(spec, from);
+    if ('id' in out) await this.ctx.storage.setAlarm(Date.now());
     return out;
   }
 

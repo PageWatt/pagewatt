@@ -11,7 +11,12 @@ import {
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse, type TextMetric
 } from '@pagewatt/spec';
+import { MAX_SOURCE_URLS, sourceProblems, type OrderSource } from '@pagewatt/spec';
 import { decodeEntities, extractPage, onDomain, parseSitemap } from './extract.ts';
+
+/** URLs a crawl may read: the site's verified domain, or for a buyer order's source any public https URL. */
+const allowedUrl = (u: string, meta: { domain?: string; anyPublic?: boolean }) =>
+  meta.anyPublic ? u.startsWith('https://') && isPublicUrl(u) : onDomain(u, meta.domain!);
 
 export interface Sql {
   /** Runs one statement and returns its rows (empty for writes). */
@@ -135,6 +140,10 @@ export interface OpenWork {
 
 interface JobMeta {
   domain?: string; sitemap?: string; error?: string; watch?: Watch;
+  /** A buyer order's source (OrderSource): any public https URL may be read, up to MAX_SOURCE_URLS pages. */
+  anyPublic?: boolean;
+  /** A buyer order's job crawls while its order waits: 'held' ends the crawl paused, 'released' (bid placed) active. */
+  hold?: 'held' | 'released';
   /** Image jobs from a sitemap: only images with no alt attribute at all (alt="" marks a decorative image on purpose). */
   onlyMissingAlt?: boolean;
   /** A repeated round of a finished job (repeatJob): the original job's id and the round number. */
@@ -349,6 +358,65 @@ export class Queue {
     return { id };
   }
 
+  /**
+   * A buyer order's job whose inputs come from its `from` (OrderSource): read in steps like a sitemap job,
+   * any public https URL allowed. Media tasks take listed URLs as their input files directly. Held (paused
+   * at the end of the crawl) until the order's bid is placed.
+   */
+  createSourceJob(spec: JobSpec, from: OrderSource): { id: string } | { errors: string[] } {
+    const problems = sourceProblems(from);
+    if (problems.length) return { errors: problems };
+    const check = validateJob(spec);
+    if (!check.ok) return { errors: check.errors };
+    if (levelOf(spec) !== 'open') return { errors: ['from: sources are read as public pages, so the job is privacy "open"'] };
+    const input = taskInfo(spec).input;
+    if (input === 'audio' && from.type === 'sitemap') return { errors: ['from: audio tasks take the audio files themselves (urls or a list), not a sitemap'] };
+    const id = crypto.randomUUID();
+    const meta: JobMeta = { anyPublic: true, hold: 'held', ...(from.type === 'sitemap' ? { sitemap: from.url } : {}) };
+    this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created, meta) VALUES (?, ?, ?, ?, ?, ?)',
+      id, JSON.stringify(spec), 'preparing', PRIORITY[spec.priority ?? 'normal'], this.now(), JSON.stringify(meta));
+    if (from.type === 'sitemap') this.sql.exec(`INSERT INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, id, from.url);
+    else if (from.type === 'list') this.sql.exec(`INSERT INTO crawl (job, url, kind, state) VALUES (?, ?, 'list', 'todo')`, id, from.url + (from.format === 'jsonl' ? '#jsonl' : ''));
+    else this.addListed(id, spec, meta, '', from.urls.join('\n'));
+    return { id };
+  }
+
+  /**
+   * Inputs listed by an order's source: one URL per line, or JSON Lines of {url} or {ref, input}.
+   * Media tasks get the URLs as their files; text tasks read the URLs as pages (crawl rows), and
+   * {ref, input} lines become tasks directly (ref: the public page the text comes from).
+   */
+  private addListed(job: string, spec: JobSpec, meta: JobMeta, listUrl: string, text: string) {
+    const media = taskInfo(spec).input !== 'text';
+    const jsonl = listUrl.endsWith('#jsonl');
+    let seq = this.sql.exec<{ n: number | null }>(`SELECT MAX(seq) AS n FROM tasks WHERE job = ?`, job)[0]!.n ?? -1;
+    let room = MAX_SOURCE_URLS - this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page'`, job)[0]!.n - (seq + 1);
+    for (const line of text.split(/\r?\n/)) {
+      if (room <= 0) break;
+      const l = line.trim();
+      if (!l || l.startsWith('#')) continue;
+      let url: string | undefined, ref: string | undefined, input: string | undefined;
+      if (jsonl) {
+        try { const o = JSON.parse(l) as Record<string, unknown>; url = typeof o.url === 'string' ? o.url : undefined; ref = typeof o.ref === 'string' ? o.ref : undefined; input = typeof o.input === 'string' ? o.input : undefined; } catch { continue; }
+      } else url = l;
+      if (ref !== undefined && input !== undefined) {
+        // Text the buyer extracted, from a public page it names (the review samples these pages).
+        if (!allowedUrl(ref.split('#')[0]!, meta) || media && !allowedUrl(input, meta)) continue;
+        this.addTask(job, spec, ++seq, ref, input.slice(0, 20_000), { url: ref.split('#')[0]! }); room--;
+      } else if (url && allowedUrl(url, meta)) {
+        if (media) { this.addTask(job, spec, ++seq, url, url, { url }); room--; }
+        else if (!this.sql.exec(`SELECT 1 FROM crawl WHERE job = ? AND url = ?`, job, url.split('#')[0]!).length) {
+          this.sql.exec(`INSERT INTO crawl (job, url, kind, state) VALUES (?, ?, 'page', 'todo')`, job, url.split('#')[0]!); room--;
+        }
+      }
+    }
+    if (!listUrl) {
+      // from.urls: nothing to fetch for media; text pages are read by the next crawl steps.
+      const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND state = 'todo'`, job)[0]!.n;
+      if (left === 0) this.sql.exec(`UPDATE jobs SET state = ? WHERE id = ? AND state = 'preparing'`, seq >= 0 ? 'paused' : 'failed', job);
+    }
+  }
+
   /** Reads up to `budget` URLs of preparing jobs. Returns true while there is more to read. */
   async crawlStep(fetchText: FetchText, budget = PAGES_PER_STEP): Promise<boolean> {
     // Preparing jobs, and watched jobs being checked again (their sitemap rows were set back to todo).
@@ -368,12 +436,12 @@ export class Queue {
         if (item.kind === 'sitemap') {
           const { pages, sitemaps, lastmod } = parseSitemap(text);
           const pageCount = () => this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND kind = 'page'`, row.id)[0]!.n;
-          for (const u of sitemaps.slice(0, 50)) if (onDomain(u, meta.domain!))
+          for (const u of sitemaps.slice(0, 50)) if (allowedUrl(u, meta))
             this.sql.exec(`INSERT OR IGNORE INTO crawl (job, url, kind, state) VALUES (?, ?, 'sitemap', 'todo')`, row.id, u);
-          let room = MAX_PAGES - pageCount();
+          let room = (meta.anyPublic ? MAX_SOURCE_URLS : MAX_PAGES) - pageCount();
           for (const u of pages) {
             if (room <= 0) break;
-            if (!onDomain(u, meta.domain!)) continue;
+            if (!allowedUrl(u, meta)) continue;
             const page = u.split('#')[0]!, mod = lastmod[u] ?? null;
             const known = this.sql.exec<{ lastmod: string | null }>(`SELECT lastmod FROM crawl WHERE job = ? AND url = ?`, row.id, page)[0];
             if (known) {
@@ -384,6 +452,8 @@ export class Queue {
             this.sql.exec(`INSERT INTO crawl (job, url, kind, state, lastmod) VALUES (?, ?, 'page', 'todo', ?)`, row.id, page, mod);
             room--;
           }
+        } else if (item.kind === 'list') {
+          this.addListed(row.id, spec, meta, item.url, text);
         } else if (taskInfo(spec).input === 'image') {
           this.addPageImages(row.id, spec, meta, item.url, text);
         } else {
@@ -409,9 +479,9 @@ export class Queue {
       }
       if (left === 0 && this.job(row.id)?.state === 'preparing') {
         const tasks = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work'`, row.id)[0]!.n;
-        if (tasks > 0) this.sql.exec(`UPDATE jobs SET state = 'active' WHERE id = ?`, row.id);
+        if (tasks > 0) this.sql.exec(`UPDATE jobs SET state = ? WHERE id = ?`, meta.hold === 'held' ? 'paused' : 'active', row.id);
         else this.sql.exec(`UPDATE jobs SET state = 'failed', meta = ? WHERE id = ?`,
-          JSON.stringify({ ...meta, error: taskInfo(spec).input === 'image' ? (meta.onlyMissingAlt ? 'No public images without alt text found on the sitemap\'s pages.' : 'No public images found on the sitemap\'s pages.') : 'No readable pages found from the sitemap.' }), row.id);
+          JSON.stringify({ ...meta, error: meta.anyPublic ? 'No readable public inputs found at the order\'s source.' : taskInfo(spec).input === 'image' ? (meta.onlyMissingAlt ? 'No public images without alt text found on the sitemap\'s pages.' : 'No public images found on the sitemap\'s pages.') : 'No readable pages found from the sitemap.' }), row.id);
       }
     }
     return this.sql.exec(`SELECT 1 FROM jobs WHERE state = 'preparing' LIMIT 1`).length > 0
@@ -508,7 +578,13 @@ export class Queue {
   setJobState(id: string, state: 'active' | 'paused' | 'cancelled'): boolean {
     const job = this.job(id);
     if (!job || job.state === 'done' || job.state === 'cancelled' || job.state === 'failed') return false;
-    if (job.state === 'preparing' && state !== 'cancelled') return false;
+    if (job.state === 'preparing' && state !== 'cancelled') {
+      // A buyer order's job still reading its source: remember the decision, the crawl applies it at the end.
+      const meta = JSON.parse(job.meta ?? '{}') as JobMeta;
+      if (!meta.hold) return false;
+      this.sql.exec('UPDATE jobs SET meta = ? WHERE id = ?', JSON.stringify({ ...meta, hold: state === 'active' ? 'released' : 'held' }), id);
+      return true;
+    }
     this.sql.exec('UPDATE jobs SET state = ? WHERE id = ?', state, id);
     return true;
   }

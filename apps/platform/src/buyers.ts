@@ -82,12 +82,15 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
     if (o.inputs.length > MAX_ORDER_INPUTS) c.errors.push(`inputs: at most ${MAX_ORDER_INPUTS} per order`);
     if (o.inputs.some(x => !/^[A-Za-z0-9_-]{1,64}$/.test(x.ref) || x.title !== undefined || x.url !== undefined)) c.errors.push('inputs: fragment refs are opaque ids (no page URLs or titles)');
     c.errors.push(...fragmentInputProblems(o.inputs, o.job.fragment!));
+  } else if (o.from) {
+    // Inputs read from a source by the platform (OrderSource): the source itself is checked below.
+    if (level !== 'open') c.errors.push('from: orders reading a source are privacy "open" (public pages)');
   } else if (o.job.source.type !== 'urls') c.errors.push('job.source: {type: "urls", urls: [the sites or pages the inputs come from]}');
   else if (o.job.source.urls.length > 50 || o.job.source.urls.some(u => !isPublicUrl(u) || !u.startsWith('https://'))) c.errors.push('job.source.urls: up to 50 public https URLs');
 
   if (level !== 'fragmented' && o.inputs.length > MAX_ORDER_INPUTS) c.errors.push(`inputs: at most ${MAX_ORDER_INPUTS} per order`);
   const media = taskInfo(o.job).input !== 'text';
-  const bad = level === 'fragmented' ? -1 : o.inputs.findIndex(x => !x.ref.startsWith('https://') || !isPublicUrl(x.ref.split('#')[0]) || !x.input || (media && (!x.input.startsWith('https://') || !isPublicUrl(x.input))));
+  const bad = level === 'fragmented' || o.from ? -1 : o.inputs.findIndex(x => !x.ref.startsWith('https://') || !isPublicUrl(x.ref.split('#')[0]) || !x.input || (media && (!x.input.startsWith('https://') || !isPublicUrl(x.input))));
   if (bad >= 0) c.errors.push(`inputs[${bad}]: ref must be the public https page it comes from${media ? ', and input a public https file URL' : ', and input non-empty text'}`);
 
   const seconds = unitSeconds(o.job);
@@ -106,6 +109,18 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
 
   // Sampled pages: public without login, and (for text) holding the text sent.
   // Fragmented orders have no pages to sample: their inputs are pseudonymized text the buyer supplied.
+  if (o.from) {
+    // The source, read as an anonymous visitor: the sitemap or list file, or a few of the listed URLs.
+    const f = o.from;
+    const seeds = f.type === 'urls' ? [...new Set([0, Math.floor(f.urls.length / 2), f.urls.length - 1])].slice(0, SAMPLED_PAGES).map(i => f.urls[i]!) : [f.url];
+    for (const url of seeds) {
+      const page = await fetchText(url);
+      c.pages.push({ url, status: page?.status ?? null, textFound: null });
+      if (!page || page.status >= 400) c.errors.push(`from: ${url} is not publicly reachable (${page ? `HTTP ${page.status}` : 'no answer'})`);
+    }
+    c.flags.push(...(state === 'trusted' ? [] : ['inputs are read from the order\'s source after review: check the source']));
+    return c;
+  }
   const picks = level === 'fragmented' ? [] : [...new Set([0, Math.floor(o.inputs.length / 2), o.inputs.length - 1])].slice(0, SAMPLED_PAGES);
   for (const i of picks) {
     const x = o.inputs[i]!;

@@ -5,9 +5,22 @@
 // The signed bytes are the exact UTF-8 text of the order as sent (no re-encoding), so any JSON
 // formatting works and nothing has to be normalized before checking.
 
-import type { JobSpec } from './index.ts';
+import { isPublicUrl, type JobSpec } from './index.ts';
 
 export interface OrderInput { ref: string; input: string; title?: string; url?: string }
+
+/**
+ * Where an order's inputs come from, instead of listing them: the platform reads it in steps (public https
+ * URLs only) and cuts pages into passages like a site's own sitemap job.
+ * - sitemap: every page of a public sitemap (or sitemap index)
+ * - urls:    pages to read, or, for audio and image tasks, the media files themselves
+ * - list:    a public file of inputs: one URL per line ("lines"), or JSON Lines of {"url"} or {"ref", "input"}
+ *            (ref: the public https page the text comes from)
+ */
+export type OrderSource =
+  | { type: 'sitemap'; url: string }
+  | { type: 'urls'; urls: string[] }
+  | { type: 'list'; url: string; format?: 'lines' | 'jsonl' };
 
 export interface BuyOrder {
   v: 1;
@@ -16,8 +29,10 @@ export interface BuyOrder {
   /** When it was signed (ISO 8601). Orders older than ORDER_MAX_AGE_MS are refused. */
   created: string;
   job: JobSpec;
-  /** Public content only: each input names the public page it comes from (ref, an https URL). */
+  /** Public content only: each input names the public page it comes from (ref, an https URL). Empty with `from`. */
   inputs: OrderInput[];
+  /** Instead of inputs: a sitemap, URLs or a list file the platform reads (see OrderSource). */
+  from?: OrderSource;
   bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
 }
 
@@ -65,7 +80,10 @@ export function orderProblems(o: unknown): string[] {
   if (typeof r.kid !== 'string') p.push('kid: the id of your registered key');
   if (typeof r.created !== 'string' || Number.isNaN(Date.parse(r.created))) p.push('created: an ISO date');
   if (typeof r.job !== 'object' || r.job === null) p.push('job: a job spec');
-  if (!Array.isArray(r.inputs) || r.inputs.length === 0) p.push('inputs: [{ref, input}]');
+  if (r.from !== undefined) {
+    p.push(...sourceProblems(r.from));
+    if (!Array.isArray(r.inputs) || r.inputs.length) p.push('inputs: [] when the order reads its inputs from `from`');
+  } else if (!Array.isArray(r.inputs) || r.inputs.length === 0) p.push('inputs: [{ref, input}], or from: a sitemap, URLs or a list file');
   else if (r.inputs.some(x => typeof x?.ref !== 'string' || typeof x?.input !== 'string')) p.push('inputs: each needs ref (its public page URL) and input (text, or a public URL for media)');
   const b = r.bid as Record<string, unknown> | undefined;
   if (typeof b !== 'object' || b === null) p.push('bid: {usdPerUnit or usdPerHour, budgetUsd, deadline?}');
@@ -75,6 +93,28 @@ export function orderProblems(o: unknown): string[] {
     if (b.deadline !== undefined && (typeof b.deadline !== 'string' || Number.isNaN(Date.parse(b.deadline)))) p.push('bid.deadline: an ISO date');
   }
   return p;
+}
+
+/** Most URLs one order can list in from.urls (a list file holds more). */
+export const MAX_SOURCE_URLS = 20_000;
+
+const httpsPublic = (u: unknown) => typeof u === 'string' && u.startsWith('https://') && isPublicUrl(u);
+
+/** Shape of an order's `from`: public https URLs only (the platform reads them as an anonymous visitor). */
+export function sourceProblems(f: unknown): string[] {
+  if (typeof f !== 'object' || f === null) return ['from: {type: "sitemap" | "urls" | "list", …}'];
+  const s = f as Record<string, unknown>;
+  if (s.type === 'sitemap' || s.type === 'list') {
+    if (!httpsPublic(s.url)) return [`from.url: a public https URL`];
+    if (s.type === 'list' && s.format !== undefined && s.format !== 'lines' && s.format !== 'jsonl') return ['from.format: "lines" or "jsonl"'];
+    return [];
+  }
+  if (s.type === 'urls') {
+    if (!Array.isArray(s.urls) || !s.urls.length || s.urls.length > MAX_SOURCE_URLS) return [`from.urls: 1 to ${MAX_SOURCE_URLS} URLs`];
+    const bad = s.urls.findIndex(u => !httpsPublic(u));
+    return bad >= 0 ? [`from.urls[${bad}]: a public https URL`] : [];
+  }
+  return ['from.type: "sitemap", "urls" or "list"'];
 }
 
 // ---- Personal data patterns (SPEC §8.1, check 4) ----
