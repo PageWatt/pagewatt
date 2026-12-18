@@ -38,8 +38,8 @@
         <p class="lead reveal">At most every 10 seconds, while there are bids and idle readers, a sealed batch auction finds the price where the most work trades. Every winning bid pays that price, every winning seller receives it, minus the fee.</p>
         <p class="small muted reveal">Why: fair, no sniping or bid shading, simple to explain. <a class="link-arrow" href="/how-it-works/#market">Details <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
-      <figure class="figure reveal" style="margin:0">
-        <svg class="diagram draw" viewBox="0 0 480 300" role="img" aria-label="Demand falls and supply rises with price; they cross at the uniform clearing price.">
+      <figure class="figure figure--sm reveal" style="margin:0">
+        <svg class="diagram diagram--wide draw" viewBox="0 0 480 300" role="img" aria-label="Demand falls and supply rises with price; they cross at the uniform clearing price.">
           <path d="M50 20V260H460" class="line" />
           <text x="40" y="16" class="t-small t-muted" text-anchor="end">$/h</text>
           <text x="460" y="280" class="t-small t-muted" text-anchor="end">work (reference hours)</text>
@@ -50,6 +50,18 @@
           <text x="275" y="146" class="t-bold f" style="--d:1200">clearing price</text>
           <text x="150" y="34" class="t-small t-muted f" style="--d:400">bids (demand)</text>
           <text x="384" y="52" class="t-small t-muted f" style="--d:600">reserves (supply)</text>
+        </svg>
+          <svg class="diagram diagram--narrow draw" viewBox="0 0 300 250" role="img" aria-label="Demand falls and supply rises with price; they cross at the uniform clearing price.">
+          <path d="M40 20V210H292" class="line" />
+          <text x="34" y="16" class="t-small t-muted" text-anchor="end">$/h</text>
+          <text x="292" y="234" class="t-small t-muted" text-anchor="end">work (reference hours)</text>
+          <polyline class="d line-accent" pathLength="1" points="48,35.8 96.8,35.8 96.8,75.4 151.7,75.4 151.7,115 194.5,115 194.5,162.5 255.5,162.5 255.5,194.2 286,194.2" style="--d:100"/>
+          <polyline class="d line-ok" pathLength="1" points="48,190.2 84.6,190.2 84.6,154.6 133.4,154.6 133.4,130.8 188.4,130.8 188.4,91.2 243.3,91.2 243.3,51.7 286,51.7" style="--d:300"/>
+          <path class="d dash line" pathLength="1" d="M40 123H173" style="--d:900"/>
+          <circle cx="173" cy="123" r="5" class="fill-accent f" style="--d:1100"/>
+          <text x="50" y="116" class="t-bold f" style="--d:1200">clearing price</text>
+          <text x="102" y="30" class="t-small t-muted f" style="--d:400">bids (demand)</text>
+          <text x="286" y="44" text-anchor="end" class="t-small t-muted f" style="--d:600">reserves (supply)</text>
         </svg>
         <figcaption>Bids sorted high to low meet sellers' reserves sorted low to high. Illustration.</figcaption>
       </figure>

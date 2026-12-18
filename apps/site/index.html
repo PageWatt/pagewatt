@@ -31,7 +31,7 @@
         <h2 id="overview" class="h2">The system in one figure</h2>
       </header>
       <figure class="figure reveal">
-        <svg class="diagram draw" viewBox="0 0 720 300" role="img" aria-label="A job document goes to a coordinator, which leases tasks to browsers that said yes; each browser runs them in a sandbox with a model checked by hash from a public CDN; results come back, are checked, and become the site's results and signed receipts.">
+        <svg class="diagram diagram--wide draw" viewBox="0 0 720 300" role="img" aria-label="A job document goes to a coordinator, which leases tasks to browsers that said yes; each browser runs them in a sandbox with a model checked by hash from a public CDN; results come back, are checked, and become the site's results and signed receipts.">
           <g class="f" style="--d:0"><rect x="10" y="40" width="150" height="96" rx="10" class="box"/>
           <text x="26" y="66" class="t-bold">Job</text>
           <text x="26" y="88" class="t-mono t-muted">runtime</text>
@@ -60,6 +60,34 @@
           <text x="126" y="214" class="t-bold">Checked results</text>
           <text x="126" y="234" class="t-small t-muted">duplicates · known answers</text>
           <text x="126" y="252" class="t-small t-muted">signed hourly receipts</text></g>
+        </svg>
+        <svg class="diagram diagram--narrow draw" viewBox="0 0 300 580" role="img" aria-label="A job document goes to a coordinator, which leases tasks to browsers that said yes; each browser runs them in a sandbox with a model checked by hash from a public CDN; results come back, are checked, and become the site's results and signed receipts.">
+          <g class="f" style="--d:0"><rect x="10" y="10" width="260" height="96" rx="10" class="box"/>
+          <text x="26" y="36" class="t-bold">Job</text>
+          <text x="26" y="58" class="t-mono t-muted">runtime</text>
+          <text x="26" y="76" class="t-mono t-muted">model sha256</text>
+          <text x="26" y="94" class="t-mono t-muted">public source</text></g>
+          <path class="d line" pathLength="1" d="M140 106V130" style="--d:200"/>
+          <g class="f" style="--d:300"><rect x="10" y="130" width="260" height="96" rx="10" class="box-ink"/>
+          <text x="26" y="156" class="t-bold on-ink">Coordinator</text>
+          <text x="26" y="178" class="t-small on-ink" opacity=".75">queue · leases sized to</text>
+          <text x="26" y="196" class="t-small on-ink" opacity=".75">each device · checks</text>
+          <text x="26" y="214" class="t-small on-ink" opacity=".75">hosted, or your own</text></g>
+          <path class="d line-accent" pathLength="1" d="M140 226V258" style="--d:500"/>
+          <text x="150" y="247" class="t-mono t-accent f" style="--d:900">lease</text>
+          <g class="f" style="--d:700"><rect x="10" y="258" width="260" height="32" rx="8" class="box-accent"/><text x="26" y="279" class="t-small t-bold">Browser · said yes · meter on</text>
+          <rect x="10" y="298" width="260" height="32" rx="8" class="box-accent"/><text x="26" y="319" class="t-small t-bold">Browser · said yes · meter on</text>
+          <rect x="10" y="338" width="260" height="32" rx="8" class="box-accent"/><text x="26" y="359" class="t-small t-bold">Browser · said yes · meter on</text></g>
+          <path class="d line dash" pathLength="1" d="M140 404V370" style="--d:1000"/>
+          <g class="f" style="--d:900"><rect x="10" y="404" width="260" height="56" rx="10" class="box-soft"/>
+          <text x="26" y="427" class="t-small t-bold">Public CDN</text>
+          <text x="26" y="447" class="t-small t-muted">model files, checked by sha256</text></g>
+          <path class="d line-ok" pathLength="1" d="M270 314H288V530H270" style="--d:1100"/>
+          <text x="280" y="484" text-anchor="end" class="t-mono f" style="--d:1300">submit</text>
+          <g class="f" style="--d:1300"><rect x="10" y="494" width="260" height="76" rx="10" class="box"/>
+          <text x="26" y="518" class="t-bold">Checked results</text>
+          <text x="26" y="538" class="t-small t-muted">duplicates · known answers</text>
+          <text x="26" y="556" class="t-small t-muted">signed hourly receipts</text></g>
         </svg>
         <figcaption>Only the page talks to the coordinator. The sandboxed worker computes, and loads nothing but the runtime, the hashed model files and the inputs it was leased.</figcaption>
       </figure>
@@ -96,7 +124,7 @@
       </div>
       <div class="scrolly" data-scrolly>
         <div class="scrolly__figure">
-          <svg class="diagram flow" data-scrolly-figure data-step="4" viewBox="0 0 480 400" role="img" aria-label="A browser window showing, step by step, the consent banner, the meter, the sandboxed job and the finished search.">
+          <svg class="diagram diagram--wide flow" data-scrolly-figure data-step="4" viewBox="0 0 480 400" role="img" aria-label="A browser window showing, step by step, the consent banner, the meter, the sandboxed job and the finished search.">
             <rect x="20" y="16" width="440" height="368" rx="16" class="box"/>
             <path d="M20 52h440" class="line"/>
             <circle cx="42" cy="34" r="4.5" class="fill-muted"/><circle cx="58" cy="34" r="4.5" class="fill-muted"/><circle cx="74" cy="34" r="4.5" class="fill-muted"/>
@@ -113,7 +141,7 @@
               <text x="96" y="254" class="t-small t-muted">Uses at most 30% of your GPU, only while</text>
               <text x="96" y="270" class="t-small t-muted">this tab is open and in view. Stop any time.</text>
               <rect x="96" y="294" width="116" height="34" rx="8" class="fill-accent"/>
-              <text x="154" y="316" text-anchor="middle" class="t-bold" font-size="12.5" style="fill:#141413">Lend compute</text>
+              <text x="154" y="316" text-anchor="middle" class="t-bold" font-size="12.5" style="fill:var(--pw-on-accent)">Lend compute</text>
               <rect x="222" y="294" width="96" height="34" rx="8" class="box"/>
               <text x="270" y="316" text-anchor="middle" font-size="12.5">No thanks</text>
             </g>
@@ -167,6 +195,81 @@
               <rect x="52" y="296" width="376" height="58" rx="10" class="box-soft"/>
               <text x="68" y="320" class="t-bold">The Ant and the Grasshopper</text>
               <text x="68" y="340" class="t-small t-muted">"It is best to prepare for days of need."</text>
+            </g>
+          </svg>
+          <svg class="diagram diagram--narrow diagram--lg flow" data-scrolly-figure data-step="4" viewBox="0 0 320 300" role="img" aria-label="A browser window showing, step by step, the consent banner, the meter, the sandboxed job and the finished search.">
+            <rect x="4" y="4" width="312" height="292" rx="14" class="box"/>
+            <path d="M4 36h312" class="line"/>
+            <circle cx="22" cy="20" r="4" class="fill-muted"/><circle cx="36" cy="20" r="4" class="fill-muted"/><circle cx="50" cy="20" r="4" class="fill-muted"/>
+            <rect x="68" y="10" width="180" height="20" rx="10" class="box-soft"/>
+            <text x="80" y="25" class="t-small t-muted">yoursite.com</text>
+
+            <!-- 1: consent -->
+            <g class="stage s1">
+              <rect x="24" y="52" width="150" height="10" rx="5" class="fill-muted" opacity=".9"/>
+              <rect x="24" y="72" width="272" height="6" rx="3" class="fill-muted" opacity=".5"/><rect x="24" y="86" width="250" height="6" rx="3" class="fill-muted" opacity=".5"/>
+              <rect x="16" y="104" width="288" height="180" rx="12" class="box" style="filter: drop-shadow(0 8px 20px rgb(0 0 0 / .12))"/>
+              <text x="32" y="128" class="t-small t-muted t-bold">PageWatt</text>
+              <text x="32" y="152" class="t-bold">Support yoursite.com without ads?</text>
+              <text x="32" y="176" class="t-small t-muted">Uses at most 30% of your GPU, only</text>
+              <text x="32" y="194" class="t-small t-muted">while this tab is open and in view.</text>
+              <text x="32" y="212" class="t-small t-muted">Stop any time.</text>
+              <rect x="32" y="232" width="124" height="36" rx="8" class="fill-accent"/>
+              <text x="94" y="255" text-anchor="middle" class="t-small t-bold" style="fill:var(--pw-on-accent)">Lend compute</text>
+              <rect x="166" y="232" width="104" height="36" rx="8" class="box"/>
+              <text x="218" y="255" text-anchor="middle" class="t-small">No thanks</text>
+            </g>
+
+            <!-- 2: meter -->
+            <g class="stage s2">
+              <rect x="24" y="52" width="150" height="10" rx="5" class="fill-muted" opacity=".9"/>
+              <rect x="24" y="72" width="272" height="6" rx="3" class="fill-muted" opacity=".5"/><rect x="24" y="86" width="250" height="6" rx="3" class="fill-muted" opacity=".5"/>
+              <rect x="24" y="106" width="272" height="64" rx="8" class="box-soft"/>
+              <rect x="24" y="184" width="240" height="6" rx="3" class="fill-muted" opacity=".5"/><rect x="24" y="198" width="210" height="6" rx="3" class="fill-muted" opacity=".5"/>
+              <rect x="16" y="220" width="288" height="64" rx="12" class="box" style="filter: drop-shadow(0 8px 18px rgb(0 0 0 / .12))"/>
+              <circle cx="36" cy="244" r="5" class="fill-ok"/>
+              <circle cx="36" cy="244" r="9" class="line-ok" opacity=".35"/>
+              <text x="52" y="249" class="t-small"><tspan class="t-bold">PageWatt</tspan> · Working · 30% cap</text>
+              <text x="288" y="249" text-anchor="end" class="t-small t-muted">Stop</text>
+              <rect x="32" y="266" width="256" height="4" rx="2" class="fill-muted"/>
+              <rect x="32" y="266" width="160" height="4" rx="2" class="fill-ok"/>
+            </g>
+
+            <!-- 3: sandboxed job -->
+            <g class="stage s3">
+              <text x="20" y="62" class="t-small t-muted t-bold">SITE QUEUE</text>
+              <g class="fill-accent"><rect x="20" y="74" width="20" height="20" rx="4"/><rect x="46" y="74" width="20" height="20" rx="4"/><rect x="72" y="74" width="20" height="20" rx="4" opacity=".6"/><rect x="20" y="100" width="20" height="20" rx="4" opacity=".6"/><rect x="46" y="100" width="20" height="20" rx="4" opacity=".35"/></g>
+              <path d="M98 97 C 112 97, 108 122, 124 122" class="line-accent"/>
+              <rect x="124" y="74" width="180" height="100" rx="12" class="box-ink"/>
+              <text x="138" y="100" class="on-ink t-bold">Sandboxed worker</text>
+              <text x="138" y="122" class="on-ink t-small" opacity=".75">approved runtime</text>
+              <text x="138" y="140" class="on-ink t-small" opacity=".75">hash-pinned model</text>
+              <text x="138" y="158" class="on-ink t-small" opacity=".75">no network of its own</text>
+              <text x="20" y="150" class="t-small t-muted">a few seconds</text>
+              <text x="20" y="168" class="t-small t-muted">of work</text>
+              <text x="20" y="186" class="t-small t-muted">per lease</text>
+              <path d="M214 174 V 214" class="line-ok"/>
+              <rect x="104" y="214" width="200" height="60" rx="10" class="box"/>
+              <text x="118" y="238" class="t-small t-bold">Results back to the site</text>
+              <text x="118" y="258" class="t-small t-muted">checked by duplicates</text>
+            </g>
+
+            <!-- 4: results -->
+            <g class="stage s4">
+              <rect x="16" y="50" width="288" height="40" rx="10" class="box"/>
+              <circle cx="36" cy="70" r="6" class="line" />
+              <path d="M40.5 74.5 45 79" class="line"/>
+              <text x="56" y="75">a story about patience</text>
+              <text x="16" y="110" class="t-small t-muted">Search by meaning · index built by readers</text>
+              <rect x="16" y="122" width="288" height="52" rx="10" class="box-soft"/>
+              <text x="30" y="144" class="t-bold">The Tortoise and the Hare</text>
+              <text x="30" y="163" class="t-small t-muted">"Slow and steady wins the race…"</text>
+              <rect x="16" y="180" width="288" height="52" rx="10" class="box-soft"/>
+              <text x="30" y="202" class="t-bold">The Crow and the Pitcher</text>
+              <text x="30" y="221" class="t-small t-muted">"Little by little does the trick."</text>
+              <rect x="16" y="238" width="288" height="52" rx="10" class="box-soft"/>
+              <text x="30" y="260" class="t-bold">The Ant and the Grasshopper</text>
+              <text x="30" y="279" class="t-small t-muted">"It is best to prepare for days of need."</text>
             </g>
           </svg>
         </div>

@@ -102,7 +102,8 @@ async function verified(url: string, sha256: string, countProgress: boolean): Pr
   }
   const buf = await new Blob(parts as BlobPart[]).arrayBuffer();
   if ((await sha256Hex(buf)) !== sha256) throw new Error(`hash mismatch for ${url}: refusing to run it`);
-  await cache?.put(url, new Response(buf)).catch(() => { /* quota: fine, just not cached */ });
+  // The size is kept with the file: "Manage downloads" (manage-ui.ts) shows it without reading the file.
+  await cache?.put(url, new Response(buf, { headers: { 'content-length': String(buf.byteLength) } })).catch(() => { /* quota: fine, just not cached */ });
   return buf;
 }
 let lastPost = 0;

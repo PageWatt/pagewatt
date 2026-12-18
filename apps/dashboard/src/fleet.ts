@@ -84,6 +84,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       : `<p class="small muted">Enroll this browser. It makes a key pair here; the private half never leaves this device.</p>
         <form id="enroll"><input name="label" placeholder="Device name, e.g. Work laptop" required maxlength="60"> <button class="primary">Enroll this device</button></form>`}
       <div id="dev-msg"></div>
+      <p class="small muted">Device storage: AI models and job data this browser keeps for this dashboard. <button id="manage">Manage downloads</button></p>
     </div>
     <div class="card">
       <h2>Devices</h2>
@@ -193,6 +194,10 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     try { await api('PUT', '/me/fleet/settings', { idle: fd.get('idle'), usdPerHour: Number(fd.get('usd')) }); ui.go(location.pathname); } catch (e) { msg('idle-msg')(e); }
   });
 
+  // ---- Device storage: the same "Manage downloads" panel as on every site where the runner runs ----
+  const manage = () => import('@pagewatt/runner/manage');
+  document.getElementById('manage')?.addEventListener('click', () => void manage().then(m => m.openManager({ own: { webllm: true } })));
+
   // ---- Lending this device: the runner with fleet hooks, loaded only here ----
   document.getElementById('start')?.addEventListener('click', async () => {
     if (!(document.getElementById('consent') as HTMLInputElement).checked) return msg('dev-msg')(new Error('Tick the box to agree first.'));
@@ -211,7 +216,8 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         site: 'fleet', api: import.meta.env.VITE_PAGEWATT_API ?? 'https://api.pagewatt.com',
         doneLabel: provider ? 'for buyers' : 'for your organization', countVisit: false,
         gate: () => overnight && !charging ? 'Waiting for the charger' : null,
-        fleet: fleetHooks({ token: fresh, keys: k, version: Math.max(0, ...k.keys()) })
+        fleet: fleetHooks({ token: fresh, keys: k, version: Math.max(0, ...k.keys()) }),
+        manage
       });
       if (overnight && nav.getBattery) {
         const b = await nav.getBattery(); charging = b.charging;

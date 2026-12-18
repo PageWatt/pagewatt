@@ -26,7 +26,9 @@ else {
     cap: d.cap ? Number(d.cap) : undefined,
     impact: (d.impact ?? 'https://impact.pagewatt.com').replace(/\/$/, ''),
     banner: parseConfig(d),
-    mirror: d.modelMirror || d.runtimeMirror ? { models: d.modelMirror, runtime: d.runtimeMirror } : undefined
+    mirror: d.modelMirror || d.runtimeMirror ? { models: d.modelMirror, runtime: d.runtimeMirror } : undefined,
+    // "Manage downloads": manage.js sits next to runner.js and loads only when the visitor opens it.
+    manage: () => import(/* @vite-ignore */ new URL('manage.js', script?.src || 'https://cdn.pagewatt.com/').href)
   });
   // Page controls, e.g. a "Lend compute" link in the footer: PageWatt.start() / PageWatt.stop().
   // PageWatt.state(): { lending, since, mode }, for sites that hide ads while the visitor lends.

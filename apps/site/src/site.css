@@ -106,7 +106,7 @@ hr { border: 0; border-top: 1px solid var(--pw-border); margin: var(--pw-space-1
 @media (max-width: 960px) {
   .site-header__inner { gap: var(--pw-space-4); }
   .js .menu-toggle { display: grid; }
-  .js .site-nav { display: none; position: fixed; inset: var(--pw-header-h) 0 0 0; background: var(--pw-bg); padding: var(--pw-space-6) var(--pw-gutter); flex-direction: column; align-items: stretch; justify-content: flex-start; overflow-y: auto; border-top: 1px solid var(--pw-border); }
+  .js .site-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--pw-header-h)); /* not fixed: the header's backdrop-filter makes it the containing block */ background: var(--pw-bg); padding: var(--pw-space-6) var(--pw-gutter); flex-direction: column; align-items: stretch; justify-content: flex-start; overflow-y: auto; border-top: 1px solid var(--pw-border); }
   .js .site-nav[data-open] { display: flex; animation: pop var(--pw-duration) var(--pw-ease-out); }
   .site-nav__list { flex-direction: column; align-items: stretch; }
   .site-nav__link { font-size: var(--pw-text-lg); padding: var(--pw-space-3); width: 100%; }
@@ -227,8 +227,11 @@ main { display: block; }
 .scrolly__step p { color: var(--pw-text-muted); font-size: var(--pw-text-lg); line-height: var(--pw-leading-relaxed); max-width: 30rem; }
 @media (max-width: 900px) {
   .scrolly { grid-template-columns: 1fr; }
-  .scrolly__figure { top: var(--pw-header-h); height: 46vh; z-index: 1; background: var(--pw-bg); border-bottom: 1px solid var(--pw-border); }
+  .scrolly__figure { top: var(--pw-header-h); height: auto; padding-block: var(--pw-space-3); z-index: 1; background: var(--pw-bg-sunken); border-bottom: 1px solid var(--pw-border); }
   .scrolly__step { min-height: 55vh; }
+  /* The compact drawing: same four stages, larger type, sized to fit under the header. */
+  .scrolly__figure > .diagram--wide { display: none; }
+  .scrolly__figure > .diagram--narrow { display: block; width: 100%; max-width: 26rem; max-height: calc(48vh - var(--pw-space-6)); margin-inline: auto; }
 }
 .flow { width: 100%; max-width: 520px; }
 .flow .stage { opacity: 0; transform: translateY(10px) scale(0.98); transform-box: fill-box; transform-origin: center; transition: opacity var(--pw-duration-slow) var(--pw-ease-out), transform var(--pw-duration-slow) var(--pw-ease-out); }
@@ -259,6 +262,26 @@ html:not(.js) .flow .s4 { opacity: 1; transform: none; }
 .figure { display: grid; gap: var(--pw-space-4); margin: var(--pw-space-10) 0; padding: clamp(1rem, 0.5rem + 2vw, 2rem); background: var(--pw-bg-raised); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-xl); }
 .figure figcaption { font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
 
+/* Phones and narrow columns. A figure is a size container: a wide diagram (.diagram--wide) is drawn for
+   at least 720 px of width (480 px with .figure--sm); below that the same figure redrawn for portrait
+   (.diagram--narrow) takes its place, so labels stay at 12 px or more instead of shrinking or scrolling. */
+.figure { container-type: inline-size; }
+.diagram--narrow, .diagram .v-narrow { display: none; }
+@container (max-width: 44.99rem) {
+  .figure:not(.figure--sm) > .diagram--wide { display: none; }
+  .figure:not(.figure--sm) > .diagram--narrow { display: block; width: 100%; max-width: 26rem; margin-inline: auto; }
+}
+@container (max-width: 29.99rem) {
+  .figure--sm > .diagram--wide { display: none; }
+  .figure--sm > .diagram--narrow { display: block; width: 100%; max-width: 26rem; margin-inline: auto; }
+  .diagram .v-wide { display: none; }
+  .diagram .v-narrow { display: inline; }
+}
+/* Portrait drawings and the deployment panels use a larger type scale. */
+.diagram--narrow text, .diagram--lg text { font-size: 14px; }
+.diagram--narrow :is(.t-small, .t-mono), .diagram--lg :is(.t-small, .t-mono) { font-size: 13px; }
+@media (max-width: 480px) { .figure { padding: 0.75rem; } }
+
 /* Drawn on scroll: paths with pathLength="1" draw in, marks fade in, staggered by --d. */
 .js .draw path.d, .js .draw line.d, .js .draw polyline.d { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.4s var(--pw-ease-out) calc(var(--d, 0) * 1ms); }
 .js .draw.is-in path.d, .js .draw.is-in line.d, .js .draw.is-in polyline.d { stroke-dashoffset: 0; }
@@ -283,6 +306,7 @@ html:not(.js) .flow .s4 { opacity: 1; transform: none; }
 /* ---- Network field (home): readers' browsers lighting up ---- */
 .net { display: grid; grid-template-columns: repeat(var(--cols, 24), 1fr); gap: 6px; padding: var(--pw-space-6); border-radius: var(--pw-radius-xl); background: var(--pw-bg-raised); border: 1px solid var(--pw-border); }
 .net i { aspect-ratio: 1; border-radius: 3px; background: var(--pw-border); }
+@media (max-width: 560px) { .net { grid-template-columns: repeat(18, 1fr); gap: 4px; padding: var(--pw-space-4); } }
 .net i[data-k="own"] { background: var(--pw-accent); }
 .net i[data-k="exchange"] { background: var(--pw-violet-600); }
 .net i[data-k="cause"] { background: var(--pw-ok); }
@@ -342,13 +366,30 @@ th { font-size: var(--pw-text-xs); text-transform: uppercase; letter-spacing: va
 tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare td:first-child { color: var(--pw-text-muted); width: 28%; }
+/* Narrow screens: rows of three or more columns become cards, each value under its header
+   (labels are copied from the header by the site script; without it the table scrolls in its box). */
+.table-wrap { container-type: inline-size; }
+@container (max-width: 35.99rem) {
+  table[data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr, table[data-cards] > tbody > tr > :is(td, th) { display: block; }
+  table[data-cards] > thead, table[data-cards] tr[data-head] { display: none; }
+  table[data-cards] > tbody > tr { padding: var(--pw-space-3) var(--pw-space-4); border-bottom: 1px solid var(--pw-border); }
+  table[data-cards] > tbody > tr:last-child { border-bottom: 0; }
+  table[data-cards] > tbody > tr > :is(td, th) { padding: 0; border: 0; text-align: left; background: none; font-size: var(--pw-text-sm); text-transform: none; letter-spacing: 0; color: var(--pw-text); }
+  table[data-cards] > tbody > tr > :first-child { font-weight: var(--pw-weight-semibold); }
+  table[data-cards] > tbody > tr > :not(:first-child) { margin-top: var(--pw-space-2); }
+  table[data-cards] [data-label]:not(:first-child)::before { content: attr(data-label); display: block; font-size: var(--pw-text-xs); font-weight: var(--pw-weight-semibold); letter-spacing: var(--pw-tracking-caps); text-transform: uppercase; color: var(--pw-text-muted); }
+  /* Numbers sit on one line with their label. */
+  table[data-cards] td.num { display: flex; justify-content: space-between; align-items: baseline; gap: var(--pw-space-4); font-variant-numeric: tabular-nums; }
+  table[data-cards] td.num[data-label]:not(:first-child)::before { display: inline; }
+}
 
 /* ---- Code ---- */
-:not(pre) > code { padding: 0.12em 0.36em; border-radius: var(--pw-radius-xs); background: var(--pw-bg-sunken); border: 1px solid var(--pw-border); font-size: 0.86em; overflow-wrap: anywhere; }
+:not(pre) > code { padding: 0.12em 0.36em; border-radius: var(--pw-radius-xs); background: var(--pw-bg-sunken); border: 1px solid var(--pw-border); font-size: max(0.86em, 12px); overflow-wrap: anywhere; }
 .code { position: relative; margin: var(--pw-space-5) 0; border-radius: var(--pw-radius-md); background: var(--pw-code-bg); color: var(--pw-code-text); border: 1px solid #262624; overflow: hidden; }
 .code__head { display: flex; align-items: center; justify-content: space-between; gap: var(--pw-space-3); padding: 0.4rem 0.5rem 0.4rem 1rem; border-bottom: 1px solid #262624; font-size: var(--pw-text-xs); color: #a4a49d; font-family: var(--pw-font-mono); }
 .code pre { margin: 0; padding: 1rem 1.1rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.65; tab-size: 2; }
-.code .copy { border: 1px solid #3a3a36; background: transparent; color: #d6d6d1; border-radius: var(--pw-radius-xs); font-size: 11px; padding: 3px 9px; cursor: pointer; font-family: var(--pw-font-sans); }
+.code pre > code { font-size: 1em; }
+.code .copy { border: 1px solid #3a3a36; background: transparent; color: #d6d6d1; border-radius: var(--pw-radius-xs); font-size: 12px; padding: 3px 9px; cursor: pointer; font-family: var(--pw-font-sans); }
 .code .copy:hover { background: #262624; }
 .code .c { color: #8f8f89; } .code .s { color: #93c5fd; } .code .k { color: #c4b5fd; } .code .n { color: #4fd68a; }
 
@@ -430,7 +471,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .api code { background: none; border: 0; padding: 0; font-size: 0.8125rem; }
 .api .path { font-family: var(--pw-font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .api p { color: var(--pw-text-muted); }
-.verb { font-family: var(--pw-font-mono); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: var(--pw-radius-xs); text-align: center; justify-self: start; }
+.verb { font-family: var(--pw-font-mono); font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: var(--pw-radius-xs); text-align: center; justify-self: start; }
 .verb--get { color: var(--pw-ok-text); background: color-mix(in srgb, var(--pw-ok) 12%, transparent); }
 .verb--post { color: var(--pw-link); background: color-mix(in srgb, var(--pw-link) 12%, transparent); }
 .verb--put { color: var(--pw-accent-text); background: var(--pw-accent-soft); }
@@ -507,12 +548,7 @@ pre, table { overflow-wrap: normal; }
 /* Short inline code stays on one line in running text; long values may still wrap. */
 .prose > p > code, .prose > ul > li > code, .prose > ol > li > p > code, .steps p > code { overflow-wrap: normal; word-break: normal; }
 .prose > p > code:not(:where([data-long])) { white-space: nowrap; }
-/* Diagrams keep a readable size on phones: the figure scrolls sideways instead. */
-@media (max-width: 640px) {
-  .figure { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .figure > svg.diagram { min-width: 560px; }
-  .api .path { overflow-wrap: anywhere; }
-}
+@media (max-width: 640px) { .api .path { overflow-wrap: anywhere; } }
 
 /* ---- Enterprises: savings calculator, wide diagram ---- */
 .calc { display: grid; gap: var(--pw-space-6); }
@@ -521,8 +557,9 @@ pre, table { overflow-wrap: normal; }
 .calc__inputs small { font-weight: var(--pw-weight-medium); color: var(--pw-text-muted); text-transform: uppercase; letter-spacing: var(--pw-tracking-caps); font-size: var(--pw-text-xs); }
 .calc__inputs input { width: 100%; font: inherit; font-size: 16px; font-weight: var(--pw-weight-medium); padding: 0.55rem 0.75rem; border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-md); background: var(--pw-surface); color: var(--pw-text); font-variant-numeric: tabular-nums; }
 .calc__inputs input:focus-visible { outline: none; border-color: var(--pw-focus); box-shadow: var(--pw-ring); }
-.diagram-scroll { overflow-x: auto; margin: 0; }
-.diagram-scroll .diagram { min-width: 720px; }
+/* Deployment modes: three panels side by side, stacked on narrower screens. */
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--pw-space-5); margin: 0; }
+@media (max-width: 1024px) { .modes { grid-template-columns: minmax(0, 26rem); justify-content: center; } }
 .audiences h3 { font-size: var(--pw-text-2xl); }
 
 /* ---- Home: the protocol's front page, laid out like a paper ---- */

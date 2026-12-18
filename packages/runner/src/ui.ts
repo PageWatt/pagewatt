@@ -73,7 +73,7 @@ button:focus-visible, .text:focus-visible, .impact:focus-visible { outline: 2px 
 .impact:hover { text-decoration: underline; }
 .fine { color: var(--m); font-size: 12px; margin-top: 10px; }
 button.link { all: unset; color: var(--k); cursor: pointer; text-decoration: underline; font-size: 12px; }
-.meter .wipe { display: none; margin-top: 6px; } .meter.open .wipe { display: inline; }
+.meter .wipe { display: none; margin: 6px 12px 0 0; } .meter.open .wipe { display: inline; }
 `;
 
 export class UI {
@@ -121,16 +121,19 @@ export class UI {
           <button class="primary" data-a="yes">${yes}</button>
           <button data-a="no">${no}</button>
         </div>
-        <div class="fine">${t.model}: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. ${t.fine} <button class="link" data-w="1">${t.wipe}</button></div>
+        <div class="fine">${t.model}: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. ${t.fine} ${this.onManage ? `<button class="link" data-m="1">${t.manage}</button> · ` : ''}<button class="link" data-w="1">${t.wipe}</button></div>
       </div>`;
     return new Promise(resolve => {
       this.card.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach(b => b.addEventListener('click', () => resolve(b.dataset.a === 'yes')));
       this.card.querySelector<HTMLButtonElement>('[data-w]')!.onclick = () => this.onWipe?.();
+      this.card.querySelector<HTMLButtonElement>('[data-m]')?.addEventListener('click', () => this.onManage?.());
     });
   }
 
   /** Set by the runner: "Remove PageWatt data from this site" (asks first). */
   onWipe?: () => void;
+  /** Set by the runner: "Manage downloads" opens the storage panel (loaded on demand). */
+  onManage?: () => void;
   confirmWipe() { return confirm(this.t.wipeConfirm); }
   /** Shows the outcome of a wipe in place of the banner or meter. */
   wiped(text: string) {
@@ -147,7 +150,7 @@ export class UI {
       <div class="meter">
         <span class="dot"></span>
         <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line">${logo(13)} <b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
-          <div class="bar off"><i></i></div><button class="link wipe" data-a="wipe">${this.t.wipe}</button></div>
+          <div class="bar off"><i></i></div>${this.onManage ? `<button class="link wipe" data-a="manage">${this.t.manage}</button> ` : ''}<button class="link wipe" data-a="wipe">${this.t.wipe}</button></div>
         ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${this.t.impactTitle}">${this.t.impact}</a>` : ''}
         <button data-a="pause">${this.t.pause}</button>
         <button data-a="stop" title="${this.t.stopTitle}">${this.t.stop}</button>
@@ -169,6 +172,8 @@ export class UI {
     };
     this.card.querySelector<HTMLButtonElement>('[data-a=stop]')!.onclick = handlers.stop;
     this.card.querySelector<HTMLButtonElement>('[data-a=wipe]')!.onclick = e => { e.stopPropagation(); this.onWipe?.(); };
+    const m = this.card.querySelector<HTMLButtonElement>('[data-a=manage]');
+    if (m) m.onclick = e => { e.stopPropagation(); this.onManage?.(); };
   }
 
   /** active: compute is in use right now (the dot pulses). */
@@ -196,7 +201,7 @@ interface Words {
   market: string; exchange: string; cause: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
-  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; wipe: string; wipeConfirm: string; wiped: string;
+  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string;
 }
 
 // The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
@@ -219,7 +224,7 @@ const EN: Words = {
   model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.',
   pause: 'Pause', resume: 'Resume', stop: 'Stop', stopTitle: "Stop and don't ask again on this site",
   impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)',
-  wipe: 'Remove PageWatt data from this site',
+  manage: 'Manage downloads', wipe: 'Remove PageWatt data from this site',
   wipeConfirm: 'Stop PageWatt and remove everything it stored in this browser for this site (your choice, the random contributor key, downloaded AI models)? Other sites keep their own copy until you remove it there.',
   wiped: 'PageWatt stopped and its data for this site was removed.'
 };
@@ -243,7 +248,7 @@ const FR: Words = {
   model: 'Modèle', fine: 'Seul du contenu public est traité. Propulsé par PageWatt.',
   pause: 'Pause', resume: 'Reprendre', stop: 'Arrêter', stopTitle: 'Arrêter et ne plus demander sur ce site',
   impact: 'Impact', impactTitle: 'Ce que votre calcul a produit (page privée, sans compte)',
-  wipe: 'Supprimer les données PageWatt de ce site',
+  manage: 'Gérer les téléchargements', wipe: 'Supprimer les données PageWatt de ce site',
   wipeConfirm: 'Arrêter PageWatt et supprimer tout ce qu\'il a stocké dans ce navigateur pour ce site (votre choix, la clé de contributeur aléatoire, les modèles d\'IA téléchargés) ? Les autres sites gardent leur copie tant que vous ne la supprimez pas là-bas.',
   wiped: 'PageWatt est arrêté et ses données pour ce site sont supprimées.'
 };

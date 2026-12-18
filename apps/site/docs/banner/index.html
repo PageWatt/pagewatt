@@ -21,7 +21,7 @@
 <p>Open your site in the <a href="https://dashboard.pagewatt.com/">dashboard</a> and find the <strong>Banner</strong> card. Change colors, font and position; the preview is drawn by the real runner (nothing runs in it). Copy the snippet under the preview and put it on your pages in place of the plain one.</p>
 <h2>Attributes</h2>
 <p>All are optional, on the runner's <code>&lt;script&gt;</code> tag. Invalid values are ignored and the default applies.</p>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
 <tr><td><code>data-bg</code>, <code>data-text</code></td><td>Background and text color</td><td>light or dark theme colors</td></tr>
 <tr><td><code>data-accent</code>, <code>data-on-accent</code></td><td>Yes button (and meter bar), its text color</td><td>PageWatt blue (#2563eb), white</td></tr>
@@ -37,7 +37,7 @@
 <tr><td><code>data-yes</code></td><td><code>lend</code> "Lend compute", <code>lend-ads</code> "Lend compute, hide ads", <code>support</code> "Support with compute"</td><td>lend</td></tr>
 <tr><td><code>data-no</code></td><td><code>no</code> "No thanks", <code>later</code> "Not now", <code>ads</code> "No, show ads"</td><td>no</td></tr>
 <tr><td><code>data-ads</code></td><td><code>1</code>: you hide ads for lenders. Heading and labels default to the ads wording.</td><td>off</td></tr>
-</table>
+</table></div>
 <pre><code>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="YOUR-SITE-ID"
   data-bg="#0f172a" data-text="#e2e8f0" data-accent="#22c55e" data-font="Georgia, serif"
   data-radius="4" data-position="bottom" data-lang="fr" defer&gt;&lt;/script&gt;</code></pre>

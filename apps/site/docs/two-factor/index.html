@@ -28,14 +28,14 @@
 <h2>Logging in</h2>
 <p>After the first step, the session can do one thing only: receive the code. A wrong code counts; after 5 wrong codes in 10 minutes, PageWatt pauses. Each code works once. Tick <strong>Trust this device for 30 days</strong> on your own computer to skip the code there; the trusted devices are listed in Account security, where you can forget any of them.</p>
 <h2>Require it for an organization</h2>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Setting</th><th>Effect</th></tr>
 <tr><td>Require two-factor authentication for all members</td><td>Organization → Settings. Owners and admins only, and only if they have 2FA themselves (nobody locks themselves out).</td></tr>
 <tr><td>Grace period (0 to 30 days)</td><td>Counted from when the requirement starts, or when a member joins. Members see a banner until then; afterwards they can only open Account security until they set it up (the API answers <code>403</code> with <code>"code": "two_factor_required"</code>).</td></tr>
 <tr><td>Members tab</td><td>Shows who has 2FA. Members of an organization that requires it can't turn it off.</td></tr>
 <tr><td>Reset 2FA (owners)</td><td>For someone who lost their phone and their recovery codes. They are logged out everywhere and must set up an app again at the next login. Check it is really them first.</td></tr>
 <tr><td>Audit log</td><td><code>2fa.enable</code>, <code>2fa.disable</code>, <code>2fa.failed</code>, <code>2fa.recovery_used</code>, <code>2fa.recovery_regenerate</code>, <code>2fa.reset</code>, <code>org.2fa_policy</code>.</td></tr>
-</table>
+</table></div>
 <h2>Lost everything?</h2>
 <ul>
 <li>Lost the phone: log in with a recovery code, then turn 2FA off and on again with the new phone.</li>
