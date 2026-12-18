@@ -31,7 +31,7 @@ export default {
       .on('title', { element(e) { e.setInnerContent(`${title} · PageWatt`); } })
       .on('head', { element(e) {
         e.append(meta('og:title', title) + meta('og:description', text) + meta('og:type', 'website') + meta('og:url', url.href) +
-          `<meta name="description" content="${text.replace(/"/g, '&quot;')}"><meta name="twitter:card" content="summary">`, { html: true });
+          `<meta name="description" content="${text.replace(/"/g, '&quot;')}"><meta name="twitter:card" content="summary_large_image">`, { html: true });
       } })
       .transform(page);
   }

@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
 header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); }
-.brand { font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+.brand { font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
 #who { font-size: 14px; color: var(--muted); display: flex; gap: 12px; align-items: center; }
 main { max-width: 880px; margin: 0 auto; padding: 24px; }
 h1 { font-size: 26px; margin: 8px 0 16px; }

@@ -31,6 +31,9 @@ button:focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
 .meter.open { align-items: flex-start; }
 .meter.open .line, .meter.open .text small { white-space: normal; overflow: visible; }
 .text b { font-weight: 600; }
+.logo { vertical-align: -2px; flex: none; }
+.brandline { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #5a6474; margin-bottom: 6px; }
+.brandline .logo { color: #1d2430; }
 .text small { display: block; color: #5a6474; font-size: 12px; }
 .bar { height: 3px; background: #e6e9ee; border-radius: 2px; margin-top: 4px; overflow: hidden; }
 .bar.off { visibility: hidden; }
@@ -71,6 +74,7 @@ export class UI {
       : `This site gives that slice to ${esc(where)}.`;
     this.card.innerHTML = `
       <div class="banner">
+        <div class="brandline">${logo(16)}<span>PageWatt</span></div>
         <h2>Support ${esc(site)} without ads?</h2>
         <p>Instead of showing you ads, this site can borrow a small slice of your computer's ${chip} while you read. ${intro}</p>
         <ul>
@@ -97,7 +101,7 @@ export class UI {
     this.card.innerHTML = `
       <div class="meter">
         <span class="dot"></span>
-        <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line"><b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
+        <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line">${logo(13)} <b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
           <div class="bar off"><i></i></div></div>
         ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="What your lent compute did (private page, no account)">Impact</a>` : ''}
         <button data-a="pause">Pause</button>
@@ -133,5 +137,9 @@ export class UI {
     if (fraction !== undefined) q<HTMLElement>('.bar i')!.style.width = `${Math.round(fraction * 100)}%`;
   }
 }
+
+/** The PageWatt logo (brand/logo.svg), drawn in the text color. */
+const logo = (px: number) =>
+  `<svg class="logo" viewBox="0 0 120 128" width="${Math.round(px * 120 / 128)}" height="${px}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM9.9 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM22.3 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM34.8 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2ZM64.3 51.8l-4.4 17.4h17.4L56.2 94.5l4.4-17.6H43.3Z"/></svg>`;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

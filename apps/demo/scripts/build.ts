@@ -3,7 +3,7 @@
 //
 // Local: cdn is the site itself (runner.js and search.js are copied in). Production: cdn.pagewatt.com.
 
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { passages, readFables, type Fable } from './fables.ts';
 
@@ -14,6 +14,13 @@ const env = JSON.parse(readFileSync(join(app, 'env', `${envName}.json`), 'utf8')
 const fables = readFables();
 const all = fables.flatMap(passages);
 const dist = join(app, 'dist');
+// PageWatt brand: favicons and icons from brand/web (rendered by brand/render.ts), inline logo for the header.
+const brand = join(root, 'brand');
+const brandHead = readFileSync(join(brand, 'head.html'), 'utf8');
+const logoPath = /d="([^"]+)"/.exec(readFileSync(join(brand, 'logo.svg'), 'utf8'))![1];
+const logo = (size: number) => `<svg viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true" style="vertical-align:-2px"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
+const copyBrand = (to: string) => { for (const f of readdirSync(join(brand, 'web'))) copyFileSync(join(brand, 'web', f), join(to, f)); };
+
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'fables'), { recursive: true });
 
@@ -31,12 +38,13 @@ const page = (title: string, body: string, description: string) => `<!DOCTYPE ht
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-image.png">
 <link rel="stylesheet" href="/style.css">
 <script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" defer></script>
 <script src="${cdn}/search.js" defer></script>
 </head>
 <body>
-<header><a class="home" href="/">Aesop's Fables</a><span class="tag">a PageWatt demo</span></header>
+<header><a class="home" href="/">Aesop's Fables</a><span class="tag">${logo(14)} a PageWatt demo</span></header>
 <main>
 ${body}
 </main>
@@ -91,6 +99,7 @@ ${fables.map(f => `<url><loc>${env.url}/fables/${f.slug}</loc></url>`).join('\n'
 </urlset>
 `);
 copyFileSync(join(app, 'site', 'style.css'), join(dist, 'style.css'));
+copyBrand(dist);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${env.url}/sitemap.xml\n`);
 
 // Job request: one task per passage, with the planted known answers.

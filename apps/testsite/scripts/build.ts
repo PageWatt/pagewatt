@@ -1,10 +1,17 @@
 // Builds tales.pagewatt.com from Grimms' Fairy Tales (public domain). Whatever is in head.html goes
 // into every page's <head>, and search.html onto the home page: that is where an owner pastes PageWatt.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const app = join(import.meta.dirname, '..'), dist = join(app, 'dist');
+const app = join(import.meta.dirname, '..'), dist = join(app, 'dist'), root = join(app, '..', '..');
+// PageWatt brand: favicons and icons from brand/web (rendered by brand/render.ts), inline logo for the header.
+const brand = join(root, 'brand');
+const brandHead = readFileSync(join(brand, 'head.html'), 'utf8');
+const logoPath = /d="([^"]+)"/.exec(readFileSync(join(brand, 'logo.svg'), 'utf8'))![1];
+const logo = (size: number) => `<svg viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true" style="vertical-align:-2px"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
+const copyBrand = (to: string) => { for (const f of readdirSync(join(brand, 'web'))) copyFileSync(join(brand, 'web', f), join(to, f)); };
+
 const URL_BASE = 'https://tales.pagewatt.com';
 const raw = readFileSync(join(app, 'source', 'grimms-fairy-tales.txt'), 'utf8').replace(/\r/g, '');
 const lines = raw.split('\n');
@@ -58,15 +65,16 @@ const page = (title: string, main: string) => `<!DOCTYPE html>
 <style>body{margin:0 auto;max-width:720px;padding:0 18px 40px;font:18px/1.6 Georgia,serif;color:#222;background:#fffdf8}
 nav{padding:14px 0;border-bottom:1px solid #e5e0d5;font:15px system-ui,sans-serif}h1{font-size:32px;line-height:1.2}
 ul{columns:2 240px}li{font-size:16px}footer{margin-top:40px;font:13px system-ui,sans-serif;color:#777}</style>
-${head}
+${brandHead}${head}
 </head><body><nav><a href="/">Grimms' Fairy Tales</a></nav>
 <main>${main}</main>
-<footer>Grimms' Fairy Tales, English translation (19th century). Public domain.</footer></body></html>
+<footer>Grimms' Fairy Tales, English translation (19th century). Public domain. ${logo(12)} A PageWatt test site.</footer></body></html>
 `;
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'tales'), { recursive: true });
 mkdirSync(join(dist, 'audio'), { recursive: true });
+copyBrand(dist);
 for (const file of audio.values()) copyFileSync(join(cache, file), join(dist, 'audio', file));
 writeFileSync(join(dist, 'index.html'), page("Grimms' Fairy Tales", `<h1>Grimms' Fairy Tales</h1>
 <p>${tales.length} tales collected by the Brothers Grimm.</p>
