@@ -73,6 +73,8 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
 
 /** A crowd task that keeps drawing outliers stops asking after this many extra results. */
 export const CROWD_EXTRA = 2;
+/** Outlier votes before a contributor gets a strike (when they are also over 20% of their votes). */
+export const CROWD_STRIKE_AFTER = 3;
 
 /** What a submission settles: who did the work, for whom, and what it was worth. */
 export interface Settlement {
@@ -526,8 +528,8 @@ export class Queue {
   /**
    * Crowd voting (SPEC.md §6.3): a task is done once `crowd` contributors have transcribed it. Their
    * transcripts are combined by a weighted vote; the consensus is the result, with each word's
-   * confidence kept in `detail`. A contributor far from the consensus gets a strike and one more
-   * vote is asked for (at most CROWD_EXTRA times).
+   * confidence kept in `detail`. A contributor far from the consensus is set aside and one more vote
+   * is asked for (at most CROWD_EXTRA times); repeated outliers earn strikes.
    */
   private settleCrowd(task: TaskRow, spec: JobSpec, crowd: number) {
     const all = this.sql.exec<{ contributor: string; output: string; variant: number; outlier: number }>(
@@ -543,8 +545,13 @@ export class Queue {
     const bad = outliers(c);
     if (bad.length) {
       for (const i of bad) {
-        this.strike(votes[i]!.contributor, 1);
-        this.sql.exec('UPDATE results SET outlier = 1 WHERE task = ? AND contributor = ?', task.id, votes[i]!.contributor);
+        const who = votes[i]!.contributor;
+        this.sql.exec('UPDATE results SET outlier = 1 WHERE task = ? AND contributor = ?', task.id, who);
+        // Honest browsers are outvoted now and then on hard audio (about 1 vote in 100 on the bench),
+        // so one outlier is not a strike: a pattern is (CROWD_STRIKE_AFTER outliers, over 20% of their votes).
+        const [n] = this.sql.exec<{ votes: number; bad: number }>(
+          'SELECT COUNT(*) AS votes, SUM(outlier) AS bad FROM results WHERE contributor = ?', who);
+        if (n && n.bad >= CROWD_STRIKE_AFTER && n.bad > 0.2 * n.votes) this.strike(who, 1);
       }
       // Ask for more votes in their place, up to CROWD_EXTRA extra results per task.
       if (all.length < crowd + CROWD_EXTRA) {

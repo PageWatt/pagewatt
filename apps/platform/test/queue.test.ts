@@ -310,7 +310,7 @@ describe('crowd-voted transcription', () => {
     expect(l2.job.model.id).toBe(alt.model.id);
   });
 
-  it('waits for three votes, outvotes a cheater, strikes them and asks for one more', async () => {
+  it('waits for three votes, outvotes a cheater and asks for one more', async () => {
     const { spec } = crowdJob();
     const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
     const { id } = (await q.createJob({ spec, inputs: [{ ref: 'ep1', input: 'https://example.org/a.mp3#t=0,30' }] })) as { id: string };
@@ -327,5 +327,27 @@ describe('crowd-voted transcription', () => {
     vote('cat', said);
     expect(q.status(id)).toMatchObject({ state: 'done', done: 1 });
     expect(q.results(id)[0]!).toMatchObject({ output: said, verified: true });
+  });
+});
+
+describe('crowd outliers over time', () => {
+  it('bans a browser that keeps being outvoted, not one outvoted once', async () => {
+    const spec = example('transcribe-moonshine-tiny');
+    spec.verification = { ...spec.verification, crowd: 3 };
+    const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
+    const n = 6;
+    await q.createJob({ spec, inputs: Array.from({ length: n }, (_, k) => ({ ref: `e${k}`, input: `https://example.org/e${k}.mp3#t=0,30` })) });
+    const dev = { backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true };
+    const said = (k: number) => `episode ${k} the old castle stood in a thick wood near the river`;
+    const answer = (who: string, cheat: boolean) => {
+      const l = q.lease({ site: 's', contributor: who, device: dev }) as any;
+      if (!l.lease) return false;
+      q.submit({ site: 's', lease: l.lease, contributor: who, busySeconds: 1,
+        results: l.tasks.map((t: any) => ({ id: t.id, output: cheat ? 'buy cheap watches online today and save money now' : said(Number(/e(\d)/.exec(t.input)![1])) })) });
+      return true;
+    };
+    for (let r = 0; r < 20; r++) { answer('m'.repeat(16), true); for (const h of ['a', 'b', 'c', 'd']) answer(h.repeat(16), false); }
+    expect(q.lease({ site: 's', contributor: 'm'.repeat(16), device: dev })).toMatchObject({ lease: null });
+    expect((q as any).contributor('a'.repeat(16)).banned).toBeFalsy();
   });
 });

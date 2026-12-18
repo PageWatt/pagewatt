@@ -109,7 +109,13 @@ async function main() {
 
   // Weights for weighted votes: 1 − WER of the model on the OTHER sets of the same language
   // (never on the set being scored).
+  const weights = new Map<string, number>();
   const weightOf = (m: string, set: string, lang: string) => {
+    const key = `${m}|${set}|${lang}`;
+    if (!weights.has(key)) weights.set(key, weightOf1(m, set, lang));
+    return weights.get(key)!;
+  };
+  const weightOf1 = (m: string, set: string, lang: string) => {
     const cs = clips.filter(c => c.lang === lang && c.set !== set && hyp[m]?.[c.id]);
     return cs.length ? Math.max(0.05, 1 - wer(cs, c => hyp[m]![c.id]!.text)) : 0.8;
   };

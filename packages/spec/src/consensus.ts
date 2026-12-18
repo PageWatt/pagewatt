@@ -34,6 +34,8 @@ export interface Consensus {
   text: string;
   /** Per hypothesis, in input order: word error rate against the consensus (0 = identical). */
   distance: number[];
+  /** Per hypothesis: its word count divided by the consensus's (1 = same length). */
+  lengthRatio: number[];
 }
 
 export interface ConsensusOptions {
@@ -118,7 +120,7 @@ export function consensus(hyps: Hypothesis[], options: ConsensusOptions = {}): C
   const boost = options.vocabularyBoost ?? 0;
   const toks = hyps.map(h => tokenize(h.text));
   const weights = hyps.map(h => (h.weight === undefined ? 1 : Math.max(0, h.weight)));
-  if (hyps.length === 0) return { words: [], text: '', distance: [] };
+  if (hyps.length === 0) return { words: [], text: '', distance: [], lengthRatio: [] };
 
   // Start from the medoid (closest to all others): alignment errors then cost least.
   const order = hyps.map((_, i) => i);
@@ -156,21 +158,31 @@ export function consensus(hyps: Hypothesis[], options: ConsensusOptions = {}): C
   return {
     words,
     text: words.map(w => w.word).join(' '),
-    distance: toks.map(t => round(tokenWer(consTokens, t)))
+    distance: toks.map(t => round(tokenWer(consTokens, t))),
+    lengthRatio: toks.map(t => round(consTokens.length ? t.length / consTokens.length : t.length ? Infinity : 1))
   };
 }
 
 const round = (x: number) => Math.round(x * 1000) / 1000;
 
 /**
- * Indexes of contributors whose transcript is far from the consensus: more than `floor` WER and
- * more than `factor` times the median distance. Only meaningful with 3 or more hypotheses.
+ * Indexes of contributors whose transcript does not match the audio the others heard. Two signs,
+ * tuned on the bench (bench/RESULTS.md, "Verification by consensus"):
+ * - far from the consensus: WER against it above `floor` (0.6) and above `factor` (3) times the median;
+ * - a transcript of the wrong length: under 0.6 or over 1.7 times the consensus's word count, once the
+ *   consensus has at least 8 words (a half-done or padded transcript).
+ * Only meaningful with 3 or more hypotheses.
  */
-export function outliers(c: Consensus, floor = 0.3, factor = 3): number[] {
+export function outliers(c: Consensus, floor = 0.6, factor = 3): number[] {
   if (c.distance.length < 3) return [];
   const sorted = [...c.distance].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)]!;
-  return c.distance.flatMap((d, i) => (d > floor && d > factor * Math.max(median, 0.02) ? [i] : []));
+  const long = c.words.length >= 8;
+  return c.distance.flatMap((d, i) => {
+    const far = d > floor && d > factor * Math.max(median, 0.02);
+    const r = c.lengthRatio[i]!;
+    return far || (long && (r < 0.6 || r > 1.7)) ? [i] : [];
+  });
 }
 
 /**
