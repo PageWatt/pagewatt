@@ -16,6 +16,8 @@ export interface MeInfo {
   permissions: string[];
   sites: any[];
   twoFactor?: boolean; restricted?: 'enroll' | null; graceUntil?: number | null;
+  /** Shows the admin console link (platform owner only). Not a permission. */
+  platformAdmin?: boolean;
 }
 
 const TABS: Array<[string, string]> = [['members', 'Members'], ['sites', 'Shared sites'], ['api-keys', 'API keys'], ['audit', 'Audit log'], ['security', 'Sessions'], ['settings', 'Settings']];
@@ -29,7 +31,7 @@ const ACTION_LABEL: Record<string, string> = {
   'billing.card': 'Saved a card', 'billing.card.remove': 'Removed the card', 'billing.payouts': 'Started payouts setup', 'billing.dispute': 'Contested a charge',
   'buyer.create': 'Became a buyer', 'buyer.key.add': 'Added a signing key', 'buyer.key.revoke': 'Revoked a signing key', 'order.cancel': 'Cancelled an order',
   'speedrun.place': 'Placed a speed-up bid', 'speedrun.cancel': 'Stopped a speed-up bid',
-  '2fa.enable': 'Turned on two-factor authentication', '2fa.disable': 'Turned off two-factor authentication', '2fa.failed': 'Typed a wrong 2FA code',
+  '2fa.enable': 'Turned on two-factor authentication', '2fa.disable': 'Turned off two-factor authentication', '2fa.failed': 'Typed a wrong 2FA code', 'job.done': 'A job finished', 'webhook.fail': 'A webhook failed',
   '2fa.recovery_used': 'Used a recovery code', '2fa.recovery_regenerate': 'Made new recovery codes', '2fa.reset': "Reset a member's 2FA",
   'org.2fa_policy': 'Changed the 2FA requirement', 'org.delete': 'Deleted the organization', 'org.restore': 'Restored the organization'
 };

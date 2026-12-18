@@ -35,6 +35,8 @@ export interface Env {
   TOTP_KEY?: string;
   /** Comma-separated account ids that can't be deleted, lose ownership or have 2FA reset by others (the platform owner's). */
   PROTECTED_ACCOUNTS?: string;
+  /** Comma-separated account ids shown the dashboard's "Admin console" link (a var, not a secret). Falls back to PROTECTED_ACCOUNTS. */
+  PLATFORM_ADMINS?: string;
 }
 
 export const MAX_BODY = 8_000_000;

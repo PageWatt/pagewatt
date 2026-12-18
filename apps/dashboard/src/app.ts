@@ -7,6 +7,7 @@ import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { bannerCard, bindBanner } from './banner.ts';
 import { billingPage } from './money.ts';
 import { fleetPage } from './fleet.ts';
+import { overviewPage } from './overview.ts';
 import { term } from './glossary.ts';
 import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
@@ -40,7 +41,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $topbar.ha
 
 /** Marks the navigation link of the section being shown. */
 function markNav(path: string) {
-  const section = path === '/' || path.startsWith('/sites/') ? '/' : '/' + (path.split('/')[1] ?? '');
+  const section = path === '/' ? '/' : '/' + (path.split('/')[1] ?? '');
   document.querySelectorAll<HTMLAnchorElement>('.nav a').forEach(a => {
     if (a.getAttribute('href') === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -109,7 +110,8 @@ async function route() {
       return go('/login');
     }
     if (path !== '/invite' && sessionStorage.getItem('pw_invite')) return go('/invite');
-    $who.innerHTML = `<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
+    // Platform admins only (the platform says so): a shortcut, not a permission. The console keeps its own Access login.
+    $who.innerHTML = `${me.platformAdmin ? '<a href="https://admin.pagewatt.com" class="admin-link" title="PageWatt admin console (Cloudflare Access login)">Admin console</a> ' : ''}<a href="/security" data-nav class="who-email" title="Account security">${esc(me.email)}</a> <button id="logout">Log out</button>`;
     document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
     $org.innerHTML = orgPicker(ui(), me);
     bindOrgPicker(ui(), me);
@@ -128,7 +130,8 @@ async function route() {
     if (o) return await orderPage(ui(), o[1]!);
     const m = path.match(/^\/sites\/([a-z0-9-]+)$/);
     if (m) return await sitePage(m[1]!);
-    return homePage(me);
+    if (path === '/sites') return homePage(me);
+    return await overviewPage(ui());
   } catch (e) {
     $app.innerHTML = `<div class="error">${esc((e as Error).message)}</div>`;
   } finally { graceBanner(); }
@@ -239,7 +242,7 @@ async function sitePage(id: string) {
   const searchJob = jobs.find(j => j.name === 'search-index' && (j.state === 'done' || j.state === 'active'));
 
   $app.innerHTML = `
-    <p class="small"><a href="/" data-nav>← Your sites</a></p>
+    <p class="small"><a href="/sites" data-nav>← Your sites</a></p>
     <h1>${esc(site.domain)} ${site.verified ? '<span class="badge ok">verified</span>' : '<span class="badge warn">not verified yet</span>'}</h1>
     ${site.shared ? `<div class="notice small">Shared with your organization by <b>${esc(site.shared.from)}</b> with the ${roleBadge(site.shared.role)} role.
       Its owners keep the domain, its verification and its billing.</div>` : ''}
@@ -490,7 +493,7 @@ async function sitePage(id: string) {
   on('#hook-del', 'click', async () => { await api('DELETE', `/me/sites/${id}/webhook`); void route(); });
   on('#remove', 'click', async () => {
     if (!(await confirmDialog(ui(), `Remove ${esc(site.domain)}?`, 'The site, its API keys, its shares with other organizations and its verification are deleted. Readers\' browsers stop getting work for it.', 'Remove site'))) return;
-    await api('DELETE', `/me/sites/${id}`); go('/');
+    await api('DELETE', `/me/sites/${id}`); go('/sites');
   });
   on('#share', 'submit', async e => {
     e.preventDefault();

@@ -52,6 +52,9 @@ Apply the migration first: `npx wrangler d1 migrations apply pagewatt --remote`.
   deleted, and can't have their 2FA reset, owner role removed or membership removed by someone else (the platform
   owner's account). `npx wrangler secret put PROTECTED_ACCOUNTS`. Your account id is in the dashboard
   (Organization → your personal organization's ID is your account id) or in `/v1/me` (`id`). Never commit it.
+- `PLATFORM_ADMINS` (a var in `wrangler.jsonc`, not a secret): comma-separated account ids whose dashboard shows an
+  "Admin console" link (`platformAdmin` in `/v1/me`). Falls back to `PROTECTED_ACCOUNTS` when unset. A shortcut only:
+  admin.pagewatt.com stays behind Cloudflare Access and the admin token.
 - Purge: the hourly cron erases organizations and accounts 30 days after their deletion (2 and 5 per run).
 - `connect_closures` lists Stripe Connect accounts of purged organizations: close them in the Stripe dashboard and
   set `closed` (`UPDATE connect_closures SET closed = 1 WHERE stripe_account = '…'`).

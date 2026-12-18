@@ -9,3 +9,13 @@ export function protectedIds(env: { PROTECTED_ACCOUNTS?: string }): Set<string> 
   return new Set((env.PROTECTED_ACCOUNTS ?? '').split(',').map(s => s.trim()).filter(Boolean));
 }
 export const isProtected = (env: { PROTECTED_ACCOUNTS?: string }, id: string) => protectedIds(env).has(id);
+
+/**
+ * Platform admins: account ids in the PLATFORM_ADMINS var (comma-separated, not secret: wrangler.jsonc),
+ * else PROTECTED_ACCOUNTS. Only shows the "Admin console" link in the dashboard; the console itself stays
+ * behind Cloudflare Access and the admin token.
+ */
+export function isPlatformAdmin(env: { PLATFORM_ADMINS?: string; PROTECTED_ACCOUNTS?: string }, id: string): boolean {
+  const list = env.PLATFORM_ADMINS?.trim() ? env.PLATFORM_ADMINS : env.PROTECTED_ACCOUNTS;
+  return (list ?? '').split(',').map(s => s.trim()).filter(Boolean).includes(id);
+}

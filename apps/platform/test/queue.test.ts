@@ -351,3 +351,18 @@ describe('crowd outliers over time', () => {
     expect((q as any).contributor('a'.repeat(16)).banned).toBeFalsy();
   });
 });
+
+describe('overview (dashboard)', () => {
+  it('lists running jobs with progress and the last finished ones, through the jobs_state index', async () => {
+    const { q } = setup();
+    const a = await q.createJob({ spec: example('embed-minilm'), inputs: inputs(3) });
+    const b = await q.createJob({ spec: example('embed-minilm'), inputs: inputs(2) });
+    if (!('id' in a) || !('id' in b)) throw new Error('job');
+    q.setJobState(b.id, 'paused');
+    const o = q.overview();
+    expect(o.running.map(j => [j.id, j.state, j.kind, j.tasks])).toEqual(expect.arrayContaining([[a.id, 'active', 'search', 3], [b.id, 'paused', 'search', 2]]));
+    expect(o.finished).toEqual([]);
+    q.setJobState(b.id, 'cancelled');
+    expect(q.overview().running.map(j => j.id)).toEqual([a.id]);
+  });
+});

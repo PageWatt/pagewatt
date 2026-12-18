@@ -24,6 +24,7 @@
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
 // Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
+// Dashboard overview (overview.ts): GET /v1/me/overview, the current organization's numbers only (cached 60 s).
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below; organizations, members, invitations,
 //   sessions and site sharing in org-routes.ts). Every /v1/me route acts on the session's current organization
 //   and checks the member's role with can() (iam.ts). Site API keys have a role too: read or jobs.
@@ -70,6 +71,8 @@ import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
+import { liveSources, overview } from './overview.ts';
+import { isPlatformAdmin } from './protected.ts';
 import { altTextExport, planImageJob, type ImageJobRequest } from './images.ts';
 export { SiteQueue } from './site.ts';
 export { Directory } from './directory.ts';
@@ -234,8 +237,15 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
       email: me.email, id: me.id, twoFactor: !!me.twoFactor, restricted: me.restricted ?? null, graceUntil: me.graceUntil ?? null,
       org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
       orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
+      // A convenience link to the admin console in the dashboard, not a permission: the console keeps its own Access login.
+      platformAdmin: isPlatformAdmin(env, me.id),
       sites: [...own.map(siteView), ...shared.map(s => ({ ...siteView(s), shared: { from: s.from_name, role: s.share_role } }))]
     });
+  }
+  if (sub === 'overview' && !siteId && req.method === 'GET') {
+    if (!env.DB) return fail(501, 'The overview needs the account database.');
+    if (!can(me, 'org.view')) return fail(403, denied('org.view'));
+    return json(await overview(me, d1(env.DB), owners, liveSources(env)));
   }
   if (sub !== 'sites') return fail(404, 'not found');
 
