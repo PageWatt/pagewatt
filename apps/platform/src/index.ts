@@ -288,9 +288,14 @@ export default {
       return json({ jobs: await s.info(), elsewhere: other });
     }
     if (parts[3] !== 'jobs') return fail(404, 'not found');
-    const id = parts[4];
+    let id = parts[4];
 
-    // Public reads
+    // Public reads. Job "latest": the site's current search index, for widgets that don't pin a job.
+    if (req.method === 'GET' && id === 'latest') {
+      const found = await s.latestSearch();
+      if (!found) return fail(404, 'no search index yet');
+      id = found;
+    }
     if (req.method === 'GET' && id) {
       if (parts.length === 5) { const st = await s.status(id); return st ? json(st) : fail(404, 'job not found'); }
       if (parts.length === 6 && parts[5] === 'spec') { const sp = await s.spec(id); return sp ? json(sp) : fail(404, 'job not found'); }

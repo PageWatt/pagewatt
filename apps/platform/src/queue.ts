@@ -197,6 +197,16 @@ export class Queue {
     return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
   }
 
+  /**
+   * The search index a widget should use when it asks for job "latest": the newest finished search
+   * index, else the newest one still being built (keyword matching covers what isn't indexed yet).
+   */
+  latestSearch(): string | null {
+    const rows = this.sql.exec<{ id: string; spec: string; state: string }>(`SELECT id, spec, state FROM jobs WHERE state IN ('done', 'active', 'preparing') ORDER BY created DESC`);
+    const search = rows.filter(r => { const sp = JSON.parse(r.spec) as JobSpec; return sp.preset === 'embed' || sp.task === 'feature-extraction'; });
+    return (search.find(r => r.state === 'done') ?? search[0])?.id ?? null;
+  }
+
   /** Passages of a job for search widgets: ref, title, url and text. Public: it is the site's public text. */
   catalog(id: string): Array<{ ref: string; title: string; url: string; text: string }> {
     return this.sql.exec<{ ref: string; input: string; meta: string | null }>(

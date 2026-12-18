@@ -103,6 +103,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   jobs() { return this.queue.jobs(); }
   spec(id: string) { return this.queue.spec(id); }
   status(id: string) { return this.queue.status(id); }
+  latestSearch() { return this.queue.latestSearch(); }
   catalog(id: string) { return this.queue.catalog(id); }
   results(id: string, after: number, limit: number) { return this.queue.results(id, after, limit); }
   info() { return this.queue.info(); }

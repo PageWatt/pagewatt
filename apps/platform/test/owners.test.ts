@@ -26,6 +26,35 @@ describe('reading pages', () => {
       <aside>Related: lighthouses</aside></main><footer>© 2026</footer></body></html>`;
     expect(extractPage(html)).toEqual({ title: 'Tide tables & harbor hours', paragraphs: ['Tide tables & harbor hours', 'The harbor opens at six .', 'Boats leave hourly.'] });
   });
+  it('reads only the article text of a MediaWiki page (Vector 2022 skin, MediaWiki 1.43 markup)', () => {
+    const html = `<!DOCTYPE html><html class="client-nojs" lang="en" dir="ltr"><head><meta charset="UTF-8"><title>Harbor lights - Coastwiki</title>
+<script>(RLQ=window.RLQ||[]).push(function(){});</script></head><body class="skin-vector">
+<a class="mw-jump-link" href="#bodyContent">Jump to content</a>
+<div class="vector-header-container"><header class="vector-header mw-header"><form id="searchform"><input name="search"></form></header></div>
+<div class="mw-page-container"><div class="mw-content-container"><main id="content" class="mw-body">
+<header class="mw-body-header vector-page-titlebar"><h1 id="firstHeading" class="firstHeading mw-first-heading"><span class="mw-page-title-main">Harbor lights</span></h1></header>
+<div class="vector-page-toolbar"><div id="right-navigation"><nav aria-label="Views">Read Edit View history</nav>
+<div class="vector-dropdown"><input type="checkbox" class="vector-dropdown-checkbox"><label class="vector-dropdown-label"><span>Tools</span></label></div></div></div>
+<div id="bodyContent" class="vector-body"><div class="vector-body-before-content"><div class="mw-indicators"></div><div id="siteSub" class="noprint">From Coastwiki</div></div>
+<div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>The <b>harbor lights</b> guide boats home.<sup id="cite_ref-1" class="reference"><a href="#cite_note-1"><span class="cite-bracket">&#91;</span>1<span class="cite-bracket">&#93;</span></a></sup>
+</p><div id="toc" class="toc" role="navigation"><input type="checkbox" role="button" id="toctogglecheckbox" class="toctogglecheckbox" style="display:none" /><div class="toctitle"><h2 id="mw-toc-heading">Contents</h2></div>
+<ul><li class="toclevel-1"><a href="#History"><span class="tocnumber">1</span> <span class="toctext">History</span></a></li></ul></div>
+<div class="mw-heading mw-heading2"><h2 id="History">History</h2><span class="mw-editsection"><span class="mw-editsection-bracket">[</span><a href="/index.php?title=Harbor_lights&amp;action=edit&amp;section=1"><span>edit</span></a><span class="mw-editsection-bracket">]</span></span></div>
+<p>The first lamp was lit in 1820, <span class="nowrap">two miles</span> out.
+</p><div class="thumb tright"><div class="thumbinner"><img src="/images/lamp.jpg" alt="" class="mw-file-element"><div class="thumbcaption">The old lamp.</div></div></div>
+<div class="navbox" role="navigation"><table><tr><td><div>Lighthouses · Buoys</div></td></tr></table></div>
+<div class="mw-references-wrap"><ol class="references"><li id="cite_note-1"><span class="mw-cite-backlink"><a href="#cite_ref-1">↑</a></span> <span class="reference-text">Harbor records, 1820.</span></li></ol></div>
+<!-- NewPP limit report --></div></div>
+<div class="printfooter">Retrieved from "<a href="https://coast.example/index.php?title=Harbor_lights&amp;oldid=12">https://coast.example/index.php?title=Harbor_lights&amp;oldid=12</a>"</div>
+<div id="catlinks" class="catlinks"><div class="mw-normal-catlinks"><a href="/wiki/Special:Categories">Category</a>: <ul><li><a href="/wiki/Category:Lights">Lights</a></li></ul></div></div>
+</div></main></div></div>
+<div class="mw-footer-container"><footer id="footer" class="mw-footer"><ul id="footer-places"><li><a href="#" class="pagewatt-lend">Lend compute</a></li></ul></footer></div>
+</body></html>`;
+    expect(extractPage(html)).toEqual({
+      title: 'Harbor lights',
+      paragraphs: ['The harbor lights guide boats home.', 'History', 'The first lamp was lit in 1820, two miles out.', 'The old lamp.']
+    });
+  });
   it('reads sitemaps and sitemap indexes', () => {
     expect(parseSitemap('<urlset><url><loc>https://a.org/x</loc></url><url><loc> https://a.org/y?a=1&amp;b=2 </loc></url></urlset>').pages)
       .toEqual(['https://a.org/x', 'https://a.org/y?a=1&b=2']);

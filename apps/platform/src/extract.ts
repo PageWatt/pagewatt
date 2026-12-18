@@ -18,14 +18,56 @@ export function decodeEntities(s: string): string {
 const DROP = ['script', 'style', 'noscript', 'template', 'svg', 'nav', 'header', 'footer', 'aside', 'form', 'iframe', 'button', 'select', 'pagewatt-search', 'pagewatt-ui'];
 const BLOCK = /<\/?(p|div|section|article|main|h[1-6]|li|ul|ol|blockquote|pre|tr|table|dd|dt|figcaption|br|hr)\b[^>]*>/gi;
 
-/** Title and paragraphs of the page's main content (<main> or <article> when present, else <body>). */
+/** MediaWiki markup inside an article that is not its text: edit links, reference marks, contents box, navigation boxes. */
+const WIKI_NOISE = new Set(['mw-editsection', 'reference', 'references', 'mw-references-wrap', 'toc', 'navbox', 'noprint', 'metadata', 'mw-empty-elt']);
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+/** Where the element whose opening tag ends at `afterOpen` closes: its closing tag's start and end (balanced on the tag name). */
+function closing(h: string, name: string, afterOpen: number): { start: number; end: number } {
+  if (VOID.has(name.toLowerCase())) return { start: afterOpen, end: afterOpen };
+  const tags = new RegExp(`<(/?)${name}\\b[^>]*?(/?)>`, 'gi');
+  tags.lastIndex = afterOpen;
+  let depth = 1;
+  for (let m; (m = tags.exec(h));) {
+    if (m[1]) depth--; else if (!m[2]) depth++;
+    if (depth === 0) return { start: m.index, end: m.index + m[0].length };
+  }
+  return { start: h.length, end: h.length };
+}
+
+/** Inner HTML of the first element whose opening tag matches `open` (a regex capturing the tag name). */
+function innerOf(h: string, open: RegExp): string | null {
+  const m = open.exec(h);
+  if (!m) return null;
+  const start = m.index + m[0].length;
+  return h.slice(start, closing(h, m[1]!, start).start);
+}
+
+/** Removes every element carrying one of these classes, with its content. */
+function dropClasses(h: string, classes: Set<string>): string {
+  const open = /<(\w+)\b[^>]*?\bclass\s*=\s*"([^"]*)"[^>]*>/gi;
+  for (let m; (m = open.exec(h));) {
+    if (!m[2]!.split(/\s+/).some(c => classes.has(c))) continue;
+    h = h.slice(0, m.index) + ' ' + h.slice(m[0].endsWith('/>') ? m.index + m[0].length : closing(h, m[1]!, m.index + m[0].length).end);
+    open.lastIndex = m.index;
+  }
+  return h;
+}
+
+/**
+ * Title and paragraphs of the page's main content: a MediaWiki article's text when the page is one,
+ * else <main> or <article> when present, else <body>.
+ */
 export function extractPage(html: string): PageText {
   let h = html.replace(/<!--[\s\S]*?-->/g, '');
   const titleMatch = h.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const wiki = innerOf(h, /<(\w+)\b[^>]*?\bclass\s*=\s*"[^"]*\bmw-parser-output\b[^"]*"[^>]*>/i);
+  const wikiTitle = wiki === null ? undefined : h.match(/<h1\b[^>]*\bid="firstHeading"[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  if (wiki !== null) h = dropClasses(wiki, WIKI_NOISE);
   for (const tag of DROP) h = h.replace(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ');
   const pick = (tag: string) => h.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*)<\\/${tag}>`, 'i'))?.[1];
-  const body = pick('main') ?? pick('article') ?? pick('body') ?? h;
-  const h1 = body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const body = wiki !== null ? h : pick('main') ?? pick('article') ?? pick('body') ?? h;
+  const h1 = wikiTitle ?? body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const text = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
   const paragraphs = body.replace(BLOCK, '\n\n').split(/\n\s*\n/).map(text).filter(p => p.length > 1);
   return { title: text(h1 ?? titleMatch?.[1] ?? ''), paragraphs };

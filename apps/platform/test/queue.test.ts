@@ -71,6 +71,21 @@ describe('jobs', () => {
     expect(res[3]!.output).toEqual(vec(inputs(40)[3]!.input));
   });
 
+  it('"latest" finds the current search index: the newest finished one, else the newest being built', async () => {
+    const { q, clock } = setup();
+    expect(q.latestSearch()).toBeNull();
+    const a = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(4) })) as { id: string };
+    expect(q.latestSearch()).toBe(a.id); // being built
+    drain(q, [['alice', vec], ['bob', vec]]);
+    clock.advance(60);
+    const b = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(4) })) as { id: string };
+    clock.advance(60);
+    await q.createJob({ spec: example('transcribe-moonshine-tiny'), inputs: [{ ref: 'https://x.example/a.mp3', input: 'https://x.example/a.mp3' }] });
+    expect(q.latestSearch()).toBe(a.id); // the finished index serves until the new one is done
+    drain(q, [['alice', vec], ['bob', vec]]);
+    expect(q.latestSearch()).toBe(b.id); // and takes over once finished
+  });
+
   it('paused jobs hand out no work', async () => {
     const { q } = setup();
     const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(3) })) as { id: string };

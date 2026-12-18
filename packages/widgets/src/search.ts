@@ -3,6 +3,8 @@
 //   <script src="https://cdn.pagewatt.com/search.js" defer></script>
 //   <pagewatt-search site="demo" job="<job id>" catalog="/catalog.json"></pagewatt-search>
 //
+// job="latest" (or no job): the site's current search index, so re-indexing needs no page change.
+//
 // catalog (optional; default: the job's own catalog on the platform): JSON array of { ref, title, url, text } — one entry per indexed passage, ref = the
 // task ref given when the job was created ("<article>#<n>"). Optional attribute: api.
 //
@@ -46,9 +48,11 @@ class PageWattSearch extends HTMLElement {
   private modelReady: Promise<boolean> | null = null;
   private modelNote = '';
   private lastFetch = 0;
+  /** The job id, once "latest" is resolved. */
+  private job = '';
 
   private get api() { return (this.getAttribute('api') ?? 'https://api.pagewatt.com').replace(/\/$/, ''); }
-  private get base() { return `${this.api}/v1/sites/${encodeURIComponent(this.getAttribute('site') ?? '')}/jobs/${encodeURIComponent(this.getAttribute('job') ?? '')}`; }
+  private get base() { return `${this.api}/v1/sites/${encodeURIComponent(this.getAttribute('site') ?? '')}/jobs/${encodeURIComponent(this.job)}`; }
 
   connectedCallback() {
     this.root.innerHTML = `<style>${CSS}</style>
@@ -67,6 +71,12 @@ class PageWattSearch extends HTMLElement {
 
   private async start() {
     try {
+      this.job = this.getAttribute('job') || 'latest';
+      if (this.job === 'latest') {
+        const r = await fetch(this.base);
+        if (!r.ok) return this.showStatus(r.status === 404 ? "This site's search index isn't built yet." : `Search is unavailable right now (${r.status}).`);
+        this.job = ((await r.json()) as JobStatus).id;
+      }
       const [catalog, spec] = await Promise.all([
         fetch(this.getAttribute('catalog') ?? `${this.base}/catalog`).then(r => r.json() as Promise<Passage[]>),
         fetch(`${this.base}/spec`).then(r => (r.ok ? (r.json() as Promise<JobSpec>) : null))
