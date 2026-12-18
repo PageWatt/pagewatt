@@ -1,0 +1,658 @@
+% PageWatt whitepaper, version 0.1, 18-Dec-26.
+% Build: tectonic pagewatt.tex   (or: latexmk -pdf pagewatt.tex). See README.md.
+% Standard packages only; no shell-escape.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\fi
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}[section]
+
+% Hand-written algorithm blocks (no algorithm package needed).
+\newcounter{algo}
+\newenvironment{algo}[1]{%
+  \refstepcounter{algo}\par\medskip\noindent\begin{minipage}{\linewidth}\rule{\linewidth}{0.6pt}\par
+  \noindent\textbf{Algorithm~\thealgo.}~#1\par\vspace{-0.6ex}%
+  \noindent\rule{\linewidth}{0.3pt}\par\small
+  \begin{tabbing}\hspace*{1.3em}\=\hspace*{1.3em}\=\hspace*{1.3em}\=\hspace*{1.3em}\=\kill}%
+  {\end{tabbing}\vspace{-2ex}\noindent\rule{\linewidth}{0.6pt}\end{minipage}\par\medskip}
+\newcommand{\kw}[1]{\textbf{#1}}
+\newcommand{\fn}[1]{\textsf{#1}}
+\newcommand{\Hash}{\mathrm{H}}
+
+\hypersetup{pdftitle={PageWatt: Running AI Jobs on Browsers That Opt In},pdfauthor={PageWatt}}
+
+\title{PageWatt: Running AI Jobs on Browsers That Opt In}
+\author{PageWatt\\ \small\url{https://pagewatt.com}}
+\date{Version 0.1, 18-Dec-26}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Web browsers can now run small machine-learning models on the device's graphics processor, and most of that capacity is idle while people read. We describe PageWatt, a protocol that lets a website or an organization borrow this capacity openly. A job is a declarative document that names an approved runtime and a model whose every file is pinned by its SHA-256 hash; it carries no code. A runner embedded in a web page asks the person first, shows a meter while it works, stops when the tab is hidden, and executes tasks in a sandboxed worker that can reach nothing except the job's pinned files. A coordinator cuts jobs into small tasks, leases each device only as much work as it can finish in a few seconds with models it can hold, and checks results with duplicates, hidden known answers and, for transcription, a weighted vote. Every job declares a privacy level, which decides whose browsers may see its data. Work is measured in seconds on a reference device; surplus capacity is exchanged between sites, donated, or sold in a uniform-price batch auction whose trades are recorded in signed hourly receipts. We give the message formats, the verification analysis, the threat model, and the limits of each guarantee.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Two facts motivate this work. First, every mainstream browser now exposes the device's GPU to web pages through WebGPU~\cite{webgpu}, and inference engines compiled for the web~\cite{ort,transformersjs,webllm} run transformer models of tens to hundreds of megabytes on it with nothing to install. Small embedding and speech-recognition models run at useful speed on the integrated GPU of an ordinary laptop, well inside a 30\% duty cycle. While a person reads an article, that GPU is mostly idle. Second, websites have a steady supply of small AI chores that they rarely fund: a search index that understands meaning, transcripts of their recordings, descriptions of their images. These chores split naturally into many small, independent pieces.
+
+Browser compute has a poor history. In the late 2010s several initiatives ran cryptocurrency mining in visitors' tabs, often without asking; they were blocked by antivirus vendors and abandoned. Volunteer computing~\cite{boinc} showed the opposite pattern: people lend machines willingly to work they understand, under rules they can see. PageWatt takes the second path and adds the constraints of the open web: contributors are anonymous, sessions last minutes, devices vary by orders of magnitude, and anything sent to a browser can be read by its owner.
+
+The design rests on five rules, enforced in code rather than policy:
+\begin{enumerate}
+  \item \emph{Opt-in only.} No task runs without an explicit choice; a meter stays visible; work stops when the tab is hidden.
+  \item \emph{Data, not code.} A job names a reviewed runtime and hash-pinned model files. It cannot ship a program.
+  \item \emph{A contributor only sees what it may see.} Each job declares a privacy level that decides whose browsers may lease it.
+  \item \emph{Checked results.} Results are compared across independent browsers and against hidden known answers.
+  \item \emph{No token.} Contributor credits are non-transferable and have no cash value. Money, where it moves, moves through a payment processor.
+\end{enumerate}
+
+Section~\ref{sec:model} fixes the vocabulary. Sections~\ref{sec:jobs}--\ref{sec:verify} describe jobs, consent, work distribution and verification. Section~\ref{sec:privacy} gives the threat model and the privacy levels. Sections~\ref{sec:accounting} and~\ref{sec:market} cover accounting and the market, Section~\ref{sec:deploy} deployment, and Section~\ref{sec:limits} the limitations. The protocol version described is 0.1, with job specification \texttt{pagewatt/job@0.2}. A reference implementation exists; we mention it only where it fixes a constant.
+
+% ---------------------------------------------------------------------------
+\section{Model and definitions}\label{sec:model}
+
+\begin{definition}[Runtime]
+An inference engine whose code files are pinned by hash in a public \emph{runtime registry} after human review. It is identified by name and major version, such as \texttt{transformers.js@3}. A runtime declares the tasks it supports and, for each task, an input kind (text, audio, image) and an output kind.
+\end{definition}
+
+\begin{definition}[Model]
+A finite set of files $F=\{(p_i,h_i)\}$, where $p_i$ is a path and $h_i=\Hash(\text{bytes}_i)$ is its SHA-256. The model identifier is $m=\Hash(\mathrm{manifest}(F))$, the hash of the sorted list of lines ``$h_i\ \ p_i$''. A model is data: it is only ever executed by an approved runtime.
+\end{definition}
+
+\begin{definition}[Job]
+A JSON document $J$ naming a runtime, a task supported by it, a model $m$, a source of inputs, parameters restricted to strings, numbers, booleans and lists of strings, an output kind with a size cap, verification rates, a privacy level and the capacity modes it may use. A job is expanded by the coordinator into tasks.
+\end{definition}
+
+\begin{definition}[Task]
+One independent unit of a job: one input chunk (a passage of text, at most 30 seconds of audio, one image) and, once computed, one output. A task carries an opaque identifier and a reference to its origin in the job's source.
+\end{definition}
+
+\begin{definition}[Contributor]
+A browser whose user has consented. It is identified only by a random key $k$ generated and kept on the device. Only the queue that leases to it holds $k$; every record that leaves that queue (credits, moderation, statistics) uses $\Hash(k)$. No personal identifier is collected.
+\end{definition}
+
+\begin{definition}[Coordinator]
+The service that holds job queues, grants leases, verifies results, keeps the credit ledger, runs the market and signs receipts. One operator runs a hosted coordinator; any organization may run its own (Section~\ref{sec:deploy}).
+\end{definition}
+
+\begin{definition}[Lease]
+A grant of $N\geq 1$ tasks of one job to one contributor, on one backend, with an identifier and an expiry. Results are accepted only against an open lease, from the contributor it was granted to.
+\end{definition}
+
+\begin{definition}[Reference device and credit]
+A fixed device class on which each tradable model has a measured \emph{reference speed} $s_m$ (input units per busy second). One credit is one second of busy work on the reference device.
+\end{definition}
+
+\begin{definition}[Receipt]
+A record, signed by the coordinator with Ed25519~\cite{ed25519,rfc8032}, of the work one seller delivered to one bid during one hour, with its price and fee.
+\end{definition}
+
+Figure~\ref{fig:arch} shows the components. Only the page talks to the coordinator; the worker computes and can fetch nothing but verified model and runtime bytes.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth,
+  box/.style={draw, rounded corners=2pt, align=center, font=\small, minimum height=1.25cm, text width=3.6cm},
+  lab/.style={font=\scriptsize, align=center}]
+\node[box] (author) {Job author\\[-1pt]\footnotesize site, buyer or\\[-2pt] organization};
+\node[box, right=1.4cm of author] (coord) {Coordinator\\[-1pt]\footnotesize queues, leases, checks,\\[-2pt] ledger, auction};
+\node[box, right=1.4cm of coord] (runner) {Runner (in the page)\\[-1pt]\footnotesize consent, meter, gating};
+\node[box, below=1.3cm of runner] (worker) {Sandboxed worker\\[-1pt]\footnotesize approved runtime};
+\node[box, below=1.3cm of coord] (cdn) {Public model hosts\\[-1pt]\footnotesize files pinned by SHA-256};
+\node[box, below=1.3cm of author] (rcpt) {Results, signed\\ hourly receipts};
+\draw[->] (author.12) -- node[lab, above]{job spec} (coord.168);
+\draw[->] (coord.12) -- node[lab, above]{lease} (runner.168);
+\draw[->] (runner.192) -- node[lab, below]{submit} (coord.348);
+\draw[<->] (runner) -- node[lab, right]{tasks /\\ outputs} (worker);
+\draw[->, dashed] (cdn) -- node[lab, above]{verified} node[lab, below]{bytes} (worker);
+\draw[->] (coord.south west) -- node[lab, above, sloped]{results, receipts} (rcpt.north east);
+\end{tikzpicture}
+\caption{Components. The person lending sees the runner's meter at all times. The worker has no network access of its own beyond the pinned files.}
+\label{fig:arch}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Jobs are declarative}\label{sec:jobs}
+
+\subsection{The job document}
+
+A job is data. Table~\ref{tab:job} lists its fields; a minimal example follows.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Field & Meaning \\
+\midrule
+\texttt{spec} & Format version, \texttt{pagewatt/job@0.2}. \\
+\texttt{runtime}, \texttt{task} & An approved runtime and a task it supports. \\
+\texttt{model} & \texttt{id}, \texttt{source}, \texttt{revision} (a 40-character commit), \texttt{files} (path $\to$ SHA-256), \texttt{sha256} (the manifest hash $m$), \texttt{dtype} and \texttt{bytes} per backend. \\
+\texttt{alternates} & Optional, at most 6: other pinned models for the same task, each with a vote weight in $(0,1]$ (the \emph{model ladder}, Section~\ref{sec:ladder}). \\
+\texttt{source} & Where inputs come from: a sitemap, a list of URLs, or an upload. \\
+\texttt{chunking} & Unit and maximum size of one task's input. \\
+\texttt{params} & Strings, numbers, booleans, lists of strings. Never code. \\
+\texttt{output} & Output kind and \texttt{max\_bytes}. \\
+\texttt{verification} & \texttt{duplicate\_rate} $d$, \texttt{known\_answer\_rate} $q$, \texttt{tolerance}, optional \texttt{crowd} $c\in\{1,\dots,7\}$. \\
+\texttt{privacy} & \texttt{open} (default), \texttt{private-fleet}, \texttt{fragmented} or \texttt{encrypted} (Section~\ref{sec:privacy}). \\
+\texttt{modes} & Capacity the job may use: \texttt{own}, \texttt{exchange}, and so on. \\
+\bottomrule
+\end{tabularx}
+\caption{Fields of a job document.}
+\label{tab:job}
+\end{table}
+
+{\small
+\begin{verbatim}
+{ "spec": "pagewatt/job@0.2", "runtime": "transformers.js@3",
+  "task": "feature-extraction", "preset": "embed",
+  "model": { "id": "Xenova/all-MiniLM-L6-v2", "source": "huggingface",
+             "revision": "<commit>", "sha256": "<manifest hash>",
+             "files": { "config.json": "<sha256>", "onnx/model.onnx": "<sha256>" },
+             "dtype": { "webgpu": "fp32", "wasm": "q8" },
+             "bytes": { "webgpu": 91100000, "wasm": 23700000 } },
+  "source": { "type": "sitemap", "url": "https://example.org/sitemap.xml",
+              "extract": "main-text" },
+  "chunking": { "unit": "tokens", "max": 256 },
+  "params": { "pooling": "mean", "normalize": true },
+  "output": { "kind": "embedding", "max_bytes": 65536 },
+  "verification": { "duplicate_rate": 0.05, "known_answer_rate": 0.02,
+                    "tolerance": 0.001 },
+  "privacy": "open", "modes": ["own", "exchange"] }
+\end{verbatim}
+}
+
+Jobs are \emph{task-agnostic}: any task the runtime supports may run with any model whose files are pinned. A \emph{preset} names a tested default (model, chunking, work unit, quality check); it is a convenience, not a restriction.
+
+\subsection{What a hash allows}
+
+A hash identifies bytes; it says nothing about behavior. The protocol therefore treats the two kinds of hashed artifact differently. A hashed \emph{model} runs without review, because it is data interpreted by a reviewed runtime: the worst a malicious model can do is produce wrong outputs or consume its budgeted resources. A hashed \emph{program} (a WebAssembly module, a compiled GPU kernel library) can do anything its host allows, so it runs only after review into the runtime registry. Where a runtime requires compiled per-model libraries (as MLC-compiled language models~\cite{webllm,tvm} do), only libraries on a reviewed, hash-pinned list may load. Repositories that require their own code to load a model are refused.
+
+\subsection{Validation and pinning}
+
+The coordinator validates a job before accepting it: the runtime is approved and supports the task; every model file is listed with its hash and the manifest hash matches; parameters have allowed types and keys; the output kind matches the task; the privacy level is consistent with the source (an \texttt{open} job's sources must be reachable without authentication). When the coordinator pins a model itself, it reads the public repository at an exact commit and hashes every file; a model block it did not pin is verified file by file against the source before use.
+
+\subsection{The sandbox}
+
+The runner starts one dedicated Web Worker per job context. Inside it, every fetch is intercepted: a request is answered only if its path is in the job's \texttt{files} map (or the runtime's own pinned files), and only with bytes whose SHA-256 equals the pinned value. Everything else fails. Inputs arrive from the page with the lease; outputs leave as JSON. The worker never talks to the coordinator. Outputs are normalized (vectors, text, labels, boxes, encoded images or audio), schema-checked where the job defines a schema, and refused above \texttt{max\_bytes}. When a device switches privacy level, the worker and its caches are discarded before the new work starts.
+
+% ---------------------------------------------------------------------------
+\section{Consent and limits}\label{sec:consent}
+
+\subsection{Consent scope}
+
+Consent is given per site and stored on the device. It names a scope
+\[
+S\subseteq\{\texttt{own},\ \texttt{exchange},\ \texttt{cause},\ \texttt{platform},\ \texttt{market}\}:
+\]
+the site's own jobs, other sites' jobs, open-data causes, the operator's disclosed share, and paying buyers' jobs on public data. The banner states each element of $S$ before anything runs. A lease request carries $\texttt{accept}\subseteq S$, and the coordinator never leases work outside it. When a site later enables a kind of work not in $S$, the stored consent does not cover it and the person is asked again. Refusal is one action and is remembered.
+
+\subsection{Gating}
+
+Let $G$ be the predicate under which the runner may compute:
+\begin{equation}
+G = \mathrm{consented} \wedge \mathrm{visible} \wedge \mathrm{idle} \wedge \mathrm{power} \wedge \mathrm{fits},
+\end{equation}
+where \emph{visible} is the Page Visibility state, \emph{idle} pauses work during scrolling and typing, \emph{power} is false by default on mobile devices (heat, battery and metered data), and \emph{fits} checks the model against the device (Section~\ref{sec:fit}). $G$ is re-evaluated continuously; when it becomes false, the current task is abandoned and its lease left to expire.
+
+\subsection{Duty cycle}
+
+The cap $\kappa\in(0,100]$ (default 30) bounds the share of wall time spent computing. After a burst of busy time $t$ the runner rests for
+\begin{equation}
+r(t) = t\,\frac{100-\kappa}{\kappa},
+\end{equation}
+so that busy time over any burst-and-rest window is at most $\kappa\%$. The CPU fallback is never allowed above 30\%. A model download budget $B$ (default 320\,MB per model per site) is shown in the banner; the person may raise it. A separate \emph{overnight mode} runs only while the device is charging, on an unmetered connection, with the screen kept on and a visible status, and stops within about a second of unplugging.
+
+\subsection{Identity}
+
+The contributor key $k$ is 128 or more random bits generated on the device. It is never derived from personal data. Leases and submissions carry $k$; everything recorded outside the leasing queue uses $\Hash(k)$. Deleting local storage creates a new contributor.
+
+% ---------------------------------------------------------------------------
+\section{Work distribution}\label{sec:work}
+
+\subsection{Fractional leases}\label{sec:fit}
+
+A job is expanded into tasks small enough that losing a lease costs little. Devices differ by more than an order of magnitude in speed and memory, so the coordinator matches each lease to the device. The runner reports a profile $P$: available backends (WebGPU, WebAssembly), memory class (browsers report at most 8\,GB), 16-bit shader support, download budget $B$, cached model identifiers, cap $\kappa$, and a map of measured busy rates $\rho_{m,b}$ (tasks per busy second) for models it has already run.
+
+\begin{definition}[Fit]
+$\fn{fits}(J,b,P)$ holds iff the job has a build for backend $b$; the build's numeric format is supported (16-bit formats need \texttt{shader-f16}); its download size $z_b$ satisfies $z_b\leq B$ or the model is already cached; and $z_b$ is within the memory limit of $P$'s class. Models above 1\,GB go only to devices that opted in to large models (overnight mode, private fleets); models above 5\,GB are refused.
+\end{definition}
+
+The number of tasks in a lease targets $T=5$ seconds of busy work:
+\begin{equation}
+N = \begin{cases} 1 & \text{if } \rho_{m,b} \text{ is unknown,}\\ \max\!\big(1,\ \min(N_{\max},\ \lfloor \rho_{m,b}\,T \rfloor)\big) & \text{otherwise,}\end{cases}
+\qquad N_{\max}=32.
+\end{equation}
+An unmeasured device receives one task, which measures it. A capped measurement converts to a busy rate as $\rho = \rho_\kappa \cdot 100/\kappa$. A lease expires after a fixed time-to-live (180\,s in the reference implementation); expired tasks return to the queue.
+
+\subsection{Priority}
+
+For each lease request the coordinator considers, in order: the operator's disclosed share (1 task in 100, if in scope); the site's own queue; and, if the site's queue is empty, the site owner's idle choice, routed through the market (Section~\ref{sec:market}): \emph{sell} at a reserve price, \emph{bank} for exchange credits, or \emph{donate} to causes, each only if in the contributor's scope.
+
+\begin{algo}{Lease}\label{alg:lease}
+\kw{input}: request $(site, k, P, \rho, accept)$\\
+\kw{if} $k$ is banned on $site$ \kw{or} the site is paused: \kw{return} \textsc{none}\\
+\kw{for each} candidate job $J$ in priority order, filtered by $accept$ and $\fn{canLease}(J.privacy, request)$:\\
+\>\kw{for each} model $m$ of $J$'s ladder, best first, cached models first:\\
+\>\>\kw{for each} backend $b \in P.backends$ with $\fn{fits}(J_m, b, P)$:\\
+\>\>\>$N \gets \fn{leaseSize}(\rho_{m,b})$;\ \ $\mathcal{T} \gets$ up to $N$ queued tasks of $J$\\
+\>\>\>\kw{if} $m$ is the main model \kw{and} ($k$ has $<20$ accepted results and no known answer in $J$\\
+\>\>\>\>\kw{or} a coin with probability $\min(1, N q)$ succeeds):\\
+\>\>\>\>insert one known-answer task at a uniformly random position of $\mathcal{T}$\\
+\>\>\>mark $\mathcal{T}$ leased to $(k, b)$ with expiry $now+\mathrm{TTL}$\\
+\>\>\>\kw{return} $(lease, expiry, J_m, b, \mathcal{T}, mode)$\\
+\kw{return} \textsc{none} with a retry delay and a reason
+\end{algo}
+
+\subsection{Model ladder}\label{sec:ladder}
+
+A job may list alternates: the same task on other pinned models, ordered by quality. A device receives the best model it fits, preferring one already in its verified cache. The ladder lets capable devices (overnight machines, fleet members) run larger, better models while any consenting reader still contributes with the smallest. Because different models legitimately produce different outputs, duplicates compare results of the same model only, and known answers are planted only for the main model; other rungs are checked by the crowd vote (Section~\ref{sec:crowd}).
+
+\subsection{Messages}
+
+The runner speaks two messages to the coordinator; Figure~\ref{fig:seq} shows the exchange.
+
+{\small
+\begin{verbatim}
+LeaseRequest  { site, contributor, device: { backends[], cap, memoryGB,
+                shaderF16, downloadBudgetMB, cachedModels[] },
+                rates?: { "<model sha256>|<backend>": tasksPerSecond },
+                accept?: ["exchange" | "cause" | "platform" | "market"] }
+LeaseResponse { lease, expires, job, backend, tasks: [{ id, input }], mode }
+            | { lease: null, retryAfter, reason }
+SubmitRequest { site, lease, contributor, busySeconds,
+                results: [ { id, output } | { id, error } ] }
+SubmitResponse{ accepted, rejected }
+\end{verbatim}
+}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, y=0.85cm,
+  msg/.style={->}, note/.style={font=\scriptsize, align=left, fill=white, inner sep=1.5pt}]
+\foreach \x/\n in {0/Worker, 5/Runner, 10.5/Coordinator} {
+  \node[draw, rounded corners=2pt, minimum width=2.4cm, minimum height=0.7cm] at (\x,0) {\n};
+  \draw[densely dotted] (\x,-0.35) -- (\x,-8.2);
+}
+\node[note, anchor=west] at (5.15,-0.75) {consent in scope; $G$ true};
+\draw[msg] (5,-1.7) -- node[above, font=\scriptsize]{\texttt{POST /v1/lease} (site, $k$, profile, rates, accept)} (10.5,-1.7);
+\draw[msg] (10.5,-2.6) -- node[above, font=\scriptsize]{lease id, expiry, job, backend, $N$ tasks} (5,-2.6);
+\draw[msg] (5,-3.4) -- node[above, font=\scriptsize]{job, tasks} (0,-3.4);
+\node[note, anchor=west] at (0.15,-4.3) {fetch pinned files; check SHA-256;\\ run tasks; rest $r(t)$ between bursts};
+\draw[msg] (0,-5.3) -- node[above, font=\scriptsize]{outputs, busy seconds} (5,-5.3);
+\draw[msg] (5,-6.2) -- node[above, font=\scriptsize]{\texttt{POST /v1/submit} (lease, $k$, busy seconds, results)} (10.5,-6.2);
+\draw[msg] (10.5,-7.1) -- node[above, font=\scriptsize]{accepted, rejected} (5,-7.1);
+\node[note, anchor=east] at (10.35,-7.7) {verify; update speed, ledger, sales};
+\end{tikzpicture}
+\caption{One lease. The worker never addresses the coordinator; the runner never executes job code.}
+\label{fig:seq}
+\end{figure}
+
+\subsection{Task states}
+
+Figure~\ref{fig:states} gives the life of a task. A submission is \emph{accepted} when it arrives on an open lease from its contributor and its output passes the output checks; it is \emph{verified} when an independent result agrees with it (Section~\ref{sec:verify}). An input a browser cannot read (cross-origin refusal, missing, oversized) is reported as skipped with a reason; it counts as a failed attempt but not a strike. After five failed attempts a task is abandoned with its reasons kept, so no single browser can drop work.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, node distance=1.0cm and 2.2cm,
+  st/.style={draw, rounded corners=6pt, minimum width=2.2cm, minimum height=0.8cm, align=center},
+  lab/.style={font=\scriptsize, align=center}]
+\node[st] (q) {queued};
+\node[st, right=of q] (l) {leased};
+\node[st, right=of l] (a) {accepted};
+\node[st, right=1.6cm of a] (v) {verified};
+\node[st, below=1.2cm of l] (x) {abandoned};
+\draw[->] (q.20) -- node[lab, above]{lease} (l.160);
+\draw[->] (l.200) -- node[lab, below]{expiry, error,\\ skip, bad output} (q.340);
+\draw[->] (l) -- node[lab, above]{valid submit} (a);
+\draw[->] (a) -- node[lab, above]{agreement} (v);
+\draw[->] (a.north) to[out=135, in=45] node[lab, above]{author banned / disagreement} (q.north);
+\draw[->] (q.south) |- node[lab, pos=0.75, below]{5 failed attempts} (x.west);
+\end{tikzpicture}
+\caption{Task states. Accepted results that are never confirmed stay labeled unverified.}
+\label{fig:states}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Verification}\label{sec:verify}
+
+On the open network, confidentiality is protected by restricting data to public content (Section~\ref{sec:privacy}). The main risk is integrity: a contributor returning cheap or poisoned outputs, for example rigged embeddings that push a page up a search index. Verification is designed to catch cheating; it does not catch model error, since two honest browsers running the same model reproduce the same wrong answer.
+
+\subsection{Agreement}
+
+Two outputs $y,y'$ of the same task agree when $\delta(y,y')\leq\tau$ for a distance $\delta$ chosen by output kind (Table~\ref{tab:agree}). Embeddings compare across backends, since honest 32-bit and 8-bit builds remain close; text, structured and media outputs compare only within one backend and one model, since different builds legitimately differ.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\toprule
+Output & Distance $\delta$ & Default $\tau$ \\
+\midrule
+Embedding & $1-\cos(y,y')$ & $0.05$ \\
+Text (generic, transcript) & word error rate after normalization & $0.1$ \\
+Text (generated, greedy) & word error rate, or a shared opening of $\geq 8$ words and $\geq 30\%$ & $0.25$ \\
+OCR & character error rate & $0.15$ \\
+Caption & $1-$Dice coefficient on content words & $0.35$ (short), $0.5$ (detailed) \\
+Label & exact equality & -- \\
+JSON & field-wise equality, numbers within \texttt{tolerance} & -- \\
+Homomorphic ciphertext & byte equality & -- \\
+\bottomrule
+\end{tabularx}
+\caption{Agreement functions. Image tolerances are provisional.}
+\label{tab:agree}
+\end{table}
+
+Language-model jobs decode greedily (temperature 0), so two browsers on the same backend normally produce identical tokens until a numerically borderline token flips; the shared-opening rule accepts that divergence. Labels must be one of the job's labels and JSON must satisfy the job's schema, checked in the browser and again by the coordinator; outputs that do not are never stored.
+
+\subsection{Duplicates, known answers, strikes}
+
+Redundant execution and planted tasks are the standard defenses of volunteer computing~\cite{sarmenta,golle}; PageWatt applies them per queue, with parameters set by the job.
+
+\begin{itemize}
+  \item \emph{Duplicates.} A fraction $d$ (default 0.05) of tasks is leased to two different contributors on the same model and backend. If they disagree, a third result breaks the tie; any contributor outside the agreeing pair receives one strike.
+  \item \emph{Known answers.} A fraction $q$ (default 0.02) of leased tasks are planted tasks whose answer is known per backend. Known answers come from a trusted reference run or from results on which two contributors already agreed; never from the job author, since a valid model can still produce garbage on a given build. They are drawn from the job's own inputs and inserted at a random position, so a contributor cannot tell them apart. A wrong known answer is two strikes.
+  \item \emph{Probation.} A contributor with fewer than 20 accepted results receives a known answer in its first lease of each job.
+  \item \emph{Bans.} At two strikes a key receives no more work from that queue, and every result it produced that no other contributor confirmed is returned to the queue.
+\end{itemize}
+
+\subsection{Analysis}
+
+Consider a contributor that falsifies each task independently with probability $f$ and cannot distinguish planted tasks. Per task, it is banned immediately with probability $a=qf$ (a failed known answer) and receives one strike with probability $b=(1-q)\,d\,f\,h$, where $h$ is the probability that its duplicate partner is honest. It survives $n$ tasks without a ban with probability
+\begin{equation}
+P_{\mathrm{surv}}(n) = (1-a-b)^n + n\,b\,(1-a-b)^{n-1}.
+\label{eq:surv}
+\end{equation}
+With the defaults $q=0.02$, $d=0.05$, $h=1$ and a total cheater ($f=1$), $a+b=0.069$ and $P_{\mathrm{surv}}(100)\approx 0.005$; but probation already catches a total cheater in its first lease of each job. For a selective cheater with $f=0.1$, $P_{\mathrm{surv}}(1000)\approx 0.006$.
+
+\begin{proposition}
+Under the assumptions above, the expected number of falsified results a key submits before it is banned is at most
+\begin{equation}
+E_{\mathrm{bad}} \leq \frac{2}{q + (1-q)\,d\,h},
+\label{eq:bound}
+\end{equation}
+independently of $f$. With the defaults and $h=1$, $E_{\mathrm{bad}}\leq 29$.
+\end{proposition}
+\begin{proof}
+A ban needs at most two detection events. Each falsified result independently causes a detection event with probability at least $q+(1-q)dh$ (a known answer gives two strikes, a duplicate one). The number of falsified results until the second event is therefore stochastically dominated by a sum of two geometric variables with that success probability, whose mean is the stated bound.
+\end{proof}
+
+Because a ban returns all of the key's unconfirmed results to the queue, the falsified results of a banned key do not survive. The results that do survive are those of keys never caught, which remain marked \emph{unverified} unless a duplicate confirmed them. A job author who publishes only verified results accepts a cost of $d$ extra work for that guarantee; one who publishes all results accepts the residual risk bounded by Equation~\eqref{eq:surv}.
+
+\paragraph{Collusion.} If an adversary controls a fraction $\beta$ of the capacity serving a job, a duplicated falsified task is paired with another adversarial browser with probability about $\beta$, and the pair can agree on the same wrong output, which then counts as verified. Known answers still catch such a pair, since neither member can recognize a planted task. Known answers bootstrapped from agreeing duplicates are themselves exposed to collusion; jobs whose results matter should seed them from a trusted reference run.
+
+\paragraph{Identities.} Contributor keys are free. The protocol does not prevent an adversary from discarding a key after a ban; it bounds the damage per key (Equation~\eqref{eq:bound}), makes every new key face a known answer first, and keeps unconfirmed work labeled. Rate limits per site and network-level abuse controls are outside the protocol.
+
+\subsection{Crowd voting}\label{sec:crowd}
+
+For transcription the coordinator can do better than catch cheaters, because redundant compute is cheap. A job with $\texttt{crowd}=c$ sends each audio window to $c$ browsers, preferably running different models of the ladder, and combines their transcripts by a weighted word-level vote in the manner of ROVER~\cite{rover}:
+
+\begin{algo}{Weighted transcript vote}\label{alg:rover}
+\kw{input}: transcripts $y_1,\dots,y_c$ with model weights $w_1,\dots,w_c\in(0,1]$\\
+tokenize; key each token by its normalized form (case and punctuation ignored)\\
+$y^\star \gets$ the medoid: the transcript with least total word error rate to the others\\
+align all transcripts to $y^\star$ by dynamic programming into one word network\\
+\kw{for each} slot $s$: \kw{for each} candidate $x$ (including the empty word):\\
+\>$W(x) \gets \sum_{i:\,y_i[s]=x} w_i$\\
+\>emit $\arg\max_x W(x)$, ties to the empty word; confidence $W(x)/\sum_i w_i$\\
+\kw{for each} $i$: $\delta_i \gets \mathrm{WER}(y_i, \text{consensus})$\\
+\>\kw{if} ($\delta_i>0.6$ \kw{and} $\delta_i>3\,\mathrm{median}_j\,\delta_j$) \kw{or} (consensus has $\geq 8$ words \kw{and}\\
+\>\>$|y_i|/|\text{consensus}| \notin [0.6, 1.7]$): mark $y_i$ an outlier, ask one more vote (at most 2 extra)
+\end{algo}
+
+Weights come from each model's measured quality ($w=\min(1, 0.05/\mathrm{WER})$), so a much stronger model is not outvoted by weaker ones. One outlier is not a strike, because honest models are occasionally outvoted on hard audio; three outliers that are also more than 20\% of a contributor's votes are. If an adversary controls a fraction $\beta$ of voters and needs a weighted majority of a three-voter window, it controls the window with probability
+\begin{equation}
+P_{\mathrm{capture}} = 3\beta^2(1-\beta)+\beta^3,
+\end{equation}
+about 0.028 for $\beta=0.1$, under equal weights. The vote also yields a per-word confidence that is returned with the transcript.
+
+% ---------------------------------------------------------------------------
+\section{Threat model and privacy levels}\label{sec:privacy}
+
+\subsection{Adversaries}
+
+Table~\ref{tab:threats} lists the adversaries the protocol considers, what each can do, and what stops it. A fifth party, the network, is assumed to be handled by TLS.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}LL@{}}
+\toprule
+Adversary & Capability & Mitigation \\
+\midrule
+Malicious contributor & Returns wrong or cheap outputs; lies about its device; replays results. & Duplicates, known answers, probation, strikes, ban with re-queue (Section~\ref{sec:verify}); outputs accepted only on an open lease bound to the key; schema and size checks. \\
+Malicious job author & Tries to run arbitrary code (e.g.\ mining), exfiltrate data from contributors, exhaust their devices, or send private data to strangers. & Declarative jobs, reviewed runtimes, hash-pinned files, a worker with no network, size routing and download budgets, the cap, source checks for open jobs, signed buyer orders, review of new buyers, kill switches per job and per author. \\
+Curious contributor & Reads everything its browser receives. & Privacy levels: what reaches a browser is decided by the job's level, below. \\
+Curious coordinator & Sees what passes through it; signs receipts. & Stores $\Hash(k)$, not visitor identifiers; end-to-end encryption or hybrid mode for private fleets; buyer orders signed by the buyer; published receipt key. Not mitigated: it sees open content and all metadata, and receipts attest its own statements. \\
+\bottomrule
+\end{tabularx}
+\caption{Threat model.}
+\label{tab:threats}
+\end{table}
+
+\subsection{Levels}
+
+Every job declares one privacy level, and a lease filter $\fn{canLease}(\ell, request)$ admits a lease only to browsers allowed at level $\ell$. The levels are stated as guarantees and non-guarantees.
+
+\paragraph{Open.} \emph{Who leases:} any consenting browser, including through the exchange, causes and the market. \emph{Inputs:} public content only; the coordinator refuses sources that require authentication and scans samples for personal-data patterns. \emph{Guarantee:} none of confidentiality, by design; nothing non-public is sent. \emph{Non-guarantee:} everything a task contains is readable by its contributor.
+
+\paragraph{Private fleet.} \emph{Who leases:} only devices enrolled by members of the job's organization, each presenting a fleet token
+\begin{equation}
+\theta = \big(o, u, \iota, \Hash(k), t_{\exp}\big),\ \ \mathrm{HMAC\text{-}SHA256}_{K}(\theta),\qquad t_{\exp}-t_{\mathrm{issue}} = 15\ \text{min},
+\end{equation}
+binding organization $o$, member $u$, device $\iota$ and the hash of the runner's key; it is checked on every lease and submit, along with device revocation. Private jobs live only in the organization's queue and are never offered to the exchange, causes or the market. In the hosted end-to-end mode, each device holds a non-extractable ECDH P-256 key; an administrator's browser generates the organization's AES-GCM-256 data key and wraps it per device (ephemeral ECDH, HKDF-SHA-256~\cite{rfc5869}, AES key wrap~\cite{rfc3394}). Inputs and results travel as ciphertext; the coordinator refuses plaintext. In hybrid mode, devices fetch inputs from and post results to the organization's own endpoints, and the coordinator sees only task identifiers and acknowledgements. \emph{Guarantee:} no browser outside the organization's enrolled devices receives a task; in end-to-end mode the coordinator never holds the data key. \emph{Non-guarantee:} enrolled members read what their devices process (they are insiders); the coordinator sees task counts, sizes, timing and which devices worked; a removed device keeps what it already saw (it receives no work after the key rotation that removal triggers). Ciphertexts cannot be compared by the coordinator, so duplicate checks are optional and done by the organization after decryption.
+
+\paragraph{Fragmented.} \emph{Who leases:} any consenting browser. \emph{Inputs:} on the customer's side, text is pseudonymized (addresses, emails, account and card numbers, phone numbers, a customer-supplied entity list, organization names, capitalized name runs and numbers are replaced by placeholders such as \texttt{[NAME\_2]}), split into fragments of at most 400 characters, and interleaved across documents; the mapping never leaves the customer, who restores results. The coordinator refuses fragments above the size limit, with URLs, or with a remaining personal-data pattern. \emph{Guarantee:} a browser receives small fragments, not whole documents, and not the replaced values. \emph{Non-guarantee:} this is not encryption. Heuristics miss some names, rare values and context can identify a person or a company, and tasks that need whole-document context lose quality. It is suitable only for low-sensitivity text.
+
+\paragraph{Encrypted.} \emph{Who leases:} consenting browsers whose WebAssembly supports the homomorphic runtime. \emph{Inputs:} CKKS~\cite{ckks} ciphertexts under the customer's key, evaluated with a reviewed build of Microsoft SEAL~\cite{seal}; the only program is \texttt{linear-score} (a weighted sum with rotations and a bias, multiplicative depth one), which covers linear and logistic models and linear heads on embeddings computed by the customer. \emph{Guarantee:} the contributor computes on data it cannot read; inputs and scores stay hidden. \emph{Non-guarantee:} the model's weights and shape, the parameter set, the number of ciphertexts and the timing are visible; no deeper model runs at this level. Evaluation is deterministic, so duplicates compare byte for byte without any key.
+
+A model choice never widens who sees data: the level is a property of the job and is checked on every lease.
+
+% ---------------------------------------------------------------------------
+\section{Accounting}\label{sec:accounting}
+
+\subsection{Credits}
+
+Each task has a size $u$ in its model's work unit (characters, tokens, seconds of audio, images, encrypted items). For a model with reference speed $s_m$, the task's price in credits is
+\begin{equation}
+\mathrm{cr}(task) = \frac{u}{s_m}\cdot c,
+\end{equation}
+where $c$ is the crowd factor (1 unless the job asks for $c$ votes). Credits are stored as integer millicredits. Prompt jobs count input characters plus a fixed character equivalent per allowed output token, so short answers cost less than long ones. A model without a reference speed runs on a site's own traffic and on fleets; it acquires an estimated speed after enough accepted work and is tradable only after that.
+
+Contributor credits are a record, keyed by $\Hash(k)$, of the work a browser did. They are non-transferable, have no cash value and cannot be spent outside the protocol.
+
+\subsection{Ledger}
+
+Site credits are held in a double-entry ledger. Every transaction is a set of rows $\{(account_j, \Delta_j)\}$ with $\sum_j \Delta_j = 0$, applied atomically, and refused if any non-issuance account would go negative. Accounts are \texttt{site:}$\langle id\rangle$, \texttt{escrow:}$\langle site\rangle$\texttt{:}$\langle job\rangle$ and \texttt{issuance}. A site that wants outside help moves credits into a job escrow; each outside lease reserves its price, so a job never pays more than it set aside, and the unspent remainder returns when the job ends. A site whose readers do another site's work is credited the same amount.
+
+\subsection{Exchange, causes and the operator's share}
+
+When a site's own queue is empty, its owner's idle choice decides where its readers' capacity goes: to other sites' escrowed jobs (\emph{bank}, earning credits), to open-data cause jobs whose results are published openly (\emph{donate}), to the market (\emph{sell}), or nowhere (\emph{off}). Capacity that finds no bid above a seller's reserve falls back to bank or donate as chosen. The operator of a hosted coordinator takes a disclosed share of contributed work, one task in a hundred, for its own public-data jobs; the share is named in the consent banner and counted per site.
+
+% ---------------------------------------------------------------------------
+\section{The market}\label{sec:market}
+
+\subsection{One good}
+
+Work on different models is not interchangeable, so each (task, model) pair is a market with its own unit: $10^6$ tokens for embeddings, one hour of audio, $10^6$ characters of text, $10^3$ images. Because every tradable model has a reference speed, all markets reduce to one good: reference seconds. A bid of $\pi_u$ dollars per market unit on model $m$ is a price per reference hour
+\begin{equation}
+p = \frac{3600\,\pi_u}{\sigma_m},\qquad \sigma_m = \frac{U_m}{s_m}\,c,
+\end{equation}
+where $U_m$ is the market unit in reference units and $\sigma_m$ the reference seconds one market unit takes. All bids and asks then meet in a single auction.
+
+\subsection{Orders}
+
+\emph{Bids} come from buyers (limit price, budget, optional deadline), from sites accelerating their own jobs with cash, and from the operator's disclosed standing orders. A buyer's order is the exact UTF-8 text of $\{v, kid, created, job, inputs, bid\}$, signed with the buyer's own Ed25519 key; the coordinator stores the text and signature, refuses an order older than 24 hours or seen before, and cannot place an order in a buyer's name. \emph{Asks} come from sites selling idle capacity and from organizations selling their devices' idle time, each with a reserve price per reference hour; the quantity offered is a moving-average forecast of the seller's idle lease requests. Sellers outside an organization's fleet receive open-level work only.
+
+\subsection{Clearing}
+
+An auction runs on demand, at most once every 10 seconds, when an idle reader of a selling site asks for work while bids are open. Let bids $(p_i,q_i)$ and asks $(r_j,a_j)$ be prices in micro-dollars per reference hour and quantities in millicredits. Define demand, supply and traded volume
+\begin{equation}
+D(p)=\sum_{i:\,p_i\geq p} q_i,\qquad S(p)=\sum_{j:\,r_j\leq p} a_j,\qquad V(p)=\min\big(D(p),S(p)\big).
+\end{equation}
+Over the finite set of order prices, let $V^\star=\max_p V(p)$ and $[p_\ell,p_h]$ the range of prices attaining it. The clearing price is the midpoint
+\begin{equation}
+p^\star = \left\lfloor \tfrac{1}{2}(p_\ell + p_h) \right\rceil.
+\end{equation}
+Every winning bid pays $p^\star$ and every winning ask receives it. Orders are filled best price first; orders at the marginal price share the remainder pro rata in whole millicredits. A uniform price in a frequent batch removes the advantage of speed and of sniping~\cite{budish}, and costs one computation per interval rather than per task. Figure~\ref{fig:auction} illustrates a clearing.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, x=1.0cm, y=0.7cm]
+\draw[->] (0,0) -- (8.6,0) node[below left, font=\scriptsize]{quantity (millicredits)};
+\draw[->] (0,0) -- (0,5.2) node[above, font=\scriptsize]{price per reference hour};
+\draw[thick] (0,4.6) -- (1.5,4.6) -- (1.5,3.6) -- (3.6,3.6) -- (3.6,2.6) -- (5.6,2.6) -- (5.6,1.4) -- (8.0,1.4);
+\node[font=\scriptsize, anchor=west] at (8.0,1.4) {$D$};
+\draw[thick, dashed] (0,0.8) -- (2.2,0.8) -- (2.2,1.8) -- (4.4,1.8) -- (4.4,3.1) -- (6.6,3.1) -- (6.6,4.2) -- (8.0,4.2);
+\node[font=\scriptsize, anchor=west] at (8.0,4.2) {$S$};
+\draw[densely dotted] (0,2.2) -- (4.4,2.2);
+\node[font=\scriptsize, anchor=east] at (0,2.2) {$p^\star$};
+\draw[densely dotted] (4.4,0) -- (4.4,1.8);
+\draw[line width=1.6pt] (4.4,1.8) -- (4.4,2.6);
+\node[font=\scriptsize, anchor=west] at (4.5,2.0) {$[p_\ell,p_h]$};
+\node[font=\scriptsize, anchor=north] at (4.4,0) {$V^\star$};
+\fill (4.4,2.2) circle (1.8pt);
+\end{tikzpicture}
+\caption{A batch clearing. Demand $D$ (solid) and supply $S$ (dashed) are step functions of the price; the volume $V^\star$ is the largest quantity both sides accept, and $p^\star$ the midpoint of the prices that trade it.}
+\label{fig:auction}
+\end{figure}
+
+\subsection{Dispatch and settlement}
+
+Winning bids receive allocations for the interval; an idle reader of a winning seller claims part of an allocation and leases at most that much of the bid's job. Only accepted work is paid; rejected tasks are re-queued at no charge, and duplicate checks are paid work, since the buyer pays for verification. For $w$ millicredits at $p^\star$ micro-dollars per reference hour, the amount in nano-dollars and the fee are
+\begin{equation}
+A = \left\lfloor \frac{w\,p^\star}{3600} \right\rfloor,\qquad \mathrm{fee} = \phi A \ \text{(rounded to an integer)},\qquad \phi = 0.001 \text{ by default.}
+\end{equation}
+All amounts are integers, so every sum is exact.
+
+\subsection{Receipts}
+
+Sales accumulate per (hour, bid, seller). Once no lease of an hour can still settle (about 64 minutes after the hour starts), the coordinator writes one receipt per pair and signs it:
+
+{\small
+\begin{verbatim}
+Receipt v2 { v: 2, hour, market: "<task>@<model sha256>", bid, buyer,
+             seller, work /* millicredits */, amount /* nano-USD */,
+             fee /* nano-USD; seller receives amount - fee */ }
+signature = Ed25519.sign(sk, UTF8(JSON.stringify(
+              {v, hour, market, bid, buyer, seller, work, amount, fee})))
+\end{verbatim}
+}
+
+\noindent The fields are serialized in that order, so any party can rebuild the signed bytes. The public key is published. Charges to buyers and payouts to sellers are sums of receipts.
+
+\subsection{Money}
+
+The coordinator does not take custody of funds. Buyers keep a payment method with a payment processor; accepted work is charged hourly from receipts, capped by the order's budget, once the unbilled total reaches the processor's minimum. Sellers are organizations with connected accounts at the same processor; they are paid weekly for the part of their sales that buyers paid, net of the fee, after a seven-day dispute window. A buyer may contest a charge within that window; refunds go back through the processor. Reconciliation checks that no payer is charged more than its receipts and no payee receives more than was paid in, net of fees. Anonymous readers never receive money.
+
+% ---------------------------------------------------------------------------
+\section{Deployment}\label{sec:deploy}
+
+The same protocol runs in three arrangements, which differ in who must be trusted.
+
+\begin{description}
+  \item[Hosted.] One operator runs the coordinator. Sites install the runner with one script tag; their readers lend compute; jobs may use the exchange, causes and the market. Readers trust the runner's code and the operator's enforcement of levels and consent scope.
+  \item[Hybrid.] An organization uses the hosted coordinator for scheduling only. Its enrolled devices fetch inputs from and return results to the organization's own endpoints; the operator sees task identifiers and acknowledgements.
+  \item[Self-hosted.] An organization runs the coordinator inside its own network. Models and the runtime may be served from an internal mirror; every file is still checked against its pinned hash, so a mirror cannot substitute bytes. No exchange or market traffic crosses the boundary. Air-gapped operation needs no outside service.
+\end{description}
+
+The runner, the job specification, the presets, the result widgets and a single-site coordinator are open source. A browser extension holding one shared model cache, and with one global consent setting, is planned; today browsers partition caches per site, so a model is downloaded once per site.
+
+% ---------------------------------------------------------------------------
+\section{Reference implementation}\label{sec:impl}
+
+A reference implementation of version 0.1 exists. The runner is a small script (tens of kilobytes compressed, models excluded) that loads runtimes lazily inside its worker. Three runtimes are approved: ONNX Runtime Web through Transformers.js~\cite{ort,transformersjs}, llama.cpp~\cite{llamacpp} compiled to WebAssembly for GGUF language models, and WebLLM~\cite{webllm} with a reviewed list of compiled model libraries. The coordinator runs on a serverless edge platform with one durable object per site queue, per private fleet and for the market. Presets in use include sentence embeddings (MiniLM~\cite{minilm,sbert}) for semantic search, speech recognition (Moonshine~\cite{moonshine} and Whisper~\cite{whisper}) for transcription, image captioning and OCR (Florence-2~\cite{florence2}), image embeddings (CLIP~\cite{clip}), and prompt jobs on small instruction-tuned language models~\cite{qwen25}. Measurements on reference hardware fix the reference speeds and the device limits; they are published separately and will change as more devices are measured.
+
+% ---------------------------------------------------------------------------
+\section{Limitations and open problems}\label{sec:limits}
+
+\begin{enumerate}\setlength{\itemsep}{1pt}
+  \item \textbf{Verification catches cheating, not error.} Agreement between honest browsers confirms the computation, not the answer. Small models make mistakes; outputs intended for publication need human review.
+  \item \textbf{Free identities.} Contributor keys cost nothing. The protocol bounds damage per key and labels unconfirmed work but does not prevent a determined adversary from cycling keys.
+  \item \textbf{Collusion and bootstrapped known answers.} An adversary with a large share of a job's capacity can produce agreeing wrong pairs, and known answers derived from agreeing duplicates inherit that exposure.
+  \item \textbf{Nondeterminism.} Builds and GPUs differ numerically, so most outputs can only be compared within one backend and one model, and tolerances for some output kinds are provisional.
+  \item \textbf{The coordinator is trusted.} It enforces consent scope and privacy levels, and it signs receipts. Receipts make its statements non-repudiable; they do not prove that the work was done. Self-hosting removes the operator from that position but not the coordinator.
+  \item \textbf{Privacy levels are uneven.} Fragmentation leaks what its heuristics miss and is not encryption. Homomorphic evaluation is limited to depth-one linear scoring. Private fleets trust their members.
+  \item \textbf{Device and energy cost.} Work uses power and, on battery, charge. The cap bounds the share of time, not the energy. Model downloads repeat per site until a shared cache exists.
+  \item \textbf{Economics.} The value of one visit's work is modest and depends strongly on the task. Reference speeds come from a small number of devices and will be revised.
+  \item \textbf{Legal.} Payouts to sites and organizations raise money-transmission and tax questions. The reference deployment keeps its payment path in test mode until they are settled.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+PageWatt borrows idle browser compute under rules a person can see: nothing runs without consent, jobs are data rather than code, the data a browser receives is fixed by a declared privacy level, results are checked across independent browsers, and work is accounted in a single unit that settles into signed receipts. None of these mechanisms is new on its own; the contribution is to combine them so that a website or an organization can use its own readers' and members' idle hardware without asking them to trust more than they can check.
+
+% ---------------------------------------------------------------------------
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}
+
+\bibitem{webgpu} K.~Ninomiya, B.~Jones, J.~Blandy (eds.). \emph{WebGPU}. W3C Candidate Recommendation. \url{https://www.w3.org/TR/webgpu/}.
+
+\bibitem{ort} ONNX Runtime developers. \emph{ONNX Runtime}, including ONNX Runtime Web. \url{https://onnxruntime.ai}.
+
+\bibitem{transformersjs} Hugging Face. \emph{Transformers.js}. \url{https://github.com/huggingface/transformers.js}.
+
+\bibitem{webllm} C.~F. Ruan, Y.~Qin, X.~Zhou, R.~Lai, H.~Jin, Y.~Dong, B.~Hou, M.-S. Chen, T.~Chen, et al. WebLLM: A high-performance in-browser LLM inference engine. arXiv:2412.15803, 2024.
+
+\bibitem{tvm} T.~Chen, T.~Moreau, Z.~Jiang, L.~Zheng, E.~Yan, M.~Cowan, H.~Shen, L.~Wang, Y.~Hu, L.~Ceze, C.~Guestrin, A.~Krishnamurthy. TVM: An automated end-to-end optimizing compiler for deep learning. In \emph{OSDI}, 2018.
+
+\bibitem{llamacpp} G.~Gerganov et al. \emph{llama.cpp}. \url{https://github.com/ggml-org/llama.cpp}.
+
+\bibitem{whisper} A.~Radford, J.~W. Kim, T.~Xu, G.~Brockman, C.~McLeavey, I.~Sutskever. Robust speech recognition via large-scale weak supervision. In \emph{ICML}, 2023.
+
+\bibitem{moonshine} N.~Jeffries, E.~King, M.~Kudlur, G.~Nicholson, J.~Wang, P.~Warden. Moonshine: Speech recognition for live transcription and voice commands. arXiv:2410.15608, 2024.
+
+\bibitem{florence2} B.~Xiao, H.~Wu, W.~Xu, X.~Dai, H.~Hu, Y.~Lu, M.~Zeng, C.~Liu, L.~Yuan. Florence-2: Advancing a unified representation for a variety of vision tasks. In \emph{CVPR}, 2024.
+
+\bibitem{clip} A.~Radford, J.~W. Kim, C.~Hallacy, A.~Ramesh, G.~Goh, S.~Agarwal, G.~Sastry, A.~Askell, P.~Mishkin, J.~Clark, G.~Krueger, I.~Sutskever. Learning transferable visual models from natural language supervision. In \emph{ICML}, 2021.
+
+\bibitem{minilm} W.~Wang, F.~Wei, L.~Dong, H.~Bao, N.~Yang, M.~Zhou. MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers. In \emph{NeurIPS}, 2020.
+
+\bibitem{sbert} N.~Reimers, I.~Gurevych. Sentence-BERT: Sentence embeddings using Siamese BERT-networks. In \emph{EMNLP-IJCNLP}, 2019.
+
+\bibitem{qwen25} Qwen Team. Qwen2.5 technical report. arXiv:2412.15115, 2024.
+
+\bibitem{rover} J.~G. Fiscus. A post-processing system to yield reduced word error rates: Recognizer output voting error reduction (ROVER). In \emph{IEEE Workshop on Automatic Speech Recognition and Understanding}, 1997.
+
+\bibitem{ckks} J.~H. Cheon, A.~Kim, M.~Kim, Y.~Song. Homomorphic encryption for arithmetic of approximate numbers. In \emph{ASIACRYPT}, 2017.
+
+\bibitem{seal} Microsoft Research. \emph{Microsoft SEAL}. \url{https://github.com/microsoft/SEAL}.
+
+\bibitem{ed25519} D.~J. Bernstein, N.~Duif, T.~Lange, P.~Schwabe, B.-Y. Yang. High-speed high-security signatures. \emph{Journal of Cryptographic Engineering}, 2(2), 2012.
+
+\bibitem{rfc8032} S.~Josefsson, I.~Liusvaara. Edwards-curve digital signature algorithm (EdDSA). RFC 8032, 2017.
+
+\bibitem{rfc5869} H.~Krawczyk, P.~Eronen. HMAC-based extract-and-expand key derivation function (HKDF). RFC 5869, 2010.
+
+\bibitem{rfc3394} J.~Schaad, R.~Housley. Advanced Encryption Standard (AES) key wrap algorithm. RFC 3394, 2002.
+
+\bibitem{budish} E.~Budish, P.~Cramton, J.~Shim. The high-frequency trading arms race: Frequent batch auctions as a market design response. \emph{Quarterly Journal of Economics}, 130(4), 2015.
+
+\bibitem{boinc} D.~P. Anderson. BOINC: A system for public-resource computing and storage. In \emph{IEEE/ACM International Workshop on Grid Computing}, 2004.
+
+\bibitem{sarmenta} L.~F.~G. Sarmenta. Sabotage-tolerance mechanisms for volunteer computing systems. \emph{Future Generation Computer Systems}, 18(4), 2002.
+
+\bibitem{golle} P.~Golle, I.~Mironov. Uncheatable distributed computations. In \emph{CT-RSA}, 2001.
+
+\end{thebibliography}
+
+\end{document}
