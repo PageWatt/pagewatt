@@ -24,7 +24,6 @@ const SCHEMA = [
      price INTEGER NOT NULL, budget INTEGER NOT NULL, spent INTEGER NOT NULL DEFAULT 0, deadline INTEGER, state TEXT NOT NULL, created INTEGER NOT NULL, info TEXT)`,
   `CREATE TABLE IF NOT EXISTS sellers (site TEXT PRIMARY KEY, reserve INTEGER, forecast REAL NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS intervals (n INTEGER PRIMARY KEY, price INTEGER, volume INTEGER NOT NULL, demand INTEGER NOT NULL, supply INTEGER NOT NULL, receipted INTEGER NOT NULL DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS allocs (n INTEGER NOT NULL, side TEXT NOT NULL, id TEXT NOT NULL, qty INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (n, side, id))`,
   `CREATE TABLE IF NOT EXISTS claims (id TEXT PRIMARY KEY, n INTEGER NOT NULL, bid TEXT NOT NULL, seller TEXT NOT NULL, reserved INTEGER NOT NULL,
      lease TEXT, cost INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)`,
   `CREATE INDEX IF NOT EXISTS claims_lease ON claims (lease)`,
@@ -40,7 +39,21 @@ export interface BidRow { id: string; owner: string; site: string; job: string; 
 export interface NewBid { owner: string; site: string; job: string; market: string; price: number; budget: number; deadline?: number | null; info?: unknown }
 export interface Claim { id: string; bid: string; site: string; job: string; limit: number }
 
+type Alloc = Map<string, { qty: number; used: number }>;
+
+/**
+ * Storage is billed per row read and written (and capped per day on Cloudflare's free plan), so what
+ * only matters for seconds lives in memory: idle requests seen, supply forecasts, the current
+ * interval's allocations and the recent intervals shown on the market page. If the object restarts,
+ * they start again from zero (a few intervals without supply). Storage gets bids, claims, fills,
+ * receipts, and intervals only when something traded (receipts need their price).
+ */
 export class Market {
+  private seen = new Map<string, number>();
+  private forecast = new Map<string, number>();
+  private alloc: { n: number; bids: Alloc; asks: Alloc } = { n: -1, bids: new Map(), asks: new Map() };
+  private recent: Array<{ n: number; price: number | null; volume: number; demand: number; supply: number }> = [];
+
   constructor(private sql: Sql, private now: () => number = Date.now) {
     for (const q of SCHEMA) this.sql.exec(q);
   }
@@ -69,10 +82,13 @@ export class Market {
   setSeller(site: string, reserve: number | null) {
     this.sql.exec('INSERT INTO sellers (site, reserve) VALUES (?, ?) ON CONFLICT (site) DO UPDATE SET reserve = excluded.reserve', site, reserve === null ? null : Math.round(reserve));
   }
-  seller(site: string) { return this.sql.exec<{ site: string; reserve: number | null; forecast: number }>('SELECT site, reserve, forecast FROM sellers WHERE site = ?', site)[0]; }
+  seller(site: string): { site: string; reserve: number | null; forecast: number } | undefined {
+    const row = this.sql.exec<{ site: string; reserve: number | null }>('SELECT site, reserve FROM sellers WHERE site = ?', site)[0];
+    return row ? { ...row, forecast: this.forecast.get(site) ?? 0 } : undefined;
+  }
 
-  /** An idle visitor of a selling site asked for work: counts toward the site's supply forecast. */
-  observe(site: string) { this.sql.exec('UPDATE sellers SET seen = seen + 1 WHERE site = ? AND reserve IS NOT NULL', site); }
+  /** An idle visitor of a selling site asked for work: counts toward the site's supply forecast (in memory). */
+  observe(site: string) { this.seen.set(site, (this.seen.get(site) ?? 0) + 1); }
 
   /** Nano-dollars a bid has committed: spent, plus open claims at their interval's price. */
   private committed(b: BidRow): number {
@@ -89,12 +105,15 @@ export class Market {
    */
   auction(remaining: Map<string, number>): Clearing | null {
     const n = this.interval();
-    if (this.sql.exec('SELECT 1 FROM intervals WHERE n = ?', n).length) return null;
+    if (this.alloc.n === n) return null;
     this.expire();
+    const sellers = this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers WHERE reserve IS NOT NULL');
     // Supply forecast: a moving average of idle lease requests per interval.
-    // Only sellers with recent activity are touched (storage bills every row written); a fading forecast drops to 0.
-    this.sql.exec(`UPDATE sellers SET forecast = CASE WHEN forecast * 0.7 + seen * ? * 0.3 < 1 THEN 0 ELSE forecast * 0.7 + seen * ? * 0.3 END, seen = 0
-      WHERE seen > 0 OR forecast > 0`, MILLI_PER_REQUEST, MILLI_PER_REQUEST);
+    for (const s of sellers) {
+      const f = (this.forecast.get(s.site) ?? 0) * 0.7 + (this.seen.get(s.site) ?? 0) * MILLI_PER_REQUEST * 0.3;
+      if (f < 1) this.forecast.delete(s.site); else this.forecast.set(s.site, f);
+    }
+    this.seen.clear();
     // A bid whose money left can't buy one reference second at its limit is spent.
     for (const b of this.openBids())
       if (b.budget - this.committed(b) < amountNano(1000, b.price)) this.sql.exec(`UPDATE bids SET state = 'spent' WHERE id = ?`, b.id);
@@ -103,13 +122,14 @@ export class Market {
       const reserved = this.sql.exec<{ r: number | null }>(`SELECT SUM(CASE WHEN lease IS NULL THEN reserved ELSE cost END) AS r FROM claims WHERE bid = ? AND done = 0`, b.id)[0]!.r ?? 0;
       return { id: b.id, price: b.price, qty: Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - reserved)) };
     });
-    const asks = this.sql.exec<{ site: string; reserve: number; forecast: number }>('SELECT site, reserve, forecast FROM sellers WHERE reserve IS NOT NULL')
-      .map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(s.forecast) }));
+    const asks = sellers.map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
     const c = clear(bids, asks);
     const total = (o: Array<{ qty: number }>) => o.reduce((s, x) => s + x.qty, 0);
-    this.sql.exec('INSERT INTO intervals (n, price, volume, demand, supply) VALUES (?, ?, ?, ?, ?)', n, c.price, c.volume, total(bids), total(asks));
-    for (const [id, qty] of c.bids) this.sql.exec(`INSERT INTO allocs (n, side, id, qty) VALUES (?, 'bid', ?, ?)`, n, id, qty);
-    for (const [id, qty] of c.asks) this.sql.exec(`INSERT INTO allocs (n, side, id, qty) VALUES (?, 'ask', ?, ?)`, n, id, qty);
+    if (c.price !== null) this.sql.exec('INSERT OR IGNORE INTO intervals (n, price, volume, demand, supply) VALUES (?, ?, ?, ?, ?)', n, c.price, c.volume, total(bids), total(asks));
+    const alloc = (m: Map<string, number>): Alloc => new Map([...m].map(([id, qty]) => [id, { qty, used: 0 }]));
+    this.alloc = { n, bids: alloc(c.bids), asks: alloc(c.asks) };
+    this.recent.unshift({ n, price: c.price, volume: c.volume, demand: total(bids), supply: total(asks) });
+    this.recent.length = Math.min(this.recent.length, 60);
     // Jobs with nothing left and no work out are done.
     for (const b of this.openBids()) {
       const out = this.sql.exec('SELECT 1 FROM claims WHERE bid = ? AND done = 0 LIMIT 1', b.id).length > 0;
@@ -126,19 +146,20 @@ export class Market {
    */
   claim(seller: string, skip: string[] = []): Claim | null {
     const n = this.interval();
-    const ask = this.sql.exec<{ qty: number; used: number }>(`SELECT qty, used FROM allocs WHERE n = ? AND side = 'ask' AND id = ?`, n, seller)[0];
+    if (this.alloc.n !== n) return null;
+    const ask = this.alloc.asks.get(seller);
     if (!ask || ask.qty - ask.used <= 0) return null;
-    const bids = this.sql.exec<{ id: string; qty: number; used: number }>(
-      `SELECT a.id, a.qty, a.used FROM allocs a JOIN bids b ON b.id = a.id WHERE a.n = ? AND a.side = 'bid' AND b.state = 'open' AND a.qty > a.used ORDER BY a.qty - a.used DESC`, n)
-      .filter(b => !skip.includes(b.id));
-    const b = bids[0];
-    if (!b) return null;
-    const limit = Math.min(ask.qty - ask.used, b.qty - b.used, MAX_CLAIM);
-    const bid = this.bid(b.id)!;
-    const id = crypto.randomUUID();
-    this.sql.exec(`UPDATE allocs SET used = used + ? WHERE n = ? AND ((side = 'ask' AND id = ?) OR (side = 'bid' AND id = ?))`, limit, n, seller, b.id);
-    this.sql.exec('INSERT INTO claims (id, n, bid, seller, reserved, expires) VALUES (?, ?, ?, ?, ?, ?)', id, n, b.id, seller, limit, this.now() + CLAIM_SECONDS * 1000);
-    return { id, bid: b.id, site: bid.site, job: bid.job, limit };
+    const open = [...this.alloc.bids].filter(([id, a]) => a.qty > a.used && !skip.includes(id)).sort((x, y) => (y[1].qty - y[1].used) - (x[1].qty - x[1].used));
+    for (const [bidId, a] of open) {
+      const bid = this.bid(bidId);
+      if (!bid || bid.state !== 'open') continue;
+      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM);
+      const id = crypto.randomUUID();
+      ask.used += limit; a.used += limit;
+      this.sql.exec('INSERT INTO claims (id, n, bid, seller, reserved, expires) VALUES (?, ?, ?, ?, ?, ?)', id, n, bidId, seller, limit, this.now() + CLAIM_SECONDS * 1000);
+      return { id, bid: bidId, site: bid.site, job: bid.job, limit };
+    }
+    return null;
   }
 
   /** After leasing: the lease and its cost (≤ limit), or no lease (the claim is released). */
@@ -146,7 +167,7 @@ export class Market {
     const c = this.sql.exec<{ n: number; bid: string; seller: string; reserved: number }>('SELECT n, bid, seller, reserved FROM claims WHERE id = ? AND done = 0 AND lease IS NULL', claimId)[0];
     if (!c) return;
     const unused = lease ? Math.max(0, c.reserved - cost) : c.reserved;
-    this.sql.exec(`UPDATE allocs SET used = MAX(0, used - ?) WHERE n = ? AND ((side = 'ask' AND id = ?) OR (side = 'bid' AND id = ?))`, unused, c.n, c.seller, c.bid);
+    if (this.alloc.n === c.n) for (const a of [this.alloc.asks.get(c.seller), this.alloc.bids.get(c.bid)]) if (a) a.used = Math.max(0, a.used - unused);
     if (lease) this.sql.exec('UPDATE claims SET lease = ?, cost = ? WHERE id = ?', lease, Math.min(cost, c.reserved), claimId);
     else this.sql.exec('UPDATE claims SET done = 1 WHERE id = ?', claimId);
   }
@@ -209,15 +230,24 @@ export class Market {
 
   // ---- Public views ----
 
-  /** Order book depth by price level (no identities), and the last intervals. */
-  book(intervals = 60) {
+  private bookCache: { at: number; value: ReturnType<Market['readBook']> } | null = null;
+
+  /** Order book depth by price level (no identities), and the last intervals. Read at most every 30 s. */
+  book() {
+    if (!this.bookCache || this.now() - this.bookCache.at > 30_000) this.bookCache = { at: this.now(), value: this.readBook() };
+    return { ...this.bookCache.value, recent: this.recent };
+  }
+  private readBook() {
     const bidLevels = this.sql.exec<{ market: string; price: number; n: number }>(`SELECT market, price, COUNT(*) AS n FROM bids WHERE state = 'open' GROUP BY market, price ORDER BY price DESC`);
-    const askLevels = this.sql.exec<{ price: number; n: number; supply: number }>(`SELECT reserve AS price, COUNT(*) AS n, SUM(forecast) AS supply FROM sellers WHERE reserve IS NOT NULL GROUP BY reserve ORDER BY reserve`);
-    const recent = this.sql.exec<{ n: number; price: number | null; volume: number; demand: number; supply: number }>(
-      'SELECT n, price, volume, demand, supply FROM intervals ORDER BY n DESC LIMIT ?', intervals);
+    const levels = new Map<number, { price: number; n: number; supply: number }>();
+    for (const s of this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers WHERE reserve IS NOT NULL')) {
+      const l = levels.get(s.reserve) ?? { price: s.reserve, n: 0, supply: 0 };
+      l.n++; l.supply += Math.round(this.forecast.get(s.site) ?? 0);
+      levels.set(s.reserve, l);
+    }
     const day = this.interval() - 86400 / AUCTION_SECONDS;
     const totals = this.sql.exec<{ work: number | null; amount: number | null }>('SELECT SUM(work) AS work, SUM(amount) AS amount FROM fills WHERE n > ?', day)[0]!;
-    return { bids: bidLevels, asks: askLevels.map(a => ({ ...a, supply: Math.round(a.supply) })), recent, day: { work: totals.work ?? 0, amount: totals.amount ?? 0 } };
+    return { bids: bidLevels, asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 } };
   }
 
   /** Totals for checks: what buyers paid, sellers earned and the platform kept. */

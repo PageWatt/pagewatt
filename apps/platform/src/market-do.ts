@@ -15,7 +15,7 @@ export interface OpenBid { bid: string; site: string; job: string; market: strin
 export class MarketDO extends DurableObject<Env> {
   private market: Market;
   private key: Promise<CryptoKey | null> | null = null;
-  /** Each bid's remaining work, refreshed at most once a minute (it costs a read of the job's tasks). */
+  /** Each bid's remaining work, refreshed at most every 5 minutes (it costs a read of up to 100 of the job's tasks). */
   private remaining = new Map<string, { milli: number; at: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -53,7 +53,7 @@ export class MarketDO extends DurableObject<Env> {
     const remaining = new Map<string, number>();
     for (const b of open) {
       const hit = this.remaining.get(b.id);
-      if (hit && Date.now() - hit.at < 60_000) { remaining.set(b.id, hit.milli); continue; }
+      if (hit && Date.now() - hit.at < 300_000) { remaining.set(b.id, hit.milli); continue; }
       let milli = 0;
       try { milli = await this.env.SITES.get(this.env.SITES.idFromName(b.site)).remainingMilli(b.job); } catch { /* counted as none */ }
       this.remaining.set(b.id, { milli, at: Date.now() });

@@ -411,7 +411,7 @@ export class Queue {
    * Reads at most `cap` tasks: an auction only needs to know whether there is more than one interval's
    * worth, and Durable Object storage bills every row read.
    */
-  remainingMilli(job: string, cap = 500): number {
+  remainingMilli(job: string, cap = 100): number {
     const row = this.job(job);
     if (!row || row.state !== 'active') return 0;
     const spec = JSON.parse(row.spec) as JobSpec;
