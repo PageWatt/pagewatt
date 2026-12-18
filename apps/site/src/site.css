@@ -434,11 +434,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .prose .lead { margin-top: var(--pw-space-4); }
 .prose dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--pw-space-2) var(--pw-space-6); }
 .prose dt { font-family: var(--pw-font-mono); font-size: var(--pw-text-sm); }
-.prose dd { margin: 0; color: var(--pw-text-muted); }
+.prose dd { margin: 0; color: var(--pw-text-muted); min-width: 0; }
+@media (max-width: 560px) { .prose dl { grid-template-columns: 1fr; gap: var(--pw-space-1) 0; } .prose dd { margin-bottom: var(--pw-space-3); } }
 .prose .anchor { margin-left: 0.35em; color: var(--pw-text-subtle); text-decoration: none; opacity: 0; transition: opacity var(--pw-duration-fast); font-weight: 400; }
 .prose h2:hover .anchor, .prose h3:hover .anchor, .prose .anchor:focus { opacity: 1; }
 .steps { counter-reset: step; list-style: none; padding: 0 !important; display: grid; gap: var(--pw-space-8) !important; }
-.steps > li { counter-increment: step; position: relative; padding-left: 3rem; }
+.steps > li { counter-increment: step; position: relative; padding-left: 3rem; min-width: 0; } /* min-width 0: a long code line scrolls inside its block instead of widening the page */
+@media (max-width: 560px) { .steps > li { padding-left: 2.5rem; } }
 .steps > li::before { content: counter(step); position: absolute; left: 0; top: 0.05em; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: var(--pw-text-sm); background: var(--pw-bg-inverse); color: var(--pw-text-inverse); }
 .steps > li > h3 { margin-top: 0; }
 .steps > li > * + * { margin-top: var(--pw-space-3); }
@@ -558,9 +560,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 main, .site-footer { overflow-wrap: break-word; }
 pre, table { overflow-wrap: normal; }
 /* Short inline code stays on one line in running text; long values may still wrap. */
-.prose > p > code, .prose > ul > li > code, .prose > ol > li > p > code, .steps p > code { overflow-wrap: normal; word-break: normal; }
+.prose :not(pre) > code { overflow-wrap: anywhere; word-break: normal; } /* a long path or URL breaks instead of widening the page */
+/* Plain <pre> blocks in docs (no .code wrapper): same look, and they scroll inside instead of widening the page. */
+.prose pre:not(.code pre) { margin: var(--pw-space-5) 0; padding: 1rem 1.1rem; overflow-x: auto; max-width: 100%; border-radius: var(--pw-radius-md); background: var(--pw-code-bg); color: var(--pw-code-text); border: 1px solid #262624; font-size: 0.8125rem; line-height: 1.65; tab-size: 2; }
+.prose pre:not(.code pre) > code { font-size: 1em; }
+.prose li, .prose dd, .prose td { min-width: 0; }
 .prose > p > code:not(:where([data-long])) { white-space: nowrap; }
-@media (max-width: 640px) { .api .path { overflow-wrap: anywhere; } }
+@media (max-width: 640px) { .api .path { overflow-wrap: anywhere; } .prose :not(pre) > code { white-space: normal !important; } }
 
 /* ---- Enterprises: savings calculator, wide diagram ---- */
 .calc { display: grid; gap: var(--pw-space-6); }
@@ -651,8 +657,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .download__sum { font-size: var(--pw-text-xs); color: var(--pw-text-muted); overflow-wrap: anywhere; }
 .download__sum code { font-size: 0.6875rem; }
 .download__note { margin-top: var(--pw-space-6); font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
-.steps { counter-reset: step; list-style: none; display: grid; gap: var(--pw-space-5); }
-.steps li { counter-increment: step; position: relative; padding-left: 2.75rem; color: var(--pw-text-muted); line-height: var(--pw-leading-normal); }
-.steps li b { color: var(--pw-text); }
-.steps li::before { content: counter(step); position: absolute; left: 0; top: -0.1em; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--pw-accent); color: #fff; font-weight: var(--pw-weight-semibold); font-size: var(--pw-text-sm); }
+.dl-steps { counter-reset: step; list-style: none; display: grid; gap: var(--pw-space-5); }
+.dl-steps li { counter-increment: step; position: relative; padding-left: 2.75rem; color: var(--pw-text-muted); line-height: var(--pw-leading-normal); min-width: 0; }
+.dl-steps li b { color: var(--pw-text); }
+.dl-steps li::before { content: counter(step); position: absolute; left: 0; top: -0.1em; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--pw-accent); color: #fff; font-weight: var(--pw-weight-semibold); font-size: var(--pw-text-sm); }
 .list-check--no li::before { background: var(--pw-text-muted) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5l6 6M11 5l-6 6' fill='none' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 0.75rem no-repeat; }
