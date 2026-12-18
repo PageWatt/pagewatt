@@ -1,0 +1,227 @@
+/*
+ * PageWatt design tokens. CSS custom properties only: no selectors that style elements.
+ * Light by default, dark through prefers-color-scheme, and a forced theme with
+ * <html data-theme="light|dark"> (wins over the system setting).
+ *
+ * Naming: --pw-<group>-<name>. Raw palette values (--pw-gray-*, --pw-volt-*…) are for building
+ * the semantic tokens below; apps should use the semantic ones (--pw-bg, --pw-text, --pw-accent…).
+ */
+
+:root {
+  /* ---- Palette (raw) ---- */
+  --pw-gray-0: #ffffff;
+  --pw-gray-25: #fbfbfa;
+  --pw-gray-50: #f6f6f4;
+  --pw-gray-100: #ededea;
+  --pw-gray-150: #e3e3df;
+  --pw-gray-200: #d6d6d1;
+  --pw-gray-300: #b9b9b3;
+  --pw-gray-400: #8f8f89;
+  --pw-gray-500: #6b6b66;
+  --pw-gray-600: #50504c;
+  --pw-gray-700: #3a3a37;
+  --pw-gray-800: #262624;
+  --pw-gray-850: #1c1c1b;
+  --pw-gray-900: #141413;
+  --pw-gray-950: #0c0c0b;
+
+  /* Volt: the brand accent (the bolt). Fills and highlights; text uses --pw-accent-text. */
+  --pw-volt-100: #fff4cc;
+  --pw-volt-300: #ffdc5c;
+  --pw-volt-400: #ffcc1f;
+  --pw-volt-500: #f2b600;
+  --pw-volt-700: #8a6400;
+  --pw-volt-800: #6b4d00;
+
+  /* Signal colors */
+  --pw-green-500: #1f9d55;
+  --pw-green-700: #136b39;
+  --pw-green-300: #4fd68a;
+  --pw-blue-600: #2453c9;
+  --pw-blue-300: #8fb0ff;
+  --pw-red-600: #c4352b;
+  --pw-red-300: #ff8a80;
+  --pw-amber-600: #b25e00;
+  --pw-amber-300: #ffb35c;
+
+  /* ---- Semantic colors (light) ---- */
+  --pw-bg: var(--pw-gray-25);
+  --pw-bg-raised: var(--pw-gray-0);
+  --pw-bg-sunken: var(--pw-gray-50);
+  --pw-bg-inverse: var(--pw-gray-900);
+  --pw-surface: var(--pw-gray-0);
+  --pw-surface-hover: var(--pw-gray-50);
+  --pw-border: var(--pw-gray-150);
+  --pw-border-strong: var(--pw-gray-200);
+  --pw-text: var(--pw-gray-900);
+  --pw-text-muted: var(--pw-gray-500);
+  --pw-text-subtle: var(--pw-gray-400);
+  --pw-text-inverse: var(--pw-gray-25);
+  --pw-accent: var(--pw-volt-400);
+  --pw-accent-strong: var(--pw-volt-500);
+  --pw-accent-soft: var(--pw-volt-100);
+  --pw-accent-text: var(--pw-volt-800);
+  --pw-on-accent: var(--pw-gray-950);
+  --pw-link: var(--pw-blue-600);
+  --pw-ok: var(--pw-green-500);
+  --pw-ok-text: var(--pw-green-700);
+  --pw-warn: var(--pw-amber-600);
+  --pw-danger: var(--pw-red-600);
+  --pw-focus: var(--pw-blue-600);
+  --pw-code-bg: var(--pw-gray-900);
+  --pw-code-text: #e9e9e4;
+  --pw-selection: var(--pw-volt-300);
+
+  /* ---- Typography ---- */
+  --pw-font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --pw-font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --pw-font-serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --pw-font-mono: ui-monospace, "Cascadia Code", "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Type scale (fluid where it matters: display sizes grow with the viewport) */
+  --pw-text-xs: 0.75rem;     /* 12 */
+  --pw-text-sm: 0.875rem;    /* 14 */
+  --pw-text-md: 1rem;        /* 16 */
+  --pw-text-lg: 1.125rem;    /* 18 */
+  --pw-text-xl: 1.375rem;    /* 22 */
+  --pw-text-2xl: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+  --pw-text-3xl: clamp(1.875rem, 1.4rem + 1.8vw, 2.625rem);
+  --pw-text-4xl: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+  --pw-text-5xl: clamp(2.75rem, 1.6rem + 4.6vw, 5.25rem);
+
+  --pw-leading-tight: 1.08;
+  --pw-leading-snug: 1.25;
+  --pw-leading-normal: 1.55;
+  --pw-leading-relaxed: 1.7;
+  --pw-tracking-tight: -0.025em;
+  --pw-tracking-display: -0.035em;
+  --pw-tracking-caps: 0.08em;
+  --pw-weight-regular: 400;
+  --pw-weight-medium: 500;
+  --pw-weight-semibold: 600;
+  --pw-weight-bold: 700;
+
+  /* ---- Spacing (4 px base) ---- */
+  --pw-space-1: 0.25rem;
+  --pw-space-2: 0.5rem;
+  --pw-space-3: 0.75rem;
+  --pw-space-4: 1rem;
+  --pw-space-5: 1.25rem;
+  --pw-space-6: 1.5rem;
+  --pw-space-8: 2rem;
+  --pw-space-10: 2.5rem;
+  --pw-space-12: 3rem;
+  --pw-space-16: 4rem;
+  --pw-space-20: 5rem;
+  --pw-space-24: 6rem;
+  --pw-space-32: 8rem;
+  --pw-section: clamp(4rem, 2rem + 8vw, 9rem);
+
+  /* ---- Layout ---- */
+  --pw-content: 44rem;   /* reading width */
+  --pw-wide: 76rem;      /* page width */
+  --pw-gutter: clamp(1.25rem, 0.5rem + 3vw, 2.5rem);
+  --pw-header-h: 3.75rem;
+
+  /* ---- Radii ---- */
+  --pw-radius-xs: 4px;
+  --pw-radius-sm: 6px;
+  --pw-radius-md: 10px;
+  --pw-radius-lg: 14px;
+  --pw-radius-xl: 20px;
+  --pw-radius-pill: 999px;
+
+  /* ---- Shadows ---- */
+  --pw-shadow-xs: 0 1px 2px rgb(20 20 19 / 0.06);
+  --pw-shadow-sm: 0 1px 2px rgb(20 20 19 / 0.06), 0 2px 6px rgb(20 20 19 / 0.05);
+  --pw-shadow-md: 0 2px 4px rgb(20 20 19 / 0.05), 0 8px 24px rgb(20 20 19 / 0.08);
+  --pw-shadow-lg: 0 4px 8px rgb(20 20 19 / 0.05), 0 24px 56px rgb(20 20 19 / 0.12);
+  --pw-ring: 0 0 0 3px color-mix(in srgb, var(--pw-focus) 35%, transparent);
+
+  /* ---- Motion ---- */
+  --pw-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pw-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --pw-duration-fast: 140ms;
+  --pw-duration: 240ms;
+  --pw-duration-slow: 700ms;
+  --pw-duration-reveal: 1000ms;
+
+  /* ---- Layers ---- */
+  --pw-z-header: 50;
+  --pw-z-overlay: 80;
+  --pw-z-toast: 100;
+
+  color-scheme: light;
+}
+
+/* ---- Dark ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pw-bg: var(--pw-gray-950);
+    --pw-bg-raised: var(--pw-gray-900);
+    --pw-bg-sunken: #090908;
+    --pw-bg-inverse: var(--pw-gray-50);
+    --pw-surface: var(--pw-gray-900);
+    --pw-surface-hover: var(--pw-gray-850);
+    --pw-border: #2a2a27;
+    --pw-border-strong: #3a3a36;
+    --pw-text: #f1f1ec;
+    --pw-text-muted: #a4a49d;
+    --pw-text-subtle: #7a7a74;
+    --pw-text-inverse: var(--pw-gray-900);
+    --pw-accent-soft: #2e2504;
+    --pw-accent-text: var(--pw-volt-300);
+    --pw-link: var(--pw-blue-300);
+    --pw-ok: var(--pw-green-300);
+    --pw-ok-text: var(--pw-green-300);
+    --pw-warn: var(--pw-amber-300);
+    --pw-danger: var(--pw-red-300);
+    --pw-focus: var(--pw-blue-300);
+    --pw-code-bg: #111110;
+    --pw-selection: var(--pw-volt-700);
+    --pw-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+    --pw-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.3);
+    --pw-shadow-md: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);
+    --pw-shadow-lg: 0 4px 8px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --pw-bg: var(--pw-gray-950);
+  --pw-bg-raised: var(--pw-gray-900);
+  --pw-bg-sunken: #090908;
+  --pw-bg-inverse: var(--pw-gray-50);
+  --pw-surface: var(--pw-gray-900);
+  --pw-surface-hover: var(--pw-gray-850);
+  --pw-border: #2a2a27;
+  --pw-border-strong: #3a3a36;
+  --pw-text: #f1f1ec;
+  --pw-text-muted: #a4a49d;
+  --pw-text-subtle: #7a7a74;
+  --pw-text-inverse: var(--pw-gray-900);
+  --pw-accent-soft: #2e2504;
+  --pw-accent-text: var(--pw-volt-300);
+  --pw-link: var(--pw-blue-300);
+  --pw-ok: var(--pw-green-300);
+  --pw-ok-text: var(--pw-green-300);
+  --pw-warn: var(--pw-amber-300);
+  --pw-danger: var(--pw-red-300);
+  --pw-focus: var(--pw-blue-300);
+  --pw-code-bg: #111110;
+  --pw-selection: var(--pw-volt-700);
+  --pw-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --pw-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.3);
+  --pw-shadow-md: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);
+  --pw-shadow-lg: 0 4px 8px rgb(0 0 0 / 0.35), 0 24px 56px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* No motion when the visitor asks for none: durations collapse, apps check this too. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pw-duration-fast: 0ms;
+    --pw-duration: 0ms;
+    --pw-duration-slow: 0ms;
+    --pw-duration-reveal: 0ms;
+  }
+}

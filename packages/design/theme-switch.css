@@ -1,0 +1,9 @@
+/* The standard three-way theme switch (light / system / dark). Uses tokens.css. */
+.pw-theme-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-pill); background: var(--pw-bg-sunken); }
+.pw-theme-switch button { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--pw-radius-pill); background: transparent; color: var(--pw-text-muted); cursor: pointer; transition: background var(--pw-duration-fast), color var(--pw-duration-fast); }
+.pw-theme-switch button:hover { color: var(--pw-text); }
+.pw-theme-switch button[aria-pressed="true"] { background: var(--pw-surface); color: var(--pw-text); box-shadow: var(--pw-shadow-xs); }
+.pw-theme-switch button:focus-visible { outline: 2px solid var(--pw-focus); outline-offset: 1px; }
+.pw-theme-switch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Touch: 40 px targets. */
+@media (pointer: coarse) { .pw-theme-switch button { width: 2.5rem; height: 2.5rem; } }
