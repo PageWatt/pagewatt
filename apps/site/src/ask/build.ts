@@ -20,7 +20,8 @@ interface EmbedJob {
 
 /** Top-level SPEC.md sections left out: 1 (positioning against others), 9 (admin console), 13 (roadmap), 15 (open questions). */
 export const SPEC_SKIP = ['1', '9', '13', '15'];
-export const SPEC_URL = 'https://github.com/PageWatt/pagewatt/blob/main/SPEC.md';
+// The repository is private until launch: SPEC passages cite the public job-spec docs page instead of GitHub.
+export const SPEC_URL = '/docs/job-spec/';
 
 /** Passages of every built page (fileName → html) and of SPEC.md. */
 export function collectPassages(pages: Record<string, string>, specMd: string | null): Passage[] {
