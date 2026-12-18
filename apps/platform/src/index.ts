@@ -29,7 +29,7 @@
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
 import {
-  fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
+  fitsDevice, validateJob, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
   type CreateJobRequest, type IdleChoice, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest
 } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
@@ -49,7 +49,8 @@ import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts
 import { Owners, type Site } from './owners.ts';
 import { actionsOf, can, currentMember, denied, KEY_ROLES, type Action, type Principal } from './iam.ts';
 import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
-import { promptRoutes, promptSpec, readDraft, recipeRoutes } from './prompts.ts';
+import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompts.ts';
+import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
 import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
@@ -348,6 +349,7 @@ export default {
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'v1') return url.pathname === '/' ? json({ service: 'pagewatt-platform', api: 'v1' }) : fail(404, 'not found');
     const owners = env.DB ? new Owners(d1(env.DB)) : null;
+    await refreshSpeeds(env.DB);
 
     // ---- Runner ----
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'lease') {
@@ -402,6 +404,7 @@ export default {
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
     if (parts[1] === 'market') return marketRoutes(req, env, parts);
     if (parts[1] === 'prompts') return promptRoutes(req, parts);
+    if (parts[1] === 'models') return modelRoutes(req, env, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {
       if (!env.ADMIN_TOKEN || !(await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN))) return fail(401, 'admin token required');
       if (!env.DB) return fail(501, 'no ledger');
@@ -523,6 +526,11 @@ export default {
         if (problems.length) return json({ errors: problems }, 422);
         r.knownAnswers = undefined; // owners can't plant answers; they grow from agreeing results
       }
+      // A model we did not pin ourselves is checked against Hugging Face (never trusted from the request).
+      if (r.spec && typeof r.spec === 'object' && validateJob(r.spec).ok) {
+        const problems = await modelProblems(r.spec);
+        if (problems.length) return json({ errors: problems }, 422);
+      }
       const out = await s.createJob(siteId, r);
       return 'errors' in out ? json(out, 422) : json(out, 201);
     }
@@ -552,7 +560,7 @@ export default {
       const domain = who.kind === 'owner' ? who.site.domain : (r.sitemap ? new URL(r.sitemap).hostname : '');
       const sitemap = r.sitemap ?? `https://${domain}/sitemap.xml`;
       if (!domain || !isPublicUrl(sitemap)) return fail(400, 'sitemap: a public https URL');
-      const { spec, errors } = promptSpec(draft, { type: 'sitemap', url: sitemap, extract: 'main-text' });
+      const { spec, errors } = await promptSpecAsync(draft, { type: 'sitemap', url: sitemap, extract: 'main-text' });
       if (errors.length) return json({ errors }, 422);
       spec.modes = ['own', 'exchange'];
       const out = await s.createSitemapJob(siteId, spec, sitemap, domain, r.watchHours ?? undefined);

@@ -3,7 +3,7 @@
 // tests pass node:sqlite. Nothing here knows about HTTP.
 
 import {
-  PASSAGE_WORDS, chunkParagraphs, taskPrice,
+  PASSAGE_WORDS, chunkParagraphs, taskPrice, taskUnits, hasMeasuredSpeed, speedUnit, type ReferenceSpeed,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
   sameResult, sha256Hex, taskInfo, validateJob, outputKind, generateParams, checkGenerated, sameGenerated, encodeGenerateInput,
   imagesOfPage, isPublicUrl, textMetric, SKIPPED,
@@ -78,6 +78,8 @@ export interface Settlement {
   mode: LeaseMode; via: string | null; job: string; milli: number; tasks: number;
   /** For the contributor's impact: their key, busy time on this lease (capped by its duration), first submission of a page view. */
   contributor: string; busySeconds: number; visit: boolean;
+  /** Work units done, for models without a measured speed (their estimate grows from these, SPEC §5.1). */
+  sample?: { model: string; label: string; unit: ReferenceSpeed['unit']; units: number };
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
 export type Outside = { via: string; mode: 'exchange' | 'cause' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number };
@@ -456,7 +458,7 @@ export class Queue {
     // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.
     const runawayCheck = spec.task === 'automatic-speech-recognition';
     const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
-    let accepted = 0, rejected = 0, worth = 0, workDone = 0;
+    let accepted = 0, rejected = 0, worth = 0, workDone = 0, units = 0;
 
     for (const r of req.results ?? []) {
       const task = inLease.has(r.id) ? this.task(r.id) : undefined;
@@ -491,6 +493,7 @@ export class Queue {
       accepted++;
       workDone++;
       worth += taskPrice(spec, task.input) ?? 0;
+      units += taskUnits(spec, task.input);
     }
 
     // Tasks in the lease that came back without a result go back to the queue.
@@ -506,6 +509,7 @@ export class Queue {
     this.finishJobIfDone(lease.job);
     const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
     const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true };
+    if (workDone > 0 && !hasMeasuredSpeed(spec)) settlement.sample = { model: spec.model.sha256, label: spec.model.id, unit: speedUnit(spec), units };
     return { accepted, rejected, settlement };
   }
 
