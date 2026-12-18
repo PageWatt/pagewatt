@@ -1,37 +1,29 @@
 /* Organization settings, org picker, dialogs and toasts (org.ts).
-   Colors only through custom properties: light by default; dark with <html data-theme="dark">, or
-   <html data-theme="system"> follows the device (prefers-color-scheme). Dark stays opt-in through the
-   attribute until the dashboard-wide theme pass sets it, so these pages never go dark on a light page.
-   Usable from 360px wide. */
+   Colors come from the PageWatt tokens (packages/design/tokens.css, imported by style.css), so these
+   pages follow the dashboard's light / system / dark switch. Below: only what the tokens don't have
+   (role colors, dialogs, toasts). Usable from 360px wide. */
 
 :root {
-  --pw-surface: #fff; --pw-surface-2: #f6f7f9; --pw-surface-hover: #f1f3f6; --pw-border: #e2e6ec; --pw-border-strong: #c3cad6;
-  --pw-text: #1d2430; --pw-text-muted: #5a6474; --pw-accent: #1f6f43; --pw-accent-text: #fff; --pw-link: #24569a;
-  --pw-danger: #a3302a; --pw-danger-bg: #fdecea; --pw-danger-border: #e0b4b0; --pw-danger-solid: #b3261e;
-  --pw-shadow: 0 8px 28px rgba(16, 24, 40, .14); --pw-backdrop: rgba(16, 24, 40, .45);
+  --pw-surface-2: var(--pw-bg-sunken);
+  --pw-danger-bg: color-mix(in srgb, var(--pw-danger) 8%, var(--pw-surface));
+  --pw-danger-border: color-mix(in srgb, var(--pw-danger) 35%, var(--pw-border));
+  --pw-danger-solid: var(--pw-red-600); --pw-on-danger: #fff;
+  --pw-shadow: var(--pw-shadow-lg); --pw-backdrop: rgb(12 12 11 / 0.45);
+  --pw-toast-bg: var(--pw-bg-inverse); --pw-toast-text: var(--pw-text-inverse);
   --pw-owner-bg: #efe8fb; --pw-owner: #5b3a9b; --pw-admin-bg: #e6effc; --pw-admin: #1f4f96; --pw-developer-bg: #e3f3e9; --pw-developer: #1f6f43;
-  --pw-billing-bg: #fdf1dd; --pw-billing: #8a5a00; --pw-viewer-bg: #eef1f5; --pw-viewer: #4d5666;
-  --pw-toast-bg: #1d2430; --pw-toast-text: #fff;
+  --pw-billing-bg: #fdf1dd; --pw-billing: #8a5a00; --pw-viewer-bg: var(--pw-gray-100); --pw-viewer: var(--pw-gray-600);
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] {
-    --pw-surface: #161b22; --pw-surface-2: #1c222b; --pw-surface-hover: #222a35; --pw-border: #2d3540; --pw-border-strong: #3d4756;
-    --pw-text: #e6eaf0; --pw-text-muted: #9aa5b5; --pw-accent: #2e9b5b; --pw-accent-text: #fff; --pw-link: #7fb0f5;
-    --pw-danger: #f08a82; --pw-danger-bg: #3a1d1b; --pw-danger-border: #6b302b; --pw-danger-solid: #c7372e;
-    --pw-shadow: 0 8px 28px rgba(0, 0, 0, .5); --pw-backdrop: rgba(0, 0, 0, .6);
+  :root:not([data-theme="light"]) {
+    --pw-backdrop: rgb(0 0 0 / 0.6);
     --pw-owner-bg: #2f2547; --pw-owner: #c9b3f5; --pw-admin-bg: #1d2c45; --pw-admin: #9cc0f7; --pw-developer-bg: #183326; --pw-developer: #8fd4aa;
-    --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: #262d37; --pw-viewer: #b4bdca;
-    --pw-toast-bg: #e6eaf0; --pw-toast-text: #161b22;
+    --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
   }
 }
 :root[data-theme="dark"] {
-  --pw-surface: #161b22; --pw-surface-2: #1c222b; --pw-surface-hover: #222a35; --pw-border: #2d3540; --pw-border-strong: #3d4756;
-  --pw-text: #e6eaf0; --pw-text-muted: #9aa5b5; --pw-accent: #2e9b5b; --pw-accent-text: #fff; --pw-link: #7fb0f5;
-  --pw-danger: #f08a82; --pw-danger-bg: #3a1d1b; --pw-danger-border: #6b302b; --pw-danger-solid: #c7372e;
-  --pw-shadow: 0 8px 28px rgba(0, 0, 0, .5); --pw-backdrop: rgba(0, 0, 0, .6);
+  --pw-backdrop: rgb(0 0 0 / 0.6);
   --pw-owner-bg: #2f2547; --pw-owner: #c9b3f5; --pw-admin-bg: #1d2c45; --pw-admin: #9cc0f7; --pw-developer-bg: #183326; --pw-developer: #8fd4aa;
-  --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: #262d37; --pw-viewer: #b4bdca;
-  --pw-toast-bg: #e6eaf0; --pw-toast-text: #161b22;
+  --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
 }
 
 /* ---- Org picker (header) ---- */
@@ -52,7 +44,7 @@
 .menu-item:hover, .menu-item:focus-visible { background: var(--pw-surface-hover); }
 .menu-item.current { font-weight: 600; }
 .menu-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-item .check { width: 14px; color: var(--pw-accent); }
+.menu-item .check { width: 14px; color: var(--pw-accent-text); }
 .menu-sep { height: 1px; background: var(--pw-border); margin: 6px 0; }
 
 /* ---- Page structure ---- */
@@ -66,9 +58,8 @@ button.link { border: 0; background: none; padding: 0 4px; min-height: 0; color:
 .tabs a { flex: none; padding: 10px 14px; min-height: 40px; color: var(--pw-text-muted); text-decoration: none; font-size: 14px; font-weight: 500;
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a:hover { color: var(--pw-text); }
-.tabs a.active { color: var(--pw-text); border-bottom-color: var(--pw-accent); }
+.tabs a.active { color: var(--pw-text); border-bottom-color: var(--pw-accent-strong); }
 
-.card.flush { padding: 0; overflow: hidden; }
 .card.narrow { max-width: 640px; margin-left: auto; margin-right: auto; }
 .toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 16px 20px 12px; }
 .toolbar h2 { margin: 0 0 2px; }
@@ -119,7 +110,7 @@ button.link { border: 0; background: none; padding: 0 4px; min-height: 0; color:
   width: 100%; max-width: none; background: var(--pw-surface); color: var(--pw-text); }
 .field.grow { flex: 1; min-width: 200px; margin: 0; }
 .radio-card { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--pw-border); border-radius: 8px; margin: 0 0 6px; cursor: pointer; font-weight: 400; }
-.radio-card:has(input:checked) { border-color: var(--pw-accent); background: var(--pw-surface-2); }
+.radio-card:has(input:checked) { border-color: var(--pw-accent-strong); background: var(--pw-surface-2); }
 .radio-card input { margin-top: 3px; }
 .radio-card > span { display: grid; gap: 3px; justify-items: start; }
 
@@ -128,7 +119,8 @@ button.link { border: 0; background: none; padding: 0 4px; min-height: 0; color:
 .danger-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--pw-border); }
 .danger-row:first-of-type { border-top: 0; }
 .danger-row p { margin: 2px 0 0; }
-button.danger-solid { background: var(--pw-danger-solid); border-color: var(--pw-danger-solid); color: var(--pw-accent-text); font-weight: 600; }
+button.danger-solid { background: var(--pw-danger-solid); border-color: var(--pw-danger-solid); color: var(--pw-on-danger); font-weight: 600; }
+button.danger-solid:hover { background: color-mix(in srgb, var(--pw-danger-solid) 88%, black); }
 
 /* ---- Dialogs ---- */
 dialog.modal { border: 1px solid var(--pw-border); border-radius: 12px; padding: 0; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px);
@@ -144,19 +136,13 @@ dialog.modal footer { display: flex; justify-content: flex-end; gap: 8px; paddin
 /* ---- Toasts ---- */
 .toast { position: fixed; z-index: 100; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 10px 16px; border-radius: 8px;
   background: var(--pw-toast-bg); color: var(--pw-toast-text); box-shadow: var(--pw-shadow); font-size: 14px; }
-.toast.error { background: var(--pw-danger-solid); color: var(--pw-accent-text); }
+.toast.error { background: var(--pw-danger-solid); color: var(--pw-on-danger); }
 
 /* ---- Touch targets and narrow screens ---- */
 .card.flush button, .tabs a, .toolbar .button, .danger-row button, dialog.modal footer button, .card.narrow button { min-height: 40px; }
 @media (max-width: 720px) {
-  header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
   .picker { margin-left: 0; }
   .picker summary { max-width: 46vw; }
-  .nav { order: 3; width: 100%; margin: 0; overflow-x: auto; gap: 4px; }
-  .nav a { flex: none; padding: 10px 8px; min-height: 40px; }
-  #who { margin-left: auto; }
-  #who .who-email { display: none; }
-  main { padding: 14px 12px; }
   .toolbar { padding: 14px 14px 10px; }
   .toolbar .row, .toolbar input[type=search] { width: 100%; }
   .toolbar .row button { flex: 1; }

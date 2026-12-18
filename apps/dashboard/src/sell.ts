@@ -48,7 +48,7 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
       <p class="small">Last clearing price: ${m.lastUsdPerHour === null ? '<span class="muted">no trade yet since the market last started</span>'
         : `<b>${usd(m.lastUsdPerHour, 2)}</b> per reference hour`}</p>
       <form class="row" id="sell-form">
-        <label>Lowest price <input type="number" name="price" min="0.001" max="100" step="0.001" required value="${reserve ?? m.lastUsdPerHour ?? 0.04}" style="width:110px"> USD per reference hour</label>
+        <label>Lowest price <input type="number" name="price" min="0.001" max="100" step="0.001" required value="${reserve ?? m.lastUsdPerHour ?? 0.04}" class="w-price"> USD per reference hour</label>
         <button class="primary">${reserve === null ? 'Start selling' : 'Change price'}</button>
         ${reserve === null ? '' : '<button type="button" class="danger" id="sell-stop">Stop selling</button>'}
       </form>
@@ -142,12 +142,12 @@ export async function speedrunForm(ui: Ui, where: HTMLElement, site: string, job
       ${seconds === null ? '<div class="error">This job\'s model has no measured reference speed yet, so it can\'t be traded.</div>' : `
       <form id="speedrun-form">
         <div class="row">
-          <label>Up to <input type="number" name="price" min="0.001" step="0.001" required value="${start}" style="width:110px"></label>
+          <label>Up to <input type="number" name="price" min="0.001" step="0.001" required value="${start}" class="w-price"></label>
           <select name="per"><option value="hour">USD per reference hour</option><option value="unit">USD per ${esc(unit)}</option></select>
           <span class="small muted" id="speedrun-eq"></span>
         </div>
         <div class="row">
-          <label>Budget <input type="number" name="budget" min="0.01" max="${room}" step="0.01" required value="${Math.min(5, room)}" style="width:100px"> USD</label>
+          <label>Budget <input type="number" name="budget" min="0.01" max="${room}" step="0.01" required value="${Math.min(5, room)}" class="w-budget"> USD</label>
           <label>Until <input type="date" name="deadline"> <span class="small muted">(optional)</span></label>
         </div>
         <div class="row"><button class="primary" ${room < 0.01 ? 'disabled' : ''}>Place the bid</button> <button type="button" id="speedrun-close">Close</button></div>

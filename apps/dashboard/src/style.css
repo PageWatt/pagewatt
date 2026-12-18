@@ -1,45 +1,39 @@
-:root { --ink: #1d2430; --muted: #5a6474; --line: #e2e6ec; --bg: #f7f8fa; --green: #1f6f43; --red: #a3302a; --blue: #24569a; }
-* { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); }
-.brand { font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
-#who { font-size: 14px; color: var(--muted); display: flex; gap: 12px; align-items: center; }
-main { max-width: 880px; margin: 0 auto; padding: 24px; }
-h1 { font-size: 26px; margin: 8px 0 16px; }
-h2 { font-size: 18px; margin: 0 0 10px; }
-.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 18px; }
-.muted { color: var(--muted); }
-.small { font-size: 13px; }
-a { color: var(--blue); }
-button, .button { font: inherit; padding: 7px 14px; border-radius: 7px; border: 1px solid #c3cad6; background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
-button.primary, .button.primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
-button.danger { color: var(--red); border-color: #e0b4b0; }
-button:disabled { opacity: .55; cursor: default; }
-input[type=text], input[type=email], input[type=url] { font: inherit; padding: 8px 10px; border: 1px solid #c3cad6; border-radius: 7px; width: 100%; max-width: 420px; }
-form.row, .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
-pre { background: #f2f4f7; border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
-code { font-size: 13px; background: #f2f4f7; padding: 1px 5px; border-radius: 4px; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
-th { font-weight: 600; color: var(--muted); border-top: 0; }
-.bar { height: 6px; background: #e6e9ee; border-radius: 3px; overflow: hidden; min-width: 120px; }
-.bar i { display: block; height: 100%; background: #2e9b5b; }
-.badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eef1f5; color: var(--muted); }
-.badge.ok { background: #e3f3e9; color: var(--green); }
-.badge.warn { background: #fdf1dd; color: #8a5a00; }
-.notice { padding: 10px 12px; border-radius: 7px; background: #eef5ff; border: 1px solid #cfe0fa; margin: 8px 0; }
-.error { padding: 10px 12px; border-radius: 7px; background: #fdecea; border: 1px solid #f3c3bd; color: var(--red); margin: 8px 0; }
-.login { max-width: 420px; margin: 40px auto; }
-.or { text-align: center; color: var(--muted); margin: 14px 0; font-size: 13px; }
-.providers { display: grid; gap: 8px; }
-.providers .button { text-align: center; }
-ol.steps { padding-left: 20px; } ol.steps li { margin: 4px 0; }
-.nav { display: flex; gap: 16px; margin-right: auto; margin-left: 28px; font-size: 14px; }
-.nav a { color: var(--muted); text-decoration: none; }
-.nav a:hover { color: var(--ink); }
-select, input[type=number], input[type=date] { font: inherit; padding: 7px 8px; border: 1px solid #c3cad6; border-radius: 7px; }
-textarea { box-sizing: border-box; border: 1px solid #c3cad6; border-radius: 7px; padding: 8px; }
+/* Dashboard: shared PageWatt tokens, theme switch and app components (packages/design), plus the few
+   things only the dashboard has. Organization pages, picker, dialogs and toasts: org.css. */
+@import '@pagewatt/design/tokens.css';
+@import '@pagewatt/design/theme-switch.css';
+@import '@pagewatt/design/app.css';
+
+/* Signed-in member, top right. */
+#who { display: flex; gap: var(--pw-space-3); align-items: center; font-size: var(--pw-text-sm); color: var(--pw-text-muted); min-width: 0; }
+#who:empty { display: none; }
+.who-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+#org-slot:empty { display: none; }
+
+/* Back links above a page title ("← Your sites"). */
+main > p.small:first-child { margin: 0 0 var(--pw-space-1); }
+main > p.small:first-child a { color: var(--pw-text-muted); text-decoration: none; font-weight: var(--pw-weight-medium); }
+main > p.small:first-child a:hover { color: var(--pw-text); text-decoration: underline; }
+main > h1 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pw-space-2) var(--pw-space-3); overflow-wrap: anywhere; }
+main > p.muted { max-width: 46rem; }
+
+/* Site page: the idle-compute choice and the market's headline price. */
+.choice { display: flex; gap: var(--pw-space-2); align-items: baseline; margin: var(--pw-space-2) 0; }
+.choice input { flex: none; position: relative; top: 2px; }
+.price { font: var(--pw-weight-semibold) 1.75rem/1.2 var(--pw-font-display); letter-spacing: var(--pw-tracking-tight); margin: var(--pw-space-1) 0 var(--pw-space-2); font-variant-numeric: tabular-nums; }
+.price .small { font-family: var(--pw-font-sans); font-weight: var(--pw-weight-regular); letter-spacing: 0; }
+.credit-plus { color: var(--pw-ok-text); }
+.credit-minus { color: var(--pw-danger); }
+input.w-price { width: 7rem; }
+input.w-budget { width: 6.5rem; }
+input.w-name { max-width: 15rem; }
+.speedrun-box { margin-top: var(--pw-space-4); }
+
 /* Parts of a page the member's role can't change (org.ts roles): controls hidden, content kept. */
 .ro button[data-act], .ro form { display: none; }
-#org-slot:empty { display: none; }
-.table-wrap { overflow-x: auto; }
+
+@media (max-width: 720px) {
+  .who-email { max-width: 60vw; }
+  /* Action buttons in a row of a form take the full width on phones. */
+  form.row > button, form.row > input[type=text], form.row > input[type=url], form.row > input[type=email], form.row > select { flex: 1 1 100%; max-width: none; }
+}

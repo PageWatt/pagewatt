@@ -36,6 +36,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@pagewatt/design':
+        specifier: workspace:*
+        version: link:../../packages/design
       '@pagewatt/spec':
         specifier: workspace:*
         version: link:../../packages/spec

@@ -7,12 +7,14 @@
   "exports": {
     "./tokens.css": "./tokens.css",
     "./theme-switch.css": "./theme-switch.css",
+    "./app.css": "./app.css",
     "./theme": "./theme.ts",
     "./theme-head.js": "./theme-head.js"
   },
   "files": [
     "tokens.css",
     "theme-switch.css",
+    "app.css",
     "theme.ts",
     "theme-head.js"
   ],

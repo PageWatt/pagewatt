@@ -117,14 +117,14 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
       <h2>New order</h2>
       <form id="order">
         <div class="row"><label>Job <select name="preset">${presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select></label>
-          <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required style="max-width:240px"></div>
+          <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required class="w-name"></div>
         <p class="small muted">Inputs: a JSON array or one JSON object per line, each <code>{"ref": "https://the-public-page", "input": "its text"}</code>
         (for audio, <code>input</code> is the public URL of the file). The sites they come from are listed in the order automatically.</p>
         <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
-        <textarea name="inputs" rows="4" style="width:100%;font:13px monospace;margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
+        <textarea name="inputs" rows="4" class="mono" style="margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
         <div class="row">
-          <label>Max price <input type="number" name="price" step="any" min="0" required style="width:110px"> <span class="small muted" id="unit"></span></label>
-          <label>Budget $ <input type="number" name="budget" step="any" min="0" required style="width:100px"></label>
+          <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span></label>
+          <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
         <div class="row"><label>Your key file <input type="file" name="key" accept=".json,application/json" required></label></div>
@@ -246,7 +246,7 @@ export async function marketPage(ui: Ui) {
     <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
     <div class="card">
       <h2>Last price</h2>
-      <p style="font-size:28px;margin:4px 0">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per reference hour</span>`}</p>
+      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per reference hour</span>`}</p>
       <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>

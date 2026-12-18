@@ -6,10 +6,43 @@ import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
 import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
+import { initThemeSwitch } from '@pagewatt/design/theme';
 
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
 const $org = document.getElementById('org-slot')!;
+
+// ---- Chrome: theme switch, phone menu, current page in the navigation, tables that scroll ----
+
+initThemeSwitch();
+const $topbar = document.getElementById('topbar')!;
+const $menu = document.getElementById('menu-toggle')!;
+function setMenu(open: boolean) {
+  $topbar.toggleAttribute('data-open', open);
+  $menu.setAttribute('aria-expanded', String(open));
+}
+$menu.addEventListener('click', () => setMenu(!$topbar.hasAttribute('data-open')));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $topbar.hasAttribute('data-open')) { setMenu(false); $menu.focus(); } });
+
+/** Marks the navigation link of the section being shown. */
+function markNav(path: string) {
+  const section = path === '/' || path.startsWith('/sites/') ? '/' : '/' + (path.split('/')[1] ?? '');
+  document.querySelectorAll<HTMLAnchorElement>('.nav a').forEach(a => {
+    if (a.getAttribute('href') === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+// Every table sits in a .table-wrap, so on a phone it scrolls sideways inside its card instead of
+// widening the page. Pages render tables as plain HTML; this wraps any that aren't yet.
+new MutationObserver(() => {
+  $app.querySelectorAll('table').forEach(t => {
+    if (t.parentElement?.classList.contains('table-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    t.replaceWith(wrap);
+    wrap.append(t);
+  });
+}).observe($app, { childList: true, subtree: true });
 
 // ---- Helpers ----
 
@@ -49,6 +82,8 @@ const ui = (): Ui => ({ app: $app, api, esc, when, go });
 async function route() {
   clearTimeout(poll);
   const path = location.pathname;
+  setMenu(false);
+  markNav(path);
   try {
     if (path === '/login') { $org.innerHTML = ''; return await loginPage(); }
     if (path === '/market') { $who.textContent = ''; $org.innerHTML = ''; return await marketPage(ui()); }
@@ -185,7 +220,7 @@ async function sitePage(id: string) {
     <div class="card${may('jobs.manage') ? '' : ' ro'}">
       <h2>2. Workload</h2>
       <div id="jobs">${jobsTable(id, jobs, runs)}</div>
-      <div id="speedrun"></div>
+      <div id="speedrun" class="speedrun-box"></div>
       <form class="row" id="new-index" style="margin-top:14px">
         <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
         <button class="primary">Build a search index from this sitemap</button>
@@ -196,7 +231,7 @@ async function sitePage(id: string) {
         <form id="new-transcribe" style="margin-top:8px">
           <p class="small muted">One MP3 per line, on ${esc(site.domain)}. Optionally add the page it's published on after a space.
           Long files are cut into 30-second pieces; each reader downloads only the pieces they transcribe.</p>
-          <textarea name="files" rows="4" style="width:100%;font:13px monospace" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1" required></textarea>
+          <textarea name="files" rows="4" class="mono" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1" required></textarea>
           <div class="row">
             <label>Language <select name="language"><option value="en">English (Moonshine tiny, 80 MB)</option><option value="fr">French (Whisper small, 300 MB)</option></select></label>
             <button class="primary">Transcribe</button>
@@ -395,7 +430,7 @@ function capacityCard(cap: any): string {
   const days = [...new Set<string>(cap.days.map((d: any) => d.day))];
   const cell = (day: string, kind: string) => { const r = cap.days.find((d: any) => d.day === day && d.kind === kind); return r ? `${credits(r.milli)} <span class="muted small">(${r.tasks})</span>` : '—'; };
   const choice = (v: string, title: string, text: string) =>
-    `<label style="display:block;margin:6px 0"><input type="radio" name="idle" value="${v}" ${cap.idle === v ? 'checked' : ''}> <b>${title}</b> <span class="muted small">${text}</span></label>`;
+    `<label class="choice"><input type="radio" name="idle" value="${v}" ${cap.idle === v ? 'checked' : ''}><span><b>${title}</b> <span class="muted small">${text}</span></span></label>`;
   return `
     <div class="card">
       <h2>Capacity and credits</h2>
@@ -412,7 +447,7 @@ function capacityCard(cap: any): string {
         <p class="small muted">Credits of work (tasks).</p>` : ''}
       ${cap.entries.length ? `<h2 style="margin-top:14px">Ledger</h2><table><tr><th>When</th><th>What</th><th>Credits</th></tr>
         ${cap.entries.map((e: any) => `<tr><td>${when(e.at)}</td><td>${esc(e.kind)}${e.memo ? ` <span class="muted small">${esc(e.memo)}</span>` : ''}</td>
-        <td style="color:${e.amount < 0 ? 'var(--red)' : 'var(--green)'}">${e.amount > 0 ? '+' : ''}${credits(e.amount)}</td></tr>`).join('')}</table>` : ''}
+        <td class="${e.amount < 0 ? 'credit-minus' : 'credit-plus'}">${e.amount > 0 ? '+' : ''}${credits(e.amount)}</td></tr>`).join('')}</table>` : ''}
     </div>`;
 }
 
