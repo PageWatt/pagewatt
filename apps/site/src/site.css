@@ -666,3 +666,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .impact__try { padding: var(--pw-space-5); border: 1px dashed var(--pw-border); border-radius: var(--pw-radius-md); display: grid; gap: var(--pw-space-3); justify-items: start; }
 .impact__try pagewatt-search { width: 100%; }
 .small { font-size: var(--pw-text-sm); }
+.impact__dest { padding: var(--pw-space-5); border: 1px solid var(--pw-border); border-left: 3px solid var(--pw-accent); border-radius: var(--pw-radius-md); display: grid; gap: var(--pw-space-3); }
+.impact__dest p { margin: 0; }
+.impact__raw { margin-top: var(--pw-space-4); }

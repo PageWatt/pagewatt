@@ -5,6 +5,7 @@
 // Read from the capacity ledger in D1 (one row per site, day and kind: small) and from each cause's queue.
 // Cached 10 minutes at the edge, so page views cost nothing past the first.
 
+import { publications, type Publication } from './publish.ts';
 import type { JobStatus } from '@pagewatt/spec';
 import type { Env } from './http.ts';
 import { json } from './http.ts';
@@ -40,6 +41,8 @@ export interface NetworkImpact {
     documents: Array<{ title: string; url: string; total: number; done: number }>;
     /** The most recently finished passages. */
     samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[]; at: number }>;
+    /** Where the results are kept outside PageWatt (the Internet Archive). */
+    published: Publication | null;
     /** The latest job: the one the search box opens. */
     searchJob: string | null;
     /** Insights: who gave, how much, how fast. Counts only. */
@@ -94,7 +97,8 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
     const tasks = jobs.reduce((a, j) => a + j.tasks, 0), done = jobs.reduce((a, j) => a + j.done, 0);
     // One cause today: the donated capacity is all its own. With more causes, split by site.
     const perDay7 = Math.round(causeTasks7 / 7);
-    return { ...c, tasks, done, verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs, documents, samples, searchJob: jobs.find(j => j.done > 0)?.id ?? null,
+    const published = (await publications(env, { [c.site]: jobs.map(j => j.id) }).catch(() => ({} as Record<string, Publication>)))[c.site] ?? null;
+    return { ...c, tasks, done, verified: list.reduce((a, j) => a + (j.verified ?? 0), 0), jobs, documents, samples, published, searchJob: jobs.find(j => j.done > 0)?.id ?? null,
       insights: { donatingSites: donatingSites?.n ?? 0, contributors30Days: causeContributors?.n ?? 0, referenceHours: Math.round((byPurpose.cause?.referenceHours ?? 0) * 1000) / 1000,
         tasksLast7Days: causeTasks7, perDay7, daysToFinish: perDay7 > 0 && tasks > done ? Math.ceil((tasks - done) / perDay7) : null } };
   }));
@@ -114,7 +118,7 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
 export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   // The cache key names the answer's shape: bump it when fields change, so no copy of an older shape is served.
-  const key = new Request(new URL('/v1/network?shape=4', req.url).toString(), { method: 'GET' });
+  const key = new Request(new URL('/v1/network?shape=5', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
   const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });

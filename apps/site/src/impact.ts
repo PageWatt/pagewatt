@@ -17,6 +17,7 @@ interface Network {
     documents: Array<{ title: string; url: string; total: number; done: number }>;
     samples: Array<{ ref: string; title: string; url: string; text: string; verified: boolean; preview: number[]; at: number }>;
     searchJob: string | null;
+    published: { archive: string; item: string; itemUrl: string; configured: boolean; files: Array<{ job: string; name: string; done: number; at: number; bytes: number; url: string }> } | null;
     insights: { donatingSites: number; contributors30Days: number; referenceHours: number; tasksLast7Days: number; perDay7: number; daysToFinish: number | null } }>;
 }
 
@@ -64,7 +65,7 @@ function render(n: Network) {
   }).join('');
   // Older or partial answers (a cached copy from before a field existed): missing lists are empty.
   for (const c of n.causes) {
-    c.documents ??= []; c.samples ??= []; c.jobs ??= []; c.searchJob ??= null;
+    c.documents ??= []; c.samples ??= []; c.jobs ??= []; c.searchJob ??= null; c.published ??= null;
     c.insights ??= { donatingSites: 0, contributors30Days: 0, referenceHours: 0, tasksLast7Days: 0, perDay7: 0, daysToFinish: null };
   }
   $('[data-causes]')!.innerHTML = n.causes.map(c => {
@@ -108,8 +109,11 @@ function render(n: Network) {
         const p = Math.round(b.done / b.total * 100);
         return `<li><a href="${esc(b.url)}" rel="noopener">${esc(b.title)}</a><span class="impact__bar-mini" aria-hidden="true"><i style="width:${p}%"></i></span><span class="impact__muted">${p === 100 ? 'done' : `${fmt(b.done)} / ${fmt(b.total)}`}</span></li>`;
       }).join('')}</ul>
-      <h4 class="impact__h4">Open data, free to reuse (${esc(c.license)})</h4>
+      <h4 class="impact__h4">Where the results go</h4>
+      ${publishedBlock(c)}
+      <details class="impact__raw"><summary class="small">Live data on PageWatt (${esc(c.license)})</summary>
       ${c.jobs.length ? `<ul class="impact__jobs">${c.jobs.map(j => `<li><span>${esc(j.name)}</span> <span class="impact__muted">${fmt(j.done)} / ${fmt(j.tasks)}</span> <a href="${esc(j.results)}">Vectors (JSON)</a> <a href="${esc(j.catalog)}">Passages (JSON)</a></li>`).join('')}</ul>` : ''}
+      </details>
     </article>`;
   }).join('') || '<p>No cause is running right now.</p>';
   document.querySelectorAll<HTMLButtonElement>('[data-try]').forEach(b => b.addEventListener('click', () => {
@@ -138,3 +142,21 @@ export async function start() {
     if (status) status.textContent = 'The live numbers are unavailable right now. Try again in a minute.';
   }
 }
+
+/** Where a cause's results are kept outside PageWatt, said plainly: published, about to be, or not yet. */
+function publishedBlock(c: Network['causes'][number]): string {
+  const p = c.published;
+  if (p && p.files.length) {
+    const total = p.files.reduce((a, f) => a + f.done, 0);
+    const last = Math.max(...p.files.map(f => f.at));
+    return `<div class="impact__dest">
+      <p><b>Kept by the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a></b>: ${fmt(total)} passages with their vectors, ${esc(c.license)}, updated ${new Date(last).toLocaleDateString([], { dateStyle: 'medium' })}. Each day with new work, the files are uploaded again. The archive keeps them whether or not PageWatt keeps running.</p>
+      <ul class="impact__jobs">${p.files.map(f => `<li><span>${esc(f.name)}</span> <span class="impact__muted">${fmt(f.done)} passages · ${fmt(f.bytes / 1048576, 1)} MB</span> <a href="${esc(f.url)}" rel="noopener">Download</a></li>`).join('')}</ul>
+      <p class="impact__muted small">Who uses it: anyone. Project Gutenberg has not adopted it; nothing on their side depends on PageWatt.</p>
+    </div>`;
+  }
+  return `<div class="impact__dest">
+    <p>${p?.configured ? `<b>First upload to the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a> tonight.</b>` : '<b>Not published outside PageWatt yet.</b>'} The results will be kept by the Internet Archive, uploaded automatically each day with new work, under ${esc(c.license)}. Until then they are only on PageWatt's servers (links below).</p>
+  </div>`;
+}
+

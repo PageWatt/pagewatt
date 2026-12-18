@@ -64,6 +64,7 @@ import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
 import { sellRoutes } from './sell.ts';
 import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
+import { publishCauses } from './publish.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
@@ -710,7 +711,7 @@ export default {
    * console's daily rollups after midnight UTC.
    */
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; }
+    if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); ctx.waitUntil(publishCauses(env).catch(e => console.error('publish', e))); return; }
     const at = new Date(controller.scheduledTime);
     ctx.waitUntil(checkBudget(env, Date.now(), fetch, (subject, text) => notifyAdmins(env, subject, text)).then(r => console.log('budget', JSON.stringify({ ...r, lines: undefined }))));
     ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));

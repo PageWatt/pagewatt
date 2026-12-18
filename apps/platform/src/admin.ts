@@ -26,6 +26,7 @@
 // Not here: GET /v1/admin/money (Stripe charges and payouts, built with M5 part 3).
 
 import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './budget.ts';
+import { publishCauses } from './publish.ts';
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
@@ -316,6 +317,11 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     hold = null;
     await a.log('budget.set', 'platform', note, { usd });
     return json({ ok: true, usd, state: await budgetState(env) });
+  }
+  if (p3 === 'publish' && !p4 && req.method === 'POST') {
+    const report = await publishCauses(env);
+    await a.log('causes.publish', 'platform', note, { report });
+    return json({ ok: true, report });
   }
   if (p3 === 'budget' && p4 === 'check' && req.method === 'POST') {
     const state = await checkBudget(env);

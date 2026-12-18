@@ -701,6 +701,7 @@ async function controlsPage() {
       ${sw('Site, job, contributor key', 'Per site: open it from <a href="#/sites">Sites</a> to stop it, cancel or pause a job, or ban a contributor key by its hash.', '', '<a class="btn" href="#/sites">Open sites</a>')}
       ${sw('Buyer and order', 'Approve, reject or kill orders, and trust or block buyers (blocking kills all their open orders).', '', '<a class="btn" href="#/review">Review queue</a>')}`, { flush: true })}
     ${panel('Monthly budget (Cloudflare usage)', budgetPanel(c.budget, c.budgetUsd))}
+    ${panel('Cause results on the Internet Archive', `<div class="row" style="justify-content:space-between;align-items:center"><p class="muted" style="margin:0">Each night, cause jobs with new finished work are uploaded to their Internet Archive item (CC0). Needs the <span class="mono">IA_ACCESS_KEY</span> and <span class="mono">IA_SECRET_KEY</span> secrets.</p><button data-publish>Publish now</button></div>`)}
     <div class="grid two">
       ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.</div></div></div><button data-fee class="primary">Change fee</button></div>`)}
       ${panel('Stopped sites', table(['Site', 'Since', 'Note', ''], (c.stoppedSites as Any[]).map(s => [siteLink(s.site), when(s.at), `<span class="wrap">${esc(s.note ?? '')}</span>`, `<button class="small" data-start="${esc(s.site)}">Restart</button>`]), ['No site is stopped']), { flush: true })}
@@ -711,6 +712,12 @@ async function controlsPage() {
   $app.querySelector<HTMLButtonElement>('[data-market]')!.onclick = () => marketPause(!c.marketPaused);
   $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(c.fee ?? 0, c.maxFee);
   $app.querySelector<HTMLButtonElement>('[data-budget]')!.onclick = () => void budgetDialog(c.budgetUsd);
+  $app.querySelector<HTMLButtonElement>('[data-publish]')!.onclick = async () => {
+    try {
+      const r = await api<{ report: Array<{ job: string; result: string }> }>('POST', '/controls/publish', {});
+      toast(r.report.map(x => x.result).join(' · ') || 'Nothing to publish.');
+    } catch (e) { toast((e as Error).message, true); }
+  };
   $app.querySelector<HTMLButtonElement>('[data-budget-check]')!.onclick = async () => {
     try { await api('POST', '/controls/budget/check', {}); toast('Usage read from Cloudflare.'); void controlsPage(); } catch (e) { toast((e as Error).message, true); }
   };
