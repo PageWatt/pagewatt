@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Privacy · PageWatt</title>
+<meta name="description" content="What PageWatt stores and what it never collects: readers are a random local key, no visitor personal data, no cookies beyond the consent choice, no trackers.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap wrap--narrow page-hero__inner">
+      <span class="eyebrow reveal">Trust</span>
+      <h1 class="h1 reveal" style="--d:80">Privacy: we built it so we know almost nothing.</h1>
+      <p class="lead reveal" style="--d:160">Readers are not users. They have no account and are known only by a random key their own browser made. Here is everything that is stored, by whom, and why.</p>
+    </div>
+  </section>
+  <div class="wrap wrap--narrow" data-doc>
+    <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
+<div class="note"><p>Plain-language summary of how the system works today. A formal privacy policy comes with the legal check before launch.</p></div>
+<h2>Readers (contributors)</h2>
+<ul>
+<li><strong>A random key</strong>, made in the browser and kept in that site's local storage. The platform never stores it: contributions are recorded under its <strong>SHA-256 hash</strong>, per day, site and kind of work.</li>
+<li><strong>The consent answer</strong>, in the site's local storage (for example <code>yes:own,exchange,cause</code>, or <code>no</code> with a date). No cookie.</li>
+<li><strong>A coarse device profile</strong> sent with each work request: available backends (GPU or CPU), a memory class, whether the GPU does 16-bit math, the cap, and measured speed per model. No fingerprint, nothing that identifies you.</li>
+<li><strong>Nothing about what you read</strong> beyond the site you are on, and no personal data: jobs only process public content.</li>
+<li><strong>Search queries</strong> typed in <code>&lt;pagewatt-search&gt;</code> are embedded in your browser and never sent to PageWatt.</li>
+<li><strong>Impact page:</strong> the meter's Impact link carries your key in the URL fragment, which browsers never send to servers. The impact page keeps keys in its own local storage. A public page is opt-in and can be made private again.</li>
+<li>Planned network statistics (for the operator) use <strong>country-level aggregates only</strong>, from Cloudflare request headers.</li>
+</ul>
+<h2>Site owners and buyers</h2>
+<ul>
+<li><strong>Account:</strong> only your verified email (from the email link, GitHub or Google), and a session cookie for the dashboard.</li>
+<li><strong>Sites:</strong> domain, verification state, idle choice, reserve price; API keys stored hashed; your webhook URL and secret.</li>
+<li><strong>Buyers:</strong> buyer name, registered <em>public</em> signing keys, orders with their signature and the results of automated checks.</li>
+<li><strong>Payments:</strong> handled by Stripe. Cards, bank details, invoices and payouts live on Stripe's side; PageWatt keeps Stripe ids, amounts and receipts, never card or bank numbers.</li>
+</ul>
+<h2>This website</h2>
+<p>pagewatt.com has no cookies, no analytics, no trackers and no third-party fonts or scripts. The only thing it stores is your theme choice (light, dark or system) in local storage. Live numbers on the home page are public reads from api.pagewatt.com.</p>
+<h2>Where data lives</h2>
+<p>The platform runs on Cloudflare (Workers, Durable Objects, D1). Models are downloaded by readers' browsers directly from Hugging Face and jsDelivr. Payments go through Stripe. Login emails are sent through Resend.</p>
+<h2>Questions</h2>
+<p>Write to <a href="mailto:privacy@pagewatt.com">privacy@pagewatt.com</a>.</p>
+    </article>
+  </div>
+</main>
+<!--@footer-->
+</body>
+</html>

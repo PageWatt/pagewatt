@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Security model · PageWatt</title>
+<meta name="description" content="How PageWatt stops jobs from becoming malware or miners, keeps results honest and protects money: sandbox, hash pinning, verification, signed orders and receipts.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap wrap--narrow page-hero__inner">
+      <span class="eyebrow reveal">Trust</span>
+      <h1 class="h1 reveal" style="--d:80">Security model.</h1>
+      <p class="lead reveal" style="--d:160">A compute network is only as safe as the code it lets run. PageWatt's answer: none of the work is code. Here is the threat model and what stops each threat.</p>
+    </div>
+  </section>
+  <div class="wrap wrap--narrow" data-doc>
+    <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
+<h2>Threats and defenses</h2>
+<div class="table-wrap"><table><thead><tr><th>Threat</th><th>Defense</th></tr></thead><tbody>
+<tr><td>A job mines crypto or attacks something from readers' browsers</td><td>Jobs can't contain code: they name an approved runtime and a model pinned by hash. Hashed programs need review before joining the registry.</td></tr>
+<tr><td>The model or runtime is swapped on the CDN</td><td>Every runtime file and every model file is checked against its sha256 in the worker before use, cached or not. Unlisted files are refused.</td></tr>
+<tr><td>A job phones home or reads the page</td><td>The worker replaces fetch, XMLHttpRequest, WebSocket, EventSource and importScripts before anything runs; it can reach only pinned files and the batch's public inputs. It never talks to the queue.</td></tr>
+<tr><td>Private data leaks to contributors</td><td>Public data only: owner jobs may only name pages on the verified domain; buyer sources must be public https URLs, sampled anonymously, and scanned for personal-data patterns.</td></tr>
+<tr><td>A contributor returns poisoned results</td><td>About 5% duplicates, about 2% hidden known answers, strikes and bans per key, unconfirmed work redone, results marked verified only when confirmed. New keys need confirmation for their first 20 accepted results. On production a cheating contributor was banned at its first lease.</td></tr>
+<tr><td>Oversized or malformed outputs</td><td>Refused before storage (<code>output.max_bytes</code>); runaway transcripts rejected.</td></tr>
+<tr><td>Someone borrows a site id on another domain</td><td>A registered site only gets work for pages on its own domain (Origin check).</td></tr>
+<tr><td>Someone orders compute in a buyer's name</td><td>Orders are signed with the buyer's own Ed25519 key over the exact text; only the public half is stored. Replays and edits after signing are refused; orders expire after 24 hours.</td></tr>
+<tr><td>Disputed numbers</td><td>Hourly receipts signed with Ed25519, verifiable by anyone against the published key; charges and payouts are sums of receipts.</td></tr>
+<tr><td>Cross-site requests with an owner's session</td><td>Changes require a custom header (<code>x-pagewatt: dashboard</code>) that other sites can't send; cookies are SameSite=Lax.</td></tr>
+<tr><td>A bad job or buyer slips through</td><td>Review queue for new buyers and flagged orders; kill switches per order and per buyer.</td></tr>
+</tbody></table></div>
+<h2>What we don't claim</h2>
+<ul>
+<li>Verification catches cheating, not model errors: two honest browsers reproduce the same wrong answer.</li>
+<li>A valid, hash-pinned model can still return garbage (a quantized build labelled cats "stove"). New task and model pairs should be spot-checked before results are published or paid for.</li>
+<li>Load tests, abuse tests and a global pause drill are scheduled before launch.</li>
+</ul>
+<h2>Report a vulnerability</h2>
+<p>Write to <a href="mailto:security@pagewatt.com">security@pagewatt.com</a>. Please don't test against other people's sites or readers.</p>
+    </article>
+  </div>
+</main>
+<!--@footer-->
+</body>
+</html>

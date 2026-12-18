@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Costs and transparency · PageWatt</title>
+<meta name="description" content="Where PageWatt's money comes from and where it goes: the 5% platform share, the 1% market fee, and the public costs page.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap wrap--narrow page-hero__inner">
+      <span class="eyebrow reveal">Trust</span>
+      <h1 class="h1 reveal" style="--d:80">Costs and transparency.</h1>
+      <p class="lead reveal" style="--d:160">PageWatt has to pay for its servers without charging sites for their own traffic. Two disclosed sources, and a promise to show the numbers.</p>
+    </div>
+  </section>
+  <div class="wrap wrap--narrow" data-doc>
+    <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
+<h2>How PageWatt is funded</h2>
+<div class="grid grid--2">
+<div class="card"><span class="card__kicker">Platform share</span><h3>1 task in 20 (5%)</h3><p>Of contributed work, when the reader's consent named it. Used first for PageWatt's own public-data jobs (replacing AI spend), later sold through the market like any other capacity. Disclosed in the banner and per site in the dashboard.</p></div>
+<div class="card"><span class="card__kicker">Market fee</span><h3>1% of each sale</h3><p>Of settled market value, by default, taken as the Stripe application fee. No fee on own traffic, exchange credits or donations.</p></div>
+</div>
+<p>If the share earns more than it costs, the rate goes down or the excess goes to causes.</p>
+<h2>The public costs page</h2>
+<div class="note note--warn"><p>Coming before launch. This page will show, month by month, Cloudflare costs against the value of the platform share and fees, from the admin console's cost-versus-revenue view.</p></div>
+<div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Cloudflare</th><th class="num">Share value</th><th class="num">Fees</th><th class="num">Balance</th></tr></thead>
+<tbody><tr><td>Published from launch</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td></tr></tbody></table></div>
+<h2>Live numbers</h2>
+<ul>
+<li>The order book, last clearing prices and 24-hour volume: <a href="https://dashboard.pagewatt.com/market">dashboard.pagewatt.com/market</a> and <code>GET https://api.pagewatt.com/v1/market</code>.</li>
+<li>Job progress is public per job: <code>GET /v1/sites/:site/jobs/:id</code>.</li>
+<li>Planned: opt-in rates (accepted banners divided by banners shown), published once real sites run PageWatt.</li>
+</ul>
+<h2>Status</h2>
+<ul>
+<li>Payments in <strong>Stripe test mode</strong> until a legal check (money transmission, the operating entity, tax reporting for payouts).</li>
+<li>Credits are non-transferable and never cash.</li>
+<li>The open-source core is published at launch.</li>
+</ul>
+    </article>
+  </div>
+</main>
+<!--@footer-->
+</body>
+</html>

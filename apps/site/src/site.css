@@ -504,3 +504,12 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 main, .site-footer { overflow-wrap: break-word; }
 pre, table { overflow-wrap: normal; }
+/* Short inline code stays on one line in running text; long values may still wrap. */
+.prose > p > code, .prose > ul > li > code, .prose > ol > li > p > code, .steps p > code { overflow-wrap: normal; word-break: normal; }
+.prose > p > code:not(:where([data-long])) { white-space: nowrap; }
+/* Diagrams keep a readable size on phones: the figure scrolls sideways instead. */
+@media (max-width: 640px) {
+  .figure { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .figure > svg.diagram { min-width: 560px; }
+  .api .path { overflow-wrap: anywhere; }
+}
