@@ -5,7 +5,7 @@
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
-  sameResult, taskInfo, validateJob,
+  sameResult, taskInfo, validateJob, variants, consensus, outliers,
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
@@ -64,7 +64,15 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   // Outside leases: which site's visitor (via), why (mode), and credits reserved for it (cost).
   // Failed attempts (errors, malformed or runaway output): after MAX_FAILURES a task is given up.
   'ALTER TABLE tasks ADD COLUMN failures INTEGER NOT NULL DEFAULT 0',
-  'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0'];
+  'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0',
+  // Model ladder: which of the job's models (0 = main, then alternates) a lease and a result used.
+  'ALTER TABLE leases ADD COLUMN variant INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE results ADD COLUMN variant INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE results ADD COLUMN outlier INTEGER NOT NULL DEFAULT 0',
+  // Crowd-voted transcripts: the consensus words with their confidence (JSON).
+  'ALTER TABLE tasks ADD COLUMN detail TEXT'];
+
+/** A crowd task that keeps drawing outliers stops asking after this many extra results. */
+export const CROWD_EXTRA = 2;
 
 /** What a submission settles: who did the work, for whom, and what it was worth. */
 export interface Settlement {
@@ -92,7 +100,22 @@ interface TaskRow {
   state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
 }
 interface JobRow { id: string; spec: string; state: JobStatus['state']; created?: number; meta?: string | null }
-interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number }
+interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number; variant: number }
+
+/**
+ * The model a device should run for a job: among the main model and its alternates that fit the
+ * device, one it already has cached first, then the best (highest vote weight), then the smallest.
+ */
+export function pickVariant(spec: JobSpec, backend: Backend, device: LeaseRequest['device']) {
+  const cached = new Set(device.cached ?? []);
+  const fits = variants(spec).filter(v => fitsDevice(v.job, backend, device).ok);
+  fits.sort((a, b) => Number(cached.has(b.job.model.sha256)) - Number(cached.has(a.job.model.sha256))
+    || b.weight - a.weight || (a.job.model.bytes[backend] ?? 0) - (b.job.model.bytes[backend] ?? 0) || a.index - b.index);
+  return fits[0] ?? null;
+}
+
+/** Independent results each task of a job needs (crowd voting), 1 without it. */
+export const crowdOf = (spec: JobSpec) => (spec.task === 'automatic-speech-recognition' ? Math.max(1, spec.verification.crowd ?? 1) : 1);
 
 export class Queue {
   constructor(private sql: Sql, private now: () => number = () => Date.now(), private random: () => number = Math.random,
@@ -299,18 +322,21 @@ export class Queue {
       }
       if (outside?.mode === 'market') available = outside.limit;
       for (const backend of req.device.backends) {
-        if (!fitsDevice(spec, backend, req.device).ok) continue;
-        const n = leaseSize(req.rates?.[leaseRateKey(spec.model.sha256, backend)]);
+        const pick = pickVariant(spec, backend, req.device);
+        if (!pick) continue;
+        const run = pick.job;
+        const n = leaseSize(req.rates?.[leaseRateKey(run.model.sha256, backend)]);
+        // Crowd jobs: a task this model has not voted on yet comes first, so votes come from different models.
         let work = this.sql.exec<{ id: string; input: string }>(
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
              AND (backend_lock IS NULL OR backend_lock = ?)
              AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
-           ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, n);
+           ORDER BY EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?), seq LIMIT ?`, row.id, backend, req.contributor, crowdOf(spec) > 1 ? pick.index : -1, n);
         let cost = 0;
         if (outside?.mode === 'exchange' || outside?.mode === 'market') {
           const fit: typeof work = [];
           for (const t of work) {
-            const price = taskPrice(spec, t.input);
+            const price = taskPrice(run, t.input);
             if (price === null || cost + price > available) break;
             cost += price; fit.push(t);
           }
@@ -320,9 +346,10 @@ export class Queue {
 
         const tasks = [...work];
         // Known-answer tasks, mixed in unseen. Not every lease: on average known_answer_rate per task.
-        const firstCheck = who.accepted < this.trustAfter &&
+        // Known answers come from the main model; other models are checked by the crowd vote instead.
+        const firstCheck = pick.index === 0 && who.accepted < this.trustAfter &&
           this.sql.exec(`SELECT 1 FROM results r JOIN tasks t ON t.id = r.task WHERE r.contributor = ? AND t.job = ? AND t.kind = 'canary' LIMIT 1`, req.contributor, row.id).length === 0;
-        if (firstCheck || this.random() < Math.min(1, work.length * spec.verification.known_answer_rate)) {
+        if (firstCheck || (pick.index === 0 && this.random() < Math.min(1, work.length * spec.verification.known_answer_rate))) {
           const [canary] = this.sql.exec<{ id: string; input: string }>(
             `SELECT id, input FROM tasks WHERE job = ? AND kind = 'canary'
                AND id NOT IN (SELECT task FROM results WHERE contributor = ?) ORDER BY RANDOM() LIMIT 1`, row.id, req.contributor);
@@ -332,9 +359,10 @@ export class Queue {
         const lease = crypto.randomUUID();
         const expires = this.now() + LEASE_TTL_SECONDS * 1000;
         for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
-        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost);
-        return { lease, expires, job: spec, backend, tasks, mode: outside?.mode ?? 'own', ...(outside?.mode === 'market' ? { cost } : {}) };
+        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost, variant) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost, pick.index);
+        // The browser gets the job as it should run it: with the model picked for it.
+        return { lease, expires, job: run, backend, tasks, mode: outside?.mode ?? 'own', ...(outside?.mode === 'market' ? { cost } : {}) };
       }
     }
     return { lease: null, retryAfter: 60, reason: 'No work that fits this device right now.' };
@@ -348,6 +376,8 @@ export class Queue {
     this.sql.exec('UPDATE leases SET closed = 1 WHERE id = ?', lease.id);
 
     const spec = JSON.parse(this.job(lease.job)!.spec) as JobSpec;
+    const run = variants(spec)[lease.variant ?? 0]?.job ?? spec;
+    const crowd = crowdOf(spec);
     const kind = taskInfo(spec).output;
     const tolerance = spec.verification.tolerance ?? DEFAULT_TOLERANCE[kind];
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
@@ -379,13 +409,16 @@ export class Queue {
         continue;
       }
 
-      this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
-        task.id, req.contributor, lease.backend, text, this.now());
-      if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
-      this.settle(task, kind, tolerance, lease.backend, text);
+      this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at, variant) VALUES (?, ?, ?, ?, ?, ?)',
+        task.id, req.contributor, lease.backend, text, this.now(), lease.variant ?? 0);
+      if (crowd > 1) this.settleCrowd(task, spec, crowd);
+      else {
+        if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }
+        this.settle(task, kind, tolerance, lease.backend, text);
+      }
       accepted++;
       workDone++;
-      worth += taskPrice(spec, task.input) ?? 0;
+      worth += taskPrice(run, task.input) ?? 0;
     }
 
     // Tasks in the lease that came back without a result go back to the queue.
@@ -479,6 +512,41 @@ export class Queue {
   }
 
   // ---- Verification ----
+
+  /**
+   * Crowd voting (SPEC.md §6.3): a task is done once `crowd` contributors have transcribed it. Their
+   * transcripts are combined by a weighted vote; the consensus is the result, with each word's
+   * confidence kept in `detail`. A contributor far from the consensus gets a strike and one more
+   * vote is asked for (at most CROWD_EXTRA times).
+   */
+  private settleCrowd(task: TaskRow, spec: JobSpec, crowd: number) {
+    const all = this.sql.exec<{ contributor: string; output: string; variant: number; outlier: number }>(
+      'SELECT contributor, output, variant, outlier FROM results WHERE task = ? ORDER BY at, contributor', task.id);
+    const votes = all.filter(r => !r.outlier);
+    if (votes.length < crowd) {
+      this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, task.id);
+      return;
+    }
+    const weights = variants(spec).map(v => v.weight);
+    const vote = (rs: typeof votes) => consensus(rs.map(r => ({ text: String(JSON.parse(r.output)), weight: weights[r.variant] ?? 1 })));
+    let c = vote(votes);
+    const bad = outliers(c);
+    if (bad.length) {
+      for (const i of bad) {
+        this.strike(votes[i]!.contributor, 1);
+        this.sql.exec('UPDATE results SET outlier = 1 WHERE task = ? AND contributor = ?', task.id, votes[i]!.contributor);
+      }
+      // Ask for more votes in their place, up to CROWD_EXTRA extra results per task.
+      if (all.length < crowd + CROWD_EXTRA) {
+        this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, task.id);
+        return;
+      }
+      c = vote(votes.filter((_, i) => !bad.includes(i)));
+    }
+    this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, detail = ?, verified = 1 WHERE id = ?`,
+      JSON.stringify(c.text), JSON.stringify(c.words.map(w => [w.word, w.confidence])), task.id);
+  }
+
 
   /** Decides a work task's state after a new result. */
   private settle(task: TaskRow, kind: OutputKind, tolerance: number, backend: Backend, text: string) {

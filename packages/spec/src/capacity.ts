@@ -51,6 +51,8 @@ export interface DeviceProfile {
   shaderF16?: boolean;
   /** The contributor's per-model download budget for this site. */
   downloadBudgetMB?: number;
+  /** sha256 of models already in this browser's cache: the platform prefers them (no download). */
+  cached?: string[];
 }
 
 export interface Fit { ok: boolean; reason?: string; mb?: number }

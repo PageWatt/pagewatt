@@ -278,3 +278,42 @@ describe('failing tasks', () => {
     expect(q.status(id)).toMatchObject({ state: 'done', failed: 1, done: 0 });
   });
 });
+
+describe('crowd-voted transcription', () => {
+  const crowdJob = () => {
+    const spec = example('transcribe-moonshine-tiny');
+    const alt = example('transcribe-whisper-tiny-en');
+    spec.alternates = [{ model: alt.model, params: alt.params, weight: 0.86 }];
+    spec.verification = { ...spec.verification, crowd: 3 };
+    return { spec, alt };
+  };
+  const dev = (cached?: string[]) => ({ backends: ['webgpu' as const], cap: 30, memoryGB: 8, shaderF16: true, ...(cached ? { cached } : {}) });
+  const said = 'the old castle stood in a thick wood';
+
+  it('gives each browser the best model that fits, a cached one first', async () => {
+    const { spec, alt } = crowdJob();
+    const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
+    await q.createJob({ spec, inputs: [{ ref: 'a', input: 'https://example.org/a.mp3#t=0,30' }, { ref: 'b', input: 'https://example.org/b.mp3#t=0,30' }] });
+    expect((q.lease({ site: 's', contributor: 'a'.repeat(16), device: dev() }) as any).job?.model.id).toBe(spec.model.id);
+    expect((q.lease({ site: 's', contributor: 'b'.repeat(16), device: dev([alt.model.sha256]) }) as any).job?.model.id).toBe(alt.model.id);
+  });
+
+  it('waits for three votes, outvotes a cheater, strikes them and asks for one more', async () => {
+    const { spec } = crowdJob();
+    const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
+    const { id } = (await q.createJob({ spec, inputs: [{ ref: 'ep1', input: 'https://example.org/a.mp3#t=0,30' }] })) as { id: string };
+    const vote = (who: string, text: string) => {
+      const l = q.lease({ site: 's', contributor: who.padEnd(16, '0'), device: dev() });
+      if (!l.lease) throw new Error('no lease for ' + who);
+      q.submit({ site: 's', lease: l.lease, contributor: who.padEnd(16, '0'), busySeconds: 1, results: [{ id: l.tasks[0]!.id, output: text }] });
+    };
+    vote('ann', said);
+    vote('bob', 'the old castle stood in a thick would');
+    expect(q.status(id)).toMatchObject({ done: 0 });
+    vote('eve', 'buy cheap watches at our online shop today');
+    expect(q.status(id)).toMatchObject({ done: 0 }); // eve was an outlier: one more vote
+    vote('cat', said);
+    expect(q.status(id)).toMatchObject({ state: 'done', done: 1 });
+    expect(q.results(id)[0]!).toMatchObject({ output: said, verified: true });
+  });
+});
