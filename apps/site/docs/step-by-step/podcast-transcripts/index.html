@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Get transcripts of my podcast (step by step) · PageWatt docs</title>
+<meta name="description" content="The text of every episode, in English or French, written by your listeners' browsers.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Get transcripts of my podcast</h1>
+<p class="lead">The text of every episode, in English or French, written by your listeners' browsers.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For website owners.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Transcribe audio</h4><span class="sbs-in">https://mypodcast.com/audio/ep-1.mp3 https://mypodcast.com/ep-1</span><div class="sbs-row"><span class="sbs-mut">Language: English (Moonshine tiny, 80 MB)</span><span class="sbs-btn sbs-btn--p">Transcribe</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site (steps 1 to 5 of <a href="../search-box/">the search box walkthrough</a>)</li><li>MP3 files on your own domain</li></ul></div></div>
+
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, in your sites list, press <strong>Open</strong>.</p></li>
+<li><h3>Open the audio form</h3><p>In <strong>2. Workload</strong>, click <strong>Transcribe audio</strong> to unfold it.</p></li>
+<li><h3>List your episodes</h3><p>One MP3 per line. After a space, you can add the page where the episode is published.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://mypodcast.com/audio/episode-1.mp3 https://mypodcast.com/episode-1
+https://mypodcast.com/audio/episode-2.mp3 https://mypodcast.com/episode-2</code></pre></div></li>
+<li><h3>Pick the language</h3><p><strong>Language</strong>: English (small, fast model) or French (bigger, slower).</p></li>
+<li><h3>Press Transcribe</h3><p>Press <strong>Transcribe</strong>. Long files are cut into 30-second pieces; each reader only downloads their piece.</p><p class="sbs-check">a new job in the Workload table.</p></li>
+<li><h3>Get the text</h3><p>When the job is done, open this address (replace the two ids):</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript</code></pre></div><p class="sbs-check">the text of each episode, in order.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>"Not on your domain"</strong></dt><dd>Files must be on the verified domain. Audio on a podcast host? Add that host as a site too, or copy the files to your domain.</dd><dt><strong>French is slow</strong></dt><dd>The French model is 300 MB; readers on phones skip it. Use Speed up (paid) or Get outside help.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/tag-articles/">Tag every episode page with a topic</a></li><li><a href="/docs/step-by-step/buy-compute/">Pay for faster work</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/search-box/"><small>Previous</small>Add a search box to my blog</a><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
