@@ -19,6 +19,7 @@ const NOTES: Record<string, string> = {
   'translate-nllb-en-fr': 'NLLB-200 (600M). Did not load on the GPU of a 16 GB Iris Xe laptop and was too slow on its CPU. Expect a 0.9–1.3 GB download.',
   'transcribe-whisper-tiny-en': 'Whisper tiny, English only. About 44 MB on CPU, 122 MB on GPU.',
   'transcribe-whisper-base': 'Whisper base, multilingual. About 80 MB on CPU, 209 MB on GPU.',
+  'transcribe-whisper-small-fr': 'Whisper small, French preset (12% word errors on LibriVox French). About 300 MB on GPU, 250 MB on CPU.',
   'transcribe-moonshine-tiny': 'Moonshine tiny, English, built for short audio on small devices. About 32 MB on CPU, 79 MB on GPU.',
   'sentiment-distilbert': 'Positive/negative sentiment of English text. About 68 MB on CPU, 268 MB on GPU.',
   'classify-image-mobilevit': 'Labels a photo with ImageNet classes. 23 MB. Full precision on both backends: the 8-bit build labelled cats as "stove".',

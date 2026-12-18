@@ -4,5 +4,12 @@
   "private": true,
   "description": "A plain site for the M3 gate (tales.pagewatt.com): set it up as a site owner would.",
   "type": "module",
-  "scripts": { "build": "node scripts/build.ts", "deploy": "node scripts/build.ts && wrangler deploy" }
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "deploy": "node scripts/build.ts && wrangler deploy",
+    "typecheck": "tsc -p worker"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1"
+  }
 }

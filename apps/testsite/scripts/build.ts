@@ -1,7 +1,7 @@
 // Builds tales.pagewatt.com from Grimms' Fairy Tales (public domain). Whatever is in head.html goes
 // into every page's <head>, and search.html onto the home page: that is where an owner pastes PageWatt.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const app = join(import.meta.dirname, '..'), dist = join(app, 'dist');
@@ -33,6 +33,22 @@ for (const t of tales) {
   seen.add(s); t.slug = s;
 }
 
+// A few chapters of the LibriVox recording (public domain), for transcription jobs. Chapter n is tale n.
+const LIBRIVOX = 'https://archive.org/download/grimmsfairytales_2104_librivox';
+const AUDIO_CHAPTERS = [3, 5, 6, 11];
+const cache = join(app, 'cache');
+mkdirSync(cache, { recursive: true });
+const audio = new Map<string, string>();
+for (const n of AUDIO_CHAPTERS) {
+  const file = `fairytales_${String(n).padStart(2, '0')}_grimm_64kb.mp3`;
+  if (!existsSync(join(cache, file))) {
+    const r = await fetch(`${LIBRIVOX}/${file}`);
+    if (!r.ok) throw new Error(`${file}: ${r.status}`);
+    writeFileSync(join(cache, file), Buffer.from(await r.arrayBuffer()));
+  }
+  audio.set(tales[n - 1]!.slug, file);
+}
+
 const head = readFileSync(join(app, 'head.html'), 'utf8');
 const search = readFileSync(join(app, 'search.html'), 'utf8');
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -50,11 +66,17 @@ ${head}
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'tales'), { recursive: true });
+mkdirSync(join(dist, 'audio'), { recursive: true });
+for (const file of audio.values()) copyFileSync(join(cache, file), join(dist, 'audio', file));
 writeFileSync(join(dist, 'index.html'), page("Grimms' Fairy Tales", `<h1>Grimms' Fairy Tales</h1>
 <p>${tales.length} tales collected by the Brothers Grimm.</p>
 ${search}
 <ul>${tales.map(t => `<li><a href="/tales/${t.slug}">${esc(t.title)}</a></li>`).join('')}</ul>`));
-for (const t of tales) writeFileSync(join(dist, 'tales', `${t.slug}.html`), page(`${t.title} · Grimms' Fairy Tales`, `<article><h1>${esc(t.title)}</h1>${t.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}</article>`));
+const player = (file: string) => `<figure><audio controls preload="none" src="/audio/${file}"></audio>
+<figcaption style="font:13px system-ui,sans-serif;color:#777">Read by a LibriVox volunteer (public domain).</figcaption></figure>`;
+for (const t of tales) writeFileSync(join(dist, 'tales', `${t.slug}.html`), page(`${t.title} · Grimms' Fairy Tales`,
+  `<article><h1>${esc(t.title)}</h1>${audio.has(t.slug) ? player(audio.get(t.slug)!) : ''}${t.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}</article>`));
 writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${tales.map(t => `<url><loc>${URL_BASE}/tales/${t.slug}</loc></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${URL_BASE}/sitemap.xml\n`);
+console.log(`audio: ${[...audio.keys()].join(', ')}`);
 console.log(`${tales.length} tales → dist/ ${head.includes('runner.js') ? '(with PageWatt snippet)' : '(no PageWatt snippet yet)'}`);

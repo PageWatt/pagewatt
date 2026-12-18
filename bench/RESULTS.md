@@ -126,7 +126,50 @@ AssemblyAI Universal-2 $0.15/h; OpenAI Whisper API $0.006/min.
 6. **Next quality check (M4):** word error rate on a non-famous public-domain recording (e.g. LibriVox),
    in English and French, before transcription ships as a recipe.
 
-## Plain tasks (spec v0.2, Node CPU smoke test, 17 December 2026)
+## Transcription quality, English and French (M4, 17 December 2026)
+
+Word error rate (WER, lower is better) on recordings the models were not trained on: public-domain
+LibriVox audiobook readings with exact human transcripts. English: 24 clips from LibriSpeech test-clean
+(16) and test-other (8, harder speakers); French: 24 clips from Multilingual LibriSpeech test; 42
+speakers in all, about 9 minutes. Clips spread across each test set. Node, CPU, transformers.js 3.8,
+the pinned models and both dtype settings each job uses; scored with the platform's own `wordErrorRate`.
+
+| Language | Model | GPU dtype (size) | WER GPU dtype | WER CPU q8 |
+|---|---|---|---:|---:|
+| EN | **moonshine-tiny** | fp32 encoder + q4 decoder (79 MB) | **9.9%** (clean 6.3, other 17.0) | 11.0% |
+| EN | whisper-tiny.en | same (122 MB) | 13.6% | 13.2% |
+| EN | whisper-base | same (209 MB) | 12.7% | 12.3% |
+| FR | whisper-tiny | same | 35.9% | **124%** (loops) |
+| FR | whisper-base | same (209 MB) | 36.5% (one loop) | 25.2% |
+| FR | **whisper-small** | q4 encoder + q4 decoder (303 MB) | **11.5%** | 11.9% (253 MB) |
+| FR | whisper-small | fp32 encoder + q4 decoder (586 MB) | 12.4% | — |
+
+Long files, the way the platform cuts them (30-second windows, no overlap):
+- Cutting at fixed 30 s marks, mid-word, costs little: Moonshine 9.9% → 11.6% on the English clips
+  joined into one recording. 20 s windows: 12.5%.
+- **MP3 byte ranges work.** The same recording as CBR and VBR MP3, split by byte ranges from the file
+  header, each slice decoded on its own: VBR 12.3%. Durations read from the header within 0.1 s.
+- A real LibriVox chapter (Grimm, "Jorinda and Jorindel", 7.5 min, 64 kbps MP3, 16 windows) through
+  the platform's splitter and the executor: **9.3% WER** against the tale's page text, counting the
+  spoken LibriVox intro and outro as errors.
+
+Findings:
+1. **Presets:** English = **moonshine-tiny** (best and smallest). French = **whisper-small**
+   (q4/q4 on GPU, q8 on CPU); whisper-tiny and whisper-base are not usable in French.
+2. **Whisper loops** (the same words repeated hundreds of times) on some clips, in both languages.
+   The platform now rejects transcripts with a run of repeats (`isRunaway`: caught every loop here,
+   no false alarm on 288 references). A task that fails 5 times is given up so its job can finish.
+3. **Moonshine sometimes returns nothing** for a stretch of speech (3 windows of ~140 tried, at
+   25–27 s or on one hard 13 s stretch). It is deterministic, so the executor now re-transcribes an
+   empty result longer than 10 s as two halves (recursively); that recovered the lost text.
+4. **8-bit builds can break a model in one language and not another:** whisper-tiny q8 is fine in
+   English, garbage in French. Quality must be measured per (model, dtype, language).
+5. Whisper small is over the 250 MB default download budget (303 MB GPU, 253 MB CPU), and its speed
+   in a browser is not measured yet: it needs a bench run on the GPU before it ships.
+6. These are tiny models: 6–10% WER on clear reading, ~17–23% on harder speech. Good for search,
+   captions drafts and accessibility starting points, not for verbatim publication without review.
+
+
 
 After the switch to task-agnostic jobs, four plain tasks ran through the generic executor with real models:
 sentiment (distilbert, correct on both samples), object detection (yolos-tiny: giraffes, cats' remotes),

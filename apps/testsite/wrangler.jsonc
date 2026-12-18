@@ -2,7 +2,8 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "pagewatt-testsite",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "routes": [{ "pattern": "tales.pagewatt.com", "custom_domain": true }],
-  "assets": { "directory": "./dist", "html_handling": "drop-trailing-slash" }
+  "assets": { "directory": "./dist", "html_handling": "drop-trailing-slash", "binding": "ASSETS", "run_worker_first": ["/audio/*"] }
 }

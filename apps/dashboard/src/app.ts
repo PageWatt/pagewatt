@@ -155,6 +155,17 @@ async function sitePage(id: string) {
       </form>
       <p class="small muted">PageWatt reads your public pages from the sitemap (up to 1,000 pages, only on ${esc(site.domain)}),
       cuts their text into passages, and your consenting readers turn them into a search index.</p>
+      <details style="margin-top:12px"><summary><b>Transcribe audio</b> <span class="muted small">(podcasts, talks, readings)</span></summary>
+        <form id="new-transcribe" style="margin-top:8px">
+          <p class="small muted">One MP3 per line, on ${esc(site.domain)}. Optionally add the page it's published on after a space.
+          Long files are cut into 30-second pieces; each reader downloads only the pieces they transcribe.</p>
+          <textarea name="files" rows="4" style="width:100%;font:13px monospace" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1" required></textarea>
+          <div class="row">
+            <label>Language <select name="language"><option value="en">English (Moonshine tiny, 80 MB)</option><option value="fr">French (Whisper small, 300 MB)</option></select></label>
+            <button class="primary">Transcribe</button>
+          </div>
+        </form>
+      </details>
       <div id="job-msg"></div>
     </div>
     ${cap ? capacityCard(cap) : ''}
@@ -207,6 +218,16 @@ async function sitePage(id: string) {
     const f = e.target as HTMLFormElement;
     try { await api('POST', `/sites/${id}/jobs/from-sitemap`, { sitemap: (f.elements.namedItem('sitemap') as HTMLInputElement).value }); void route(); }
     catch (x) { err('job-msg')(x); }
+  });
+  on('#new-transcribe', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    const files = (f.elements.namedItem('files') as HTMLTextAreaElement).value.split('\n').map(l => l.trim()).filter(Boolean)
+      .map(l => { const [audio, page] = l.split(/\s+/); return { audio, page }; });
+    const language = (f.elements.namedItem('language') as HTMLSelectElement).value;
+    const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading the files…';
+    try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, files }); void route(); }
+    catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Transcribe'; }
   });
   on('#jobs', 'click', async e => {
     const b = (e.target as Element).closest('button[data-act]') as HTMLButtonElement | null;
@@ -320,7 +341,8 @@ function jobsTable(site: string, jobs: any[]): string {
     const pct = j.tasks ? j.done / j.tasks : 0;
     const progress = j.state === 'preparing'
       ? `${j.pages?.read ?? 0} of ${j.pages?.found ?? '?'} pages read · ${j.tasks} passages`
-      : `${j.done} of ${j.tasks} passages · ${j.verified} double-checked`
+      : `${j.done} of ${j.tasks} ${j.name?.startsWith('transcripts') ? 'audio pieces' : 'passages'} · ${j.verified} double-checked`
+        + (j.failed ? ` · ${j.failed} given up after repeated failures` : '')
         + (j.exchange ? (['done', 'cancelled'].includes(j.state)
           ? ` · outside help: ${credits(j.exchange.spent)} credits spent`
           : ` · outside help: ${credits(j.exchange.spent)} of ${credits(j.exchange.budget)} credits spent`) : '');
@@ -329,7 +351,7 @@ function jobsTable(site: string, jobs: any[]): string {
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
-      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results" target="_blank" rel="noopener">Results</a>` : ''
+      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
       <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>
