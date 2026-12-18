@@ -3,7 +3,7 @@
  * Light by default, dark through prefers-color-scheme, and a forced theme with
  * <html data-theme="light|dark"> (wins over the system setting).
  *
- * Naming: --pw-<group>-<name>. Raw palette values (--pw-gray-*, --pw-volt-*…) are for building
+ * Naming: --pw-<group>-<name>. Raw palette values (--pw-gray-*, --pw-blue-*…) are for building
  * the semantic tokens below; apps should use the semantic ones (--pw-bg, --pw-text, --pw-accent…).
  */
 
@@ -25,24 +25,31 @@
   --pw-gray-900: #141413;
   --pw-gray-950: #0c0c0b;
 
-  /* Volt: the brand accent (the bolt). Fills and highlights; text uses --pw-accent-text. */
-  --pw-volt-100: #fff4cc;
-  --pw-volt-300: #ffdc5c;
-  --pw-volt-400: #ffcc1f;
-  --pw-volt-500: #f2b600;
-  --pw-volt-700: #8a6400;
-  --pw-volt-800: #6b4d00;
+  /* Blue: the brand accent. A full ramp, 50 (lightest) to 950 (darkest). The site reads white,
+     black and blue; other hues are for status (green ok, amber warning, red danger) and charts. */
+  --pw-blue-50: #eff6ff;
+  --pw-blue-100: #dbeafe;
+  --pw-blue-200: #bfdbfe;
+  --pw-blue-300: #93c5fd;
+  --pw-blue-400: #60a5fa;
+  --pw-blue-500: #3b82f6;
+  --pw-blue-600: #2563eb;
+  --pw-blue-700: #1d4ed8;
+  --pw-blue-800: #1e40af;
+  --pw-blue-900: #1e3a8a;
+  --pw-blue-950: #172554;
 
   /* Signal colors */
   --pw-green-500: #1f9d55;
   --pw-green-700: #136b39;
   --pw-green-300: #4fd68a;
-  --pw-blue-600: #2453c9;
-  --pw-blue-300: #8fb0ff;
   --pw-red-600: #c4352b;
   --pw-red-300: #ff8a80;
   --pw-amber-600: #b25e00;
   --pw-amber-300: #ffb35c;
+  /* Chart-only extra hue, where a figure needs a second series next to the blue accent */
+  --pw-violet-600: #7c3aed;
+  --pw-violet-300: #c4b5fd;
 
   /* ---- Semantic colors (light) ---- */
   --pw-bg: var(--pw-gray-25);
@@ -57,12 +64,13 @@
   --pw-text-muted: var(--pw-gray-500);
   --pw-text-subtle: var(--pw-gray-400);
   --pw-text-inverse: var(--pw-gray-25);
-  --pw-accent: var(--pw-volt-400);
-  --pw-accent-strong: var(--pw-volt-500);
-  --pw-accent-soft: var(--pw-volt-100);
-  --pw-accent-text: var(--pw-volt-800);
-  --pw-on-accent: var(--pw-gray-950);
-  --pw-link: var(--pw-blue-600);
+  /* Accent: buttons, meter, highlights. White text on it passes WCAG AA (5.2:1) in both themes. */
+  --pw-accent: var(--pw-blue-600);
+  --pw-accent-strong: var(--pw-blue-700);
+  --pw-accent-soft: var(--pw-blue-50);
+  --pw-accent-text: var(--pw-blue-700);
+  --pw-on-accent: #ffffff;
+  --pw-link: var(--pw-blue-700);
   --pw-ok: var(--pw-green-500);
   --pw-ok-text: var(--pw-green-700);
   --pw-warn: var(--pw-amber-600);
@@ -70,7 +78,7 @@
   --pw-focus: var(--pw-blue-600);
   --pw-code-bg: var(--pw-gray-900);
   --pw-code-text: #e9e9e4;
-  --pw-selection: var(--pw-volt-300);
+  --pw-selection: var(--pw-blue-200);
 
   /* ---- Typography ---- */
   --pw-font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
@@ -169,16 +177,16 @@
     --pw-text-muted: #a4a49d;
     --pw-text-subtle: #7a7a74;
     --pw-text-inverse: var(--pw-gray-900);
-    --pw-accent-soft: #2e2504;
-    --pw-accent-text: var(--pw-volt-300);
+    --pw-accent-soft: #111c38;
+    --pw-accent-text: var(--pw-blue-300);
     --pw-link: var(--pw-blue-300);
     --pw-ok: var(--pw-green-300);
     --pw-ok-text: var(--pw-green-300);
     --pw-warn: var(--pw-amber-300);
     --pw-danger: var(--pw-red-300);
-    --pw-focus: var(--pw-blue-300);
+    --pw-focus: var(--pw-blue-400);
     --pw-code-bg: #111110;
-    --pw-selection: var(--pw-volt-700);
+    --pw-selection: var(--pw-blue-800);
     --pw-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --pw-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.3);
     --pw-shadow-md: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);
@@ -199,16 +207,16 @@
   --pw-text-muted: #a4a49d;
   --pw-text-subtle: #7a7a74;
   --pw-text-inverse: var(--pw-gray-900);
-  --pw-accent-soft: #2e2504;
-  --pw-accent-text: var(--pw-volt-300);
+  --pw-accent-soft: #111c38;
+  --pw-accent-text: var(--pw-blue-300);
   --pw-link: var(--pw-blue-300);
   --pw-ok: var(--pw-green-300);
   --pw-ok-text: var(--pw-green-300);
   --pw-warn: var(--pw-amber-300);
   --pw-danger: var(--pw-red-300);
-  --pw-focus: var(--pw-blue-300);
+  --pw-focus: var(--pw-blue-400);
   --pw-code-bg: #111110;
-  --pw-selection: var(--pw-volt-700);
+  --pw-selection: var(--pw-blue-800);
   --pw-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
   --pw-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.3);
   --pw-shadow-md: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.4);

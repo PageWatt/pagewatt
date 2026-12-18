@@ -11,19 +11,19 @@
   --pw-shadow: var(--pw-shadow-lg); --pw-backdrop: rgb(12 12 11 / 0.45);
   --pw-toast-bg: var(--pw-bg-inverse); --pw-toast-text: var(--pw-text-inverse);
   --pw-owner-bg: #efe8fb; --pw-owner: #5b3a9b; --pw-admin-bg: #e6effc; --pw-admin: #1f4f96; --pw-developer-bg: #e3f3e9; --pw-developer: #1f6f43;
-  --pw-billing-bg: #fdf1dd; --pw-billing: #8a5a00; --pw-viewer-bg: var(--pw-gray-100); --pw-viewer: var(--pw-gray-600);
+  --pw-billing-bg: #def4f1; --pw-billing: #0f6660; --pw-viewer-bg: var(--pw-gray-100); --pw-viewer: var(--pw-gray-600);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --pw-backdrop: rgb(0 0 0 / 0.6);
     --pw-owner-bg: #2f2547; --pw-owner: #c9b3f5; --pw-admin-bg: #1d2c45; --pw-admin: #9cc0f7; --pw-developer-bg: #183326; --pw-developer: #8fd4aa;
-    --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
+    --pw-billing-bg: #12322f; --pw-billing: #7fd6cc; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
   }
 }
 :root[data-theme="dark"] {
   --pw-backdrop: rgb(0 0 0 / 0.6);
   --pw-owner-bg: #2f2547; --pw-owner: #c9b3f5; --pw-admin-bg: #1d2c45; --pw-admin: #9cc0f7; --pw-developer-bg: #183326; --pw-developer: #8fd4aa;
-  --pw-billing-bg: #3a2e14; --pw-billing: #f0c674; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
+  --pw-billing-bg: #12322f; --pw-billing: #7fd6cc; --pw-viewer-bg: var(--pw-gray-800); --pw-viewer: #c9c9c2;
 }
 
 /* ---- Org picker (header) ---- */

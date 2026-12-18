@@ -18,7 +18,7 @@ Add `"@pagewatt/design": "workspace:*"` to the app's dependencies.
 
 | Group | Tokens | Notes |
 |---|---|---|
-| Palette | `--pw-gray-*`, `--pw-volt-*`, `--pw-green-*`, `--pw-blue-*`, `--pw-red-*`, `--pw-amber-*` | raw values, to build semantic tokens |
+| Palette | `--pw-gray-*`, `--pw-blue-50` … `--pw-blue-950` (brand accent), `--pw-green-*`, `--pw-red-*`, `--pw-amber-*`, `--pw-violet-*` (charts only) | raw values, to build semantic tokens |
 | Colors | `--pw-bg`, `--pw-bg-raised`, `--pw-bg-sunken`, `--pw-surface`, `--pw-border`, `--pw-text`, `--pw-text-muted`, `--pw-accent`, `--pw-accent-text`, `--pw-link`, `--pw-ok`, `--pw-warn`, `--pw-danger`, `--pw-focus`, `--pw-code-bg`… | use these in apps |
 | Type | `--pw-font-sans`, `--pw-font-display`, `--pw-font-serif`, `--pw-font-mono`, `--pw-text-xs` … `--pw-text-5xl`, leading, tracking, weights | system fonts only: no downloads, no third parties |
 | Space | `--pw-space-1` … `--pw-space-32` (4 px base), `--pw-section` | |
@@ -107,7 +107,8 @@ tables and code scroll inside their own box, and touch targets are at least 40 p
 
 ## Rules
 
-- The volt accent (`--pw-accent`) is a fill color (buttons, highlights, the meter). For text on light
-  backgrounds use `--pw-accent-text`, which keeps 4.5:1 contrast.
+- The palette is white, black and blue. The blue accent (`--pw-accent`, #2563eb) is a fill color
+  (buttons, highlights, the meter) with white text on it (`--pw-on-accent`, 5.2:1). For blue text use
+  `--pw-accent-text`, which keeps 4.5:1 contrast in both themes. Amber means warning only, never brand.
 - Keep motion calm: reveal and draw with `--pw-ease-out`, never loop anything the reader didn't start
   except small status indicators (the meter dot).

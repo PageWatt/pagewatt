@@ -79,7 +79,7 @@ function drawCard(canvas: HTMLCanvasElement, t: Impact) {
   canvas.width = 1200; canvas.height = 630;
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#fbfbfa'; g.fillRect(0, 0, 1200, 630);
-  g.fillStyle = '#ffcc1f'; g.fillRect(0, 0, 1200, 12);
+  g.fillStyle = '#2563eb'; g.fillRect(0, 0, 1200, 12);
   const font = (w: number, px: number) => `${w} ${px}px "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif`;
   g.fillStyle = '#141413'; g.font = font(700, 40); g.fillText('PageWatt', 70, 100);
   g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText('I lend my browser instead of seeing ads.', 70, 150);

@@ -45,7 +45,7 @@ export function wipePage(site: string, extra = ''): string {
 <title>Remove all my PageWatt data from ${site}</title><meta name="robots" content="noindex">
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:620px;margin:48px auto;padding:0 20px;color:#141413;background:#fff}
 @media (prefers-color-scheme:dark){body{color:#f1f1ec;background:#1c1c1b}a{color:#8fb0ff}}
-button{font:inherit;font-weight:600;padding:10px 18px;border-radius:6px;border:0;background:#ffcc1f;color:#0c0c0b;cursor:pointer}
+button{font:inherit;font-weight:600;padding:10px 18px;border-radius:6px;border:0;background:#2563eb;color:#fff;cursor:pointer}
 #out{margin-top:16px;font-weight:600}</style></head><body>
 <h1>Remove all my PageWatt data from ${site}</h1>
 <p>This removes everything ${site} stored in this browser: settings, the random contributor key, downloaded AI models,

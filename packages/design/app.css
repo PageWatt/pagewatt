@@ -19,7 +19,7 @@ body {
   font: var(--pw-weight-regular) var(--pw-text-sm)/1.55 var(--pw-font-sans);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
-::selection { background: var(--pw-selection); color: var(--pw-gray-950); }
+::selection { background: var(--pw-selection); color: var(--pw-text); }
 [hidden] { display: none !important; }
 img, svg { max-width: 100%; }
 

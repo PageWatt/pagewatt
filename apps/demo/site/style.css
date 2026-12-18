@@ -2,7 +2,7 @@
    which the build puts first in dist/style.css. A reading page: serif text, calm chrome. */
 * { box-sizing: border-box; }
 body { margin: 0; font: 1.125rem/1.7 var(--pw-font-serif); color: var(--pw-text); background: var(--pw-bg); -webkit-font-smoothing: antialiased; }
-::selection { background: var(--pw-selection); color: var(--pw-gray-950); }
+::selection { background: var(--pw-selection); color: var(--pw-text); }
 header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 var(--pw-space-5); }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pw-space-2) var(--pw-space-3); padding-top: var(--pw-space-4); padding-bottom: var(--pw-space-3); border-bottom: 1px solid var(--pw-border); }
 header .home { font: var(--pw-weight-bold) 1.25rem/1.2 var(--pw-font-serif); color: var(--pw-text); text-decoration: none; }

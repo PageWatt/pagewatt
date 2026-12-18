@@ -10,13 +10,13 @@ export interface JobSummary { what: string; model: string; downloadMB: number }
 export interface ElsewhereSummary { exchange: boolean; cause: boolean; market?: boolean; models: string[]; downloadMB: number }
 
 const DARK = `--b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
-  --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;`;
+  --k: var(--pagewatt-link, #93c5fd); --f: var(--pagewatt-focus, #60a5fa); --g: var(--pagewatt-bar, #3b82f6); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;`;
 
 const CSS = `
 :host { all: initial; }
 .card { --b: var(--pagewatt-bg, #fff); --t: var(--pagewatt-text, #141413); --m: var(--pagewatt-muted, #6b6b66); --l: var(--pagewatt-border, #d6d6d1);
-  --a: var(--pagewatt-accent, #ffcc1f); --o: var(--pagewatt-on-accent, #0c0c0b); --k: var(--pagewatt-link, #2453c9); --f: var(--pagewatt-focus, #2453c9);
-  --g: var(--pagewatt-bar, #f2b600); --s: 0 2px 4px rgba(20,20,19,.06), 0 12px 32px rgba(20,20,19,.16); color-scheme: light;
+  --a: var(--pagewatt-accent, #2563eb); --o: var(--pagewatt-on-accent, #fff); --k: var(--pagewatt-link, #1d4ed8); --f: var(--pagewatt-focus, #2563eb);
+  --g: var(--pagewatt-bar, #2563eb); --s: 0 2px 4px rgba(20,20,19,.06), 0 12px 32px rgba(20,20,19,.16); color-scheme: light;
   position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: min(420px, calc(100vw - 32px)); background: var(--b); color: var(--t);
   border: 1px solid var(--l); border-radius: var(--pagewatt-radius, 12px); box-shadow: var(--s); font: 14px/1.45 var(--pagewatt-font, system-ui, -apple-system, "Segoe UI", sans-serif);
   -webkit-font-smoothing: antialiased; }

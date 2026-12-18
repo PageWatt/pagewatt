@@ -23,9 +23,9 @@ interface Hit { title: string; url: string; snippet: string; score: number }
 
 const CSS = `
 :host { display: block; font-family: var(--pagewatt-font, system-ui, -apple-system, "Segoe UI", sans-serif); color: var(--pagewatt-text, inherit);
-  --k: var(--pagewatt-link, #2453c9); --f: var(--pagewatt-focus, #2453c9); --g: var(--pagewatt-bar, #f2b600);
+  --k: var(--pagewatt-link, #1d4ed8); --f: var(--pagewatt-focus, #2563eb); --g: var(--pagewatt-bar, #2563eb);
   --m: var(--pagewatt-muted, color-mix(in srgb, currentColor 66%, transparent)); --l: var(--pagewatt-border, color-mix(in srgb, currentColor 28%, transparent)); }
-@media (prefers-color-scheme: dark) { :host { --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); } }
+@media (prefers-color-scheme: dark) { :host { --k: var(--pagewatt-link, #93c5fd); --f: var(--pagewatt-focus, #60a5fa); --g: var(--pagewatt-bar, #3b82f6); } }
 * { box-sizing: border-box; }
 input { width: 100%; font: inherit; font-size: 17px; min-height: 44px; padding: 10px 12px; color: inherit; background: var(--pagewatt-bg, transparent);
   border: 1px solid var(--l); border-radius: var(--pagewatt-radius, 8px); }
