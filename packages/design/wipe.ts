@@ -17,10 +17,12 @@ export async function wipeOrigin(): Promise<number | null> {
   try { sessionStorage.clear(); } catch { /* blocked */ }
   try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* none */ }
   try {
+    // databases() is missing in some browsers: PageWatt's own databases (fleet device keys) are named too.
     const dbs = await (indexedDB as IDBFactory & { databases?(): Promise<Array<{ name?: string }>> }).databases?.() ?? [];
-    await Promise.all(dbs.map(d => new Promise<void>(done => {
-      if (!d.name) return done();
-      const r = indexedDB.deleteDatabase(d.name);
+    const names = [...new Set(['pagewatt-fleet', ...dbs.map(d => d.name)])];
+    await Promise.all(names.map(name => new Promise<void>(done => {
+      if (!name) return done();
+      const r = indexedDB.deleteDatabase(name);
       r.onsuccess = r.onerror = r.onblocked = () => done();
     })));
   } catch { /* none */ }

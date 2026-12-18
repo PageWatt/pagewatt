@@ -9,10 +9,7 @@ export const ENCRYPTED = 'encrypted' as const;
 /** Approved FHE program: pinned files, sha256 checked by the runner before running (principle 3). */
 export const FHE_RUNTIME = {
   name: 'fhe',
-  library: 'node-seal',
   version: '7.1.0',
-  sealVersion: '4.7.3',
-  license: 'MIT (node-seal and Microsoft SEAL)',
   url: 'https://cdn.jsdelivr.net/npm/node-seal@7.1.0/dist/',
   files: {
     module: 'seal_throws.js',
@@ -23,7 +20,14 @@ export const FHE_RUNTIME = {
     } as Record<string, string>
   },
   /** Only these programs run. Each is a fixed sequence of SEAL calls in ckks.ts, not job-supplied code. */
-  tasks: { 'linear-score': { input: 'ciphertext', output: 'ciphertext' } },
+  tasks: { 'linear-score': { input: 'ciphertext', output: 'ciphertext' } }
+} as const;
+
+/** The review record of the FHE runtime (kept apart so runner.js doesn't carry the text). */
+export const FHE_REVIEW = {
+  library: 'node-seal',
+  sealVersion: '4.7.3',
+  license: 'MIT (node-seal and Microsoft SEAL)',
   review:
     'Reviewed 18 Dec 2026 (prototype). Emscripten build of Microsoft SEAL 4.7.3 by node-seal 7.1.0, MIT. ' +
     'The module has no network or DOM access of its own; the runner loads it in the sandboxed worker after ' +

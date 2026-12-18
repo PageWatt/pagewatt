@@ -18,5 +18,5 @@ export default defineConfig({
     generateBundle() {
       for (const f of readdirSync(statics)) this.emitFile({ type: 'asset', fileName: f, source: readFileSync(join(statics, f)) });
     }
-  }, wipePlugin('overnight.pagewatt.com', 'If this device is enrolled in an organization fleet, its device key is removed too: an admin must enroll it again.')]
+  }, wipePlugin('overnight.pagewatt.com', 'If this device is signed in to an organization\'s private fleet, its device key and pairing secret are removed too, so it can no longer get work: also remove it on the dashboard\'s Private fleet page, and sign in again to rejoin.')]
 });

@@ -15,7 +15,7 @@ import {
 import type { FromSandbox, Mirror, RunOutcome, ToSandbox } from './protocol.ts';
 // The FHE glue is ~4 KB (the inline worker can't load chunks); SEAL itself (1.5 MB) loads only for encrypted jobs.
 import { loadFheRuntime } from '@pagewatt/fhe/browser';
-import * as ckks from '@pagewatt/fhe/ckks';
+import { bytes as fheBytes, evaluateLinear, prepareEvaluation } from '@pagewatt/fhe/ckks';
 
 // ---- Network lock ----
 const netFetch = self.fetch.bind(self);
@@ -189,12 +189,12 @@ async function loadFhe(job: FheJob, key: string | undefined): Promise<number> {
   if (fheLoaded?.sha === job.fhe.eval_key_sha256 + JSON.stringify(job.fhe.model)) return 0;
   if (!key) throw new Error('missing evaluation key');
   const t0 = performance.now();
-  if ((await sha256Hex(ckks.bytes(key).buffer as ArrayBuffer)) !== job.fhe.eval_key_sha256) throw new Error('evaluation key does not match the job: refusing it');
+  if ((await sha256Hex(fheBytes(key).buffer as ArrayBuffer)) !== job.fhe.eval_key_sha256) throw new Error('evaluation key does not match the job: refusing it');
   // The pinned SEAL files, hash-checked by loadFheRuntime; fetched with the worker's own network (the global fetch is locked).
   const base = mirror.runtime ? mirror.runtime.replace(/\/?$/, '/') : undefined;
   const seal = await loadFheRuntime(base, url => netFetch(url, { credentials: 'omit' }));
-  const ev = ckks.prepareEvaluation(seal, { params: job.fhe.params, block: job.fhe.block }, key, job.fhe.model);
-  fheLoaded = { sha: job.fhe.eval_key_sha256 + JSON.stringify(job.fhe.model), evaluate: input => ckks.evaluateLinear(seal, ev, input) };
+  const ev = prepareEvaluation(seal, { params: job.fhe.params, block: job.fhe.block }, key, job.fhe.model);
+  fheLoaded = { sha: job.fhe.eval_key_sha256 + JSON.stringify(job.fhe.model), evaluate: input => evaluateLinear(seal, ev, input) };
   return (performance.now() - t0) / 1000;
 }
 

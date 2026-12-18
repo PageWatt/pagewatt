@@ -19,6 +19,7 @@
 
 import { dashboard, sendEmail } from './auth.ts';
 import { d1, sha256, type Db } from './db.ts';
+import { fleetSite } from './fleet.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { can, denied, requestMeta } from './iam.ts';
 import { MIN_CHARGE_CENTS, Money, NANO_PER_CENT } from './money.ts';
@@ -149,8 +150,10 @@ async function purgeOrg(env: Env, db: Db, org: string) {
   const t = await tombstone(org);
   const row = await db.first<{ stripe_customer: string | null; stripe_payment_method: string | null; stripe_account: string | null }>('SELECT stripe_customer, stripe_payment_method, stripe_account FROM orgs WHERE id = ?', org);
   const sites = await sitesOf(db, org);
+  // The private fleet's queue (private jobs, encrypted inputs and results) and its market seller entry.
+  const fleet = await fleetSite(org);
   // Durable Object data (jobs, results, crawl, webhooks) and the market's seller entries.
-  await Promise.allSettled(sites.flatMap(s => [queue(env, s.id).wipe(s.id), marketDO(env).setSeller(s.id, null)]));
+  await Promise.allSettled([...sites.map(s => s.id), fleet].flatMap(id => [queue(env, id).wipe(id), marketDO(env).setSeller(id, null)]));
   // Stripe: detach the saved card (Stripe keeps the customer and invoice records it must keep).
   const stripe = stripeFor(env);
   if (stripe && row?.stripe_payment_method) await stripe('POST', `/payment_methods/${row.stripe_payment_method}/detach`).catch(() => null);
@@ -162,6 +165,10 @@ async function purgeOrg(env: Env, db: Db, org: string) {
     [`DELETE FROM site_shares WHERE org = ? OR site IN ${inSites}`, org, ...ids],
     ['DELETE FROM sites WHERE org = ?', org],
     ['DELETE FROM recipes WHERE org = ?', org],
+    // Private fleet: wrapped keys, devices (public keys, pairing secrets' hashes), settings.
+    ['DELETE FROM fleet_keys WHERE org = ?', org],
+    ['DELETE FROM fleet_devices WHERE org = ?', org],
+    ['DELETE FROM fleet_settings WHERE org = ?', org],
     ['DELETE FROM invites WHERE org = ?', org],
     ['DELETE FROM members WHERE org = ?', org],
     ['DELETE FROM buyer_keys WHERE owner = ?', org],
@@ -187,6 +194,9 @@ async function purgeAccount(db: Db, a: { id: string; email: string }) {
     ['DELETE FROM trusted_devices WHERE owner = ?', a.id],
     ['DELETE FROM login_links WHERE email = ?', a.email],
     ['DELETE FROM members WHERE owner = ?', a.id],
+    // Devices this person enrolled in any private fleet, and the keys wrapped for them.
+    ['DELETE FROM fleet_keys WHERE device IN (SELECT id FROM fleet_devices WHERE owner = ?)', a.id],
+    ['DELETE FROM fleet_devices WHERE owner = ?', a.id],
     ['UPDATE invites SET email = ? WHERE email = ?', '(deleted)', a.email],
     // Other organizations' audit logs keep the event, without the email.
     ['UPDATE audit SET actor_email = NULL WHERE actor = ?', a.id],
@@ -214,6 +224,13 @@ async function exportData(env: Env, db: Db, me: Me) {
       id: m.id, name: m.name, personal: !!m.personal, created: m.created, role: m.role, sites: withJobs,
       members: admin ? await db.all('SELECT o.email, m.role, m.created FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ?', m.id) : undefined,
       recipes: await db.all('SELECT id, name, draft, created FROM recipes WHERE org = ?', m.id),
+      // Private fleet: one's own devices (admins: all), the idle choice and the private jobs (their results stay encrypted).
+      fleet: {
+        settings: await db.first('SELECT idle, key_version, updated FROM fleet_settings WHERE org = ?', m.id),
+        devices: await db.all(`SELECT id, label, created, revoked, owner = ? AS mine, secret IS NOT NULL AS paired FROM fleet_devices WHERE org = ?${admin ? '' : ' AND owner = ?'}`,
+          ...(admin ? [me.id, m.id] : [me.id, m.id, me.id])),
+        jobs: await queue(env, await fleetSite(m.id)).jobs().catch(() => null)
+      },
       money: admin || m.role === 'billing' ? {
         usage: await db.all('SELECT hour, bid, seller, payer, payee, work, amount, fee FROM usage WHERE payer = ? OR payee = ?', m.id, m.id),
         charges: await db.all('SELECT id, cents, state, refunded, created, invoice_url FROM charges WHERE payer = ?', m.id),

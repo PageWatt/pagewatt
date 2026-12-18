@@ -91,6 +91,21 @@ export class Fleet {
 
   devices(org: string) { return this.db.all<DeviceRow>('SELECT * FROM fleet_devices WHERE org = ? AND revoked IS NULL ORDER BY created', org); }
   device(id: string) { return this.db.first<DeviceRow>('SELECT * FROM fleet_devices WHERE id = ?', id); }
+  /**
+   * A device may work only while its enrollment holds: not removed, its member still in the organization,
+   * neither deleted, and the member not locked out by the organization's 2FA policy (grace over, or a 2FA
+   * reset pending). Paired devices have no session, so the policy gate is applied here too.
+   */
+  async allowed(id: string, org: string): Promise<boolean> {
+    const r = await this.db.first<{ totp_enabled: number | null; totp_reset: number | null; require_2fa: number | null; require_2fa_since: number | null; require_2fa_grace: number | null; joined: number }>(
+      `SELECT o.totp_enabled, o.totp_reset, g.require_2fa, g.require_2fa_since, g.require_2fa_grace, m.created AS joined
+         FROM fleet_devices d JOIN members m ON m.org = d.org AND m.owner = d.owner JOIN orgs g ON g.id = d.org JOIN owners o ON o.id = d.owner
+        WHERE d.id = ? AND d.org = ? AND d.revoked IS NULL AND g.deleted_at IS NULL AND o.deleted_at IS NULL`, id, org);
+    if (!r) return false;
+    if (r.totp_enabled) return true;
+    if (r.totp_reset) return false;
+    return !r.require_2fa || this.now() < Math.max(r.require_2fa_since ?? 0, r.joined ?? 0) + (r.require_2fa_grace ?? 0) * 864e5;
+  }
   /** Stores the sha256 of a paired device's refresh secret (replacing any earlier one). */
   async setSecret(id: string, hash: string) { await this.db.run('UPDATE fleet_devices SET secret = ? WHERE id = ?', hash, id); }
 
@@ -172,8 +187,7 @@ const activeCache = new Map<string, { ok: boolean; until: number }>();
 async function deviceActive(fleet: Fleet, id: string, org: string) {
   const hit = activeCache.get(id);
   if (hit && hit.until > Date.now()) return hit.ok;
-  const d = await fleet.device(id);
-  const ok = !!d && d.org === org && !d.revoked;
+  const ok = await fleet.allowed(id, org);
   activeCache.set(id, { ok, until: Date.now() + 60_000 });
   return ok;
 }
@@ -201,7 +215,7 @@ export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, p
     // A paired device (overnight app): its refresh secret, its contributor key and an active enrollment.
     const fleet = new Fleet(db);
     const d = typeof r.device === 'string' && DEVICE_ID.test(r.device) ? await fleet.device(r.device) : null;
-    const ok = !!d && !d.revoked && !!d.secret && typeof r.secret === 'string' && r.secret.length >= 32
+    const ok = !!d && await fleet.allowed(d.id, d.org) && !!d.secret && typeof r.secret === 'string' && r.secret.length >= 32
       && await sha256(r.secret) === d.secret /* hashes of a 256-bit random secret */ && d.contributor === await sha256(r.contributor);
     if (!ok) return fail(403, 'This device is not paired (or was removed). Sign in with your organization again.');
     return json(await issueFleetToken(env.FLEET_SECRET, { org: d!.org, owner: d!.owner, device: d!.id, ck: d!.contributor }));
@@ -210,7 +224,7 @@ export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, p
   const claims = await verifyFleetToken(env.FLEET_SECRET, token, r.contributor);
   if (!claims) return fail(401, 'Fleet token missing, expired or not for this device. Reopen the dashboard to refresh it.');
   const fleet = new Fleet(db);
-  if (!(await deviceActive(fleet, claims.device, claims.org))) return fail(403, 'This device was removed from the fleet.');
+  if (!(await deviceActive(fleet, claims.device, claims.org))) return fail(403, 'This device was removed from the fleet, or its member no longer may use it (left the organization, or two-factor authentication is required).');
   const { site, q } = await fleetQueue(env, claims.org);
 
   if (parts[2] === 'lease') {

@@ -105,8 +105,11 @@ describe('two-factor authentication', () => {
     expect(first.data.twoFactor).toBe(true);
     const pending = first.token;
     // Pending: nothing but the verify endpoint.
-    for (const path of ['/v1/me', '/v1/me/org', '/v1/me/security', '/v1/me/sessions', '/v1/me/money', '/v1/me/buyer'])
+    for (const path of ['/v1/me', '/v1/me/org', '/v1/me/security', '/v1/me/sessions', '/v1/me/money', '/v1/me/buyer', '/v1/me/fleet'])
       expect((await p.call(pending, 'GET', path)).status).toBe(401);
+    // Nor fleet tokens, nor pairing a device.
+    expect((await p.call(pending, 'POST', '/v1/me/fleet/token', { device: 'd', contributor: 'contributor-key-0001' })).status).toBe(401);
+    expect((await p.call(pending, 'POST', '/v1/me/fleet/devices/dev1/secret')).status).toBe(401);
     expect((await p.call(pending, 'GET', '/v1/auth/2fa')).data).toEqual({ pending: true, email: 'ada@example.org' });
     // The step used to enroll can't be used again.
     expect((await p.call(pending, 'POST', '/v1/auth/2fa', { code: await codeAt(secret, step) })).status).toBe(400);
@@ -191,6 +194,9 @@ describe('organization 2FA policy', () => {
     const blocked = await p.call(p.bob, 'POST', '/v1/me/sites', { domain: 'acme.test' });
     expect(blocked.status).toBe(403);
     expect(blocked.data.code).toBe('two_factor_required');
+    // The private fleet too: no tokens, no pairing, no page.
+    for (const [m, path] of [['GET', '/v1/me/fleet'], ['POST', '/v1/me/fleet/token'], ['POST', '/v1/me/fleet/devices/dev1/secret']] as const)
+      expect((await p.call(p.bob, m, path, m === 'POST' ? {} : undefined)).data.code).toBe('two_factor_required');
     expect((await p.call(p.bob, 'GET', '/v1/me/org')).status).toBe(200);
     // Bob can't turn 2FA off later while the policy is on; enrolling lifts the restriction.
     await p.enroll(p.bob);
@@ -258,6 +264,10 @@ describe('deletion', () => {
     p.raw.prepare(`INSERT INTO sites (id, owner, org, domain, verify_token, verified, created) VALUES ('acme', 'x', ?, 'acme.test', 't', 1, 1)`).run(org);
     p.raw.prepare(`INSERT INTO charges (id, payer, cents, state, created) VALUES ('c1', ?, 100, 'succeeded', 1)`).run(org);
     p.raw.prepare('INSERT INTO usage (hour, bid, seller, payer, payee, work, amount, fee) VALUES (1, ?, ?, ?, ?, 1, ?, 0)').run('b', 's', org, null, 1_000_000_000);
+    // A private fleet: settings, a device with a pairing secret, a wrapped key.
+    p.raw.prepare(`INSERT INTO fleet_settings (org, site, updated) VALUES (?, 'fleet-0123456789abcdef', 1)`).run(org);
+    p.raw.prepare(`INSERT INTO fleet_devices (id, org, owner, label, public_key, contributor, created, secret) VALUES ('dev1', ?, 'x', 'Laptop', '{}', 'c', 1, 'h')`).run(org);
+    p.raw.prepare(`INSERT INTO fleet_keys (org, version, device, epk, wrapped, created, created_by) VALUES (?, 1, 'dev1', 'e', 'w', 1, 'x')`).run(org);
     expect((await p.call(t, 'POST', '/v1/me/org/delete', { confirm: 'acme', code: await codeAt(secret, step + 1) })).status).toBe(400);
     expect((await p.call(t, 'POST', '/v1/me/org/delete', { confirm: 'Acme' })).status).toBe(400); // code missing
     expect((await p.call(t, 'POST', '/v1/me/org/delete', { confirm: 'Acme', code: await codeAt(secret, step + 1) })).status).toBe(200);
@@ -278,6 +288,7 @@ describe('deletion', () => {
     expect(await p.db.first('SELECT 1 FROM orgs WHERE id = ?', org)).toBeNull();
     expect(await p.db.first('SELECT 1 FROM sites WHERE id = ?', 'acme')).toBeNull();
     expect(await p.db.first('SELECT 1 FROM audit WHERE org = ?', org)).toBeNull();
+    for (const t of ['fleet_settings', 'fleet_devices', 'fleet_keys']) expect(await p.db.first(`SELECT 1 FROM ${t} WHERE org = ?`, org)).toBeNull();
     expect(await p.db.first<any>('SELECT payer FROM charges WHERE id = ?', 'c1')).toEqual({ payer: ts });
     expect(await p.db.first<any>('SELECT payer FROM usage')).toEqual({ payer: ts });
   });
@@ -307,8 +318,12 @@ describe('deletion', () => {
     const plan = (await p.call(ada, 'GET', '/v1/me/account/deletion')).data;
     expect(plan.leave.map((o: any) => o.name)).toEqual(['Team']);
     expect(plan.delete).toHaveLength(1);
+    // Ada enrolled a device in Team's private fleet.
+    p.raw.prepare(`INSERT INTO fleet_devices (id, org, owner, label, public_key, contributor, created) VALUES ('ada-dev', ?, ?, 'Ada laptop', '{}', 'c', 1)`).run(team, adaId);
+    p.raw.prepare(`INSERT INTO fleet_keys (org, version, device, epk, wrapped, created, created_by) VALUES (?, 1, 'ada-dev', 'e', 'w', 1, ?)`).run(team, bobId);
     const exported = await p.call(ada, 'GET', '/v1/me/account/export');
     expect(exported.data.account.email).toBe('ada@example.org');
+    expect(exported.data.organizations.find((o: any) => o.id === team).fleet.devices).toEqual([expect.objectContaining({ id: 'ada-dev', label: 'Ada laptop', mine: 1 })]);
     expect(exported.data.organizations.length).toBe(2);
     expect((await p.call(ada, 'POST', '/v1/me/account/delete', { confirm: 'ADA@example.org' })).status).toBe(200);
     expect((await p.call(ada, 'GET', '/v1/me')).status).toBe(401);
@@ -323,6 +338,8 @@ describe('deletion', () => {
     p.raw.prepare('UPDATE orgs SET deleted_at = ? WHERE deleted_with = ?').run(Date.now() - (GRACE_DAYS + 1) * 864e5, adaId);
     expect(await purgeDeleted(p.env)).toEqual({ orgs: 1, accounts: 1 });
     expect(await p.db.first('SELECT 1 FROM owners WHERE email = ?', 'ada@example.org')).toBeNull();
+    expect(await p.db.first('SELECT 1 FROM fleet_devices WHERE owner = ?', adaId)).toBeNull();
+    expect(await p.db.first('SELECT 1 FROM fleet_keys WHERE device = ?', 'ada-dev')).toBeNull();
     expect(await p.db.first('SELECT 1 FROM audit WHERE actor_email = ?', 'ada@example.org')).toBeNull();
   });
 });

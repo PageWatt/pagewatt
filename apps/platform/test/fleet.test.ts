@@ -81,6 +81,11 @@ describe('overnight app pairing (refresh secret → fleet tokens)', () => {
     const db = memoryDb();
     const fleet = new Fleet(db);
     const member = me('org-a', 'developer');
+    await db.batch([
+      ['INSERT INTO owners (id, email, created) VALUES (?, ?, 0)', member.id, member.email],
+      ['INSERT INTO orgs (id, name, created) VALUES (?, ?, 0)', 'org-a', 'Org A'],
+      ['INSERT INTO members (org, owner, role, created) VALUES (?, ?, ?, ?)', 'org-a', member.id, 'developer', Date.now()]
+    ]);
     const k = await generateDeviceKeys();
     const id = await deviceId(k.publicJwk);
     await fleet.enroll(member, { id, label: 'Overnight tablet', publicKey: k.publicJwk, contributor: 'overnight-contrib-key-1' });
@@ -97,6 +102,18 @@ describe('overnight app pairing (refresh secret → fleet tokens)', () => {
     expect((await ask('T'.repeat(43))).status).toBe(403);                         // wrong secret
     expect((await ask(secret, 'another-contrib-key-02')).status).toBe(403);        // secret copied to another browser
     expect((await (await fleetDeviceRoutes(post('/v1/fleet/token', { device: id, contributor: 'overnight-contrib-key-1' }), env, db, ['v1', 'fleet', 'token'], idle)).status)).toBe(403);
+    // The organization's 2FA policy applies to paired devices too: in the grace period yes, after it no.
+    await db.run('UPDATE orgs SET require_2fa = 1, require_2fa_since = ?, require_2fa_grace = 7 WHERE id = ?', Date.now(), 'org-a');
+    expect((await ask(secret)).status).toBe(200);
+    await db.run('UPDATE orgs SET require_2fa_grace = 0, require_2fa_since = 0 WHERE id = ?', 'org-a');
+    await db.run('UPDATE members SET created = 0 WHERE owner = ?', member.id);
+    expect((await ask(secret)).status).toBe(403);
+    await db.run('UPDATE owners SET totp_enabled = 1 WHERE id = ?', member.id);
+    expect((await ask(secret)).status).toBe(200);
+    // A member who left the organization: their devices stop.
+    await db.run('DELETE FROM members WHERE owner = ?', member.id);
+    expect((await ask(secret)).status).toBe(403);
+    await db.run('INSERT INTO members (org, owner, role, created) VALUES (?, ?, ?, 0)', 'org-a', member.id, 'developer');
     await fleet.revoke('org-a', id);
     expect((await ask(secret)).status).toBe(403);                                  // removed
   });

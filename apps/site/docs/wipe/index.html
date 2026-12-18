@@ -31,7 +31,7 @@
 <tr><td>Downloaded AI models (<code>pagewatt-files</code>)</td><td>Cache storage of the website you read</td><td>20 to 320 MB per model</td><td>So a model downloads only once</td><td>Until removed, or the browser clears it when space runs low</td></tr>
 <tr><td>Impact keys (<code>pagewatt:impact-keys</code>)</td><td>impact.pagewatt.com local storage</td><td>Under 1 KB</td><td>Shows the work of all your keys together</td><td>Until removed</td></tr>
 <tr><td>Overnight settings, key, offline app files</td><td>overnight.pagewatt.com (local storage, cache, service worker)</td><td>Up to a few hundred MB with models</td><td>Overnight mode</td><td>Until removed</td></tr>
-<tr><td>Fleet device key (if your organization enrolled the device)</td><td>overnight.pagewatt.com IndexedDB (only where fleets are in use)</td><td>Under 1 KB</td><td>Proves the device belongs to your organization's private fleet</td><td>Until removed; then an admin must enroll the device again</td></tr>
+<tr><td>Private fleet device key and pairing (if you enrolled the device in your organization's fleet)</td><td>dashboard.pagewatt.com and overnight.pagewatt.com: IndexedDB <code>pagewatt-fleet</code> (device key pair, private half never exported); overnight also keeps a pairing secret in localStorage (<code>pagewatt:fleet-paired</code>)</td><td>Under 1 KB</td><td>Proves the device belongs to your organization's private fleet and lets it decrypt that fleet's work</td><td>Until removed; then sign in with your organization again. Also remove the device on the dashboard's Private fleet page.</td></tr>
 <tr><td>Login (<code>__Host-pw_session</code>), banner drafts (<code>pagewatt-banner:*</code>)</td><td>dashboard.pagewatt.com</td><td>Under 1 KB</td><td>Keeps site owners and buyers logged in</td><td>30 days</td></tr>
 <tr><td>Theme choice (<code>pw-theme</code>)</td><td>Each PageWatt site</td><td>A few bytes</td><td>Light, dark or system</td><td>Until removed</td></tr>
 </table>
@@ -51,7 +51,7 @@
 <ul>
 <li><a href="/wipe">pagewatt.com/wipe</a></li>
 <li><a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a></li>
-<li><a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> (a fleet device must then be enrolled again)</li>
+<li><a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> (a private fleet device must then sign in with its organization again)</li>
 <li><a href="https://dashboard.pagewatt.com/wipe">dashboard.pagewatt.com/wipe</a>, or in the dashboard: Organization → Security → <strong>Log out everywhere and remove local data</strong></li>
 <li><a href="https://demo.pagewatt.com/wipe">demo.pagewatt.com/wipe</a> and <a href="https://tales.pagewatt.com/wipe">tales.pagewatt.com/wipe</a></li>
 </ul>
