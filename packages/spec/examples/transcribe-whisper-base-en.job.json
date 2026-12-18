@@ -1,0 +1,75 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "transcribe-whisper-base-en",
+  "runtime": "transformers.js@3",
+  "task": "automatic-speech-recognition",
+  "preset": "transcribe",
+  "model": {
+    "id": "onnx-community/whisper-base.en",
+    "source": "huggingface",
+    "revision": "51eefc0af78b103839eda9e7e4f4186acc6517fe",
+    "files": {
+      "added_tokens.json": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a",
+      "config.json": "c8a0de5ed8a083565a4319db29d0c210fda35b4d6076c2d711cae53ae00f3cb1",
+      "generation_config.json": "3479b1f44a07e41db799e22599222fee5816738036def94a39841cb9cdbb4120",
+      "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+      "onnx/decoder_model.onnx": "381195952316e01d2cd5f3e51611e56959e660909a1f636de151af13166d23cc",
+      "onnx/decoder_model_merged.onnx": "e98d168e2d82e7fb4fabcceabc4ec8ef986c864ddd5fc66ff3ef1410cd2c5cff",
+      "onnx/decoder_model_merged_q4.onnx": "7770ac574b71a704191ec52becac42b4a4126af26f54ed653f31c8f16af31f99",
+      "onnx/decoder_model_merged_quantized.onnx": "dd4761a3f7add26afda3512abff4706920404c2517e85a9f2ff090b0c0987909",
+      "onnx/decoder_model_q4.onnx": "9ac95a930a98644769213ddc6f9632700e580f381616ce4cd581f34354f91810",
+      "onnx/decoder_model_quantized.onnx": "88f4ffae377556e6326125226c0797f6d08d6075b4cb9891df709404d33ca067",
+      "onnx/decoder_with_past_model.onnx": "308f41bf5ec752330c2ac46cc5e5dac39a8510d144f4a717cf1de568e90cb0ce",
+      "onnx/decoder_with_past_model_q4.onnx": "a6168049c6bc854283df94de284d69118825571e17a8c65fa886a0c993b5ecd1",
+      "onnx/decoder_with_past_model_quantized.onnx": "400ccb2833dd4bc1470ed15d3355d18374db5101d81c69979bfc50a1a36655e8",
+      "onnx/encoder_model.onnx": "1cc86302d480b061452d348638064383ab41b6f3333ddd0e423532d14edaf535",
+      "onnx/encoder_model_q4.onnx": "e7e6d1103e14c9c0beb838eaa011f8bcdbfb3abc7f15a87edae1373ff5a6d678",
+      "onnx/encoder_model_quantized.onnx": "6e8001198c490bbae018c0044f630c2915efb826bad957006ce36152d0ab2a10",
+      "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+      "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+      "special_tokens_map.json": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9",
+      "tokenizer.json": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0",
+      "tokenizer_config.json": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c",
+      "vocab.json": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+    },
+    "sha256": "ae8183b9ae524fc8bd4240a1e7cd6680da129aba979e13f281bb2b5c270123e6",
+    "dtype": {
+      "webgpu": {
+        "encoder_model": "fp32",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": "q8"
+    },
+    "bytes": {
+      "webgpu": 209859637,
+      "wasm": 80685311
+    }
+  },
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/audio/episode-001.mp3"
+    ],
+    "extract": "audio"
+  },
+  "chunking": {
+    "unit": "seconds",
+    "max": 30
+  },
+  "params": {
+    "chunk_length_s": 30
+  },
+  "output": {
+    "kind": "text"
+  },
+  "verification": {
+    "duplicate_rate": 0.05,
+    "known_answer_rate": 0.02
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

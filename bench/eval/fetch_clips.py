@@ -1,6 +1,7 @@
 """Downloads the transcription evaluation clips (public, openly licensed) into bench/eval/data.
 
-Usage: python bench/eval/fetch_clips.py   (needs: pip install soundfile numpy)
+Usage: python bench/eval/fetch_clips.py [2]   (needs: pip install soundfile numpy)
+  "2" adds a second round of clips (between the first round's) to the short sets, to the same manifest.
 
 Each clip is saved as 16 kHz mono float32 (.f32) with its human reference transcript and a
 "context" text: the references of the neighbouring utterances from the same chapter, call or
@@ -57,13 +58,22 @@ def to16k(x, rate):
     return x.astype(np.float32)
 
 
+ROUND2 = {'en-clean': 24, 'en-other': 16, 'en-meet': 16}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    manifest = []
+    round2 = sys.argv[1:] == ['2']
+    path = os.path.join(OUT, 'manifest.json')
+    manifest = json.load(open(path, encoding='utf-8')) if round2 else []
     for name, ds, cfg, split, count, tf, gf, minw in SETS:
+        if round2:
+            if name not in ROUND2:
+                continue
+            count = ROUND2[name]
         _, total = rows(ds, cfg, split, 0, 1)
         for i in range(count):
-            start = int((i + 0.5) * total / count) - WINDOW // 2
+            start = int((i + (0.25 if round2 else 0.5)) * total / count) - WINDOW // 2
             win, _ = rows(ds, cfg, split, max(0, start), WINDOW)
             # the first row from the middle of the window with enough words
             order = sorted(range(len(win)), key=lambda k: abs(k - len(win) // 2))
@@ -74,7 +84,7 @@ def main():
             ctx = ' '.join(w['row'][tf] for k, w in enumerate(win) if k != pick and w['row'][gf] == row[gf])
             audio, rate = sf.read(io.BytesIO(get(row['audio'][0]['src'])), dtype='float32')
             pcm = to16k(audio, rate)
-            cid = f'{name}-{i:02d}'
+            cid = f'{name}-{"b" if round2 else ""}{i:02d}'
             pcm.tofile(os.path.join(OUT, cid + '.f32'))
             manifest.append({'id': cid, 'set': name, 'lang': 'fr' if name == 'fr' else 'en',
                              'seconds': round(len(pcm) / 16000, 2), 'reference': row[tf], 'context': ctx,

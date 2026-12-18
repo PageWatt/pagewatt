@@ -19,6 +19,7 @@ import { marketId, perUnitFromHour, unitSeconds, verifyOrder, workUnit, type Job
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
 import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
+import crowdEn from '../../../packages/spec/examples/transcribe-crowd-en.job.json';
 import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
 import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
@@ -33,7 +34,9 @@ const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
 const PRESETS: Array<{ id: string; label: string; job: JobSpec }> = [
   { id: 'embed', label: 'Search embeddings (text, MiniLM)', job: embedJob as unknown as JobSpec },
   { id: 'transcribe-en', label: 'Transcription, English audio (Moonshine tiny)', job: transcribeEn as unknown as JobSpec },
-  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec }
+  { id: 'transcribe-fr', label: 'Transcription, French audio (Whisper small)', job: transcribeFr as unknown as JobSpec },
+  // Three browsers per window vote: priced at three times the work of one transcript (crowdFactor).
+  { id: 'transcribe-en-crowd', label: 'Crowd-verified transcription, English (3 browsers vote, word confidence)', job: crowdEn as unknown as JobSpec }
 ];
 
 const isAdmin = async (req: Request, env: Env) =>

@@ -1,7 +1,7 @@
 // Transcribes the evaluation clips with one model on this computer's CPU (Node, transformers.js,
 // the same runtime the browsers run) and saves each hypothesis for score.ts.
 //
-// Usage: node bench/eval/transcribe.ts <model-key> [--prompt]
+// Usage: node bench/eval/transcribe.ts <model-key> [--prompt] [--sets fr,en-calls] [--long]
 //   model keys: see MODELS below. --prompt gives Whisper the clip's page context as a prompt.
 // Data: bench/eval/data (python bench/eval/fetch_clips.py). Output: bench/eval/data/hyp/<key>[-prompt].json
 // Resumable: clips already in the output file are skipped.
@@ -12,19 +12,23 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env, pipeline } from '@huggingface/transformers';
 
+/** CPU threads per run (PAGEWATT_THREADS): several runs side by side must not fight over cores. */
+const THREADS = Number(process.env.PAGEWATT_THREADS) || 4;
 const DATA = join(dirname(fileURLToPath(import.meta.url)), 'data');
 
 interface ModelConf { id: string; dtype: Record<string, string>; langs: Array<'en' | 'fr'>; whisper: boolean; multilingual: boolean }
 
-/** The model ladder, each with the dtypes its GPU job uses. */
+/** The model ladder. Small models run with the dtypes of their GPU jobs; small and larger Whisper with 8-bit (their CPU build): their 4-bit encoders take minutes per clip on a CPU. */
 export const MODELS: Record<string, ModelConf> = {
   'moonshine-tiny': { id: 'onnx-community/moonshine-tiny-ONNX', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: false, multilingual: false },
   'moonshine-base': { id: 'onnx-community/moonshine-base-ONNX', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: false, multilingual: false },
+  'whisper-tiny.en': { id: 'onnx-community/whisper-tiny.en', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: false },
+  'whisper-base': { id: 'onnx-community/whisper-base', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: true },
   'whisper-base.en': { id: 'onnx-community/whisper-base.en', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: false },
-  'whisper-small.en': { id: 'onnx-community/whisper-small.en', dtype: { encoder_model: 'q4', decoder_model_merged: 'q4' }, langs: ['en'], whisper: true, multilingual: false },
-  'whisper-small': { id: 'onnx-community/whisper-small', dtype: { encoder_model: 'q4', decoder_model_merged: 'q4' }, langs: ['fr'], whisper: true, multilingual: true },
-  'whisper-medium': { id: 'onnx-community/whisper-medium-ONNX', dtype: { encoder_model: 'q4', decoder_model_merged: 'q4' }, langs: ['en', 'fr'], whisper: true, multilingual: true },
-  'whisper-turbo': { id: 'onnx-community/whisper-large-v3-turbo', dtype: { encoder_model: 'q4', decoder_model_merged: 'q4' }, langs: ['en', 'fr'], whisper: true, multilingual: true }
+  'whisper-small.en': { id: 'onnx-community/whisper-small.en', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en'], whisper: true, multilingual: false },
+  'whisper-small': { id: 'onnx-community/whisper-small', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['fr'], whisper: true, multilingual: true },
+  'whisper-medium': { id: 'onnx-community/whisper-medium-ONNX', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en', 'fr'], whisper: true, multilingual: true },
+  'whisper-turbo': { id: 'onnx-community/whisper-large-v3-turbo', dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, langs: ['en', 'fr'], whisper: true, multilingual: true }
 };
 
 interface Clip { id: string; set: string; lang: 'en' | 'fr'; seconds: number; reference: string; context: string }
@@ -40,6 +44,8 @@ function promptText(context: string): string {
 async function main() {
   const key = process.argv[2] ?? '';
   const usePrompt = process.argv.includes('--prompt');
+  const at = process.argv.indexOf('--sets');
+  const sets = at > 0 ? process.argv[at + 1]!.split(',') : null;
   const conf = MODELS[key];
   if (!conf) throw new Error(`Unknown model "${key}". One of: ${Object.keys(MODELS).join(', ')}`);
   if (usePrompt && !conf.whisper) throw new Error('Only Whisper takes a prompt.');
@@ -51,11 +57,11 @@ async function main() {
   const done: Record<string, { text: string; ms: number }> = existsSync(out) ? JSON.parse(await readFile(out, 'utf8')) : {};
 
   env.allowLocalModels = false;
-  const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any });
+  const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any, session_options: { intraOpNumThreads: THREADS } } as any);
   const tok = asr.tokenizer;
 
   for (const c of clips) {
-    if (!conf.langs.includes(c.lang) || done[c.id]) continue;
+    if (!conf.langs.includes(c.lang) || done[c.id] || (sets && !sets.includes(c.set))) continue;
     const audio = new Float32Array((await readFile(join(DATA, `${c.id}.f32`))).buffer.slice(0));
     const opts: Record<string, unknown> = {};
     if (conf.whisper) {
@@ -95,7 +101,7 @@ async function main() {
  * windows overlap by 5 s. Saves each window's text; score.ts joins them.
  */
 async function long(conf: ModelConf, key: string, clips: Clip[]) {
-  const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any });
+  const asr: any = await pipeline('automatic-speech-recognition', conf.id, { device: 'cpu', dtype: conf.dtype as any, session_options: { intraOpNumThreads: THREADS } } as any);
   const out: Record<string, { reference: string; seconds: number; plain: string[]; overlap: string[] }> = {};
   for (const set of ['en-clean', 'en-other']) {
     const mine = clips.filter(c => c.set === set);

@@ -298,6 +298,18 @@ describe('crowd-voted transcription', () => {
     expect((q.lease({ site: 's', contributor: 'b'.repeat(16), device: dev([alt.model.sha256]) }) as any).job?.model.id).toBe(alt.model.id);
   });
 
+  it('asks a different model for the next vote on the same window', async () => {
+    const { spec, alt } = crowdJob();
+    const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);
+    await q.createJob({ spec, inputs: [{ ref: 'a', input: 'https://example.org/a.mp3#t=0,30' }] });
+    const who = (k: string) => k.repeat(16);
+    const l1 = q.lease({ site: 's', contributor: who('a'), device: dev() }) as any;
+    expect(l1.job.model.id).toBe(spec.model.id);
+    q.submit({ site: 's', lease: l1.lease, contributor: who('a'), busySeconds: 1, results: [{ id: l1.tasks[0].id, output: said }] });
+    const l2 = q.lease({ site: 's', contributor: who('b'), device: dev() }) as any;
+    expect(l2.job.model.id).toBe(alt.model.id);
+  });
+
   it('waits for three votes, outvotes a cheater, strikes them and asks for one more', async () => {
     const { spec } = crowdJob();
     const q = new Queue(memorySql(), () => 1e9, () => 0.5, 0);

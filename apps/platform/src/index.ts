@@ -9,7 +9,7 @@
 //   GET  /v1/sites/:site/jobs                       list
 //   POST /v1/sites/:site/jobs                       create from inputs {spec, inputs, knownAnswers?}
 //   POST /v1/sites/:site/jobs/from-sitemap          create a search index from the site's sitemap {sitemap?}
-//   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, files: [{audio, page?, title?}]}
+//   POST /v1/sites/:site/jobs/transcribe            transcribe audio files {language: en|fr, quality?: draft|crowd, files: [{audio, page?, title?}]}
 //   GET  /v1/sites/:site/jobs/:id/transcript        a transcription job's text, file by file (public); ?format=text|marked|json|srt|vtt, ?file=
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
@@ -30,9 +30,13 @@ import {
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
 import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
+import crowdEn from '../../../packages/spec/examples/transcribe-crowd-en.job.json';
+import crowdFr from '../../../packages/spec/examples/transcribe-crowd-fr.job.json';
 
 /** Transcription presets by language, chosen by word error rate on LibriVox test sets (bench/RESULTS.md). */
 const TRANSCRIBE: Record<string, unknown> = { en: transcribeEn, fr: transcribeFr };
+/** Crowd-verified: several browsers per window, models from a ladder, combined by vote (SPEC §10.4). */
+const TRANSCRIBE_CROWD: Record<string, unknown> = { en: crowdEn, fr: crowdFr };
 import { handleAuth, providers } from './auth.ts';
 import { d1 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
@@ -493,8 +497,9 @@ export default {
     }
 
     if (req.method === 'POST' && parts.length === 5 && id === 'transcribe') {
-      const r = (await body<{ language?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
-      const preset = TRANSCRIBE[r.language ?? ''];
+      const r = (await body<{ language?: string; quality?: string; name?: string; files?: Array<{ audio?: string; page?: string; title?: string }> }>(req)) ?? {};
+      if (r.quality !== undefined && r.quality !== 'draft' && r.quality !== 'crowd') return fail(400, 'quality: draft or crowd');
+      const preset = (r.quality === 'crowd' ? TRANSCRIBE_CROWD : TRANSCRIBE)[r.language ?? ''];
       if (!preset) return fail(400, 'language: en or fr');
       if (!Array.isArray(r.files) || r.files.length === 0) return fail(400, 'files: [{audio, page?, title?}]');
       const spec = structuredClone(preset) as unknown as JobSpec;

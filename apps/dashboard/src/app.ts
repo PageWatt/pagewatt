@@ -17,6 +17,15 @@ const $org = document.getElementById('org-slot')!;
 initThemeSwitch();
 const $topbar = document.getElementById('topbar')!;
 const $menu = document.getElementById('menu-toggle')!;
+/** What each transcript download is (tooltips in the jobs table). */
+const TRANSCRIPT_HELP: Record<string, string> = {
+  text: 'Plain text, one block per audio file',
+  marked: 'Words fewer than 60% of the voting readers agreed on are shown as [word?] (crowd-verified jobs)',
+  srt: 'Subtitles (SRT), first audio file; word times are spread evenly within each 30-second piece',
+  vtt: 'Subtitles (WebVTT) for an HTML video or audio track, first audio file',
+  json: 'Every word with its confidence (share of the vote), alternatives and approximate times'
+};
+
 function setMenu(open: boolean) {
   $topbar.toggleAttribute('data-open', open);
   $menu.setAttribute('aria-expanded', String(open));
@@ -230,10 +239,13 @@ async function sitePage(id: string) {
       <details style="margin-top:12px"><summary><b>Transcribe audio</b> <span class="muted small">(podcasts, talks, readings)</span></summary>
         <form id="new-transcribe" style="margin-top:8px">
           <p class="small muted">One MP3 per line, on ${esc(site.domain)}. Optionally add the page it's published on after a space.
-          Long files are cut into 30-second pieces; each reader downloads only the pieces they transcribe.</p>
+          Long files are cut into 30-second pieces; each reader downloads only the pieces they transcribe.
+          <b>Crowd-verified</b> sends each piece to three readers, on the best models their devices can load, and keeps the words most of them heard:
+          fewer errors on hard audio, each word gets a confidence, a bad result is outvoted. Measured error rates: <a href="https://pagewatt.com/docs/transcription/" target="_blank" rel="noopener">Transcription guide</a>.</p>
           <textarea name="files" rows="4" class="mono" placeholder="https://${esc(site.domain)}/audio/episode-1.mp3 https://${esc(site.domain)}/episode-1" required></textarea>
           <div class="row">
-            <label>Language <select name="language"><option value="en">English (Moonshine tiny, 80 MB)</option><option value="fr">French (Whisper small, 300 MB)</option></select></label>
+            <label>Language <select name="language"><option value="en">English</option><option value="fr">French</option></select></label>
+            <label>Quality <select name="quality"><option value="draft">Draft: one reader per piece</option><option value="crowd">Crowd-verified: 3 readers vote (3× the work)</option></select></label>
             <button class="primary">Transcribe</button>
           </div>
         </form>
@@ -302,8 +314,9 @@ async function sitePage(id: string) {
     const files = (f.elements.namedItem('files') as HTMLTextAreaElement).value.split('\n').map(l => l.trim()).filter(Boolean)
       .map(l => { const [audio, page] = l.split(/\s+/); return { audio, page }; });
     const language = (f.elements.namedItem('language') as HTMLSelectElement).value;
+    const quality = (f.elements.namedItem('quality') as HTMLSelectElement).value;
     const b = f.querySelector('button')!; b.disabled = true; b.textContent = 'Reading the files…';
-    try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, files }); void route(); }
+    try { await api('POST', `/sites/${id}/jobs/transcribe`, { language, quality, files }); void route(); }
     catch (x) { err('job-msg')(x); b.disabled = false; b.textContent = 'Transcribe'; }
   });
   on('#jobs', 'click', async e => {
@@ -470,7 +483,9 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
-      j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/${j.name?.startsWith('transcripts') ? 'transcript' : 'results'}" target="_blank" rel="noopener">${j.name?.startsWith('transcripts') ? 'Transcript' : 'Results'}</a>` : ''
+      j.done && j.name?.startsWith('transcripts')
+        ? ['text', 'marked', 'srt', 'vtt', 'json'].map(f => `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/transcript?format=${f}" target="_blank" rel="noopener" title="${TRANSCRIPT_HELP[f]}">${f === 'text' ? 'Transcript' : f === 'marked' ? 'unsure words marked' : f.toUpperCase()}</a>`).join(' · ')
+        : j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results" target="_blank" rel="noopener">Results</a>` : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
       <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>

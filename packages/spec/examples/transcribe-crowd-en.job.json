@@ -1,0 +1,287 @@
+{
+  "spec": "pagewatt/job@0.2",
+  "name": "transcribe-crowd-en",
+  "runtime": "transformers.js@3",
+  "task": "automatic-speech-recognition",
+  "preset": "transcribe",
+  "model": {
+    "id": "onnx-community/moonshine-tiny-ONNX",
+    "source": "huggingface",
+    "revision": "a6da1241cd305dcd64eab1edbd615f2bb9aabb95",
+    "files": {
+      "config.json": "558e1e02069137c796ace1e50c48d8fe451f04a295929138e6bea885517f0edb",
+      "generation_config.json": "f9b3f711b57be7def2e50a8942f64f36ee0a55fad5b84ff93a687b6c5bcc1d44",
+      "onnx/decoder_model.onnx": "19dfea5cba225eb38c0dc7b6e6b9464da6cb46266eab7dbcc8f3d5f9a5f5d79e",
+      "onnx/decoder_model_merged.onnx": "4131cef00b62942e9cdef691101f2cc7dbbcd828d71eee8c6c46c28fd051d6cb",
+      "onnx/decoder_model_merged_q4.onnx": "451510e9bc0d4d829e50f4feffda384a38fd0a7cc8aee72667b8fdb1fb4c7e08",
+      "onnx/decoder_model_merged_quantized.onnx": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367",
+      "onnx/decoder_model_q4.onnx": "f0ebbd7d9905ada21c31dc34a87f191247645b5c91d9c2301ae51300e541c962",
+      "onnx/decoder_model_quantized.onnx": "2e7db65f157a0c1b7a2ca2e9bf682766de9304664df8e74605838ea75751affa",
+      "onnx/decoder_with_past_model.onnx": "ebbdfd5dacc138a78ca3904d2305335687dd5dbc4daae09b2a7affaac8149789",
+      "onnx/decoder_with_past_model_q4.onnx": "db3d7654ab28c30d4818d6ae2d8758ad2c04b4016e55c32bf59c276a83e27d96",
+      "onnx/decoder_with_past_model_quantized.onnx": "0f060c0b4895116d5a0c45a63ad6028ca94a2a8cd169e606a70c6859d0b52c46",
+      "onnx/encoder_model.onnx": "cbbf580f703b2af2137e0f6d14cd87f31cc67bd858bfd8715403a9489982d1a5",
+      "onnx/encoder_model_q4.onnx": "5f4c63779321f20e880148d677a7aeccaa8ac572ec5c8de1e53337915b26f26a",
+      "onnx/encoder_model_quantized.onnx": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a",
+      "preprocessor_config.json": "fa43a7017ef85cd1d0fba0d9aae77c8adb16990ae6f11115631f41ec5d8aa679",
+      "special_tokens_map.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "tokenizer.json": "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f",
+      "tokenizer_config.json": "edaee394565d428ea98a663ae7209cdcfeefc5585c42d7a570ff7c986df2cd15"
+    },
+    "sha256": "a3c8b53ba4330d6df9af482cc537d9f75f967ccf917286243c5c09f4e141ce27",
+    "dtype": {
+      "webgpu": {
+        "encoder_model": "fp32",
+        "decoder_model_merged": "q4"
+      },
+      "wasm": "q8"
+    },
+    "bytes": {
+      "webgpu": 79431703,
+      "wasm": 32079635
+    }
+  },
+  "alternates": [
+    {
+      "model": {
+        "id": "onnx-community/moonshine-base-ONNX",
+        "source": "huggingface",
+        "revision": "b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad",
+        "files": {
+          "config.json": "fab7241d1e9fc6c2370c4c6dfb5da79bb54d67ed9ab6b507ac51d29d2abe01d1",
+          "generation_config.json": "f9b3f711b57be7def2e50a8942f64f36ee0a55fad5b84ff93a687b6c5bcc1d44",
+          "onnx/decoder_model.onnx": "d957c6418d65baee2842373c6842846c3ed6c9d9fc0ef48d790b110665e18063",
+          "onnx/decoder_model_merged.onnx": "58778763ca8438963190244d6b26572bdca2cedec56a4b91e828f3f2d69ef3c5",
+          "onnx/decoder_model_merged_q4.onnx": "9f26db50c9f3b2eb1962ab93e9753f908c56367817d791032af58cbf7dba3803",
+          "onnx/decoder_model_merged_quantized.onnx": "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3",
+          "onnx/decoder_model_q4.onnx": "c4490e5bc3847f2a74e4ede8988b5bb05cd342d2bf4acfc151c104e60498eedb",
+          "onnx/decoder_model_quantized.onnx": "0b02cd62e2e65c2dd41ed04ea55590ea107250d678b0ed5406d89f20d8f27018",
+          "onnx/decoder_with_past_model.onnx": "2d8740fb19673870125ed6f15370dd316c8c43d266e0846a6f456b354cebf169",
+          "onnx/decoder_with_past_model_q4.onnx": "30ec48b575b513cce3fe901cfc906db3cfd6a6ab2ca6df37fb0e8c7970a4020d",
+          "onnx/decoder_with_past_model_quantized.onnx": "0512d16f83067279e9adbb3185a6bf0469f266945bc28aeb4ed190c619fe4fdf",
+          "onnx/encoder_model.onnx": "153e128e7abd64a74ee47f2c3f585c3171c4d46cbb368b032827934c4e01e779",
+          "onnx/encoder_model_q4.onnx": "32d3ed1aa2325e38b0ec6d1d91f545d42b45ad7b1d0b1b610a1d8c131dc5d37e",
+          "onnx/encoder_model_quantized.onnx": "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751",
+          "preprocessor_config.json": "fa43a7017ef85cd1d0fba0d9aae77c8adb16990ae6f11115631f41ec5d8aa679",
+          "special_tokens_map.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+          "tokenizer.json": "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f",
+          "tokenizer_config.json": "edaee394565d428ea98a663ae7209cdcfeefc5585c42d7a570ff7c986df2cd15"
+        },
+        "sha256": "0fefe9868ccae002df6c8fe1ed394fefc8332c6a5fb8119ee30e2f4e6a7ec523",
+        "dtype": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": "q8"
+        },
+        "bytes": {
+          "webgpu": 157499298,
+          "wasm": 66910622
+        }
+      },
+      "weight": 0.9
+    },
+    {
+      "model": {
+        "id": "onnx-community/whisper-base.en",
+        "source": "huggingface",
+        "revision": "51eefc0af78b103839eda9e7e4f4186acc6517fe",
+        "files": {
+          "added_tokens.json": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a",
+          "config.json": "c8a0de5ed8a083565a4319db29d0c210fda35b4d6076c2d711cae53ae00f3cb1",
+          "generation_config.json": "3479b1f44a07e41db799e22599222fee5816738036def94a39841cb9cdbb4120",
+          "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+          "onnx/decoder_model.onnx": "381195952316e01d2cd5f3e51611e56959e660909a1f636de151af13166d23cc",
+          "onnx/decoder_model_merged.onnx": "e98d168e2d82e7fb4fabcceabc4ec8ef986c864ddd5fc66ff3ef1410cd2c5cff",
+          "onnx/decoder_model_merged_q4.onnx": "7770ac574b71a704191ec52becac42b4a4126af26f54ed653f31c8f16af31f99",
+          "onnx/decoder_model_merged_quantized.onnx": "dd4761a3f7add26afda3512abff4706920404c2517e85a9f2ff090b0c0987909",
+          "onnx/decoder_model_q4.onnx": "9ac95a930a98644769213ddc6f9632700e580f381616ce4cd581f34354f91810",
+          "onnx/decoder_model_quantized.onnx": "88f4ffae377556e6326125226c0797f6d08d6075b4cb9891df709404d33ca067",
+          "onnx/decoder_with_past_model.onnx": "308f41bf5ec752330c2ac46cc5e5dac39a8510d144f4a717cf1de568e90cb0ce",
+          "onnx/decoder_with_past_model_q4.onnx": "a6168049c6bc854283df94de284d69118825571e17a8c65fa886a0c993b5ecd1",
+          "onnx/decoder_with_past_model_quantized.onnx": "400ccb2833dd4bc1470ed15d3355d18374db5101d81c69979bfc50a1a36655e8",
+          "onnx/encoder_model.onnx": "1cc86302d480b061452d348638064383ab41b6f3333ddd0e423532d14edaf535",
+          "onnx/encoder_model_q4.onnx": "e7e6d1103e14c9c0beb838eaa011f8bcdbfb3abc7f15a87edae1373ff5a6d678",
+          "onnx/encoder_model_quantized.onnx": "6e8001198c490bbae018c0044f630c2915efb826bad957006ce36152d0ab2a10",
+          "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+          "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+          "special_tokens_map.json": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9",
+          "tokenizer.json": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0",
+          "tokenizer_config.json": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c",
+          "vocab.json": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+        },
+        "sha256": "ae8183b9ae524fc8bd4240a1e7cd6680da129aba979e13f281bb2b5c270123e6",
+        "dtype": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": "q8"
+        },
+        "bytes": {
+          "webgpu": 209859637,
+          "wasm": 80685311
+        }
+      },
+      "params": {
+        "chunk_length_s": 30
+      },
+      "weight": 0.9
+    },
+    {
+      "model": {
+        "id": "onnx-community/whisper-small.en",
+        "source": "huggingface",
+        "revision": "482fb8ba081b6e906f92efe103622316b2a0cc69",
+        "files": {
+          "added_tokens.json": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a",
+          "config.json": "8825c4174cb86f94d9fa67614942f8aa17bfbbdf2fae5426d4adfd0bc5893c43",
+          "generation_config.json": "5490747ca976d6b3765280a0697d66489020c2afa6e754244d9cd093e1639331",
+          "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+          "onnx/decoder_model_merged_q4.onnx": "86a8c61d69876771dda2717b6f7037deb4f55dbc54fac9d6c13520036e4ba88f",
+          "onnx/decoder_model_merged_quantized.onnx": "29132c41903c252d0f2b9e59ee1e7d75f7d0b64d37f3e36d1ecc4a1a1af62953",
+          "onnx/decoder_model_q4.onnx": "af63bd517368305361c65a21dacfe35906ffc9a562767982411d4ac10f36d707",
+          "onnx/decoder_model_quantized.onnx": "a01edeca857292810e090536068afb61510bcf9a4f6c54539ae45a07ccefb32c",
+          "onnx/decoder_with_past_model_q4.onnx": "d1e666e71c187000de72de02dd76f4683ecf56bf5d234868ce9c356228c4f536",
+          "onnx/decoder_with_past_model_quantized.onnx": "ae47a64cbac82c1772f3b9150d9f8b45badcb32a3303792f93fe950c84fef847",
+          "onnx/encoder_model_q4.onnx": "937cd280efefc108f405908a03bf126e5a507a2676e358038be36e777e220ad3",
+          "onnx/encoder_model_quantized.onnx": "dae677b93ca77f911d858238e277026fa8f95a94cb899ea443ec78ee62726edf",
+          "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+          "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+          "special_tokens_map.json": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9",
+          "tokenizer.json": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0",
+          "tokenizer_config.json": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c",
+          "vocab.json": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+        },
+        "sha256": "4f012d07c37c49e26c4671e2fe4791c5da0e2b1f1bf247646082c5b17907ef3c",
+        "dtype": {
+          "webgpu": {
+            "encoder_model": "q4",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": "q8"
+        },
+        "bytes": {
+          "webgpu": 303119953,
+          "wasm": 252867840
+        }
+      },
+      "params": {
+        "chunk_length_s": 30
+      },
+      "weight": 0.9
+    },
+    {
+      "model": {
+        "id": "onnx-community/whisper-large-v3-turbo",
+        "source": "huggingface",
+        "revision": "360ebcde2559d60bb474678be3c1de9ef347d01a",
+        "files": {
+          "added_tokens.json": "3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0",
+          "config.json": "35cd83669f75bc2867f3b3a4461850392d5e308cd6ea951c3700539883c28df1",
+          "generation_config.json": "16f95291d2f47c944d3c2b19390bba7965666555c1ea2a0bdc850d1fab45612f",
+          "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+          "onnx/decoder_model_merged_q4.onnx": "8b933ac24074a24a1635084d06a4ed37e387ef22d980f184a5fc27418e9ceeb8",
+          "onnx/decoder_model_q4.onnx": "af61e0805db8254c5a2233d0cd8c35d0fbbbc709149a09a2cdf1e8b792dc1166",
+          "onnx/decoder_with_past_model_q4.onnx": "c50b734e19853249a69bcb9d1c4c7462d7dee637be0418948716c69865e8af70",
+          "onnx/encoder_model_q4.onnx": "7e64b20dd7b556cb7a2c1c65d9fbf31af985323c006f993d2a9dd10083547d78",
+          "preprocessor_config.json": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711",
+          "quantize_config.json": "8da6e4e50ef7c210ba66a98a4256e6d60e38cef8a9a9c74d327251aaf4e78767",
+          "special_tokens_map.json": "baea4ea09372eb4fca86b4e4346139fd73cb807d5087e9de0948e971739c3e74",
+          "tokenizer.json": "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca",
+          "tokenizer_config.json": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389",
+          "vocab.json": "e2aa043ef015641d363d8288e7c241c85e36a5c761fb303598e0710233344387"
+        },
+        "sha256": "b4d9fc718cf2759486bbbfaa40a808c5801268795d122535fbfcc0c5183d8c10",
+        "dtype": {
+          "webgpu": {
+            "encoder_model": "q4",
+            "decoder_model_merged": "q4"
+          }
+        },
+        "bytes": {
+          "webgpu": 762985369
+        }
+      },
+      "params": {
+        "chunk_length_s": 30,
+        "language": "english",
+        "task": "transcribe"
+      },
+      "weight": 0.9
+    },
+    {
+      "model": {
+        "id": "onnx-community/whisper-tiny.en",
+        "source": "huggingface",
+        "revision": "794207fec2761281fe63a23a94b7e9f53a4efbc1",
+        "files": {
+          "added_tokens.json": "560be47bea388757f8d4cc185c5d82067426cbb6361e38016dd90ddc01ab203a",
+          "config.json": "251ea843b5901a99efa58c0b99b8052c6019aa3e7d2baf46693a1128ff606233",
+          "generation_config.json": "7b2e8451ed5f118e75fdd991409d72119d21d2fef1eba9723f68fb9c57fe5dc9",
+          "normalizer.json": "bf1c507dc8724ca9cf9903640dacfb69dae2f00edee4f21ceba106a7392f26dd",
+          "onnx/decoder_model.onnx": "14f1d425a4821feeba77cf93eeeaf812ca816f2e3fec382b4f0fa93d29de710e",
+          "onnx/decoder_model_merged.onnx": "33581ce4a48f9a59dad036a3939a24f290e0756e05387b977fe6f613460b495e",
+          "onnx/decoder_model_merged_q4.onnx": "57d4303f3bbc8bb4016273b172285236f5719c75e8a7d23b7265cfa1d71494a4",
+          "onnx/decoder_model_merged_quantized.onnx": "c0592d0749413c960569e1c7fb806b060d5d18f3ebad4a95cbf9a77dc6e9be52",
+          "onnx/decoder_model_q4.onnx": "cc11b8f04b4b13dce602f632f2ddc4608561713e75083df8d04db59608180a46",
+          "onnx/decoder_model_quantized.onnx": "2adcd415dd1ddfdd7a5a55d303a0925612869f7b0f7b810eada6069837128d1d",
+          "onnx/decoder_with_past_model.onnx": "0ed76a8f8b9448c9eb74ad07549b65285d29dd36f4e42911fc65d67becbe9458",
+          "onnx/decoder_with_past_model_q4.onnx": "7320a1909e5775df1e9fe6e7869a4a1508e0509ef154eb5ced0149744ce69be7",
+          "onnx/decoder_with_past_model_quantized.onnx": "b49f0d4ec759b60ec752c74feb80e69c5dd49727f0c8a2a043583b8c109ca39a",
+          "onnx/encoder_model.onnx": "8c361b9430a5ef6619ee64b7fe06c725df19f36d508cc8b847064b34a888a3fe",
+          "onnx/encoder_model_q4.onnx": "bb73f790e63906c9e9d02c4e3abf55817dd16fd7ef7c7f4754c1395202191b29",
+          "onnx/encoder_model_quantized.onnx": "e93ec822f16a8fd264e7de972ad17d615ea7334b75a52d54c50c2e18dd503a25",
+          "preprocessor_config.json": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+          "quantize_config.json": "6e0e27f293a5c17ff2ca8046f06079c0120aa2ede6456faac8ec4b3203471a55",
+          "special_tokens_map.json": "98bdf3ec5b32e31575b02f64b0a32bde7c0449075d34484a7df9bdd3cdeb9fb9",
+          "tokenizer.json": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0",
+          "tokenizer_config.json": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c",
+          "vocab.json": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
+        },
+        "sha256": "f7e3b24b3baf7a5645cdcd3ed1391a91157de1715934469e37a58c91cc3c64a3",
+        "dtype": {
+          "webgpu": {
+            "encoder_model": "fp32",
+            "decoder_model_merged": "q4"
+          },
+          "wasm": "q8"
+        },
+        "bytes": {
+          "webgpu": 123408436,
+          "wasm": 44635129
+        }
+      },
+      "params": {
+        "chunk_length_s": 30
+      },
+      "weight": 0.85
+    }
+  ],
+  "source": {
+    "type": "urls",
+    "urls": [
+      "https://example.org/audio/episode-001.mp3"
+    ],
+    "extract": "audio"
+  },
+  "chunking": {
+    "unit": "seconds",
+    "max": 30
+  },
+  "output": {
+    "kind": "text"
+  },
+  "verification": {
+    "duplicate_rate": 0,
+    "known_answer_rate": 0.02,
+    "crowd": 3
+  },
+  "priority": "normal",
+  "modes": [
+    "own",
+    "exchange"
+  ],
+  "visibility": "public-content-only"
+}

@@ -89,6 +89,10 @@ function allocate(orders: Order[], volume: number): Map<string, number> {
 /** Nano-dollars for `milli` millicredits at `price` µUSD per reference hour (rounded down). */
 export const amountNano = (milli: number, price: number) => Math.floor(milli * price * 1000 / HOUR_MILLI);
 
+/** How many times each task runs: verification.crowd for transcription, else 1. */
+export const crowdFactor = (job: Pick<JobSpec, 'task'> & { verification?: Pick<JobSpec['verification'], 'crowd'> }) =>
+  job.task === 'automatic-speech-recognition' ? Math.max(1, job.verification?.crowd ?? 1) : 1;
+
 /** A market: one task on one model. */
 export const marketId = (job: Pick<JobSpec, 'task' | 'model'>) => `${job.task}@${job.model.sha256}`;
 
@@ -96,12 +100,13 @@ export const marketId = (job: Pick<JobSpec, 'task' | 'model'>) => `${job.task}@$
  * µUSD per reference hour ⇄ USD per market unit of a model (e.g. per 1M tokens).
  * One market unit takes marketUnit / perSecond reference seconds (tokens are counted as characters / 5.2).
  */
-export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'>): number | null {
+export function unitSeconds(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'model'> & { verification?: Pick<JobSpec['verification'], 'crowd'> }): number | null {
   const ref = REFERENCE_SPEEDS[job.model.sha256];
   if (!ref) return null;
   const u = workUnit(job);
   const inRefUnits = u.unit === 'token' ? u.marketUnit * CHARS_PER_TOKEN : u.marketUnit;
-  return inRefUnits / ref.perSecond;
+  // Crowd voting runs every task on `crowd` browsers: one unit of output takes that many times the work.
+  return (inRefUnits / ref.perSecond) * crowdFactor(job);
 }
 export const perUnitFromHour = (microPerHour: number, seconds: number) => microPerHour / 1e6 * seconds / 3600;
 export const hourFromPerUnit = (usdPerUnit: number, seconds: number) => Math.round(usdPerUnit * 1e6 * 3600 / seconds);

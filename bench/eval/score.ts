@@ -16,8 +16,54 @@ const DATA = join(dirname(fileURLToPath(import.meta.url)), 'data');
 interface Clip { id: string; set: string; lang: 'en' | 'fr'; seconds: number; reference: string; context: string }
 
 const FILLERS = new Set(['um', 'uh', 'uhm', 'umm', 'hmm', 'mm', 'mhm', 'mmhmm', 'er', 'erm', 'ah', 'eh', 'euh', 'hm']);
-function words(s: string): string[] {
-  return normalizeWords(s.replace(/<[^>]*>/g, ' ')).filter(w => !FILLERS.has(w));
+// Spoken forms that are the same words (Whisper's English normalizer does the same).
+const SAME: Record<string, string> = {
+  gonna: 'going to', wanna: 'want to', gotta: 'got to', kinda: 'kind of', sorta: 'sort of', dunno: 'dont know',
+  cause: 'because', cos: 'because', percent: '%', okay: 'ok', alright: 'all right', mr: 'mister', mrs: 'missus', dr: 'doctor'
+};
+const EN_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function enNumber(n: number): string {
+  if (n < 20) return EN_ONES[n]!;
+  if (n < 100) return EN_TENS[Math.floor(n / 10)]! + (n % 10 ? ' ' + EN_ONES[n % 10] : '');
+  if (n < 1000) return EN_ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + enNumber(n % 100) : '');
+  if (n < 1e6) return enNumber(Math.floor(n / 1000)) + ' thousand' + (n % 1000 ? ' ' + enNumber(n % 1000) : '');
+  return String(n);
+}
+const FR_ONES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+const FR_TENS = ['', 'dix', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante'];
+function frNumber(n: number): string {
+  if (n <= 16) return FR_ONES[n]!;
+  if (n < 20) return 'dix ' + FR_ONES[n - 10];
+  if (n < 70) return FR_TENS[Math.floor(n / 10)]! + (n % 10 === 1 ? ' et un' : n % 10 ? ' ' + FR_ONES[n % 10] : '');
+  if (n < 80) return 'soixante' + (n === 71 ? ' et onze' : ' ' + frNumber(n - 60));
+  if (n < 100) return 'quatre vingt' + (n === 80 ? 's' : ' ' + frNumber(n - 80));
+  if (n < 1000) { const h = Math.floor(n / 100), r = n % 100; return (h > 1 ? FR_ONES[h] + ' cent' : 'cent') + (r ? ' ' + frNumber(r) : h > 1 ? 's' : ''); }
+  if (n < 1e6) { const k = Math.floor(n / 1000), r = n % 1000; return (k > 1 ? frNumber(k) + ' mille' : 'mille') + (r ? ' ' + frNumber(r) : ''); }
+  return String(n);
+}
+/**
+ * Scoring words. STRICT=1: the platform's normalizeWords only (how the M4 numbers were scored).
+ * Default: also tags and fillers out, numbers as words, common spoken contractions, spelled letters joined.
+ */
+function words(s: string, lang: 'en' | 'fr' = 'en'): string[] {
+  if (process.env.STRICT) return normalizeWords(s);
+  let t = s.replace(/<[^>]*>/g, ' ').replace(/(\d),(\d{3})/g, '$1$2').replace(/(\d)\.(\d)/g, '$1 point $2').replace(/%/g, ' percent ');
+  t = t.replace(/\d+/g, d => ' ' + (lang === 'fr' ? frNumber(Number(d)) : enNumber(Number(d))) + ' ');
+  if (lang === 'fr') t = t.replace(/\bpoint\b/g, 'virgule');
+  const out: string[] = [];
+  let letters = false; // the last word is a run of spelled letters ("T. V." → "tv")
+  for (const w of normalizeWords(t)) {
+    if (FILLERS.has(w)) continue;
+    const v = lang === 'en' ? SAME[w] ?? w : w;
+    for (const x of v === '%' ? ['percent'] : v.split(' ')) {
+      const single = x.length === 1 && x !== 'a' && x !== 'i' && /[a-z]/.test(x);
+      if (single && letters) { out[out.length - 1] += x; continue; }
+      out.push(x);
+      letters = single;
+    }
+  }
+  return out;
 }
 function edits(r: string[], h: string[]): number {
   let prev = Array.from({ length: h.length + 1 }, (_, j) => j);
@@ -31,7 +77,7 @@ function edits(r: string[], h: string[]): number {
 /** Corpus WER over clips, from one text per clip. */
 function wer(clips: Clip[], text: (c: Clip) => string): number {
   let e = 0, n = 0;
-  for (const c of clips) { const r = words(c.reference); e += edits(r, words(text(c))); n += r.length; }
+  for (const c of clips) { const r = words(c.reference, c.lang); e += edits(r, words(text(c), c.lang)); n += r.length; }
   return e / n;
 }
 const pct = (x: number) => (x * 100).toFixed(1) + '%';
@@ -54,13 +100,11 @@ async function main() {
 
   // ---- 1. Single models ----
   console.log('\n### Single models (corpus WER)\n');
-  console.log('| Model | ' + sets.join(' | ') + ' | CPU s per audio s |');
-  console.log('|---|' + sets.map(() => '---:|').join('') + '---:|');
+  console.log('| Model | ' + sets.join(' | ') + ' |');
+  console.log('|---|' + sets.map(() => '---:|').join(''));
   for (const m of Object.keys(hyp).sort()) {
     const row = sets.map(s => { const cs = clips.filter(c => c.set === s); return has(m, cs) ? pct(wer(cs, c => hyp[m]![c.id]!.text)) : '—'; });
-    const done = clips.filter(c => hyp[m]![c.id]);
-    const rtf = done.reduce((s, c) => s + hyp[m]![c.id]!.ms / 1000, 0) / done.reduce((s, c) => s + c.seconds, 0);
-    console.log(`| ${m} | ${row.join(' | ')} | ${rtf.toFixed(2)} |`);
+    console.log(`| ${m} | ${row.join(' | ')} |`);
   }
 
   // Weights for weighted votes: 1 − WER of the model on the OTHER sets of the same language

@@ -106,12 +106,11 @@ interface LeaseRow { id: string; contributor: string; job: string; backend: Back
  * The model a device should run for a job: among the main model and its alternates that fit the
  * device, one it already has cached first, then the best (highest vote weight), then the smallest.
  */
-export function pickVariant(spec: JobSpec, backend: Backend, device: LeaseRequest['device']) {
+export function rankVariants(spec: JobSpec, backend: Backend, device: LeaseRequest['device']) {
   const cached = new Set(device.cached ?? []);
   const fits = variants(spec).filter(v => fitsDevice(v.job, backend, device).ok);
-  fits.sort((a, b) => Number(cached.has(b.job.model.sha256)) - Number(cached.has(a.job.model.sha256))
+  return fits.sort((a, b) => Number(cached.has(b.job.model.sha256)) - Number(cached.has(a.job.model.sha256))
     || b.weight - a.weight || (a.job.model.bytes[backend] ?? 0) - (b.job.model.bytes[backend] ?? 0) || a.index - b.index);
-  return fits[0] ?? null;
 }
 
 /** Independent results each task of a job needs (crowd voting), 1 without it. */
@@ -324,16 +323,25 @@ export class Queue {
       }
       if (outside?.mode === 'market') available = outside.limit;
       for (const backend of req.device.backends) {
-        const pick = pickVariant(spec, backend, req.device);
-        if (!pick) continue;
-        const run = pick.job;
-        const n = leaseSize(req.rates?.[leaseRateKey(run.model.sha256, backend)]);
-        // Crowd jobs: a task this model has not voted on yet comes first, so votes come from different models.
-        let work = this.sql.exec<{ id: string; input: string }>(
+        const ranked = rankVariants(spec, backend, req.device);
+        if (!ranked.length) continue;
+        const queued = (variant: number, n: number, fresh: boolean) => this.sql.exec<{ id: string; input: string }>(
           `SELECT id, input FROM tasks WHERE job = ? AND kind = 'work' AND state = 'queued'
              AND (backend_lock IS NULL OR backend_lock = ?)
              AND id NOT IN (SELECT task FROM results WHERE contributor = ?)
-           ORDER BY EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?), seq LIMIT ?`, row.id, backend, req.contributor, crowdOf(spec) > 1 ? pick.index : -1, n);
+             ${fresh ? 'AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?)' : 'AND ? IS NOT NULL'}
+           ORDER BY seq LIMIT ?`, row.id, backend, req.contributor, variant, n);
+        // Crowd jobs: votes should come from different models. The device takes the best model it
+        // fits that has not voted on some queued task yet; only if every model it fits has, the best one.
+        let pick = ranked[0]!, work: Array<{ id: string; input: string }> = [];
+        if (crowdOf(spec) > 1) {
+          for (const v of ranked.slice(0, 3)) {
+            work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)]), true);
+            if (work.length) { pick = v; break; }
+          }
+        }
+        const run = pick.job;
+        if (!work.length) work = queued(pick.index, leaseSize(req.rates?.[leaseRateKey(run.model.sha256, backend)]), false);
         let cost = 0;
         if (outside?.mode === 'exchange' || outside?.mode === 'market') {
           const fit: typeof work = [];
