@@ -22,3 +22,5 @@ whitepaper/*.xdv
 # Private notes for Claude Code: kept on this machine only, never published.
 CLAUDE.md
 SPEC.md
+__pycache__/
+*.pyc
