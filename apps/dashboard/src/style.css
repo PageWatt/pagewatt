@@ -172,3 +172,23 @@ details.collapsible.sub > summary h3 { margin: 0; }
 .action:hover, .action:focus-visible { border-color: var(--pw-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pw-accent) 15%, transparent); }
 .action span { font-size: 13px; color: var(--pw-text-muted); line-height: 1.45; }
 .action em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--pw-accent); margin-top: 4px; }
+
+/* Computers (computers.ts): one card per desktop worker, its settings in three groups. */
+.computer h2 { display: flex; align-items: center; gap: var(--pw-space-2); flex-wrap: wrap; }
+.dot-state { width: 10px; height: 10px; border-radius: 50%; background: var(--pw-text-subtle, #999); flex: none; }
+.dot-state.ok { background: var(--pw-ok, #1a7f37); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pw-ok, #1a7f37) 20%, transparent); }
+.dot-state.warn { background: var(--pw-warn, #b7791f); }
+.dot-state.idle { background: var(--pw-accent); }
+.computer-form fieldset { border: 0; border-top: 1px solid var(--pw-border); margin: var(--pw-space-3) 0 0; padding: var(--pw-space-3) 0 0; display: grid; gap: var(--pw-space-2); min-width: 0; }
+.computer-form legend { font-size: var(--pw-text-xs); font-weight: var(--pw-weight-semibold); text-transform: uppercase; letter-spacing: .05em; color: var(--pw-text-muted); padding: 0 0 var(--pw-space-1); }
+.computer-form .check { display: flex; align-items: center; gap: var(--pw-space-2); flex-wrap: wrap; }
+.computer-form .check input[type=checkbox] { flex: none; }
+.computer-form .sub { margin-left: 1.6rem; display: flex; align-items: center; gap: var(--pw-space-2); flex-wrap: wrap; color: var(--pw-text-muted); }
+.computer-form select { width: auto; }
+.computer-form .gpu { display: flex; align-items: center; gap: var(--pw-space-3); }
+.computer-form .gpu input[type=range] { flex: 1; max-width: 22rem; accent-color: var(--pw-accent); }
+.computer-form .gpu output { min-width: 3rem; font-weight: var(--pw-weight-semibold); font-variant-numeric: tabular-nums; }
+.computer-form .gpu-note { margin: 0; }
+.computer-form .row { display: flex; align-items: center; gap: var(--pw-space-3); flex-wrap: wrap; margin-top: var(--pw-space-4); }
+.computer-form .row .spacer { flex: 1; }
+.computer-form fieldset[disabled] { opacity: .7; }

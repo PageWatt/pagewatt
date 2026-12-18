@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""PageWatt desktop worker for Linux.
+
+Runs the PageWatt worker page in your own Chrome, Chromium or Edge (headless, its own profile), in the
+background, without a window. Everything else (what work it takes, how much of the GPU, when) is set on the
+dashboard: https://dashboard.pagewatt.com/computers
+
+  pagewatt-worker              start (signs in on first run: approve the computer in your browser)
+  pagewatt-worker --status     what the running worker is doing
+  pagewatt-worker --pause 60   pause for 60 minutes (--resume to undo)
+  pagewatt-worker --sign-in    connect again after signing out
+  pagewatt-worker --sign-out   stop working for your account on this computer
+  pagewatt-worker --autostart on|off   start when you log in (~/.config/autostart)
+
+It serves http://127.0.0.1:47213/ as a same-origin proxy of https://overnight.pagewatt.com (the worker page,
+unchanged) plus /__pw/* endpoints for the page: info, conditions (idle time, battery), state, open.
+Python 3.8+ and no other dependency. Source: github.com/PageWatt/pagewatt (apps/desktop).
+"""
+import ctypes, glob, json, os, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+VERSION = "0.1.0"
+PORT = 47213
+ORIGIN = "https://overnight.pagewatt.com"
+DASHBOARD = "https://dashboard.pagewatt.com/"
+DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")), "pagewatt", "worker")
+LOCAL = "http://127.0.0.1:%d" % PORT
+
+lock = threading.Lock()
+shared = {"state": "starting", "title": "Starting…", "detail": "", "org": None, "pausedUntil": 0, "command": None}
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def idle_seconds():
+    """Seconds without keyboard or mouse, if the desktop tells (X11 with xprintidle installed); else None."""
+    tool = shutil.which("xprintidle")
+    if not tool:
+        return None
+    try:
+        return int(subprocess.run([tool], capture_output=True, text=True, timeout=2).stdout.strip()) // 1000
+    except Exception:
+        return None
+
+
+def on_battery():
+    """True when no mains supply is online and a battery exists; None when unknown."""
+    mains = [p for p in glob.glob("/sys/class/power_supply/*") if open(os.path.join(p, "type")).read().strip() == "Mains"] if os.path.isdir("/sys/class/power_supply") else []
+    batteries = glob.glob("/sys/class/power_supply/BAT*")
+    if not batteries:
+        return False if mains else None
+    try:
+        return not any(open(os.path.join(m, "online")).read().strip() == "1" for m in mains)
+    except Exception:
+        return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "PageWattWorker/" + VERSION
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, status, ctype, body, cache=None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if cache:
+            self.send_header("Cache-Control", cache)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, obj):
+        self._send(200, "application/json", json.dumps(obj).encode(), "no-store")
+
+    def _allowed(self):
+        # Only this origin: blocks other local pages and DNS rebinding.
+        if self.headers.get("Host") != "127.0.0.1:%d" % PORT:
+            self._send(403, "text/plain", b"forbidden")
+            return False
+        return True
+
+    def do_GET(self):
+        if not self._allowed():
+            return
+        if self.path == "/__pw/info":
+            return self._json({"version": VERSION, "host": socket.gethostname(), "os": "Linux"})
+        if self.path == "/__pw/conditions":
+            with lock:
+                out = {"idleSeconds": idle_seconds(), "onBattery": on_battery(), "fullscreen": None,
+                       "pausedUntil": shared["pausedUntil"], "command": shared["command"]}
+                shared["command"] = None
+            return self._json(out)
+        if self.path == "/__pw/status":
+            with lock:
+                return self._json(dict(shared))
+        if self.path.startswith("/__pw/"):
+            return self._send(404, "text/plain", b"not found")
+        try:
+            req = urllib.request.Request(ORIGIN + self.path, headers={"User-Agent": "PageWattWorker/" + VERSION}, method=self.command)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                self._send(r.status, r.headers.get("Content-Type", "application/octet-stream"), r.read(), r.headers.get("Cache-Control"))
+        except urllib.error.HTTPError as e:
+            self._send(e.code, e.headers.get("Content-Type", "text/plain"), e.read())
+        except Exception:
+            self._send(502, "text/plain", b"PageWatt is unreachable")
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if not self._allowed():
+            return
+        # JSON only: a cross-site form can't send it without a preflight, which this server never answers.
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._send(415, "text/plain", b"json only")
+        n = min(int(self.headers.get("Content-Length") or 0), 65536)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            return self._send(400, "text/plain", b"bad json")
+        if self.path == "/__pw/state":
+            with lock:
+                for k in ("state", "title", "detail", "org"):
+                    shared[k] = body.get(k, shared[k])
+            sys.stdout.write("\r\033[K%s%s" % (shared["title"], (" · " + shared["detail"]) if shared["detail"] else ""))
+            sys.stdout.flush()
+            return self._json({"ok": True})
+        if self.path == "/__pw/open":
+            url = str(body.get("url", ""))
+            if not url.startswith(DASHBOARD):
+                return self._send(400, "text/plain", b"dashboard URLs only")
+            print("\nOpen this page to connect the computer: " + url)
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+            return self._json({"ok": True})
+        if self.path == "/__pw/command":  # from this script's own --pause, --sign-in… options
+            cmd = body.get("command")
+            with lock:
+                if cmd in ("signin", "signout"):
+                    shared["command"] = cmd
+                elif cmd == "pause":
+                    shared["pausedUntil"] = now_ms() + int(body.get("minutes", 60)) * 60000
+                elif cmd == "resume":
+                    shared["pausedUntil"] = 0
+                else:
+                    return self._send(400, "text/plain", b"unknown command")
+            return self._json({"ok": True})
+        self._send(404, "text/plain", b"not found")
+
+
+def find_browser():
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable"):
+        p = shutil.which(name)
+        if p:
+            return p
+    return None
+
+
+def die_with_parent():
+    try:
+        ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG: the browser ends with us
+    except Exception:
+        pass
+
+
+def run_browser(stop):
+    wait = 5
+    while not stop.is_set():
+        exe = find_browser()
+        if not exe:
+            with lock:
+                shared.update(state="error", title="No Chrome, Chromium or Edge found", detail="Install one of them, then restart.")
+            print("\nPageWatt needs Google Chrome, Chromium or Microsoft Edge installed.")
+            stop.wait(60)
+            continue
+        started = time.time()
+        proc = subprocess.Popen([exe, "--headless=new", "--user-data-dir=" + os.path.join(DATA, "profile"), "--no-first-run",
+                                 "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio",
+                                 "--enable-unsafe-webgpu", "--enable-features=Vulkan", LOCAL + "/desktop/"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=die_with_parent)
+        while proc.poll() is None and not stop.is_set():
+            stop.wait(2)
+        if stop.is_set():
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            return
+        wait = 5 if time.time() - started > 300 else min(wait * 2, 300)
+        stop.wait(wait)
+
+
+def command(cmd, **extra):
+    req = urllib.request.Request(LOCAL + "/__pw/command", data=json.dumps(dict(command=cmd, **extra)).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(req, timeout=5).read()
+        print("Done.")
+    except Exception:
+        print("The PageWatt worker isn't running.")
+        sys.exit(1)
+
+
+def autostart(on):
+    d = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "autostart")
+    f = os.path.join(d, "pagewatt-worker.desktop")
+    if on:
+        os.makedirs(d, exist_ok=True)
+        with open(f, "w") as out:
+            out.write("[Desktop Entry]\nType=Application\nName=PageWatt worker\nExec=%s\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n" % os.path.abspath(sys.argv[0]))
+        print("It will start when you log in.")
+    elif os.path.exists(f):
+        os.remove(f)
+        print("It won't start when you log in anymore.")
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return
+    if a[:1] == ["--status"]:
+        try:
+            s = json.loads(urllib.request.urlopen(urllib.request.Request(LOCAL + "/__pw/status", headers={"Host": "127.0.0.1:%d" % PORT}), timeout=5).read())
+            print("%s%s" % (s["title"], (" · " + s["detail"]) if s.get("detail") else ""))
+        except Exception:
+            print("The PageWatt worker isn't running.")
+        return
+    if a[:1] == ["--pause"]:
+        return command("pause", minutes=int(a[1]) if len(a) > 1 else 60)
+    if a[:1] == ["--resume"]:
+        return command("resume")
+    if a[:1] == ["--sign-in"]:
+        return command("signin")
+    if a[:1] == ["--sign-out"]:
+        return command("signout")
+    if a[:1] == ["--autostart"]:
+        return autostart(len(a) > 1 and a[1] == "on")
+    if a:
+        print(__doc__)
+        sys.exit(2)
+
+    os.makedirs(DATA, exist_ok=True)
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        print("Port %d is in use: is the PageWatt worker already running? Try: pagewatt-worker --status" % PORT)
+        sys.exit(1)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    print("PageWatt worker %s. Settings: %scomputers  (Ctrl+C to stop)" % (VERSION, DASHBOARD))
+    t = threading.Thread(target=run_browser, args=(stop,), daemon=True)
+    t.start()
+    try:
+        while not stop.is_set():
+            stop.wait(1)
+    except KeyboardInterrupt:
+        stop.set()
+    t.join(15)
+    server.shutdown()
+    print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()

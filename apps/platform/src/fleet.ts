@@ -30,6 +30,7 @@ import { sha256 } from './db.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { can, denied, type Action } from './iam.ts';
 import type { Me } from './owners.ts';
+import { allows, desktopSettings, heartbeat, pairRoutes } from './desktop.ts';
 
 export const FLEET_TOKEN_TTL_MS = 15 * 60_000;
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
@@ -69,7 +70,8 @@ export async function fleetSite(org: string) { return `fleet-${(await sha256(`fl
 
 // ---- Storage ----
 
-export interface DeviceRow { id: string; org: string; owner: string; label: string; public_key: string; contributor: string; created: number; revoked: number | null; secret?: string | null }
+export interface DeviceRow { id: string; org: string; owner: string; label: string; public_key: string; contributor: string; created: number; revoked: number | null; secret?: string | null;
+  /** browser (dashboard, overnight app) or desktop (desktop.ts) */ kind?: string; settings?: string | null; seen?: number | null; status?: string | null }
 export interface Settings { org: string; site: string; idle: 'idle' | 'sell'; key_version: number; rotate: number }
 
 export class Fleet {
@@ -202,11 +204,16 @@ async function fleetQueue(env: Env, org: string) {
 export interface IdleWork {
   /** Open-level market work the fleet site won (when the organization sells idle capacity). */
   market(r: LeaseRequest): Promise<LeaseResponse | null>;
+  /** Other sites' open jobs (desktop workers), paid in exchange credits to `via`. */
+  exchange(r: LeaseRequest, via: string): Promise<LeaseResponse | null>;
 }
 
 /** POST /v1/fleet/lease and /v1/fleet/submit. */
 export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, parts: string[], idle: IdleWork): Promise<Response> {
   if (!env.FLEET_SECRET || !db) return fail(501, 'The private fleet is not enabled on this platform.');
+  // Desktop workers pair without a session (desktop.ts).
+  const pairing = await pairRoutes(req, env, db, parts[2] ?? '');
+  if (pairing) return pairing;
   const r = await body<LeaseRequest & SubmitRequest & { device: unknown; secret?: string }>(req);
   if (!r || typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: invalid');
   if (parts[2] === 'token') {
@@ -223,6 +230,29 @@ export async function fleetDeviceRoutes(req: Request, env: Env, db: Db | null, p
   if (!claims) return fail(401, 'Fleet token missing, expired or not for this device. Reopen the dashboard to refresh it.');
   const fleet = new Fleet(db);
   if (!(await deviceActive(fleet, claims.device, claims.org))) return fail(403, 'This device was removed from the fleet, or its member no longer may use it (left the organization, or two-factor authentication is required).');
+  if (parts[2] === 'heartbeat') return heartbeat(db, fleet, claims.device, claims.org, (r as { status?: unknown }).status);
+  // A desktop worker follows its settings from the dashboard (desktop.ts): paused, and which kinds of work.
+  const desk = parts[2] === 'lease' ? await desktopSettings(fleet, claims.device) : null;
+  if (desk) {
+    if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
+    const site = await fleetSite(claims.org);
+    const lr: LeaseRequest = { ...r, site };
+    if (desk.paused) return json({ lease: null, retryAfter: 60, reason: 'Paused from the dashboard.' });
+    if (allows(desk, 'private')) {
+      const mine = await (await fleetQueue(env, claims.org)).q.lease(lr, undefined, claims.org);
+      if (mine.lease !== null) return json({ ...mine, context: 'private' });
+    }
+    const s = await fleet.settings(claims.org);
+    if (allows(desk, 'market') && s.idle === 'sell') {
+      const sold = await idle.market(lr).catch(() => null);
+      if (sold && sold.lease !== null) return json({ ...sold, context: 'open' });
+    }
+    if (allows(desk, 'exchange')) {
+      const ex = await idle.exchange(lr, desk.creditSite ?? site).catch(() => null);
+      if (ex && ex.lease !== null) return json({ ...ex, context: 'open' });
+    }
+    return json({ lease: null, retryAfter: 60, reason: 'Nothing to do right now for what this computer accepts.' });
+  }
   const { site, q } = await fleetQueue(env, claims.org);
 
   if (parts[2] === 'lease') {

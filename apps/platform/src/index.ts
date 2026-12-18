@@ -34,6 +34,7 @@
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
+import { computerRoutes, memberPairRoutes } from './desktop.ts';
 import { checkBudget } from './budget.ts';
 import { networkRoute } from './network.ts';
 import { feedEpisodes } from './feed.ts';
@@ -222,6 +223,11 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (sec) return sec;
   const org = await orgRoutes(req, env, owners, me, parts);
   if (org) return org;
+  if (parts[2] === 'fleet' && parts[3] === 'pair' && env.DB && req.method === 'POST') {
+    const out = await memberPairRoutes(req, env, d1(env.DB), me, parts[4]);
+    if (out) return out;
+  }
+  if (env.DB) { const out = await computerRoutes(req, env, d1(env.DB), me, parts); if (out) return out; }
   if (parts[2] === 'fleet' && env.DB) return fleetMemberRoutes(req, env, d1(env.DB), me, parts);
   if (parts[2] === 'recipes') return recipeRoutes(req, env, me, parts);
   const [, , sub, siteId, what, extra] = parts; // v1 me sites :id what extra
@@ -419,7 +425,17 @@ export default {
       const held = await leaseHold(env, 'fleet');
       if (held && parts[2] === 'lease') return json(held);
       return fleetDeviceRoutes(req, env, env.DB ? d1(env.DB) : null, parts, {
-        market: r => marketLease(env, r, true)
+        market: r => marketLease(env, r, true),
+        // Desktop workers: other sites' open jobs, credited to the site the member chose (else the fleet site).
+        exchange: async (r, via) => {
+          const list = (await directory(env).candidates(['exchange'], via)).filter(c =>
+            r.device.backends.some(b => fitsDevice({ model: { dtype: c.model.dtype, bytes: c.model.bytes } } as JobSpec, b, r.device).ok));
+          for (const c of list.slice(0, 4)) {
+            const got: LeaseResponse = await queue(env, c.site).lease(r, { via, mode: 'exchange' });
+            if (got.lease !== null) return got;
+          }
+          return null;
+        }
       });
     }
     if (req.method === 'POST' && parts.length === 2 && parts[1] === 'submit') {

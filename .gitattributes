@@ -1,1 +1,5 @@
 * text=auto eol=lf
+
+# Desktop worker downloads: the Linux script keeps LF (its shebang), the built files are served as they are.
+apps/desktop/linux/pagewatt-worker text eol=lf
+apps/site/public/downloads/* -text

@@ -11,7 +11,8 @@ const statics = join(import.meta.dirname, 'static');
 const themeHead = readFileSync(join(import.meta.dirname, '../../packages/design/theme-head.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
 export default defineConfig({
   publicDir: '../../brand/web',
-  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+  // Two pages: the overnight app (/) and the desktop worker (/desktop/, opened by apps/desktop's launcher).
+  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true, rolldownOptions: { input: { main: join(import.meta.dirname, 'index.html'), desktop: join(import.meta.dirname, 'desktop/index.html') } } },
   worker: { format: 'es' },
   plugins: [{ name: 'pagewatt-theme-head', transformIndexHtml: html => html.replace('<!--@theme-head-->', `<script>${themeHead}</script>`) }, {
     name: 'overnight-static',

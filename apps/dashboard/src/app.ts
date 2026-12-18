@@ -8,6 +8,7 @@ import { bannerCard, bindBanner } from './banner.ts';
 import { pagedTable } from './table.ts';
 import { billingPage } from './money.ts';
 import { fleetPage } from './fleet.ts';
+import { computersPage, connectPage, pendingConnect, rememberConnect } from './computers.ts';
 import { overviewPage } from './overview.ts';
 import { term } from './glossary.ts';
 import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
@@ -40,6 +41,7 @@ const ICON: Record<string, string> = {
   overview: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-3H4z"/>',
   sites: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
   fleet: '<rect x="3" y="4" width="13" height="9" rx="1.5"/><path d="M7 16h5M9.5 13v3"/><rect x="17" y="8" width="4" height="12" rx="1"/>',
+  computers: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="M10 9.5l1.5 1.5 3-3"/>',
   buy: '<path d="M4 5h2l2 10h10l2-7H7.2"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
   sell: '<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3"/>',
   market: '<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',
@@ -49,8 +51,8 @@ const ICON: Record<string, string> = {
 };
 const NAV: Array<[string, Array<[string, string, string]>]> = [
   ['', [['/', 'overview', 'Overview']]],
-  ['Run work', [['/sites', 'sites', 'Sites'], ['/fleet', 'fleet', 'Private fleet'], ['/buy', 'buy', 'Buy compute']]],
-  ['Earn', [['/sell-capacity', 'sell', 'Sell capacity'], ['/market', 'market', 'Market']]],
+  ['Run work', [['/sites', 'sites', 'Sites'], ['/fleet', 'fleet', 'Private fleet'], ['/computers', 'computers', 'Computers']]],
+  ['Transact', [['/buy', 'buy', 'Buy compute'], ['/sell-capacity', 'sell', 'Sell capacity'], ['/market', 'market', 'Market']]],
   ['Account', [['/billing', 'billing', 'Billing'], ['/org', 'org', 'Organization'], ['/security', 'security', 'Your account']]]
 ];
 $side.innerHTML = NAV.map(([group, items]) => `${group ? `<h6>${group}</h6>` : ''}${items.map(([href, icon, label]) =>
@@ -164,12 +166,14 @@ async function route() {
       return await marketPage(ui());
     }
     if (!me) {
+      if (path === '/computers/connect') rememberConnect(); // back to it after the login
       // An invitation link opened before logging in: come back to it after the login.
       const token = new URLSearchParams(location.hash.slice(1)).get('token');
       if (path === '/invite' && token) sessionStorage.setItem('pw_invite', token);
       return go('/login');
     }
     if (path !== '/invite' && sessionStorage.getItem('pw_invite')) return go('/invite');
+    if (path !== '/computers/connect' && pendingConnect() && !me.restricted) return go('/computers/connect');
     accountBar(me);
     if (location.hash === '#restored') { history.replaceState(null, '', path); toast('Welcome back: your account was restored.'); }
     // An organization requires 2FA (or an owner reset it): only Account security until it is set up.
@@ -181,6 +185,8 @@ async function route() {
     if (path === '/buy') return await buyPage(ui());
     if (path === '/billing') return await billingPage(ui());
     if (path === '/fleet') return await fleetPage(ui(), me, 'fleet');
+    if (path === '/computers') return await computersPage(ui());
+    if (path === '/computers/connect') return await connectPage(ui(), me);
     if (path === '/sell-capacity') return await fleetPage(ui(), me, 'provider');
     const o = path.match(/^\/buy\/orders\/([0-9a-f-]{36})$/);
     if (o) return await orderPage(ui(), o[1]!);
