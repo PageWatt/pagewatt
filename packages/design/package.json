@@ -9,14 +9,16 @@
     "./theme-switch.css": "./theme-switch.css",
     "./app.css": "./app.css",
     "./theme": "./theme.ts",
-    "./theme-head.js": "./theme-head.js"
+    "./theme-head.js": "./theme-head.js",
+    "./static": "./static.ts"
   },
   "files": [
     "tokens.css",
     "theme-switch.css",
     "app.css",
     "theme.ts",
-    "theme-head.js"
+    "theme-head.js",
+    "static.ts"
   ],
   "scripts": {
     "typecheck": "tsc -p ."

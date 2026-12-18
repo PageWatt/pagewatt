@@ -6,6 +6,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { passages, readFables, type Fable } from './fables.ts';
+import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
 
 const here = import.meta.dirname, app = join(here, '..'), root = join(app, '..', '..');
 const envName = process.argv[2] ?? 'local';
@@ -18,7 +19,7 @@ const dist = join(app, 'dist');
 const brand = join(root, 'brand');
 const brandHead = readFileSync(join(brand, 'head.html'), 'utf8');
 const logoPath = /d="([^"]+)"/.exec(readFileSync(join(brand, 'logo.svg'), 'utf8'))![1];
-const logo = (size: number) => `<svg viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true" style="vertical-align:-2px"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
+const logo = (size: number) => `<svg class="logo" viewBox="0 0 120 128" width="${size * 120 / 128}" height="${size}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${logoPath}"/></svg>`;
 const copyBrand = (to: string) => { for (const f of readdirSync(join(brand, 'web'))) copyFileSync(join(brand, 'web', f), join(to, f)); };
 
 rmSync(dist, { recursive: true, force: true });
@@ -35,22 +36,27 @@ const page = (title: string, body: string, description: string) => `<!DOCTYPE ht
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${themeHeadScript()}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-image.png">
+<meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js" defer></script>
 <script src="${cdn}/runner.js" data-site="${env.site}" data-api="${env.api}" data-name="Aesop's Fables" defer></script>
 <script src="${cdn}/search.js" defer></script>
 </head>
 <body>
-<header><a class="home" href="/">Aesop's Fables</a><span class="tag">${logo(14)} a PageWatt demo</span></header>
+<header><a class="home" href="/">Aesop's Fables</a><span class="tag">${logo(14)} a PageWatt demo</span>${themeSwitchHtml}</header>
 <main>
 ${body}
 </main>
 <footer>
 <p>This site shows no ads. Readers can choose to lend a small slice of their computer to build its search
-index instead. <button type="button" onclick="window.PageWatt && PageWatt.start()">Lend compute</button>
+index instead. </p>
+<p class="lend"><button type="button" onclick="window.PageWatt && PageWatt.start()">Lend compute</button>
 <button type="button" onclick="window.PageWatt && PageWatt.stop()">Stop lending</button></p>
 <p>Text: <i>Aesop's Fables</i>, a new translation by V. S. Vernon Jones (1912). Public domain.</p>
 </footer>
@@ -98,7 +104,9 @@ writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 ${fables.map(f => `<url><loc>${env.url}/fables/${f.slug}</loc></url>`).join('\n')}
 </urlset>
 `);
-copyFileSync(join(app, 'site', 'style.css'), join(dist, 'style.css'));
+// Styles: the PageWatt tokens and theme switch (packages/design), then the site's own.
+writeFileSync(join(dist, 'style.css'), themeCss() + readFileSync(join(app, 'site', 'style.css'), 'utf8'));
+writeFileSync(join(dist, 'theme.js'), themeSwitchScript());
 copyBrand(dist);
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${env.url}/sitemap.xml\n`);
 

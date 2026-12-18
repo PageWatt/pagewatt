@@ -1,22 +1,53 @@
-:root { --ink: #1f2430; --muted: #5a6474; --line: #e3e6eb; --accent: #1f6f43; color-scheme: light; }
+/* Demo site (Aesop's Fables). Comes after the PageWatt tokens and theme switch (packages/design),
+   which the build puts first in dist/style.css. A reading page: serif text, calm chrome. */
 * { box-sizing: border-box; }
-body { margin: 0; font: 18px/1.6 Georgia, "Times New Roman", serif; color: var(--ink); background: #fcfbf8; }
-header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
-header { display: flex; align-items: baseline; gap: 12px; padding-top: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-header .home { font-weight: bold; font-size: 20px; color: var(--ink); text-decoration: none; }
-header .tag { font: 13px system-ui, sans-serif; color: var(--muted); }
-h1 { font-size: 34px; line-height: 1.2; margin: 28px 0 12px; }
-h2 { font-size: 22px; margin: 36px 0 12px; }
-h3 { font: 600 14px system-ui, sans-serif; color: var(--muted); margin: 18px 0 4px; }
-a { color: #24569a; }
-.lede { font-size: 19px; }
-.index { columns: 2 260px; column-gap: 32px; }
+body { margin: 0; font: 1.125rem/1.7 var(--pw-font-serif); color: var(--pw-text); background: var(--pw-bg); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--pw-selection); color: var(--pw-gray-950); }
+header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 var(--pw-space-5); }
+header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pw-space-2) var(--pw-space-3); padding-top: var(--pw-space-4); padding-bottom: var(--pw-space-3); border-bottom: 1px solid var(--pw-border); }
+header .home { font: var(--pw-weight-bold) 1.25rem/1.2 var(--pw-font-serif); color: var(--pw-text); text-decoration: none; }
+header .tag { display: inline-flex; align-items: center; gap: 0.35em; font: var(--pw-text-xs)/1 var(--pw-font-sans); color: var(--pw-text-muted); margin-right: auto; }
+header .tag .logo { color: var(--pw-text); }
+h1 { font-size: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem); line-height: 1.2; letter-spacing: -0.01em; margin: var(--pw-space-8) 0 var(--pw-space-3); text-wrap: balance; }
+h2 { font-size: 1.375rem; line-height: 1.3; margin: var(--pw-space-10) 0 var(--pw-space-3); }
+h3 { font: var(--pw-weight-semibold) var(--pw-text-xs)/1.4 var(--pw-font-sans); letter-spacing: var(--pw-tracking-caps); text-transform: uppercase; color: var(--pw-text-muted); margin: var(--pw-space-5) 0 var(--pw-space-1); }
+a { color: var(--pw-link); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--pw-focus); outline-offset: 2px; }
+.lede { font-size: 1.1875rem; color: var(--pw-text); }
+.index { columns: 2 16rem; column-gap: var(--pw-space-8); }
 .index section { break-inside: avoid; }
 .index ul { list-style: none; margin: 0; padding: 0; }
-.index li { font-size: 16px; margin: 2px 0; }
-.moral { font-style: italic; border-left: 3px solid var(--accent); padding-left: 14px; }
-.pager { display: flex; justify-content: space-between; gap: 16px; margin: 36px 0; font-size: 15px; }
-.more { font-size: 18px; }
-footer { margin-top: 56px; padding-top: 14px; padding-bottom: 40px; border-top: 1px solid var(--line); font: 14px/1.5 system-ui, sans-serif; color: var(--muted); }
-footer button { font: inherit; font-size: 13px; padding: 3px 9px; border: 1px solid #c3cad6; border-radius: 6px; background: #fff; cursor: pointer; }
-pagewatt-search { margin: 18px 0 8px; }
+.index li { font-size: 1rem; margin: 0; }
+.index li a { display: inline-block; padding: 0.15rem 0; }
+.index li a:not(:hover) { text-decoration: none; }
+.index h3 { margin: 0; padding-top: var(--pw-space-5); }
+.moral { font-style: italic; border-left: 3px solid var(--pw-accent); padding-left: var(--pw-space-4); color: var(--pw-text-muted); }
+.pager { display: flex; justify-content: space-between; gap: var(--pw-space-4); margin: var(--pw-space-10) 0; font: var(--pw-text-sm)/1.5 var(--pw-font-sans); }
+.more { font-size: 1.125rem; }
+footer { margin-top: var(--pw-space-16); padding-top: var(--pw-space-4); padding-bottom: var(--pw-space-10); border-top: 1px solid var(--pw-border); font: var(--pw-text-sm)/1.55 var(--pw-font-sans); color: var(--pw-text-muted); }
+footer .lend { display: flex; flex-wrap: wrap; gap: var(--pw-space-2); }
+footer button {
+  font: var(--pw-weight-medium) var(--pw-text-sm)/1.2 var(--pw-font-sans); min-height: 2.25rem; padding: 0 var(--pw-space-4);
+  border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-sm); background: var(--pw-surface); color: var(--pw-text); cursor: pointer;
+}
+footer button:hover { background: var(--pw-surface-hover); }
+footer button:first-child { background: var(--pw-accent); border-color: transparent; color: var(--pw-on-accent); }
+footer button:first-child:hover { background: var(--pw-accent-strong); }
+
+/* The search box and the consent banner/meter follow this page's theme switch through their
+   documented --pagewatt-* properties (they otherwise follow the device's light or dark setting). */
+:root {
+  --pagewatt-text: var(--pw-text); --pagewatt-muted: var(--pw-text-muted); --pagewatt-border: var(--pw-border-strong);
+  --pagewatt-bg: var(--pw-surface); --pagewatt-link: var(--pw-link); --pagewatt-focus: var(--pw-focus);
+  --pagewatt-font: var(--pw-font-sans);
+}
+pagewatt-search { margin: var(--pw-space-5) 0 var(--pw-space-2); }
+
+@media (max-width: 720px) {
+  header, main, footer { padding-left: var(--pw-space-4); padding-right: var(--pw-space-4); }
+  body { font-size: 1.0625rem; }
+}
+@media (pointer: coarse) {
+  footer button { min-height: 2.5rem; }
+  .index li a, .pager a { padding: 0.45rem 0; }
+}
