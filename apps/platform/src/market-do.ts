@@ -7,6 +7,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { signReceipt, type JobSpec, type Receipt } from '@pagewatt/spec';
 import type { Env } from './http.ts';
 import { Market, type BidRow, type Claim, type NewBid } from './market.ts';
+import { marketAdmin, marketDay, marketPaused, setMarketPaused } from './admin-market.ts';
+import type { Sql } from './queue.ts';
 
 /** What a bid's job runs, kept with the bid for consent banners and market pages. */
 export interface BidInfo { runtime: JobSpec['runtime']; task: string; preset?: JobSpec['preset']; model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] } }
@@ -18,12 +20,23 @@ export class MarketDO extends DurableObject<Env> {
   /** Each bid's remaining work, refreshed at most every 5 minutes (it costs a read of up to 100 of the job's tasks). */
   private remaining = new Map<string, { milli: number; at: number }>();
   private alarmAt: number | null = null;
+  private sql: Sql;
+  /** Admin pause (SPEC §9.5): no auctions, no claims. Kept in memory after the first read. */
+  private paused: boolean;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const sql = ctx.storage.sql;
-    this.market = new Market({ exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] });
+    this.sql = { exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] };
+    this.market = new Market(this.sql);
+    this.paused = marketPaused(this.sql);
   }
+
+  // ---- Admin console ----
+  isPaused() { return this.paused; }
+  setPaused(paused: boolean) { setMarketPaused(this.sql, paused); this.paused = paused; }
+  admin() { return { ...marketAdmin(this.sql, Date.now()), paused: this.paused, fee: this.market.fee(), book: this.market.book() }; }
+  day(day: string) { return marketDay(this.sql, day); }
 
   placeBid(b: NewBid) { return this.market.placeBid(b); }
   cancelBid(id: string) { return this.market.cancelBid(id); }
@@ -48,6 +61,7 @@ export class MarketDO extends DurableObject<Env> {
    * auction if bids are open and it hasn't run yet, and hands out a claim if the site won some.
    */
   async claim(seller: string, skip: string[] = []): Promise<Claim | null> {
+    if (this.paused) return null;
     if (!skip.length) {
       this.market.observe(seller); // once per visitor request, not per retry
       if (this.market.auctionDue()) this.market.auction(await this.remainingWork(), seller);

@@ -282,6 +282,7 @@ export class Queue {
    * another site: only jobs open to that mode, and for exchange only as much as the job's credits cover.
    */
   lease(req: LeaseRequest, outside?: Outside): LeaseResponse & { cost?: number } {
+    if (this.stopped()) return { lease: null, retryAfter: 600, reason: 'Work for this site is stopped by the platform.' };
     const who = this.contributor(req.contributor);
     if (who.banned) return { lease: null, retryAfter: 3600, reason: 'This contributor key is not accepted on this site.' };
     this.expireLeases();
@@ -464,6 +465,7 @@ export class Queue {
   /** Active jobs open to outside capacity, for the exchange directory. */
   openWork(isCauseSite: boolean): OpenWork[] {
     const out: OpenWork[] = [];
+    if (this.stopped()) return out;
     for (const row of this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active'`)) {
       const spec = JSON.parse(row.spec) as JobSpec;
       const base = { job: row.id, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
@@ -531,6 +533,11 @@ export class Queue {
     this.sql.exec('UPDATE contributors SET strikes = strikes + ? WHERE key = ?', n, key);
     const c = this.sql.exec<{ strikes: number; banned: number }>('SELECT strikes, banned FROM contributors WHERE key = ?', key)[0]!;
     if (c.banned || c.strikes < BAN_AT_STRIKES) return;
+    this.ban(key);
+  }
+
+  /** Refuses a contributor's work from now on and throws out their unchecked results. */
+  private ban(key: string) {
     this.sql.exec('UPDATE contributors SET banned = 1 WHERE key = ?', key);
     // Single (unchecked) results from this contributor go back to the queue.
     const own = this.sql.exec<{ id: string }>(
@@ -545,6 +552,58 @@ export class Queue {
   }
 
   contributorInfo(key: string) { return this.contributor(key); }
+
+  // ---- Admin (SPEC §9.3, §9.5) ----
+
+  /** Kill switch for the whole site: no leases for its visitors or anyone else's. Cached in memory. */
+  private stoppedFlag: boolean | null = null;
+  stopped(): boolean { return (this.stoppedFlag ??= this.getConfig('stopped') === '1'); }
+  setStopped(stopped: boolean) { this.setConfig('stopped', stopped ? '1' : null); this.stoppedFlag = stopped; }
+
+  /**
+   * Bans or clears a contributor known to the admin only by the hash of its key (impact.ts whoOf).
+   * Hashes every key this site has seen until one matches: an admin action, not a hot path.
+   */
+  async banByHash(who: string, hash: (key: string) => Promise<string>, banned: boolean): Promise<number> {
+    let matched = 0;
+    for (const { key } of this.sql.exec<{ key: string }>('SELECT key FROM contributors')) {
+      if ((await hash(key)) !== who) continue;
+      matched++;
+      if (banned) { this.sql.exec('UPDATE contributors SET strikes = MAX(strikes, ?) WHERE key = ?', BAN_AT_STRIKES, key); this.ban(key); }
+      else this.sql.exec('UPDATE contributors SET banned = 0, strikes = 0 WHERE key = ?', key);
+    }
+    return matched;
+  }
+
+  /** Contributors with strikes or a ban, worst first (raw keys: the caller hashes them before they leave). */
+  flaggedContributors(limit = 20) {
+    return this.sql.exec<{ key: string; accepted: number; strikes: number; banned: number }>(
+      'SELECT key, accepted, strikes, banned FROM contributors WHERE strikes > 0 OR banned = 1 ORDER BY banned DESC, strikes DESC LIMIT ?', limit);
+  }
+
+  /**
+   * Queue health for the console: jobs and tasks by state, verification counters, contributor trust.
+   * Reads every task and contributor row of the site once: called on demand and cached by the caller.
+   */
+  adminStats() {
+    const jobs = Object.fromEntries(this.sql.exec<{ state: string; n: number }>('SELECT state, COUNT(*) AS n FROM jobs GROUP BY state').map(r => [r.state, r.n])) as Record<string, number>;
+    const t = this.sql.exec<{ state: string; n: number; verified: number | null; disputes: number | null; failures: number | null; dup: number | null }>(
+      `SELECT state, COUNT(*) AS n, SUM(verified) AS verified, SUM(disputes) AS disputes, SUM(failures) AS failures, SUM(dup) AS dup FROM tasks WHERE kind = 'work' GROUP BY state`);
+    const n = (s: string) => t.find(r => r.state === s)?.n ?? 0;
+    const tot = (k: 'verified' | 'disputes' | 'failures' | 'dup') => t.reduce((a, r) => a + (r[k] ?? 0), 0);
+    const knownAnswers = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE kind = 'canary'`)[0]!.n;
+    const c = this.sql.exec<{ n: number; trusted: number | null; flagged: number | null; banned: number | null }>(
+      'SELECT COUNT(*) AS n, SUM(accepted >= ?) AS trusted, SUM(strikes > 0) AS flagged, SUM(banned) AS banned FROM contributors', this.trustAfter)[0]!;
+    const leases = Object.fromEntries(this.sql.exec<{ mode: string; n: number }>(
+      'SELECT mode, COUNT(*) AS n FROM leases WHERE closed = 0 AND expires >= ? GROUP BY mode', this.now()).map(r => [r.mode, r.n])) as Record<string, number>;
+    return {
+      stopped: this.stopped(), jobs,
+      tasks: { queued: n('queued'), leased: n('leased'), done: n('done'), failed: n('failed'), verified: tot('verified'), doubleChecked: tot('dup'), disputes: tot('disputes'), failedAttempts: tot('failures') },
+      knownAnswers,
+      contributors: { total: c.n, trusted: c.trusted ?? 0, flagged: c.flagged ?? 0, banned: c.banned ?? 0 },
+      openLeases: leases
+    };
+  }
 
   // ---- Helpers ----
 

@@ -17,6 +17,7 @@
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
 // Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
 // Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
+// Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
 
 import {
   fitsDevice, hasReferenceSpeed, hourFromPerUnit, isPublicUrl, marketId, MILLI, perUnitFromHour, PLATFORM_SHARE, PLATFORM_SITE, taskInfo, unitSeconds, workUnit, WELCOME_CREDITS,
@@ -38,6 +39,7 @@ import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
 import { buyRoutes } from './buy.ts';
+import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 export { SiteQueue } from './site.ts';
@@ -287,6 +289,8 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!r.device || !Array.isArray(r.device.backends) || r.device.backends.some(b => b !== 'webgpu' && b !== 'wasm')) return fail(400, 'device.backends: webgpu and/or wasm');
       if (!(await originAllowed(req, owners, r.site))) return fail(403, 'This site id only works on its own domain.');
+      const held = await leaseHold(env, r.site); // admin switches: global pause, stopped site
+      if (held) return json(held);
       // A buyer's queue has no visitors of its own: its jobs run only through market claims.
       if (isBuyerSite(r.site)) return json({ lease: null, retryAfter: 3600, reason: 'Not a website.' } satisfies LeaseResponse);
       const agreed = Array.isArray(r.accept) ? r.accept : [];
@@ -335,6 +339,7 @@ export default {
       const site = url.searchParams.get('site');
       return json({ audit: await ledger.audit(), ...(site ? { balance: await ledger.balance(siteAccount(site)), entries: await ledger.entries(siteAccount(site), 100) } : {}) });
     }
+    if (parts[1] === 'admin') return adminRoutes(req, env, parts);
 
     // ---- Sites ----
     if (parts[1] !== 'sites' || !parts[2] || !SITE_ID.test(parts[2])) return fail(404, 'not found');
@@ -469,6 +474,11 @@ export default {
       return (await s.setJobState(id, state)) ? json({ ok: true }) : fail(409, 'job not found, still preparing, or already finished');
     }
     return fail(404, 'not found');
+  },
+
+  /** Cron trigger (wrangler.jsonc): daily rollups for the admin console's history. */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(scheduledRollup(env));
   }
 } satisfies ExportedHandler<Env>;
 
