@@ -34,7 +34,9 @@ function allPages(dir = root): string[] {
 
 /** Files copied as they are to the site root (outside Vite's publicDir, which is brand/web). */
 const PUBLIC = join(root, 'public');
-const publicFiles = () => (existsSync(PUBLIC) ? readdirSync(PUBLIC).filter(f => statSync(join(PUBLIC, f)).isFile()) : []);
+/** Every file under public/, subfolders included (e.g. downloads/pagewatt-worker.exe), as site paths with '/'. */
+const publicFiles = (dir = PUBLIC): string[] => !existsSync(dir) ? [] : readdirSync(dir).flatMap(f =>
+  statSync(join(dir, f)).isDirectory() ? publicFiles(join(dir, f)) : [relative(PUBLIC, join(dir, f)).split(sep).join('/')]);
 /** Flags computed from files at build time rather than set in src/features.ts. */
 const fileFlags = (): Record<string, boolean> => ({ whitepaper: existsSync(join(PUBLIC, 'pagewatt-whitepaper.pdf')) });
 
