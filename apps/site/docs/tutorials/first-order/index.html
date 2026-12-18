@@ -17,6 +17,7 @@
 <p class="lead">Buy batch work on public data. Your order is signed with your own key, checked automatically, reviewed once, then put on the public order book.</p>
 </header>
 <article class="prose">
+<p><strong>Shortest path:</strong> the <code>pagewatt</code> library does the key, signing, slicing and results for you, in Python (<code>pip install pagewatt</code>) or JavaScript (<code>npm install pagewatt</code>). See <a href="/docs/orders/#from-python">From Python</a>. The steps below do the same by hand, with the repository's script.</p>
 <ol class="steps">
 <li><h3>Become a buyer</h3>
 <p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> (same login as site owners) and create a buyer profile. Save a card on the Stripe-hosted page under Billing: verified work is charged in hourly batches.</p></li>
@@ -27,7 +28,7 @@
 # Register this public key in the dashboard: &lt;x&gt;</code></pre></div>
 <p>Register the printed public key. The private file never leaves your machine; it places orders in your name.</p></li>
 <li><h3>Write the order</h3>
-<p>Start from a preset (<code>GET /v1/buy/presets</code> returns the embed and transcription job templates with their unit and last price). Sources are up to 50 public https URLs; each input names the public page it comes from.</p>
+<p>Start from a preset (<code>GET /v1/buy/presets</code> returns the embed and transcription job templates with their unit and last price). <code>job.source</code> lists up to 50 public https URLs; each input names the public page it comes from. For more, give the order a <code>from</code> (sitemap, URLs or list file) instead of inputs: see <a href="/docs/orders/">orders</a>.</p>
 <div class="code"><div class="code__head"><span>json</span></div><pre><code>{
   &quot;v&quot;: 1,
   &quot;job&quot;: {

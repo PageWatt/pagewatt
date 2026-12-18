@@ -30,7 +30,7 @@
     | { type: &quot;list&quot;; url: string; format?: &quot;lines&quot; | &quot;jsonl&quot; }; // a file: one URL per line, or JSON Lines of {url} or {ref, input}
   bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
 }</code></pre></div>
-<h2>From Python</h2>
+<h2 id="from-python">From Python</h2>
 <p>The <code>pagewatt</code> library (<code>pip install pagewatt</code>, no required dependencies) makes the key, signs, slices big batches, and reads results back. Register the key's <code>public_jwk</code> in the dashboard, Buy compute, before ordering.</p>
 <div class="code"><div class="code__head"><span>python</span></div><pre><code>import json, pagewatt
 

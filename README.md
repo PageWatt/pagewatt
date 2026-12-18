@@ -33,6 +33,7 @@ Live market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [p
 | `packages/widgets` | Drop-in UI for results, starting with `<pagewatt-search>` |
 | `packages/fleet`, `packages/fragment`, `packages/fhe` | Private-fleet keys, pseudonymizer, homomorphic scoring |
 | `packages/design` | Design tokens and theme switch shared by every web app |
+| `sdk/python`, `sdk/js` | Buyer libraries, `pagewatt` on PyPI and npm: keys, signed orders, sources, quotes, results, OpenAI batch files |
 | `apps/platform` | Cloudflare Workers API, Durable Objects (site queues, market), D1, Stripe Connect (test mode) |
 | `apps/dashboard` | Site owners', organizations' and buyers' dashboard |
 | `apps/site` | pagewatt.com: home, docs, market, download |
