@@ -22,7 +22,7 @@
 <p>So there are two places to clean: <a href="#pagewatt-sites">PageWatt's own sites</a> (one click each) and <a href="#other-sites">each website where you lent compute</a> (one click on that website).</p>
 
 <h2>What PageWatt stores</h2>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Item</th><th>Where</th><th>Size</th><th>Why</th><th>How long</th></tr>
 <tr><td>Your answer (<code>pagewatt:consent</code>)</td><td>Local storage of the website you read</td><td>A few bytes</td><td>So the banner doesn't ask on every page</td><td>Until removed (a "no" is forgotten after 30 days)</td></tr>
 <tr><td>Random contributor key (<code>pagewatt:key</code>)</td><td>Same</td><td>24 characters</td><td>Groups your work for the Impact page. Not linked to you</td><td>Until removed</td></tr>
@@ -34,7 +34,7 @@
 <!--@if privateFleet--><tr><td>Private fleet device key and pairing (if you enrolled the device in your organization's fleet)</td><td>dashboard.pagewatt.com and overnight.pagewatt.com: IndexedDB <code>pagewatt-fleet</code> (device key pair, private half never exported); overnight also keeps a pairing secret in localStorage (<code>pagewatt:fleet-paired</code>)</td><td>Under 1 KB</td><td>Proves the device belongs to your organization's private fleet and lets it decrypt that fleet's work</td><td>Until removed; then sign in with your organization again. Also remove the device on the dashboard's Private fleet page.</td></tr><!--@endif-->
 <tr><td>Login (<code>__Host-pw_session</code>), banner drafts (<code>pagewatt-banner:*</code>)</td><td>dashboard.pagewatt.com</td><td>Under 1 KB</td><td>Keeps site owners and buyers logged in</td><td>30 days</td></tr>
 <tr><td>Theme choice (<code>pw-theme</code>)</td><td>Each PageWatt site</td><td>A few bytes</td><td>Light, dark or system</td><td>Until removed</td></tr>
-</table>
+</table></div>
 <p>PageWatt never touches the website's own storage: the remove buttons delete only names that start with <code>pagewatt</code>.</p>
 
 <h2 id="other-sites">Remove it from a website where you lent compute</h2>

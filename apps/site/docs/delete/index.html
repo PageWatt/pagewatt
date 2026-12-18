@@ -22,24 +22,24 @@
 <h2>2. Delete an organization</h2>
 <p>Owners only. Organization → Settings → <strong>Danger zone</strong> → Delete. Type the organization's name exactly, and a 2FA code if you use 2FA. A personal organization is deleted with its account instead.</p>
 <p>Deletion waits while money is still moving. The dashboard lists what blocks and how to fix it:</p>
-<table>
+<div class="table-wrap"><table>
 <tr><th>Blocks</th><th>What to do</th></tr>
 <tr><td>Unbilled usage of $0.50 or more</td><td>Charged at the next hourly billing; try again after.</td></tr>
 <tr><td>A charge in progress, or a failed charge still owed</td><td>Wait for it, or update the card (Billing → Manage card).</td></tr>
 <tr><td>An open dispute</td><td>Wait for the platform admin's decision.</td></tr>
 <tr><td>Earnings not paid out yet, or a payout in progress</td><td>Payouts go on Mondays, once earnings are older than the 7-day dispute window. Finish payouts setup in Billing.</td></tr>
-</table>
+</table></div>
 <p>Unbilled amounts under the $0.50 minimum charge are not billed.</p>
 <h2>3. Delete your account</h2>
 <p>Account security → <strong>Danger zone</strong> → Delete account. Type your email address (and a 2FA code). You leave every organization; organizations where you are the only member are deleted with the account. If you are the only owner of an organization that has other members, make someone else owner first, or delete that organization.</p>
 <h2>What happens</h2>
-<table>
+<div class="table-wrap"><table>
 <tr><th>When</th><th>What</th></tr>
 <tr><td>At once</td><td>Sites stop and leave the market; open orders and market bids are cancelled; invitations stop working; members lose access and get an email. For an account: you are logged out everywhere.</td></tr>
 <tr><td>Within 30 days</td><td>Undo. Account: log in again (organizations deleted with it come back too). Organization: any owner, Account security → Organizations scheduled for deletion → Restore. Cancelled orders and bids stay cancelled.</td></tr>
 <tr><td>After 30 days</td><td>Erased within hours: sites with their jobs, results and crawl data, API keys, webhooks, recipes, shares, invitations, members, the audit log, the card saved at Stripe, and the account's email, sessions, two-factor secret and recovery codes.</td></tr>
 <tr><td>Kept</td><td>Money records (usage, charges, payouts, disputes, orders) for accounting and tax, with the organization replaced by an anonymous id such as <code>deleted-3f9a…</code>. Signed market receipts stay as signed (ids, no names). Stripe keeps its own payment and Connect records as the law requires; the Connect account is closed by the platform admin.</td></tr>
-</table>
+</table></div>
 <p>The platform operator's own account is protected and can't be deleted. See also <a href="/privacy/">privacy</a>.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/two-factor/"><small>Previous</small>Two-factor authentication</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
