@@ -47,10 +47,41 @@ export interface JobSpec {
   chunking?: { unit: 'tokens' | 'characters' | 'seconds'; max: number };
   params?: Record<string, ParamValue>;
   output: { kind: OutputKind; max_bytes?: number };
-  verification: { duplicate_rate: number; known_answer_rate: number; tolerance?: number };
+  /**
+   * Other models for the same task (the model ladder, SPEC.md §10.4). Each browser gets the best one
+   * that fits it; with verification.crowd they also give the vote different voices. `weight` is the
+   * model's vote weight (measured quality, 1 − WER); the main model's is 1 unless it is listed lower.
+   */
+  alternates?: Alternate[];
+  verification: {
+    duplicate_rate: number; known_answer_rate: number; tolerance?: number;
+    /** Crowd voting: this many independent results per task, combined by a weighted vote (transcription). */
+    crowd?: number;
+  };
   priority?: 'low' | 'normal' | 'high';
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
   visibility: 'public-content-only';
+}
+
+export interface Alternate {
+  model: ModelRef;
+  /** Params that replace the job's for this model (e.g. Whisper's language). */
+  params?: Record<string, ParamValue>;
+  /** Vote weight, (0, 1]. Default 1. */
+  weight?: number;
+}
+
+export const MAX_ALTERNATES = 6;
+export const MAX_CROWD = 7;
+
+/** Every model a job may run: the main one first, then its alternates, as runnable job specs. */
+export function variants(job: JobSpec): Array<{ index: number; job: JobSpec; weight: number }> {
+  const main = { index: 0, job, weight: 1 };
+  return [main, ...(job.alternates ?? []).map((a, i) => ({
+    index: i + 1,
+    job: { ...job, model: a.model, params: a.params ?? job.params, alternates: undefined },
+    weight: a.weight ?? 1
+  }))];
 }
 
 // ---- Runtime registry ----
@@ -210,6 +241,30 @@ function checkDType(d: unknown, path: string, errors: string[]) {
   } else errors.push(`${path}: must be a dtype or an object of dtypes`);
 }
 
+function checkModel(m: Record<string, unknown>, at: string, errors: string[]) {
+  if (typeof m.id !== 'string' || !MODEL_ID.test(m.id)) errors.push(`${at}.id: must look like "owner/name"`);
+  if (m.source !== 'huggingface') errors.push(`${at}.source: must be "huggingface"`);
+  if (typeof m.revision !== 'string' || !HEX40.test(m.revision)) errors.push(`${at}.revision: must be a 40-character commit hash`);
+  if (typeof m.sha256 !== 'string' || !HEX64.test(m.sha256)) errors.push(`${at}.sha256: must be a 64-character lowercase hex hash`);
+  if (!isObj(m.files) || Object.keys(m.files).length === 0) errors.push(`${at}.files: list every file with its sha256`);
+  else for (const [p, h] of Object.entries(m.files)) {
+    if (!FILE_PATH.test(p)) errors.push(`${at}.files: bad path "${p}"`);
+    if (typeof h !== 'string' || !HEX64.test(h)) errors.push(`${at}.files["${p}"]: must be a sha256`);
+  }
+  if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push(`${at}.dtype: give at least one backend (webgpu, wasm)`);
+  else for (const [b, d] of Object.entries(m.dtype)) {
+    if (b !== 'webgpu' && b !== 'wasm') errors.push(`${at}.dtype.${b}: unknown backend`);
+    else checkDType(d, `${at}.dtype.${b}`, errors);
+  }
+  if (!isObj(m.bytes)) errors.push(`${at}.bytes: download size per backend (run pin-model)`);
+  else {
+    for (const [b, n] of Object.entries(m.bytes))
+      if (!isObj(m.dtype) || !(b in m.dtype) || !Number.isInteger(n) || (n as number) <= 0) errors.push(`${at}.bytes.${b}: positive integer for a backend in model.dtype`);
+    if (isObj(m.dtype)) for (const b of Object.keys(m.dtype)) if (!(b in m.bytes)) errors.push(`${at}.bytes.${b}: missing`);
+  }
+  for (const k of Object.keys(m)) if (!['id', 'source', 'revision', 'files', 'sha256', 'dtype', 'bytes'].includes(k)) errors.push(`${at}: unknown field "${k}"`);
+}
+
 /**
  * Validates a job spec's structure. Strict: unknown runtimes, tasks and fields are rejected.
  * Use checkModelHash too: it confirms model.sha256 matches model.files (async).
@@ -219,7 +274,7 @@ export function validateJob(input: unknown): ValidationResult {
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
 
-  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'alternates', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);
@@ -238,28 +293,17 @@ export function validateJob(input: unknown): ValidationResult {
 
   const m = j.model;
   if (!isObj(m)) errors.push('model: required');
-  else {
-    if (typeof m.id !== 'string' || !MODEL_ID.test(m.id)) errors.push('model.id: must look like "owner/name"');
-    if (m.source !== 'huggingface') errors.push('model.source: must be "huggingface"');
-    if (typeof m.revision !== 'string' || !HEX40.test(m.revision)) errors.push('model.revision: must be a 40-character commit hash');
-    if (typeof m.sha256 !== 'string' || !HEX64.test(m.sha256)) errors.push('model.sha256: must be a 64-character lowercase hex hash');
-    if (!isObj(m.files) || Object.keys(m.files).length === 0) errors.push('model.files: list every file with its sha256');
-    else for (const [p, h] of Object.entries(m.files)) {
-      if (!FILE_PATH.test(p)) errors.push(`model.files: bad path "${p}"`);
-      if (typeof h !== 'string' || !HEX64.test(h)) errors.push(`model.files["${p}"]: must be a sha256`);
-    }
-    if (!isObj(m.dtype) || Object.keys(m.dtype).length === 0) errors.push('model.dtype: give at least one backend (webgpu, wasm)');
-    else for (const [b, d] of Object.entries(m.dtype)) {
-      if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
-      else checkDType(d, `model.dtype.${b}`, errors);
-    }
-    if (!isObj(m.bytes)) errors.push('model.bytes: download size per backend (run pin-model)');
-    else {
-      for (const [b, n] of Object.entries(m.bytes))
-        if (!isObj(m.dtype) || !(b in m.dtype) || !Number.isInteger(n) || (n as number) <= 0) errors.push(`model.bytes.${b}: positive integer for a backend in model.dtype`);
-      if (isObj(m.dtype)) for (const b of Object.keys(m.dtype)) if (!(b in m.bytes)) errors.push(`model.bytes.${b}: missing`);
-    }
-    for (const k of Object.keys(m)) if (!['id', 'source', 'revision', 'files', 'sha256', 'dtype', 'bytes'].includes(k)) errors.push(`model: unknown field "${k}"`);
+  else checkModel(m, 'model', errors);
+
+  if (j.alternates !== undefined) {
+    if (!Array.isArray(j.alternates) || j.alternates.length > MAX_ALTERNATES) errors.push(`alternates: a list of at most ${MAX_ALTERNATES} models`);
+    else j.alternates.forEach((a, i) => {
+      if (!isObj(a) || !isObj(a.model)) { errors.push(`alternates[${i}]: needs a model`); return; }
+      checkModel(a.model, `alternates[${i}].model`, errors);
+      if (a.weight !== undefined && (typeof a.weight !== 'number' || a.weight <= 0 || a.weight > 1)) errors.push(`alternates[${i}].weight: number in (0, 1]`);
+      if (a.params !== undefined && !isObj(a.params)) errors.push(`alternates[${i}].params: must be an object`);
+      for (const k of Object.keys(a)) if (!['model', 'params', 'weight'].includes(k)) errors.push(`alternates[${i}]: unknown field "${k}"`);
+    });
   }
 
   const s = j.source;
@@ -305,6 +349,11 @@ export function validateJob(input: unknown): ValidationResult {
     if (!isRate(v.duplicate_rate)) errors.push('verification.duplicate_rate: number between 0 and 1');
     if (!isRate(v.known_answer_rate)) errors.push('verification.known_answer_rate: number between 0 and 1');
     if (v.tolerance !== undefined && (typeof v.tolerance !== 'number' || v.tolerance < 0)) errors.push('verification.tolerance: non-negative number');
+    if (v.crowd !== undefined) {
+      if (!Number.isInteger(v.crowd) || (v.crowd as number) < 1 || (v.crowd as number) > MAX_CROWD) errors.push(`verification.crowd: integer from 1 to ${MAX_CROWD}`);
+      else if (j.task !== 'automatic-speech-recognition' && (v.crowd as number) > 1) errors.push('verification.crowd: only for automatic-speech-recognition (votes combine transcripts)');
+    }
+    for (const k of Object.keys(v)) if (!['duplicate_rate', 'known_answer_rate', 'tolerance', 'crowd'].includes(k)) errors.push(`verification: unknown field "${k}"`);
   }
 
   if (j.priority !== undefined && !['low', 'normal', 'high'].includes(String(j.priority))) errors.push('priority: low, normal or high');
@@ -317,10 +366,13 @@ export function validateJob(input: unknown): ValidationResult {
   return { ok: errors.length === 0, errors };
 }
 
-/** True when model.sha256 is the hash of model.files' manifest. */
+/** True when each model.sha256 (main and alternates) is the hash of its files manifest. */
 export async function checkModelHash(job: JobSpec): Promise<boolean> {
-  const entries = Object.entries(job.model.files).map(([path, sha256]) => ({ path, sha256 }));
-  return (await sha256Hex(manifestText(entries))) === job.model.sha256;
+  for (const model of [job.model, ...(job.alternates ?? []).map(a => a.model)]) {
+    const entries = Object.entries(model.files).map(([path, sha256]) => ({ path, sha256 }));
+    if ((await sha256Hex(manifestText(entries))) !== model.sha256) return false;
+  }
+  return true;
 }
 
 /** Picks the dtype for a backend, or null if the spec does not support that backend. */
@@ -337,3 +389,5 @@ export * from './credits.ts';
 export * from './audio.ts';
 export * from './market.ts';
 export * from './order.ts';
+export * from './consensus.ts';
+export * from './transcript.ts';
