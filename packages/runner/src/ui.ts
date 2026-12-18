@@ -4,8 +4,13 @@
 // sites). A site can match its theme with --pagewatt-bg, -text, -muted, -border, -accent, -on-accent,
 // -link, -focus, -bar, -font and -radius on :root (documented in pagewatt.com/docs/consent/).
 
+import { cssVars, type BannerConfig, type NoLabel, type YesLabel } from './style.ts';
+
 export interface JobSummary { what: string; model: string; downloadMB: number }
 export interface ElsewhereSummary { exchange: boolean; cause: boolean; market?: boolean; models: string[]; downloadMB: number }
+
+const DARK = `--b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
+  --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark;`;
 
 const CSS = `
 :host { all: initial; }
@@ -15,10 +20,16 @@ const CSS = `
   position: fixed; z-index: 2147483000; right: 16px; bottom: 16px; max-width: min(420px, calc(100vw - 32px)); background: var(--b); color: var(--t);
   border: 1px solid var(--l); border-radius: var(--pagewatt-radius, 12px); box-shadow: var(--s); font: 14px/1.45 var(--pagewatt-font, system-ui, -apple-system, "Segoe UI", sans-serif);
   -webkit-font-smoothing: antialiased; }
-@media (prefers-color-scheme: dark) {
-  .card { --b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
-    --k: var(--pagewatt-link, #8fb0ff); --f: var(--pagewatt-focus, #8fb0ff); --s: 0 2px 4px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.5); color-scheme: dark; }
-}
+@media (prefers-color-scheme: dark) { .card.auto { ${DARK} } }
+.card.dark { ${DARK} }
+.card.bl { right: auto; left: 16px; }
+.card.bar, .card.top { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 0; border-width: 1px 0 0; }
+.card.top { top: 0; bottom: auto; border-width: 0 0 1px; }
+.card.bar .banner, .card.top .banner { max-width: 960px; margin: 0 auto; }
+.card.preview { position: absolute; }
+.card.compact { font-size: 13px; } .card.compact .banner { padding: 11px 13px; } .card.compact .banner ul { display: none; }
+.card.large { font-size: 15.5px; } .card.large .banner { padding: 20px 22px; } .card.large .banner h2 { font-size: 18px; }
+.card.nologo .logo, .card.nologo .brandline { display: none; }
 * { box-sizing: border-box; font-family: inherit; }
 .banner { padding: 16px 18px; }
 .banner h2 { font-size: 16px; line-height: 1.3; margin: 0 0 6px; color: var(--t); }
@@ -67,45 +78,47 @@ export class UI {
   private root = this.host.attachShadow({ mode: 'closed' });
   private card = document.createElement('div');
 
-  constructor() {
+  private t: Words;
+
+  /** cfg: validated banner options (style.ts). into: draw inside this element instead of the page (the dashboard's preview). */
+  constructor(private cfg: BannerConfig = {}, private into?: HTMLElement) {
     const style = document.createElement('style');
     style.textContent = CSS;
-    this.card.className = 'card';
+    const pos = { 'bottom-left': 'bl', bottom: 'bar', top: 'top' }[cfg.position as string] ?? '';
+    this.card.className = ['card', cfg.theme ?? 'auto', pos, cfg.size ?? '', cfg.logo === false ? 'nologo' : '', into ? 'preview' : ''].filter(Boolean).join(' ');
+    for (const [k, v] of Object.entries(cssVars(cfg))) this.host.style.setProperty(k, v);
+    const lang = cfg.lang ?? (navigator.language?.startsWith('fr') ? 'fr' : 'en');
+    this.t = lang === 'fr' ? FR : EN;
     this.card.setAttribute('role', 'region');
     this.card.setAttribute('aria-label', 'PageWatt');
     this.root.append(style, this.card);
   }
 
-  private mount() { if (!this.host.isConnected) document.body.append(this.host); }
+  private mount() { if (!this.host.isConnected) (this.into ?? document.body).append(this.host); }
   hide() { this.host.remove(); }
 
-  /** The opt-in. Nothing runs until the visitor presses "Lend compute". */
+  /** The opt-in. Nothing runs until the visitor presses the yes button. */
   askConsent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
     this.mount();
+    const t = this.t, c = this.cfg;
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
-    const where = [extra.market ? "paying customers' jobs on public data (this site is paid)" : '', extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
-    const chip = device === 'GPU' ? 'graphics chip' : 'processor';
-    const intro = what
-      ? `It builds <b>${esc(what)}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${esc(where)}.` : ''}`
-      : `This site gives that slice to ${esc(where)}.`;
+    const where = [extra.market ? t.market : '', extra.exchange ? t.exchange : '', extra.cause ? t.cause : ''].filter(Boolean).join(t.or);
+    const gpu = device === 'GPU';
+    const intro = what ? t.builds(esc(what), where ? esc(where) : '') : t.gives(esc(where));
+    const heading = c.intro ? esc(c.intro) : c.ads ? t.adsHeading : t.heading(esc(site));
+    const yes = t.yes[c.yes ?? (c.ads ? 'lend-ads' : 'lend')], no = t.no[c.no ?? (c.ads ? 'ads' : 'no')];
     this.card.innerHTML = `
       <div class="banner">
         <div class="brandline">${logo(16)}<span>PageWatt</span></div>
-        <h2>Support ${esc(site)} without ads?</h2>
-        <p>Instead of showing you ads, this site can borrow a small slice of your computer's ${chip} while you read. ${intro}</p>
-        <ul>
-          <li>Uses at most ${cap}% of your ${device}, only while this tab is open and in view.</li>
-          <li>Downloads an AI model once (about ${mb} MB, from Hugging Face).</li>
-          <li>Runs only approved, sandboxed AI models. No mining, no personal data.</li>
-          <li>1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep its servers running.</li>
-          <li>You see a meter the whole time and can stop with one click.</li>
-        </ul>
+        <h2>${heading}</h2>
+        <p>${t.lead(gpu)} ${intro}</p>
+        <ul>${t.points(cap, device, mb).map(p => `<li>${p}</li>`).join('')}</ul>
         <div class="row">
-          <button class="primary" data-a="yes">Lend compute</button>
-          <button data-a="no">No thanks</button>
+          <button class="primary" data-a="yes">${yes}</button>
+          <button data-a="no">${no}</button>
         </div>
-        <div class="fine">Model: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. Only public content is processed. Powered by PageWatt.</div>
+        <div class="fine">${t.model}: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. ${t.fine}</div>
       </div>`;
     return new Promise(resolve => {
       this.card.querySelectorAll('button').forEach(b => b.addEventListener('click', () => resolve(b.dataset.a === 'yes')));
@@ -120,9 +133,9 @@ export class UI {
         <span class="dot"></span>
         <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line">${logo(13)} <b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
           <div class="bar off"><i></i></div></div>
-        ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="What your lent compute did (private page, no account)">Impact</a>` : ''}
-        <button data-a="pause">Pause</button>
-        <button data-a="stop" title="Stop and don't ask again on this site">Stop</button>
+        ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${this.t.impactTitle}">${this.t.impact}</a>` : ''}
+        <button data-a="pause">${this.t.pause}</button>
+        <button data-a="stop" title="${this.t.stopTitle}">${this.t.stop}</button>
       </div>`;
     // A click on the text opens the full status (closed, the meter keeps one fixed size).
     const text = this.card.querySelector<HTMLElement>('.text')!, meter = this.card.querySelector<HTMLElement>('.meter')!;
@@ -136,8 +149,8 @@ export class UI {
     text.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     const pause = this.card.querySelector<HTMLButtonElement>('[data-a=pause]')!;
     pause.onclick = () => {
-      if (pause.textContent === 'Pause') { pause.textContent = 'Resume'; handlers.pause(); }
-      else { pause.textContent = 'Pause'; handlers.resume(); }
+      if (pause.dataset.p !== '1') { pause.dataset.p = '1'; pause.textContent = this.t.resume; handlers.pause(); }
+      else { pause.dataset.p = ''; pause.textContent = this.t.pause; handlers.resume(); }
     };
     this.card.querySelector<HTMLButtonElement>('[data-a=stop]')!.onclick = handlers.stop;
   }
@@ -160,3 +173,55 @@ const logo = (px: number) =>
   `<svg class="logo" viewBox="0 0 120 128" width="${Math.round(px * 120 / 128)}" height="${px}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM9.9 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM22.3 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM34.8 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2ZM64.3 51.8l-4.4 17.4h17.4L56.2 94.5l4.4-17.6H43.3Z"/></svg>`;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+interface Words {
+  heading(site: string): string; adsHeading: string; lead(gpu: boolean): string;
+  builds(what: string, where: string): string; gives(where: string): string;
+  market: string; exchange: string; cause: string; or: string;
+  points(cap: number, device: string, mb: number): string[];
+  yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
+  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
+}
+
+// The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
+const EN: Words = {
+  heading: s => `Support ${s} without ads?`,
+  adsHeading: 'Lend compute instead of seeing ads?',
+  lead: gpu => `Instead of showing you ads, this site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
+  builds: (what, where) => `It builds <b>${what}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
+  gives: where => `This site gives that slice to ${where}.`,
+  market: "paying customers' jobs on public data (this site is paid)", exchange: "other sites' public pages (they pay this site in credits)",
+  cause: 'open-data causes, such as a free search index of public-domain books', or: ', or ',
+  points: (cap, device, mb) => [
+    `Uses at most ${cap}% of your ${device}, only while this tab is open and in view.`,
+    `Downloads an AI model once (about ${mb} MB, from Hugging Face).`,
+    'Runs only approved, sandboxed AI models. No mining, no personal data.',
+    "1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep its servers running.",
+    'You see a meter the whole time and can stop with one click.'],
+  yes: { lend: 'Lend compute', 'lend-ads': 'Lend compute, hide ads', support: 'Support with compute' },
+  no: { no: 'No thanks', later: 'Not now', ads: 'No, show ads' },
+  model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.',
+  pause: 'Pause', resume: 'Resume', stop: 'Stop', stopTitle: "Stop and don't ask again on this site",
+  impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)'
+};
+
+const FR: Words = {
+  heading: s => `Soutenir ${s} sans publicité ?`,
+  adsHeading: 'Prêter du calcul au lieu de voir des publicités ?',
+  lead: gpu => `Au lieu de vous montrer des publicités, ce site peut emprunter une petite part ${gpu ? 'de la puce graphique' : 'du processeur'} de votre ordinateur pendant votre lecture.`,
+  builds: (what, where) => `Elle sert à produire <b>${what}</b> à partir des pages publiques du site.${where ? ` Quand le site n'a rien à faire, cette part aide ${where}.` : ''}`,
+  gives: where => `Ce site donne cette part à ${where}.`,
+  market: 'des clients payants, sur des données publiques (le site est payé)', exchange: "d'autres sites, sur leurs pages publiques (ils paient ce site en crédits)",
+  cause: 'des causes open data, comme un index de recherche gratuit de livres du domaine public', or: ', ou ',
+  points: (cap, device, mb) => [
+    `Utilise au plus ${cap} % de votre ${device === 'GPU' ? 'GPU' : 'processeur'}, seulement quand cet onglet est ouvert et visible.`,
+    `Télécharge un modèle d'IA une seule fois (environ ${mb} Mo, depuis Hugging Face).`,
+    "Exécute seulement des modèles d'IA approuvés, isolés. Pas de minage, aucune donnée personnelle.",
+    '1 tâche sur 100 (1 %) va aux tâches de données publiques de PageWatt, qui financent ses serveurs.',
+    "Un compteur reste visible tout le temps et vous arrêtez d'un clic."],
+  yes: { lend: 'Prêter du calcul', 'lend-ads': 'Prêter du calcul, sans pub', support: 'Soutenir avec du calcul' },
+  no: { no: 'Non merci', later: 'Plus tard', ads: 'Non, afficher les pubs' },
+  model: 'Modèle', fine: 'Seul du contenu public est traité. Propulsé par PageWatt.',
+  pause: 'Pause', resume: 'Reprendre', stop: 'Arrêter', stopTitle: 'Arrêter et ne plus demander sur ce site',
+  impact: 'Impact', impactTitle: 'Ce que votre calcul a produit (page privée, sans compte)'
+};

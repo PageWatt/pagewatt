@@ -49,3 +49,9 @@ input.w-name { max-width: 15rem; }
 .work-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
 .work-choices button[aria-pressed="true"] { border-color: var(--pw-accent, currentColor); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pw-accent, #888) 35%, transparent); }
 .work-panel { margin-top: 12px; }
+/* Banner customizer (banner.ts) */
+.banner-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.banner-form fieldset { border: 1px solid var(--border, #d6d6d1); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 8px; }
+.banner-form label { display: grid; gap: 4px; font-size: 13px; }
+.banner-form label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+.banner-form input[type=color] { width: 36px; height: 30px; padding: 0; border: 0; background: none; }
