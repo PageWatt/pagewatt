@@ -4,12 +4,15 @@ import { defineConfig } from 'vite';
 
 // Icons and the link-preview image come from brand/web; the app's own manifest and service worker
 // (static/) are added on top, at the root.
+// The theme script (packages/design/theme-head.js) goes inline at the top of <head> (no flash;
+// this static app sends no CSP).
 const statics = join(import.meta.dirname, 'static');
+const themeHead = readFileSync(join(import.meta.dirname, '../../packages/design/theme-head.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
 export default defineConfig({
   publicDir: '../../brand/web',
   build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
   worker: { format: 'es' },
-  plugins: [{
+  plugins: [{ name: 'pagewatt-theme-head', transformIndexHtml: html => html.replace('<!--@theme-head-->', `<script>${themeHead}</script>`) }, {
     name: 'overnight-static',
     generateBundle() {
       for (const f of readdirSync(statics)) this.emitFile({ type: 'asset', fileName: f, source: readFileSync(join(statics, f)) });

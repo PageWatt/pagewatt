@@ -5,6 +5,9 @@
 import { describeJob, Runner, type RunnerView } from '@pagewatt/runner';
 import { detectDevice, type Device } from '@pagewatt/runner/device';
 import { fitsDevice, type Backend, type JobSpec } from '@pagewatt/spec';
+import { initThemeSwitch } from '@pagewatt/design/theme';
+
+initThemeSwitch();
 
 const API = 'https://api.pagewatt.com';
 const IMPACT = 'https://impact.pagewatt.com';
