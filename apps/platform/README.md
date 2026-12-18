@@ -39,3 +39,22 @@ database, accounts are off and the admin token manages jobs. Point the runner at
 | Email link | `RESEND_API_KEY` (pagewatt.com verified in Resend) | — |
 | GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | `https://dashboard.pagewatt.com/api/auth/github/callback` |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://dashboard.pagewatt.com/api/auth/google/callback` |
+
+## Two-factor authentication, deletion, protected accounts (migration 0011)
+
+Apply the migration first: `npx wrangler d1 migrations apply pagewatt --remote`.
+
+- `TOTP_KEY`: encrypts authenticator-app secrets at rest (AES-GCM). Any long random string, set once and never
+  changed (changing it makes every enrolled secret unreadable: people would need a 2FA reset):
+  `openssl rand -base64 32 | npx wrangler secret put TOTP_KEY` (or run `npx wrangler secret put TOTP_KEY` and paste
+  one). Without it, 2FA setup answers "not set up on this platform" (local development uses a fixed dev key).
+- `PROTECTED_ACCOUNTS`: comma-separated account ids that can't be deleted, can't have the organizations they own
+  deleted, and can't have their 2FA reset, owner role removed or membership removed by someone else (the platform
+  owner's account). `npx wrangler secret put PROTECTED_ACCOUNTS`. Your account id is in the dashboard
+  (Organization → your personal organization's ID is your account id) or in `/v1/me` (`id`). Never commit it.
+- Purge: the hourly cron erases organizations and accounts 30 days after their deletion (2 and 5 per run).
+- `connect_closures` lists Stripe Connect accounts of purged organizations: close them in the Stripe dashboard and
+  set `closed` (`UPDATE connect_closures SET closed = 1 WHERE stripe_account = '…'`).
+- Sole owner locked out (lost phone and recovery codes): check identity out of band, then
+  `UPDATE owners SET totp_enabled = NULL, totp_secret = NULL, totp_reset = 1 WHERE email = '…'` and
+  `DELETE FROM recovery_codes WHERE owner = '…'`; they enroll again at their next login.

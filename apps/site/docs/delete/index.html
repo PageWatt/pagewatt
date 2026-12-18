@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Delete your account or organization · PageWatt docs</title>
+<meta name="description" content="Download your data, delete a PageWatt account or organization, restore it within 30 days, and what is kept for accounting.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Delete your account or organization</h1>
+<p class="lead">Download a copy first, delete, and change your mind for 30 days. After that it is erased, except money records the law requires, under an anonymous id.</p>
+</header>
+<article class="prose">
+<h2>1. Download your data</h2>
+<p>Account security → <strong>Download my data</strong> (or <code>GET /api/me/account/export</code> from the dashboard). One JSON file: your account, sessions, trusted devices and, for each organization, its sites and jobs, recipes, and where your role allows, members, money records (usage, charges, payouts, disputes, orders), market receipts and the audit log.</p>
+<h2>2. Delete an organization</h2>
+<p>Owners only. Organization → Settings → <strong>Danger zone</strong> → Delete. Type the organization's name exactly, and a 2FA code if you use 2FA. A personal organization is deleted with its account instead.</p>
+<p>Deletion waits while money is still moving. The dashboard lists what blocks and how to fix it:</p>
+<table>
+<tr><th>Blocks</th><th>What to do</th></tr>
+<tr><td>Unbilled usage of $0.50 or more</td><td>Charged at the next hourly billing; try again after.</td></tr>
+<tr><td>A charge in progress, or a failed charge still owed</td><td>Wait for it, or update the card (Billing → Manage card).</td></tr>
+<tr><td>An open dispute</td><td>Wait for the platform admin's decision.</td></tr>
+<tr><td>Earnings not paid out yet, or a payout in progress</td><td>Payouts go on Mondays, once earnings are older than the 7-day dispute window. Finish payouts setup in Billing.</td></tr>
+</table>
+<p>Unbilled amounts under the $0.50 minimum charge are not billed.</p>
+<h2>3. Delete your account</h2>
+<p>Account security → <strong>Danger zone</strong> → Delete account. Type your email address (and a 2FA code). You leave every organization; organizations where you are the only member are deleted with the account. If you are the only owner of an organization that has other members, make someone else owner first, or delete that organization.</p>
+<h2>What happens</h2>
+<table>
+<tr><th>When</th><th>What</th></tr>
+<tr><td>At once</td><td>Sites stop and leave the market; open orders and market bids are cancelled; invitations stop working; members lose access and get an email. For an account: you are logged out everywhere.</td></tr>
+<tr><td>Within 30 days</td><td>Undo. Account: log in again (organizations deleted with it come back too). Organization: any owner, Account security → Organizations scheduled for deletion → Restore. Cancelled orders and bids stay cancelled.</td></tr>
+<tr><td>After 30 days</td><td>Erased within hours: sites with their jobs, results and crawl data, API keys, webhooks, recipes, shares, invitations, members, the audit log, the card saved at Stripe, and the account's email, sessions, two-factor secret and recovery codes.</td></tr>
+<tr><td>Kept</td><td>Money records (usage, charges, payouts, disputes, orders) for accounting and tax, with the organization replaced by an anonymous id such as <code>deleted-3f9a…</code>. Signed market receipts stay as signed (ids, no names). Stripe keeps its own payment and Connect records as the law requires; the Connect account is closed by the platform admin.</td></tr>
+</table>
+<p>The platform operator's own account is protected and can't be deleted. See also <a href="/privacy/">privacy</a>.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/two-factor/"><small>Previous</small>Two-factor authentication</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

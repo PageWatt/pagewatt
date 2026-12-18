@@ -31,6 +31,9 @@
 <tr><td>Someone orders compute in a buyer's name</td><td>Orders are signed with the buyer's own Ed25519 key over the exact text; only the public half is stored. Replays and edits after signing are refused; orders expire after 24 hours.</td></tr>
 <tr><td>Disputed numbers</td><td>Hourly receipts signed with Ed25519, verifiable by anyone against the published key; charges and payouts are sums of receipts.</td></tr>
 <tr><td>Cross-site requests with an owner's session</td><td>Changes require a custom header (<code>x-pagewatt: dashboard</code>) that other sites can't send; cookies are SameSite=Lax.</td></tr>
+<tr><td>A stolen email inbox, GitHub or Google account opens the dashboard</td><td>Two-factor authentication with an authenticator app (TOTP, RFC 6238). Secrets are encrypted at rest (AES-GCM); each code works once; 5 wrong codes per 10 minutes, then a pause; 10 one-time recovery codes stored hashed. After the first factor the session can only submit the code. Organizations can require 2FA for every member. Every 2FA event is in the audit log.</td></tr>
+<tr><td>A lost phone locks someone out</td><td>Recovery codes; an organization owner can reset a member's 2FA (audit logged; the member enrolls again at the next login). A sole owner contacts the platform admin, who checks identity out of band.</td></tr>
+<tr><td>An account or organization is deleted by mistake, or to dodge a bill</td><td>Deletion needs the typed name or email and a 2FA code, is refused while money is in flight, and can be undone for 30 days. The platform owner's account is protected and can't be deleted.</td></tr>
 <tr><td>A bad job or buyer slips through</td><td>Review queue for new buyers and flagged orders; kill switches per order and per buyer.</td></tr>
 </tbody></table></div>
 <h2>What we don't claim</h2>
