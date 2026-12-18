@@ -277,7 +277,7 @@ const W = [
    ['Save the checker', '<p>Copy the script from the <a href="/docs/tutorials/verify-receipt/">receipt tutorial</a> into a file named <code>verify-receipt.mjs</code>, in the same folder.</p>'],
    ['Run it', code('sh', 'node verify-receipt.mjs pagewatt-receipts-your-site.json') + check('one line per hour, each ending with "valid" and an amount.')],
   ],
-  problems: [['INVALID', 'The file was edited, or it is not from PageWatt. Download it again. If it stays invalid, write to us: that is serious.'], ['"not signed yet"', 'The current hour is signed when it closes.']],
+  problems: [['INVALID', 'The file was edited, or it is not from PageWatt. Download it again. If it stays invalid, do not trust it.'], ['"not signed yet"', 'The current hour is signed when it closes.']],
   next: [['buy-compute', 'Buy compute']] },
 
 { slug: 'mediawiki', aud: 'owners', title: 'Install on MediaWiki',

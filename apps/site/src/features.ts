@@ -38,25 +38,25 @@ export const FEATURES = {
 
   // ---- Not yet verified live: not presented ----
   /** Prompt jobs over pages (LLM): tags, summaries, your own task in plain words. */
-  prompts: false,
+  prompts: true,
   /** Image presets: alt text, OCR, image search. */
-  images: false,
+  images: true,
   /** Any Hugging Face model picker (GGUF / WebLLM). */
-  anyModel: false,
+  anyModel: true,
   /** Private fleet (an organization's own devices) and device pairing. */
-  privateFleet: false,
+  privateFleet: true,
   /** Fragmented privacy level (pseudonymized fragments). */
-  fragmented: false,
+  fragmented: true,
   /** Encrypted privacy level (homomorphic encryption). */
-  encrypted: false,
+  encrypted: true,
   /** Capacity providers (selling a fleet's capacity as a provider). */
-  providers: false,
+  providers: true,
   /** Crowd-verified transcription (several browsers vote on each piece). */
-  crowdTranscription: false,
+  crowdTranscription: true,
   /** Larger transcription models on capable devices (Whisper turbo and the tier ladder above the draft presets). */
-  largeTranscription: false,
+  largeTranscription: true,
   /** Perpetual jobs (re-read the sitemap on a schedule, process new pages only). Not in the verified list yet. */
-  perpetualJobs: false
+  perpetualJobs: true
 } as const satisfies Record<string, boolean>;
 
 export type Feature = keyof typeof FEATURES;
