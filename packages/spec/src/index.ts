@@ -3,6 +3,7 @@
 // pinned file by file with sha256 hashes. It never carries code. See SPEC.md §5.
 
 import { manifestText, sha256Hex } from './pin.ts';
+import { isFetchableUrl, levelOf, privacyProblems, type FragmentFormat, type PrivacyLevel } from './privacy.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -50,7 +51,12 @@ export interface JobSpec {
   verification: { duplicate_rate: number; known_answer_rate: number; tolerance?: number };
   priority?: 'low' | 'normal' | 'high';
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'cause'>;
-  visibility: 'public-content-only';
+  /** Privacy level (SPEC §6.5). Default "open": public content, any consenting visitor. */
+  privacy?: PrivacyLevel;
+  /** Fragmented jobs only: the fragment format of the inputs. */
+  fragment?: FragmentFormat;
+  /** Must match the privacy level: "public-content-only" for open jobs (see VISIBILITY). */
+  visibility: 'public-content-only' | 'org-private' | 'pseudonymized' | 'encrypted';
 }
 
 // ---- Runtime registry ----
@@ -219,7 +225,7 @@ export function validateJob(input: unknown): ValidationResult {
   if (!isObj(input)) return { ok: false, errors: ['job spec must be an object'] };
   const j = input;
 
-  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);
@@ -263,13 +269,15 @@ export function validateJob(input: unknown): ValidationResult {
   }
 
   const s = j.source;
+  // Open jobs read public URLs only; private-fleet URLs are fetched by the member's own browser.
+  const urlOk = levelOf(j) === 'private-fleet' ? isFetchableUrl : isPublicUrl;
   if (!isObj(s)) errors.push('source: required');
   else if (s.type === 'sitemap') {
     if (!isPublicUrl(s.url)) errors.push('source.url: must be a public http(s) URL');
     if (s.extract !== 'main-text') errors.push('source.extract: must be "main-text"');
   } else if (s.type === 'urls') {
     if (!Array.isArray(s.urls) || s.urls.length === 0) errors.push('source.urls: give at least one URL');
-    else s.urls.forEach((u, i) => { if (!isPublicUrl(u)) errors.push(`source.urls[${i}]: must be a public http(s) URL`); });
+    else s.urls.forEach((u, i) => { if (!urlOk(u)) errors.push(`source.urls[${i}]: must be a ${levelOf(j) === 'private-fleet' ? '' : 'public '}http(s) URL`); });
   } else if (s.type === 'upload') {
     if (typeof s.object !== 'string' || !s.object) errors.push('source.object: required');
   } else errors.push('source.type: must be sitemap, urls or upload');
@@ -312,7 +320,8 @@ export function validateJob(input: unknown): ValidationResult {
     const ok = ['own', 'exchange', 'speedrun', 'market', 'cause'];
     if (!Array.isArray(j.modes) || j.modes.some(x => !ok.includes(String(x)))) errors.push(`modes: any of ${ok.join(', ')}`);
   }
-  if (j.visibility !== 'public-content-only') errors.push('visibility: must be "public-content-only"');
+  errors.push(...privacyProblems(j));
+  if (levelOf(j) === 'fragmented' && task && task.input !== 'text') errors.push('privacy: fragmented jobs need a text-input task');
 
   return { ok: errors.length === 0, errors };
 }
@@ -337,3 +346,4 @@ export * from './credits.ts';
 export * from './audio.ts';
 export * from './market.ts';
 export * from './order.ts';
+export * from './privacy.ts';

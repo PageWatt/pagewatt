@@ -312,7 +312,23 @@
       }
     },
     "visibility": {
-      "const": "public-content-only"
+      "description": "Must match privacy: public-content-only (open), org-private (private-fleet), pseudonymized (fragmented), encrypted.",
+      "enum": ["public-content-only", "org-private", "pseudonymized", "encrypted"]
+    },
+    "privacy": {
+      "description": "Privacy level (SPEC.md §6.5). Default open.",
+      "enum": ["open", "private-fleet", "fragmented", "encrypted"],
+      "default": "open"
+    },
+    "fragment": {
+      "description": "Fragmented jobs only: format of the pseudonymized fragments sent as inputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "max_chars"],
+      "properties": {
+        "format": { "const": "pagewatt/pseudo@1" },
+        "max_chars": { "type": "integer", "minimum": 40, "maximum": 2000 }
+      }
     }
   },
   "$defs": {
