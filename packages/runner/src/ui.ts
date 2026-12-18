@@ -2,7 +2,7 @@
 // how to stop. Shadow DOM keeps the site's styles out and ours in.
 
 export interface JobSummary { what: string; model: string; downloadMB: number }
-export interface ElsewhereSummary { exchange: boolean; cause: boolean; models: string[]; downloadMB: number }
+export interface ElsewhereSummary { exchange: boolean; cause: boolean; market?: boolean; models: string[]; downloadMB: number }
 
 const CSS = `
 :host { all: initial; }
@@ -67,7 +67,7 @@ export class UI {
     this.mount();
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
-    const where = [extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
+    const where = [extra.market ? "paying customers' jobs on public data (this site is paid)" : '', extra.exchange ? "other sites' public pages (they pay this site in credits)" : '', extra.cause ? 'open-data causes, such as a free search index of public-domain books' : ''].filter(Boolean).join(', or ');
     const chip = device === 'GPU' ? 'graphics chip' : 'processor';
     const intro = what
       ? `It builds <b>${esc(what)}</b> from this site's public pages.${where ? ` When this site has nothing to do, the same slice helps ${esc(where)}.` : ''}`

@@ -47,8 +47,8 @@ export interface RunnerView {
 
 interface SiteJob { id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or open-data causes. */
-interface OtherWork { kind: 'exchange' | 'cause'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
-export type Scope = 'own' | 'exchange' | 'cause' | 'platform';
+interface OtherWork { kind: 'exchange' | 'cause' | 'market'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
+export type Scope = 'own' | 'exchange' | 'cause' | 'platform' | 'market';
 
 /** Stored consent: "yes:own,exchange,cause" (what the visitor was told about), or legacy "yes" (own only). */
 const consentScope = (answer: string | null): Set<Scope> | null =>
@@ -134,7 +134,7 @@ export class Runner {
     const own = this.fitting(jobs);
     const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f) }));
     const other = fitting.slice(own.length);
-    const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
+    const extra = { exchange: needed.has('exchange'), cause: needed.has('cause'), market: needed.has('market'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
     if (yes) { this.scope = needed; void this.start(); } else this.ui.hide();
@@ -251,7 +251,7 @@ export class Runner {
       site: this.opt.site, contributor: this.key,
       device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16 },
       rates: JSON.parse(store.get('rates') ?? '{}'),
-      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' => k !== 'own')
+      accept: [...this.scope].filter((k): k is 'exchange' | 'cause' | 'platform' | 'market' => k !== 'own')
     };
   }
 
@@ -273,8 +273,9 @@ export class Runner {
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
-      const doing = lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
-      const note = lease.mode === 'exchange' ? ' · earns this site credits' : '';
+      const doing = lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}` : lease.mode === 'cause' ? `Donating to an open-data cause: ${describeJob(job)}`
+        : lease.mode === 'market' ? `Working for a paying customer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
+      const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
       const r = await sandbox.run(inputs);
