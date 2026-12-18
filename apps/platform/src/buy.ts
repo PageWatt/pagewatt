@@ -95,7 +95,7 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
   if (area === 'buy') {
     if (what === 'presets' && req.method === 'GET') {
       const book = await marketDO(env).book();
-      const last = book.recent.find(r => r.price !== null)?.price ?? null;
+      const last = book.last;
       return json({
         presets: PRESETS.map(p => {
           const s = unitSeconds(p.job);

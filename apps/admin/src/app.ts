@@ -395,7 +395,7 @@ async function workPage() {
 // ---- Market (§9.1, §9.4) ----
 
 async function marketPage() {
-  const m = await api('GET', '/market');
+  const [m, h] = await Promise.all([api('GET', '/market'), api('GET', '/house').catch(() => null)]);
   const open = (m.bids as Any[]).filter(b => b.state === 'open');
   const closed = (m.bids as Any[]).filter(b => b.state !== 'open');
   const bidRows = (list: Any[]) => list.map(b => [
@@ -419,6 +419,7 @@ async function marketPage() {
       ${panel('Order book: bids', table([['Market', ''], ['Price / ref. h', 'r'], ['Orders', 'r']], (m.book.bids as Any[]).map(b => [`<span class="mono">${esc(short(b.market, 28))}</span>`, usd(b.usdPerHour, 3), num(b.orders)]), ['No open bids']), { flush: true })}
       ${panel('Order book: asks (selling sites)', table([['Reserve / ref. h', ''], ['Sellers', 'r'], ['Supply forecast', 'r']], (m.book.asks as Any[]).map(a => [usd(a.usdPerHour, 3), num(a.sellers), durText(a.forecastSeconds)]), ['No site is selling']), { flush: true })}
     </div>
+    ${h ? housePanel(h) : ''}
     ${panel('Open bids', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(open), ['No open bids', 'Approved orders place their bid here.']), { flush: true, hint: 'Kill a bid from the review queue (orders) or block the buyer' })}
     <div class="grid two">
       ${panel('Selling sites', table(['Site', ['Reserve / ref. h', 'r']], (m.sellers as Any[]).map(s => [siteLink(s.site, s.domain), usd(s.usdPerHour, 3)]), ['No site is selling']), { flush: true })}
@@ -427,6 +428,54 @@ async function marketPage() {
     ${panel('Closed bids (latest 50)', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(closed), ['No closed bids']), { flush: true })}`;
   $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(m.fee, m.maxFee);
   $app.querySelector<HTMLButtonElement>('[data-mpause]')!.onclick = () => marketPause(!m.paused);
+  wireHouse();
+}
+
+// House orders (house.ts): the platform owner's standing bid and ask, so the public book is never empty.
+function housePanel(h: Any) {
+  const bids = (h.bids as Any[]).map(b => [
+    `<span class="mono">${esc(short(b.id))}</span><span class="sub">${esc(b.task ?? '')} · ${esc(b.model ?? '')}</span>${b.warning ? `<span class="sub" style="color:var(--warn)">${esc(b.warning)}</span>` : ''}`,
+    `${siteLink(b.site)}<span class="sub mono">round ${esc(short(b.job))}${b.round ? ` · ${esc(b.round.state)} ${num(b.round.done)}/${num(b.round.tasks)}` : ''}</span>`,
+    `${esc(b.payer.name ?? '')}<span class="sub mono">${esc(b.payer.org)}</span>`,
+    usd(b.usdPerHour, 3), `${usd(b.today.spentUsd)} / ${usd(b.dailyUsd)}`,
+    `<button class="ghost-danger" data-house-cancel="${esc(b.id)}">Cancel</button>`]);
+  const asks = (h.asks as Any[]).map(a => [siteLink(a.site), usd(a.usdPerHour, 3), `<button class="ghost-danger" data-house-unask="${esc(a.site)}">Stop selling</button>`]);
+  return `<div class="grid two">
+    ${panel('House bids', table(['Bid', 'Site and round', 'Payer', ['Price / ref. h', 'r'], ['Today', 'r'], ''], bids, ['No house bid', 'Place one so the public book always shows a buyer.']),
+      { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids paid by a real organization (Stripe test mode). The budget renews each UTC day; a finished job starts a new round. A site never sells to its own bid.' })}
+    ${panel('House asks (selling sites)', table(['Site', ['Reserve / ref. h', 'r'], ''], asks, ['No site is selling']),
+      { flush: true, actions: '<button data-house-ask>Set reserve</button>', foot: esc(h.howToTrade) })}
+  </div>`;
+}
+function wireHouse() {
+  const field = (id: string, label: string, value = '', type = 'text') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(value)}" ${type === 'number' ? 'step="any" min="0"' : ''}></div>`;
+  $app.querySelector<HTMLButtonElement>('[data-house-bid]')?.addEventListener('click', async () => {
+    const c = await confirmAction({ title: 'Place a house bid', confirm: 'Place bid', note: true,
+      body: `<p class="muted">A standing bid on an open job of one site, paid by an organization. Leave the job empty to use the site's latest search index; a finished job starts a new round.</p>
+        ${field('site', 'Site whose job is paid for', 'tales-pagewatt-com')}${field('job', 'Job id (optional)')}${field('org', 'Paying organization id (optional: the site\'s own)')}
+        ${field('usdPerHour', 'Price, USD per reference hour', '0.10', 'number')}${field('dailyUsd', 'Daily budget, USD', '1', 'number')}` });
+    if (!c) return;
+    const f = c.fields as Record<string, string>;
+    try {
+      await api('POST', '/house/bids', { site: f.site, job: f.job || undefined, org: f.org || undefined, usdPerHour: Number(f.usdPerHour), dailyUsd: Number(f.dailyUsd), note: c.note });
+      toast('House bid placed.'); void route();
+    } catch (e) { toast((e as Error).message, true); }
+  });
+  $app.querySelector<HTMLButtonElement>('[data-house-ask]')?.addEventListener('click', async () => {
+    const c = await confirmAction({ title: 'Set a selling site\'s reserve', confirm: 'Save reserve', note: true,
+      body: `<p class="muted">The site sells its idle readers' capacity at this reserve or above. It must not be the house bid's site.</p>
+        ${field('site', 'Selling site', 'demo-pagewatt-com')}${field('usdPerHour', 'Reserve, USD per reference hour', '0.05', 'number')}` });
+    if (!c) return;
+    const f = c.fields as Record<string, string>;
+    try { await api('PUT', `/house/asks/${encodeURIComponent(f.site!)}`, { usdPerHour: Number(f.usdPerHour), note: c.note }); toast('Reserve saved.'); void route(); }
+    catch (e) { toast((e as Error).message, true); }
+  });
+  $app.querySelectorAll<HTMLButtonElement>('[data-house-cancel]').forEach(b => { b.onclick = () => act(
+    { title: 'Cancel this house bid?', body: 'It leaves the book now. Work already out still settles and is paid.', confirm: 'Cancel bid', danger: true, note: true },
+    note => api('DELETE', `/house/bids/${b.dataset.houseCancel}`, { note }), 'House bid cancelled.'); });
+  $app.querySelectorAll<HTMLButtonElement>('[data-house-unask]').forEach(b => { b.onclick = () => act(
+    { title: `Stop selling ${b.dataset.houseUnask}?`, body: 'Its readers no longer run buyers\' work.', confirm: 'Stop selling', danger: true, note: true },
+    note => api('PUT', `/house/asks/${b.dataset.houseUnask}`, { usdPerHour: null, note }), 'Stopped selling.'); });
 }
 async function feeDialog(fee: number, maxFee: number) {
   clearTimeout(timer);

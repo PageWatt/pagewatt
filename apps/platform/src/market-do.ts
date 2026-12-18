@@ -59,6 +59,11 @@ export class MarketDO extends DurableObject<Env> {
       work: this.openWork()
     };
   }
+  // ---- House bids (admin console): the platform owner's standing bids ----
+  placeHouseBid(b: Omit<NewBid, 'budget' | 'deadline'>, daily: number, template: string) { return this.market.placeHouseBid(b, daily, template); }
+  houseBids() { return this.market.houseBids().map(({ info, ...b }) => ({ ...b, info: info ? JSON.parse(info) as BidInfo : null })); }
+  isHouse(bid: string) { return this.market.isHouse(bid); }
+
   placeOwnBid(b: NewBid, maxOpen: number) { return this.market.placeOwnBid(b, maxOpen); }
   cancelOwnBid(owner: string, job: string) { return this.market.cancelOwnBid(owner, job); }
   book() { return { ...this.market.book(), fee: this.market.fee() }; }
@@ -83,7 +88,10 @@ export class MarketDO extends DurableObject<Env> {
     }
     return this.market.claim(seller, skip);
   }
-  confirm(claim: string, lease: string | null, cost: number) { this.market.confirm(claim, lease, cost); }
+  confirm(claim: string, lease: string | null, cost: number) {
+    const bid = this.market.confirm(claim, lease, cost);
+    if (bid && !lease) this.remaining.delete(bid); // no task of that job fits: read its remaining work again next auction
+  }
 
   async settle(lease: string, work: number) {
     const out = this.market.settle(lease, work);
@@ -115,7 +123,15 @@ export class MarketDO extends DurableObject<Env> {
       const hit = this.remaining.get(b.id);
       if (hit && Date.now() - hit.at < 300_000) { out.set(b.id, hit.milli); continue; }
       let milli = 0;
-      try { milli = await this.env.SITES.get(this.env.SITES.idFromName(b.site)).remainingMilli(b.job); } catch { /* counted as none */ }
+      try {
+        const q = this.env.SITES.get(this.env.SITES.idFromName(b.site));
+        milli = await q.remainingMilli(b.job);
+        // A house bid's job is done: its next round keeps the bid on the book (Queue.repeatJob).
+        if (milli <= 0 && this.market.isHouse(b.id)) {
+          const next = await q.repeatJob(b.job);
+          if (next) { this.market.rebind(b.id, next); milli = await q.remainingMilli(next); }
+        }
+      } catch { /* counted as none */ }
       this.remaining.set(b.id, { milli, at: Date.now() });
       out.set(b.id, milli);
     }

@@ -101,6 +101,8 @@ interface JobMeta {
   domain?: string; sitemap?: string; error?: string; watch?: Watch;
   /** Image jobs from a sitemap: only images with no alt attribute at all (alt="" marks a decorative image on purpose). */
   onlyMissingAlt?: boolean;
+  /** A repeated round of a finished job (repeatJob): the original job's id and the round number. */
+  round?: { of: string; n: number };
 }
 /** What a task remembers of where its input came from. */
 interface TaskMeta { title?: string; url?: string; alt?: string | null }
@@ -177,6 +179,39 @@ export class Queue {
     if (this.fleetOrg()) return ['privacy: a private fleet queue only takes private-fleet jobs'];
     if (level === 'fragmented') return fragmentInputProblems(req.inputs, req.spec.fragment!);
     return [];
+  }
+
+  /**
+   * A new round of a finished open job, for the platform's standing market bids (house bids, market.ts):
+   * the same spec and inputs (and known answers), with fresh results, sold only through the market.
+   * Returns the new job's id, or null if the job isn't a finished open job. Keeps the original job and
+   * the round just finished (a search widget keeps using it); older rounds are deleted, so storage stays flat.
+   */
+  repeatJob(id: string): string | null {
+    const job = this.job(id);
+    if (!job || job.state !== 'done') return null;
+    const spec = JSON.parse(job.spec) as JobSpec;
+    if (levelOf(spec) !== 'open' || isFheJob(spec)) return null;
+    const meta = JSON.parse(job.meta ?? '{}') as JobMeta;
+    const root = meta.round?.of ?? id, n = (meta.round?.n ?? 0) + 1;
+    const tasks = this.sql.exec<{ seq: number; ref: string | null; input: string; kind: string; expected: string | null; meta: string | null }>(
+      `SELECT seq, ref, input, kind, expected, meta FROM tasks WHERE job = ? AND (kind = 'canary' OR state = 'done') ORDER BY seq`, id);
+    if (!tasks.some(t => t.kind === 'work')) return null;
+    const next = crypto.randomUUID();
+    this.sql.exec('INSERT INTO jobs (id, spec, state, priority, created, meta) VALUES (?, ?, ?, ?, ?, ?)',
+      next, JSON.stringify({ ...spec, modes: ['market'] }), 'active', PRIORITY[spec.priority ?? 'normal'], this.now(), JSON.stringify({ round: { of: root, n } } satisfies JobMeta));
+    for (const t of tasks)
+      this.sql.exec(`INSERT INTO tasks (id, job, seq, ref, input, kind, expected, dup, state, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
+        crypto.randomUUID(), next, t.seq, t.ref, t.input, t.kind, t.expected, t.kind === 'work' && this.random() < spec.verification.duplicate_rate ? 1 : 0, t.meta);
+    // Rounds before the one just finished.
+    const old = this.sql.exec<{ id: string; meta: string | null }>(`SELECT id, meta FROM jobs WHERE id NOT IN (?, ?) AND state IN ('done', 'cancelled') AND meta LIKE '%"round"%'`, id, next)
+      .filter(r => (JSON.parse(r.meta ?? '{}') as JobMeta).round?.of === root);
+    for (const r of old) {
+      this.sql.exec('DELETE FROM results WHERE task IN (SELECT id FROM tasks WHERE job = ?)', r.id);
+      for (const table of ['tasks', 'leases', 'crawl', 'exchange']) this.sql.exec(`DELETE FROM ${table} WHERE job = ?`, r.id);
+      this.sql.exec('DELETE FROM jobs WHERE id = ?', r.id);
+    }
+    return next;
   }
 
   /** Stores an evaluation key (base64). Content-addressed: the sha256 of its bytes, which the job pins. */

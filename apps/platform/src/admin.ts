@@ -21,6 +21,8 @@
 //   PUT  /v1/admin/controls/buyers/:owner               {state: new|trusted|blocked}
 //   PUT  /v1/admin/controls/fee                         {fee}  a fraction, 0 to 0.2 (same as PUT /v1/market/fee, logged)
 //   POST /v1/admin/rollup                               {day?: YYYY-MM-DD | days?: n}  recompute daily rollups
+// House orders (house.ts, logged): GET /v1/admin/house, POST /v1/admin/house/bids, DELETE /v1/admin/house/bids/:id,
+//   PUT /v1/admin/house/asks/:site
 // Not here: GET /v1/admin/money (Stripe charges and payouts, built with M5 part 3).
 
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
@@ -28,6 +30,7 @@ import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
 import { d1 } from './db.ts';
 import { body, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
+import { houseRoutes } from './house.ts';
 import { Ledger } from './ledger.ts';
 import { Owners } from './owners.ts';
 
@@ -198,10 +201,11 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
   const m = marketDO(env);
 
   if (req.method === 'GET') {
+    if (what === 'house' && !p3) return houseRoutes(req, env, d1(env.DB), parts, {}, async () => {});
     if (what === 'overview' && !p3) {
       const [today, contributors, sw, book, paused, review] = await Promise.all([
         a.today(), contributorsToday(a), a.switches(), m.book().catch(() => null), m.isPaused().catch(() => null), a.ordersInReview()]);
-      const last = book?.recent.find(r => r.price !== null)?.price ?? null;
+      const last = book?.last ?? null;
       return json({
         at: Date.now(), day: today.day,
         switches: { paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped.length },
@@ -235,7 +239,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
       const [v, names] = await Promise.all([m.admin(), a.buyerNames()]);
       const domains = await a.domains([...new Set([...v.sellers.map(s => s.site), ...v.sellerTotals.map(s => s.site)])]);
       const who = (owner: string) => { const b = owner.startsWith('buyer:') ? names.get(owner.slice(6)) : undefined; return b ? { name: b.name, email: b.email, state: b.state } : null; };
-      const last = v.book.recent.find(r => r.price !== null)?.price ?? null;
+      const last = v.book.last;
       return json({
         fee: v.fee, maxFee: MAX_MARKET_FEE, paused: v.paused, usdPerReferenceHour: last === null ? null : last / 1e6,
         book: { bids: v.book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: v.book.asks.map(x => ({ usdPerHour: x.price / 1e6, sellers: x.n, forecastSeconds: Math.round(x.supply / 1000) })) },
@@ -295,6 +299,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     await a.log('rollup', null, note, { days: done });
     return json({ ok: true, days: done });
   }
+  if (what === 'house') return houseRoutes(req, env, d1(env.DB), parts, input, (action, target, detail) => a.log(action, target, note, detail));
   if (what !== 'controls') return fail(404, 'not found');
 
   if (p3 === 'pause' && !p4 && req.method === 'POST') {

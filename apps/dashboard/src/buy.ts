@@ -279,33 +279,43 @@ export async function orderPage(ui: Ui, id: string) {
 export async function marketPage(ui: Ui) {
   const { app, api, esc } = ui;
   const m = await api('GET', '/market');
-  const recent = (m.recent as any[]).slice(0, 20);
+  const markets = new Map<string, { task: string; model: string }>((m.markets as any[]).map(x => [x.market, { task: x.task, model: x.model }]));
+  const label = (id: string) => { const k = markets.get(id); return k ? `${esc(k.task)} <span class="small muted">${esc(k.model)}</span>` : esc(id.split('@')[0]); };
+  const bids = m.book.bids as any[], asks = m.book.asks as any[], trades = (m.trades ?? []) as any[];
+  const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
+  const recent = (m.recent as any[]).filter(r => r.usdPerHour !== null).slice(0, 10);
+  const hour = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   app.innerHTML = `
     <h1>Market</h1>
     <p class="muted">Readers' idle browser capacity, sold by the sites they read, to buyers running AI jobs on public content.
-    A batch auction runs at most every ${m.interval} seconds, and only while there are bids and readers.
+    A batch auction runs at most every ${m.interval} seconds, when a selling site's reader is ready to lend while bids are open.
     Everyone pays the same clearing price. The fee is ${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of each sale.</p>
-    <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
     <div class="card">
       <h2>Last price</h2>
-      <p class="price">${m.usdPerReferenceHour === null ? '—' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
+      <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
       <p class="small muted">A reference hour is one hour of work on the reference laptop GPU (Intel Iris Xe class).
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
-        ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : '<p class="muted small">No open bids right now.</p>'}
+        ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : ''}
     </div>
     <div class="card">
       <h2>Order book</h2>
-      <p class="small muted">Aggregated by price; no identities.</p>
-      <table><tr><th>Bids (buyers)</th><th>Asks (selling sites)</th></tr>
-        <tr><td>${(m.book.bids as any[]).map(b => `${usd(b.usdPerHour)} /h · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">none</span>'}</td>
-        <td>${(m.book.asks as any[]).map(a => `${usd(a.usdPerHour)} /h · ${a.sellers} site${a.sellers > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">none</span>'}</td></tr></table>
+      <p class="small muted">Standing orders, aggregated by price, per reference hour; no identities.</p>
+      <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
+        <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
+        <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table>
+      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's,
+        for work on public pages. Its budget renews each day, so the book always has a buyer.</p>` : ''}
     </div>
     <div class="card">
-      <h2>Recent auctions</h2>
-      ${recent.length ? `<table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
-        ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${r.usdPerHour === null ? 'no trade' : usd(r.usdPerHour)}</td>
-          <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>`
-        : '<p class="muted small">No auction since the market last started: it only runs when there are bids and readers.</p>'}
+      <h2>Recent trades</h2>
+      ${trades.length ? `<table><tr><th>Hour</th><th>Market</th><th>Work</th><th>Paid</th><th>Average price /h</th></tr>
+        ${trades.map(t => `<tr><td>${hour(t.hour)}</td><td>${label(t.market)}</td><td>${(t.referenceSeconds as number).toFixed(1)} s</td><td>${usd(t.usd, 4)}</td><td>${usd(t.usdPerHour)}</td></tr>`).join('')}</table>
+        <p class="small muted">Each row becomes a receipt signed by PageWatt once its hour closes.</p>`
+        : `<p class="small muted">No trade yet. Trades happen when a reader of a selling site lends while bids are open:
+          open <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a>, accept, and keep the tab visible for a minute.</p>`}
+      ${recent.length ? `<h3>Latest auctions</h3><table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
+        ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
+          <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}
     </div>`;
 }
