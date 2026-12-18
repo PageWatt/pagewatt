@@ -118,10 +118,17 @@ export function imagesOfPage(html: string, pageUrl: string, isPublic: (u: string
   return out;
 }
 
-/** The alt-text export: image URL → alt text, plus where each image was found. */
+/**
+ * The alt-text export (GET /v1/sites/:site/jobs/:id/alt-text): image URL → generated text, the first
+ * page it was found on, and the alt attribute it had then (null: none). Unreadable images are listed
+ * under skipped with the reason.
+ */
 export interface AltTextExport {
   job: string;
-  variant: 'short' | 'detailed';
+  variant: 'short' | 'detailed' | 'ocr';
+  model: string;
   generated: string;
-  images: Record<string, { alt: string; pages: string[]; verified: boolean }>;
+  note: string;
+  images: Record<string, { alt: string; page: string; title?: string; previous: string | null; verified: boolean }>;
+  skipped: Record<string, string>;
 }
