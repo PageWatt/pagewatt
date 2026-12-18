@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buy compute for a public dataset (step by step) · PageWatt docs</title>
+<meta name="description" content="Thousands of browsers embed or transcribe public data for you, paid by the hour, with signed receipts.">
+<!--@head-->
+<style>
+.sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
+.sbs-meta div{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:var(--pw-space-3);background:var(--pw-bg-raised)}
+.sbs-meta b{display:block;font-size:var(--pw-text-xs);text-transform:uppercase;letter-spacing:var(--pw-tracking-caps);color:var(--pw-text-muted);margin-bottom:4px}
+.sbs-meta ul{margin:0;padding-left:1.1em}
+.sbs-shot{border:1px solid var(--pw-border);border-radius:var(--pw-radius-lg);overflow:hidden;background:var(--pw-bg-raised);box-shadow:var(--pw-shadow-sm);margin:var(--pw-space-4) 0;font-size:13px}
+.sbs-shot__bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--pw-bg-sunken);border-bottom:1px solid var(--pw-border);color:var(--pw-text-muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.sbs-shot__bar i{width:9px;height:9px;border-radius:50%;background:var(--pw-border-strong);flex:none}
+.sbs-shot__body{padding:14px 16px;display:grid;gap:10px}
+.sbs-card{border:1px solid var(--pw-border);border-radius:var(--pw-radius-md);padding:10px 12px;display:grid;gap:6px;background:var(--pw-bg)}
+.sbs-card h4{margin:0;font-size:14px}
+.sbs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sbs-in{flex:1;min-width:140px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 8px;color:var(--pw-text-muted);font-family:var(--pw-font-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbs-btn{display:inline-block;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-sm);padding:5px 10px;font-weight:600;font-size:12px;background:var(--pw-surface)}
+.sbs-btn--p{background:var(--pw-accent);color:var(--pw-on-accent);border-color:transparent;box-shadow:0 0 0 3px color-mix(in srgb,var(--pw-accent) 35%,transparent)}
+.sbs-mut{color:var(--pw-text-muted);font-size:12px}
+.sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:11px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
+.sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
+.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-coming{border-left:3px solid var(--pw-warn);background:color-mix(in srgb,var(--pw-warn) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0}
+.sbs-coming::before{content:"Coming: ";font-weight:600}
+.sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+.sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
+.sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
+.sbs-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--pw-space-4);margin:var(--pw-space-4) 0 var(--pw-space-8)}
+.sbs-cards .card h3{margin:6px 0}
+</style>
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
+<h1>Buy compute for a public dataset</h1>
+<p class="lead">Thousands of browsers embed or transcribe public data for you, paid by the hour, with signed receipts.</p>
+</header>
+<article class="prose">
+<p><span class="badge badge--ok">Live</span> <span class="muted small">For buyers.</span></p>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/buy"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/buy</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>New order</h4><div class="sbs-row"><span class="sbs-mut">Job: Embed text</span><span class="sbs-in">dickens-index</span></div><span class="sbs-in">{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best…&quot;}</span><div class="sbs-row"><span class="sbs-mut">Max price · Budget $ · Deadline</span><span class="sbs-btn sbs-btn--p">Sign and send</span></div></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>You need</b><ul><li>Public data only (anyone can read it)</li><li>A card (test mode for now: use Stripe test card 4242 4242 4242 4242)</li></ul></div></div>
+<div class="note note--warn"><p>Stripe test mode: orders fill and receipts are signed, but no real money moves yet.</p></div>
+<h2>Steps</h2>
+<ol class="steps">
+<li><h3>Open Buy compute</h3><p>Log in at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>. In the top menu, press <strong>Buy compute</strong>.</p></li>
+<li><h3>Become a buyer</h3><p>Type your name or organization. Press <strong>Become a buyer</strong>.</p></li>
+<li><h3>Add a card</h3><p>Top menu <strong>Billing</strong>, then <strong>Add a card on Stripe</strong>. Stripe keeps the card; PageWatt never sees it.</p><p class="sbs-check">"Card: Visa ···4242".</p></li>
+<li><h3>Make a signing key</h3><p>Back in <strong>Buy compute</strong>, under <strong>Signing keys</strong>, type a label like <code>laptop</code>, press <strong>Create a key</strong>. Your browser downloads a key file. Keep it safe: it places orders in your name.</p></li>
+<li><h3>Fill in the order</h3><p>Under <strong>New order</strong>: pick the <strong>Job</strong> (embed or transcribe), give it a short name, paste your inputs (one JSON line per item, each with the public page it comes from).</p><div class="code"><div class="code__head"><span>json</span></div><pre><code>{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best of times, it was the worst of times...&quot;}</code></pre></div></li>
+<li><h3>Set price and budget</h3><p><strong>Max price</strong>: the most you pay per unit (look at <strong>Market</strong> for the last price). <strong>Budget $</strong>: the most you spend in total.</p></li>
+<li><h3>Sign and send</h3><p>Choose your key file in <strong>Your key file</strong>. Press <strong>Sign and send</strong>.</p><p class="sbs-check">your order in "Orders", maybe "in review" (first orders are checked by a human).</p></li>
+<li><h3>Watch it fill</h3><p>Open the order. Spend, tasks done and hourly receipts appear as work is verified.</p></li>
+</ol>
+<h2>If something goes wrong</h2>
+<dl><dt><strong>Order refused</strong></dt><dd>A sample page could not be fetched anonymously, or the text is not on the page. Only public pages are allowed.</dd><dt><strong>Nothing fills</strong></dt><dd>Your max price is under the sellers' floor. Look at the order book on Market.</dd></dl>
+<h2>Next</h2>
+<ul><li><a href="/docs/step-by-step/verify-receipt/">Verify a receipt</a></li><li><a href="/docs/tutorials/first-order/">Order from a script</a></li></ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/keep-index-fresh/"><small>Previous</small>Keep my site index up to date automatically</a><a class="next" href="/docs/step-by-step/sell-capacity/"><small>Next</small>Sell my site's spare capacity</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
