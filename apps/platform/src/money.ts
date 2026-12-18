@@ -1,7 +1,9 @@
 // Money (SPEC §8, M5 part 3): usage from signed receipts, hourly charges, weekly payouts, disputes.
+// Payers and payees are organizations (SPEC §3.5): their Stripe customer, card and Connect account are on orgs.
 //
 // - Usage: every market receipt becomes a usage row (payer = the account behind the bid, payee = the
-//   selling site's owner).
+//   selling site's organization). Receipts name "buyer:<org>" or "site:<id>"; receipts from before organizations
+//   named "buyer:<account>", which is the same id as that account's personal organization (migration 0007).
 // - Charges: each run, a payer whose unbilled usage reaches MIN_CHARGE_CENTS gets a Stripe invoice, paid
 //   at once with the card they saved on Stripe (Stripe emails it; it stays in the Stripe customer portal).
 //   Below that, it waits (Stripe refuses tiny charges). Sub-cent remainders carry over: charges are whole cents of the running total, never more than was used.
@@ -18,6 +20,7 @@ export const MIN_CHARGE_CENTS = 50;
 export const DISPUTE_DAYS = 7;
 export const NANO_PER_CENT = 10_000_000;
 
+/** An organization's Stripe ids (the name predates organizations). */
 export interface OwnerMoney { id: string; stripe_customer: string | null; stripe_payment_method: string | null; card: string | null; stripe_account: string | null; payouts_enabled: number }
 export interface ChargeRow { id: string; payer: string; cents: number; state: 'pending' | 'succeeded' | 'failed'; stripe_id: string | null; error: string | null; refunded: number; created: number; stripe_invoice?: string | null; invoice_url?: string | null }
 export interface TransferRow { id: string; payee: string; cents: number; state: 'pending' | 'succeeded' | 'failed'; stripe_id: string | null; error: string | null; created: number }
@@ -30,11 +33,11 @@ export class Money {
   /** The newest receipt hour already imported (receipts of an hour are all written at once). */
   async lastHour(): Promise<number> { return (await this.db.first<{ h: number | null }>('SELECT MAX(hour) AS h FROM usage'))?.h ?? 0; }
 
-  /** Records receipts as usage (idempotent). Payer and payee are account ids, or null when no account. */
+  /** Records receipts as usage (idempotent). Payer and payee are organization ids, or null when none (platform sites). */
   async importReceipts(receipts: Receipt[]): Promise<number> {
     const siteOwner = new Map<string, string | null>();
     const ownerOfSite = async (site: string) => {
-      if (!siteOwner.has(site)) siteOwner.set(site, (await this.db.first<{ owner: string }>('SELECT owner FROM sites WHERE id = ? AND verified = 1', site))?.owner ?? null);
+      if (!siteOwner.has(site)) siteOwner.set(site, (await this.db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null);
       return siteOwner.get(site)!;
     };
     const party = async (who: string) => who.startsWith('buyer:') ? who.slice(6) : who.startsWith('site:') ? ownerOfSite(who.slice(5)) : null;
@@ -49,12 +52,13 @@ export class Money {
 
   // ---- Accounts ----
 
-  owner(id: string) { return this.db.first<OwnerMoney>('SELECT id, stripe_customer, stripe_payment_method, card, stripe_account, payouts_enabled FROM owners WHERE id = ?', id); }
-  async setCustomer(id: string, customer: string) { await this.db.run('UPDATE owners SET stripe_customer = ? WHERE id = ?', customer, id); }
-  async setPaymentMethod(id: string, pm: string | null, card: string | null) { await this.db.run('UPDATE owners SET stripe_payment_method = ?, card = ? WHERE id = ?', pm, card, id); }
-  async setAccount(id: string, account: string, enabled: boolean) { await this.db.run('UPDATE owners SET stripe_account = ?, payouts_enabled = ? WHERE id = ?', account, enabled ? 1 : 0, id); }
+  /** An organization's Stripe ids. */
+  owner(id: string) { return this.db.first<OwnerMoney>('SELECT id, stripe_customer, stripe_payment_method, card, stripe_account, payouts_enabled FROM orgs WHERE id = ?', id); }
+  async setCustomer(id: string, customer: string) { await this.db.run('UPDATE orgs SET stripe_customer = ? WHERE id = ?', customer, id); }
+  async setPaymentMethod(id: string, pm: string | null, card: string | null) { await this.db.run('UPDATE orgs SET stripe_payment_method = ?, card = ? WHERE id = ?', pm, card, id); }
+  async setAccount(id: string, account: string, enabled: boolean) { await this.db.run('UPDATE orgs SET stripe_account = ?, payouts_enabled = ? WHERE id = ?', account, enabled ? 1 : 0, id); }
 
-  /** What an account used, was charged and still owes (nano-dollars), and its charges. */
+  /** What an organization used, was charged and still owes (nano-dollars), and its charges. */
   async payer(id: string) {
     const used = (await this.db.first<{ s: number | null }>('SELECT SUM(amount) AS s FROM usage WHERE payer = ?', id))?.s ?? 0;
     const charges = await this.db.all<ChargeRow>('SELECT * FROM charges WHERE payer = ? ORDER BY created DESC', id);
@@ -63,7 +67,7 @@ export class Money {
     return { used, charged, unbilled: Math.max(0, used - billed), charges };
   }
 
-  /** What an account's sites earned (net of fees, nano-dollars), what is payable, and its transfers. */
+  /** What an organization's sites earned (net of fees, nano-dollars), what is payable, and its transfers. */
   async payee(id: string) {
     const all = await this.covered();
     const mine = all.filter(r => r.payee === id);

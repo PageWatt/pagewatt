@@ -16,7 +16,9 @@
 //   GET /v1/market/bids/:id (a bid and its receipts; the id is the capability),
 //   POST /v1/market/bids, DELETE /v1/market/bids/:id, PUT /v1/market/sellers/:site (admin: tests, platform sites).
 // Buyers (buy.ts): /v1/buy/… signed orders, /v1/me/buyer/… buyer account, /v1/admin/(review|buyers|orders) review.
-// Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below).
+// Accounts (through the dashboard): /v1/auth/… (auth.ts), /v1/me/… (below; organizations, members, invitations,
+//   sessions and site sharing in org-routes.ts). Every /v1/me route acts on the session's current organization
+//   and checks the member's role with can() (iam.ts). Site API keys have a role too: read or jobs.
 // Site side of the market (sell.ts): GET /v1/me/sites/:id/market (reserve, earnings, receipts, speedrun bids),
 //   POST|DELETE /v1/me/sites/:id/jobs/:job/speedrun {usdPerHour|usdPerUnit, budgetUsd, deadline?}.
 // Admin console (admin.ts): other /v1/admin/… views and controls; global pause and stopped sites on /v1/lease.
@@ -38,8 +40,10 @@ import type { DirectoryEntry } from './directory.ts';
 import { onDomain } from './extract.ts';
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
-import { body, cookie, CORS, fail, json, sameSecret, SESSION_COOKIE, SITE_ID, type Env } from './http.ts';
+import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { Owners, type Site } from './owners.ts';
+import { actionsOf, can, currentMember, denied, KEY_ROLES, type Action, type Principal } from './iam.ts';
+import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling } from './pay.ts';
 import { sellRoutes } from './sell.ts';
@@ -119,31 +123,30 @@ async function elsewhere(env: Env, owners: Owners | null, site: string, accept: 
 
 // ---- Who is calling ----
 
-type Access = { kind: 'admin' } | { kind: 'owner'; site: Site };
+type Access = { kind: 'admin' } | { kind: 'owner'; site: Site } | { kind: 'denied'; error: string };
 
-/** Admin token, a site API key, or the session of the site's owner (verified sites only). */
+/**
+ * Admin token, a site API key (acting as its role on its own site), or a member of the organization that
+ * owns the site or that it is shared with (verified sites only). Reading needs site.view, changes jobs.manage.
+ */
 async function access(req: Request, env: Env, owners: Owners | null, siteId: string): Promise<Access | null> {
   const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer /, '');
   if (bearer && env.ADMIN_TOKEN && (await sameSecret(bearer, env.ADMIN_TOKEN))) return { kind: 'admin' };
   if (!owners) return null;
+  const action: Action = req.method === 'GET' ? 'site.view' : 'jobs.manage';
   if (bearer.startsWith('pw_')) {
-    if ((await owners.apiKeySite(bearer)) !== siteId) return null;
+    const key = await owners.apiKey(bearer);
+    if (!key || key.site !== siteId) return null;
     const site = await owners.verifiedSite(siteId);
-    return site ? { kind: 'owner', site } : null;
+    if (!site) return null;
+    const principal: Principal = { org: site.org, role: KEY_ROLES[key.role] };
+    return can(principal, action, { org: site.org }) ? { kind: 'owner', site } : { kind: 'denied', error: 'This API key is read-only: create a key with the "jobs" role to change jobs.' };
   }
-  const owner = await sessionOwner(req, env, owners);
-  if (!owner) return null;
-  const site = await owners.verifiedSite(siteId);
-  return site && site.owner === owner.id ? { kind: 'owner', site } : null;
-}
-
-/**
- * The logged-in owner. Changes must carry the header "x-pagewatt: dashboard": another site can't send
- * a custom header with the owner's cookie (CORS never allows it here), and the cookie is SameSite=Lax.
- */
-async function sessionOwner(req: Request, _env: Env, owners: Owners) {
-  if (req.method !== 'GET' && req.headers.get('x-pagewatt') !== 'dashboard') return null;
-  return owners.sessionOwner(cookie(req, SESSION_COOKIE));
+  const me = await currentMember(req, owners);
+  if (!me || !env.DB) return null;
+  const site = await orgsFor(env).siteFor(siteId, me.org);
+  if (!site || !site.verified) return null;
+  return can(me, action, { org: site.org, shareRole: site.share_role }) ? { kind: 'owner', site } : { kind: 'denied', error: denied(action) };
 }
 
 // Registered sites only accept work from pages on their own domain (stops borrowing a site id elsewhere).
@@ -192,34 +195,61 @@ function siteView(s: Site) {
 }
 
 async function handleMe(req: Request, env: Env, owners: Owners, parts: string[]): Promise<Response> {
-  const owner = await sessionOwner(req, env, owners);
-  if (!owner) return fail(401, 'Log in first.');
+  const me = await currentMember(req, owners);
+  if (!me) return fail(401, 'Log in first.');
+  const org = await orgRoutes(req, env, owners, me, parts);
+  if (org) return org;
   const [, , sub, siteId, what, extra] = parts; // v1 me sites :id what extra
+  const orgs = orgsFor(env);
 
-  if (!sub && req.method === 'GET')
-    return json({ email: owner.email, sites: (await owners.sites(owner.id)).map(siteView) });
+  if (!sub && req.method === 'GET') {
+    const [own, shared, mine] = await Promise.all([owners.sites(me.org), orgs.sharedWith(me.org), orgs.forOwner(me.id)]);
+    return json({
+      email: me.email, id: me.id,
+      org: { id: me.org, name: me.orgName, personal: me.personal, role: me.role }, permissions: actionsOf(me.role),
+      orgs: mine.map(o => ({ id: o.id, name: o.name, personal: !!o.personal, role: o.role })),
+      sites: [...own.map(siteView), ...shared.map(s => ({ ...siteView(s), shared: { from: s.from_name, role: s.share_role } }))]
+    });
+  }
   if (sub !== 'sites') return fail(404, 'not found');
 
   if (!siteId && req.method === 'POST') {
-    const out = await owners.addSite(owner.id, (await body<{ domain?: string }>(req))?.domain);
-    return 'error' in out ? fail(400, out.error) : json(siteView(out), 201);
+    if (!can(me, 'sites.add')) return fail(403, denied('sites.add'));
+    const out = await owners.addSite(me.org, (await body<{ domain?: string }>(req))?.domain, me.id);
+    if ('error' in out) return fail(400, out.error);
+    await audit(env, req, me, 'site.add', out.domain, out.id);
+    return json(siteView(out), 201);
   }
-  const site = siteId ? await owners.site(siteId) : null;
-  if (!site || site.owner !== owner.id) return fail(404, 'site not found');
+  const site = siteId ? await orgs.siteFor(siteId, me.org) : null;
+  if (!site) return fail(404, 'site not found');
+  const res = { org: site.org, shareRole: site.share_role };
+  const may = (action: Action) => can(me, action, res);
+  const need = (action: Action) => (may(action) ? null : fail(403, denied(action)));
 
   if (!what && req.method === 'GET') {
     const [keys, hook] = await Promise.all([owners.apiKeys(site.id), site.verified ? queue(env, site.id).webhook() : Promise.resolve({ url: null })]);
-    return json({ ...siteView(site), apiKeys: keys, webhook: hook });
+    const actions = (['site.view', 'site.manage', 'jobs.manage', 'keys.manage', 'market.spend'] as Action[]).filter(may);
+    return json({ ...siteView(site), apiKeys: keys, webhook: hook, permissions: actions,
+      shared: site.share_role ? { role: site.share_role, from: (await orgs.org(site.org))?.name ?? null } : null });
   }
-  if (!what && req.method === 'DELETE') { await owners.removeSite(site); return json({ ok: true }); }
+  const shares = await shareRoutes(req, env, me, site, parts);
+  if (shares) return shares;
+  if (!what && req.method === 'DELETE') {
+    const no = need('site.manage'); if (no) return no;
+    await owners.removeSite(site);
+    await audit(env, req, me, 'site.remove', site.domain, site.id);
+    return json({ ok: true });
+  }
 
   if (what === 'verify' && req.method === 'POST') {
+    const no = need('site.manage'); if (no) return no;
     if (site.verified) return json({ verified: true });
     const check = await checkDomain(site.domain, site.verify_token);
     if (!check.ok) return json({ verified: false, detail: check.detail });
     const marked = await owners.markVerified(site);
     if ('error' in marked) return fail(409, marked.error);
     domains.delete(site.id);
+    await audit(env, req, me, 'site.verify', site.domain, check.detail ?? null);
     // Welcome credits, once per site, so a new site can try the exchange before earning.
     if (env.DB) {
       const ledger = new Ledger(d1(env.DB));
@@ -230,10 +260,11 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   }
 
   if (!site.verified) return fail(403, 'Verify the domain first.');
-  const market = await sellRoutes(req, env, site, parts);
+  const market = await sellRoutes(req, env, site, parts, may, (action, detail) => audit(env, req, me, action, site.domain, detail));
   if (market) return market;
 
   if (what === 'capacity' && req.method === 'GET') {
+    const no = need('site.view'); if (no) return no;
     if (!env.DB) return fail(501, 'no ledger');
     const ledger = new Ledger(d1(env.DB));
     return json({
@@ -245,34 +276,55 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   }
   // Selling idle capacity in the market: a reserve in USD per reference hour (GPU-hour of the reference laptop), or null to stop.
   if (what === 'sell' && req.method === 'PUT') {
+    const no = need('site.manage'); if (no) return no;
     const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > 100)) return fail(400, 'usdPerHour: a price above 0 and at most 100, or null to stop selling');
     await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6));
     sellCache.delete(site.id);
+    await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : `reserve $${reserve} per reference hour`);
     return json({ ok: true, usdPerHour: reserve });
   }
   if (what === 'receipts' && req.method === 'GET') return json({ receipts: await marketDO(env).sellerReceipts(site.id) });
 
   if (what === 'idle' && req.method === 'PUT') {
+    const no = need('site.manage'); if (no) return no;
     const choice = (await body<{ choice?: string }>(req))?.choice;
     if (choice !== 'bank' && choice !== 'donate' && choice !== 'off') return fail(400, 'choice: bank, donate or off');
     await owners.setIdle(site.id, choice);
     idleCache.delete(site.id);
+    await audit(env, req, me, 'site.idle', site.domain, choice);
     return json({ ok: true, idle: choice });
   }
 
   if (what === 'api-keys' && req.method === 'POST' && !extra) {
-    const label = String((await body<{ label?: string }>(req))?.label ?? 'API key');
-    return json(await owners.createApiKey(site.id, label), 201);
+    const no = need('keys.manage'); if (no) return no;
+    const r = await body<{ label?: string; role?: string }>(req);
+    const role = r?.role ?? 'jobs';
+    if (role !== 'read' && role !== 'jobs') return fail(400, 'role: read (list jobs only) or jobs (also create and control jobs)');
+    const key = await owners.createApiKey(site.id, String(r?.label ?? 'API key'), role, me.id);
+    await audit(env, req, me, 'key.create', site.domain, `${key.prefix}… (${role})`);
+    return json(key, 201);
   }
-  if (what === 'api-keys' && req.method === 'DELETE' && extra) { await owners.revokeApiKey(site.id, extra); return json({ ok: true }); }
+  if (what === 'api-keys' && req.method === 'DELETE' && extra) {
+    const no = need('keys.manage'); if (no) return no;
+    if (await owners.revokeApiKey(site.id, extra)) await audit(env, req, me, 'key.revoke', site.domain, `${extra}…`);
+    return json({ ok: true });
+  }
 
+  if (what === 'webhook') {
+    const no = need('jobs.manage'); if (no) return no;
+  }
   if (what === 'webhook' && req.method === 'PUT') {
     const url = (await body<{ url?: string }>(req))?.url;
     if (!validWebhookUrl(url)) return fail(400, 'Give a public https URL.');
+    await audit(env, req, me, 'webhook.set', site.domain, url);
     return json(await queue(env, site.id).setWebhook(site.id, url));
   }
-  if (what === 'webhook' && req.method === 'DELETE') { await queue(env, site.id).setWebhook(site.id, null); return json({ ok: true }); }
+  if (what === 'webhook' && req.method === 'DELETE') {
+    await queue(env, site.id).setWebhook(site.id, null);
+    await audit(env, req, me, 'webhook.remove', site.domain);
+    return json({ ok: true });
+  }
   if (what === 'webhook' && extra === 'test' && req.method === 'POST') return json(await queue(env, site.id).testWebhook());
 
   return fail(404, 'not found');
@@ -411,7 +463,8 @@ export default {
 
     // Owner actions
     const who = await access(req, env, owners, siteId);
-    if (!who) return fail(401, 'Use an API key for this site, log in as its owner, or verify the domain first.');
+    if (!who) return fail(401, 'Use an API key for this site, log in as a member of its organization, or verify the domain first.');
+    if (who.kind === 'denied') return fail(403, who.error);
 
     if (req.method === 'GET' && parts.length === 4) return json({ jobs: await s.jobs() });
 

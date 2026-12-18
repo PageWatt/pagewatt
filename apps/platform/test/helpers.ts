@@ -5,11 +5,18 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Db } from '../src/db.ts';
 
 /** Every migration, in order, as production applies them. */
-const MIGRATIONS = readdirSync(join(import.meta.dirname, '..', 'migrations')).filter(f => f.endsWith('.sql')).sort();
+export const MIGRATIONS = readdirSync(join(import.meta.dirname, '..', 'migrations')).filter(f => f.endsWith('.sql')).sort();
 
-export function memoryDb(): Db {
+/** An in-memory SQLite database with the given migrations applied (all by default). */
+export function sqlite(migrations = MIGRATIONS): DatabaseSync {
   const db = new DatabaseSync(':memory:');
-  for (const m of MIGRATIONS) db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', m), 'utf8'));
+  for (const m of migrations) migrate(db, m);
+  return db;
+}
+export const migrate = (db: DatabaseSync, file: string) => db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', file), 'utf8'));
+
+export function memoryDb(raw: DatabaseSync = sqlite()): Db {
+  const db = raw;
   return {
     all: async (q, ...p) => db.prepare(q).all(...p) as any[],
     first: async (q, ...p) => (db.prepare(q).get(...p) as any) ?? null,
@@ -21,23 +28,20 @@ export function memoryDb(): Db {
   };
 }
 
-/** A D1Database stand-in over node:sqlite with the real migrations, for code that takes env.DB. */
-export function memoryD1(): D1Database {
-  const db = new DatabaseSync(':memory:');
-  for (const m of MIGRATIONS) db.exec(readFileSync(join(import.meta.dirname, '..', 'migrations', m), 'utf8'));
-  type P = Array<string | number | null>;
-  const stmt = (q: string, p: P = []): any => ({
-    q, p,
-    bind: (...x: P) => stmt(q, x),
-    all: async () => ({ results: db.prepare(q).all(...p) }),
-    first: async () => (db.prepare(q).get(...p) as any) ?? null,
-    run: async () => { db.prepare(q).run(...p); return {}; }
+/** The same database behind the D1 interface the Worker uses (env.DB), for route tests. */
+export function memoryD1(raw: DatabaseSync = sqlite()): D1Database {
+  const statement = (q: string, params: any[] = []): any => ({
+    bind: (...p: any[]) => statement(q, p),
+    all: async () => ({ results: raw.prepare(q).all(...params), success: true }),
+    first: async () => (raw.prepare(q).get(...params) as any) ?? null,
+    run: async () => { raw.prepare(q).run(...params); return { success: true }; },
+    run_: () => raw.prepare(q).run(...params)
   });
   return {
-    prepare: (q: string) => stmt(q),
-    batch: async (stmts: Array<{ q: string; p: P }>) => {
-      db.exec('BEGIN');
-      try { for (const s of stmts) db.prepare(s.q).run(...s.p); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    prepare: (q: string) => statement(q),
+    batch: async (stmts: any[]) => {
+      raw.exec('BEGIN');
+      try { for (const s of stmts) s.run_(); raw.exec('COMMIT'); } catch (e) { raw.exec('ROLLBACK'); throw e; }
       return [];
     }
   } as unknown as D1Database;

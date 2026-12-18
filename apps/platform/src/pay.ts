@@ -1,7 +1,8 @@
 // Payment routes (SPEC §8, M5 part 3). Stripe test mode until the legal check (stripe.ts refuses live keys).
 //
-// Account (dashboard session):
-//   GET    /v1/me/money                          card, usage, charges, disputes; Connect account, earnings, transfers
+// Organization (dashboard session; the session's current organization pays and is paid):
+//   GET    /v1/me/money                          card, usage, charges, disputes; Connect account, earnings, transfers  billing.view
+//   (every POST below needs billing.manage: owner, admin or billing)
 //   POST   /v1/me/money/portal                   → {url} Stripe customer portal: card, invoices, billing details
 //   POST   /v1/me/money/card/refresh             after the portal: keeps which card Stripe will charge
 //   POST   /v1/me/money/payouts {country}        → {url} Stripe Connect onboarding (Express) to be paid
@@ -16,8 +17,10 @@
 //
 // The hourly cron runs billing; on Mondays (UTC) it also pays out.
 
-import { body, cookie, fail, json, sameSecret, SESSION_COOKIE, type Env } from './http.ts';
+import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
+import { can, currentMember, denied } from './iam.ts';
+import { audit } from './org-routes.ts';
 import { Money, NANO_PER_CENT, MIN_CHARGE_CENTS, DISPUTE_DAYS } from './money.ts';
 import type { Owners } from './owners.ts';
 import { stripeFor, stripeV2For, testMode, type StripeCall } from './stripe.ts';
@@ -40,7 +43,7 @@ export async function runBilling(env: Env, opts: { payouts?: boolean } = {}) {
   const { charged, failed } = await money.charge();
   let stopped = 0;
   for (const payer of new Set(failed)) {
-    const sites = await env.DB.prepare('SELECT id FROM sites WHERE owner = ?').bind(payer).all<{ id: string }>();
+    const sites = await env.DB.prepare('SELECT id FROM sites WHERE org = ?').bind(payer).all<{ id: string }>();
     stopped += await marketDO(env).cancelOwners([`buyer:${payer}`, ...sites.results.map(s => `site:${s.id}`)]);
   }
   const transfers = opts.payouts ? await money.payout() : [];
@@ -88,12 +91,15 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
     return fail(404, 'not found');
   }
 
-  // ---- Account ----
-  if (req.method !== 'GET' && req.headers.get('x-pagewatt') !== 'dashboard') return fail(401, 'Log in first.');
-  const owner = await owners.sessionOwner(cookie(req, SESSION_COOKIE));
-  if (!owner) return fail(401, 'Log in first.');
+  // ---- Organization ----
+  const member = await currentMember(req, owners);
+  if (!member) return fail(401, 'Log in first.');
+  const action = req.method === 'GET' ? 'billing.view' : 'billing.manage';
+  if (!can(member, action)) return fail(403, denied(action));
+  const owner = { id: member.org }; // the organization pays and is paid
   const [, , , what, step] = parts; // v1 me money what step
   const me = (await money.owner(owner.id))!;
+  const log = (what: string, detail?: string) => audit(env, req, member, what, member.orgName, detail);
 
   if (!what && req.method === 'GET') {
     const [payer, payee, disputes] = await Promise.all([money.payer(owner.id), money.payee(owner.id), money.disputesOf(owner.id)]);
@@ -111,9 +117,9 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
   if (what === 'portal' && req.method === 'POST') {
     let customer = me.stripe_customer;
     if (!customer) {
-      customer = (await stripe('POST', '/customers', { email: owner.email, description: 'PageWatt account', metadata: { pagewatt_owner: owner.id } }, `customer-${owner.id}`)).id as string;
+      customer = (await stripe('POST', '/customers', { email: member.email, description: `PageWatt: ${member.orgName}`, metadata: { pagewatt_org: owner.id } }, `customer-${owner.id}`)).id as string;
       await money.setCustomer(owner.id, customer);
-    } else await stripe('POST', `/customers/${customer}`, { email: owner.email }); // so Stripe can email invoices
+    } else await stripe('POST', `/customers/${customer}`, { email: member.email }); // so Stripe can email invoices (to whoever manages billing last)
     const s = await stripe('POST', '/billing_portal/sessions', { customer, return_url: `${dashboard(env)}/billing?portal=1` });
     return json({ url: s.url });
   }
@@ -129,6 +135,7 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
     }
     const label = pm ? await cardLabel(stripe, pm) : null;
     await money.setPaymentMethod(owner.id, pm, label);
+    if (pm !== me.stripe_payment_method) await log('billing.card', label ?? 'removed');
     return json({ card: label });
   }
 
@@ -140,13 +147,14 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
       const country = String((await body<{ country?: string }>(req))?.country ?? '').toUpperCase();
       if (!COUNTRIES.has(country)) return fail(400, `country: one of ${[...COUNTRIES].join(', ')}`);
       const a = await v2('POST', '/v2/core/accounts', {
-        contact_email: owner.email, identity: { country }, dashboard: 'express',
+        contact_email: member.email, identity: { country }, dashboard: 'express',
         defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
         configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
-        metadata: { pagewatt_owner: owner.id }
+        metadata: { pagewatt_org: owner.id }
       }, `account-${owner.id}-${country}`);
       account = a.id as string;
       await money.setAccount(owner.id, account, false);
+      await log('billing.payouts', `Stripe Connect account created (${country})`);
     }
     const link = await v2('POST', '/v2/core/account_links', {
       account, use_case: { type: 'account_onboarding', account_onboarding: { refresh_url: `${dashboard(env)}/billing?payouts=retry`, return_url: `${dashboard(env)}/billing?payouts=done` } }
@@ -170,13 +178,15 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
   if (what === 'disputes' && !step && req.method === 'POST') {
     const r = await body<{ charge?: string; reason?: string }>(req);
     const out = await money.openDispute(owner.id, String(r?.charge ?? ''), r?.reason);
-    return 'error' in out ? fail(400, out.error) : json(out, 201);
+    if ('error' in out) return fail(400, out.error);
+    await log('billing.dispute', `charge ${String(r?.charge ?? '').slice(0, 8)}`);
+    return json(out, 201);
   }
   return fail(404, 'not found');
 }
 
-/** Whether an account can pay for market work: a saved card, when payments are on. */
-export async function canPay(env: Env, owner: string): Promise<boolean> {
+/** Whether an organization can pay for market work: a saved card, when payments are on. */
+export async function canPay(env: Env, org: string): Promise<boolean> {
   if (!env.DB || !stripeFor(env)) return true; // payments off (self-hosted, local): nothing to check
-  return !!(await new Money(d1(env.DB), null).owner(owner))?.stripe_payment_method;
+  return !!(await new Money(d1(env.DB), null).owner(org))?.stripe_payment_method;
 }

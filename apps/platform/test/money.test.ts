@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Receipt } from '@pagewatt/spec';
 import { Money, NANO_PER_CENT } from '../src/money.ts';
+import { Orgs } from '../src/orgs.ts';
 import { Owners } from '../src/owners.ts';
 import type { StripeCall } from '../src/stripe.ts';
 import { memoryDb } from './helpers.ts';
@@ -97,5 +98,37 @@ describe('money', () => {
     expect(rec.problems).toEqual([]);
     expect(rec.pagewatt).toEqual({ chargedCents: 235, refundedCents: 40, transferredCents: tr!.cents });
     expect(rec.stripe).toEqual({ chargedCents: 235, refundedCents: 40, transferredCents: tr!.cents });
+  });
+
+  it('organizations pay and are paid: receipts name buyer:<org>, sites pay their organization, old receipts still import', async () => {
+    const db = memoryDb();
+    let t = Date.UTC(2027, 0, 4);
+    const owners = new Owners(db, () => t), orgs = new Orgs(db, () => t);
+    const ada = await owners.ownerFor('ada@example.org'), bob = await owners.ownerFor('bob@example.org');
+    const lab = await orgs.create(ada.id, 'Example Lab') as { id: string };
+    const press = await orgs.create(bob.id, 'Example Press') as { id: string };
+    const site = await owners.addSite(press.id, 'press.example', bob.id);
+    if ('error' in site) throw new Error(site.error);
+    await owners.markVerified(site);
+    const s = fakeStripe();
+    const m = new Money(db, s.call, () => t);
+    await m.setCustomer(lab.id, 'cus_lab'); await m.setPaymentMethod(lab.id, 'pm_lab', 'visa •••• 4242');
+    await m.setAccount(press.id, 'acct_press', true);
+    await m.setCustomer(ada.id, 'cus_ada'); await m.setPaymentMethod(ada.id, 'pm_ada', 'visa •••• 1881');
+    // The person's own Stripe ids are not touched: billing lives on organizations.
+    expect(await db.first('SELECT stripe_customer FROM owners WHERE id = ?', ada.id)).toEqual({ stripe_customer: null });
+
+    const h0 = Math.floor(t / 1000);
+    // An organization's bid, and a receipt from before organizations ("buyer:<account id>" = its personal organization).
+    await m.importReceipts([receipt(h0, 'b1', `buyer:${lab.id}`, `site:${site.id}`, 1e9), receipt(h0, 'b0', `buyer:${ada.id}`, `site:${site.id}`, 0.5e9)]);
+    expect(await db.all('SELECT bid, payer, payee FROM usage ORDER BY bid')).toEqual([
+      { bid: 'b0', payer: ada.id, payee: press.id }, { bid: 'b1', payer: lab.id, payee: press.id }]);
+    const run = await m.charge();
+    expect(run.charged.map(c => [c.payer, c.cents]).sort()).toEqual([[ada.id, 50], [lab.id, 100]].sort());
+    expect([...s.pis.values()].map(p => p.metadata.payer).sort()).toEqual([ada.id, lab.id].sort());
+    t += 8 * 864e5;
+    const [tr] = await m.payout();
+    expect(tr).toMatchObject({ payee: press.id, state: 'succeeded' });
+    expect([...s.transfers.values()][0].destination).toBe('acct_press');
   });
 });

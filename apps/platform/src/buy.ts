@@ -4,11 +4,12 @@
 //   POST /v1/buy/orders          {order, signature}   order = the exact JSON text that was signed
 //   GET  /v1/buy/orders/:id      an order's state, spend, progress and receipts (the id is the capability)
 //   GET  /v1/buy/presets         job templates buyers can start from, with their market unit and price
-// Buyer account (dashboard session):
-//   GET  /v1/me/buyer            profile, keys, orders
-//   POST /v1/me/buyer            {name} become a buyer
-//   POST /v1/me/buyer/keys       {x, label} register a public key;  DELETE /v1/me/buyer/keys/:kid
-//   POST /v1/me/buyer/orders/:id/cancel
+// Buyer account of the session's current organization (dashboard session):
+//   GET  /v1/me/buyer            profile, keys, orders                                       org.view
+//   POST /v1/me/buyer            {name} become a buyer                                       market.spend
+//   POST /v1/me/buyer/keys       {x, label} register a public key;  DELETE /v1/me/buyer/keys/:kid  market.spend
+//   POST /v1/me/buyer/orders/:id/cancel                                                      market.spend
+// The buyer profile, keys and orders belong to the organization (their "owner" column holds its id).
 // Admin (admin token): review queue and kill switches
 //   GET  /v1/admin/review        orders waiting for review, with their checks and a sample of inputs
 //   GET  /v1/admin/buyers        PUT /v1/admin/buyers/:owner {state: new|trusted|blocked} (blocked kills their orders)
@@ -19,8 +20,10 @@ import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
 import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
 import { BUDGET_LIMIT, Buyers, checkOrder, fetchPage, type Buyer, type FetchPage, type OrderRow, type OrderState } from './buyers.ts';
-import { body, cookie, fail, json, sameSecret, SESSION_COOKIE, type Env } from './http.ts';
+import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
+import { can, currentMember, denied } from './iam.ts';
+import { audit } from './org-routes.ts';
 import { canPay } from './pay.ts';
 import type { Owners } from './owners.ts';
 
@@ -146,9 +149,12 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
 
   // ---- Buyer account ----
   if (area === 'me') {
-    if (req.method !== 'GET' && req.headers.get('x-pagewatt') !== 'dashboard') return fail(401, 'Log in first.');
-    const owner = await owners.sessionOwner(cookie(req, SESSION_COOKIE));
-    if (!owner) return fail(401, 'Log in first.');
+    const member = await currentMember(req, owners);
+    if (!member) return fail(401, 'Log in first.');
+    const action = req.method === 'GET' ? 'org.view' : 'market.spend';
+    if (!can(member, action)) return fail(403, denied(action));
+    const owner = { id: member.org }; // the organization buys
+    const log = (what: string, target: string, detail?: string) => audit(env, req, member, what, target, detail);
     // parts: v1 me buyer [what] [id] [action]
     const sub = parts[3], ref = parts[4], act = parts[5];
     const buyer = await buyers.buyer(owner.id);
@@ -164,20 +170,29 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
     }
     if (!sub && req.method === 'POST') {
       const out = await buyers.create(owner.id, (await body<{ name?: string }>(req))?.name);
-      return 'error' in out ? fail(400, out.error) : json({ ok: true }, 201);
+      if ('error' in out) return fail(400, out.error);
+      await log('buyer.create', out.name);
+      return json({ ok: true }, 201);
     }
     if (!buyer) return fail(404, 'Become a buyer first.');
     if (sub === 'keys' && !ref && req.method === 'POST') {
       const r = await body<{ x?: string; label?: string }>(req);
       const out = await buyers.addKey(owner.id, r?.x, r?.label);
-      return 'error' in out ? fail(400, out.error) : json(out, 201);
+      if ('error' in out) return fail(400, out.error);
+      await log('buyer.key.add', out.kid, r?.label);
+      return json(out, 201);
     }
-    if (sub === 'keys' && ref && req.method === 'DELETE') { await buyers.revokeKey(owner.id, ref); return json({ ok: true }); }
+    if (sub === 'keys' && ref && req.method === 'DELETE') {
+      await buyers.revokeKey(owner.id, ref);
+      await log('buyer.key.revoke', ref);
+      return json({ ok: true });
+    }
     if (sub === 'orders' && ref && act === 'cancel' && req.method === 'POST') {
       const o = await buyers.order(ref);
       if (!o || o.owner !== owner.id) return fail(404, 'order not found');
       if (o.state !== 'review' && o.state !== 'live') return fail(409, 'This order is already closed.');
       await stopOrder(env, buyers, o, 'cancelled');
+      await log('order.cancel', o.name, o.id);
       return json({ ok: true });
     }
     if (sub === 'orders' && ref && !act && req.method === 'GET') {

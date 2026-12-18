@@ -39,3 +39,7 @@ ol.steps { padding-left: 20px; } ol.steps li { margin: 4px 0; }
 .nav a:hover { color: var(--ink); }
 select, input[type=number], input[type=date] { font: inherit; padding: 7px 8px; border: 1px solid #c3cad6; border-radius: 7px; }
 textarea { box-sizing: border-box; border: 1px solid #c3cad6; border-radius: 7px; padding: 8px; }
+/* Parts of a page the member's role can't change (org.ts roles): controls hidden, content kept. */
+.ro button[data-act], .ro form { display: none; }
+#org-slot:empty { display: none; }
+.table-wrap { overflow-x: auto; }
