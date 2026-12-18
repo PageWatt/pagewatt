@@ -156,3 +156,13 @@ describe('job spec: ladder and crowd', async () => {
     expect(unitSeconds(three)).toBeCloseTo(3 * unitSeconds(one)!, 6);
   });
 });
+
+describe('overlapping audio windows', async () => {
+  const { audioWindows } = await import('../src/index.ts');
+  it('starts a window every max − overlap seconds and covers the end once', () => {
+    expect(audioWindows('https://x.example/a.mp3', 70, 30, undefined, 5)).toEqual([
+      'https://x.example/a.mp3#t=0,30', 'https://x.example/a.mp3#t=25,55', 'https://x.example/a.mp3#t=50,70']);
+    expect(audioWindows('https://x.example/a.mp3', 70, 30)).toHaveLength(3);
+    expect(audioWindows('https://x.example/a.mp3', 30, 30, undefined, 5)).toHaveLength(1);
+  });
+});
