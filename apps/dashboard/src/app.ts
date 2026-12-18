@@ -14,6 +14,7 @@ import { bindOrgPicker, confirmDialog, dialog, invitePage, orgPage, orgPicker, r
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 import { securityPage, twoFactorLogin } from './security.ts';
 import { initThemeSwitch } from '@pagewatt/design/theme';
+import { foldWhenFull } from '@pagewatt/design/fold';
 import { MEASURED_LANGUAGES, WHISPER_LANGUAGES, qualityLabel, transcriptMetric, whisperLanguage } from '@pagewatt/spec';
 
 const $app = document.getElementById('app')!;
@@ -39,6 +40,7 @@ function setMenu(open: boolean) {
   $menu.setAttribute('aria-expanded', String(open));
 }
 $menu.addEventListener('click', () => setMenu(!$topbar.hasAttribute('data-open')));
+foldWhenFull($topbar, $topbar, compact => { if (!compact) setMenu(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $topbar.hasAttribute('data-open')) { setMenu(false); $menu.focus(); } });
 
 /** Marks the navigation link of the section being shown. */

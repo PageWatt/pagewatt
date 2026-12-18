@@ -74,6 +74,16 @@ p.small, div.small { font-size: 0.8125rem; }
 }
 .menu-toggle svg { width: 20px; height: 20px; }
 
+/* Folded because the items don't fit on one line (fold.ts), at any width: same as the narrow-screen menu. */
+.topbar[data-measure] *, .topbar[data-measure] { flex-shrink: 0 !important; }
+.topbar[data-compact] { flex-wrap: wrap; gap: var(--pw-space-2); }
+.topbar[data-compact] .menu-toggle { display: grid; }
+.topbar[data-compact] .topbar-menu { display: none; flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 0; padding: var(--pw-space-1) 0 var(--pw-space-2); border-top: 1px solid var(--pw-border); }
+.topbar[data-compact][data-open] .topbar-menu { display: flex; }
+.topbar[data-compact] .nav { flex-direction: column; align-items: stretch; margin: 0; padding: var(--pw-space-1) 0; }
+.topbar[data-compact] .nav a { min-height: 2.75rem; padding: 0 var(--pw-space-3); }
+.topbar[data-compact] .topbar-menu .topbar-end { justify-content: space-between; flex-wrap: wrap; padding: var(--pw-space-2) 0 0; border-top: 1px solid var(--pw-border); }
+
 /* ---- Page ---- */
 main { width: 100%; max-width: 70rem; margin: 0 auto; padding: var(--pw-space-6) var(--pw-space-6) var(--pw-space-16); }
 

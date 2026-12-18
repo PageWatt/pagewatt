@@ -103,6 +103,19 @@ hr { border: 0; border-top: 1px solid var(--pw-border); margin: var(--pw-space-1
 .icon-btn svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .menu-toggle { display: none; margin-left: auto; width: 2.5rem; height: 2.5rem; border: 1px solid var(--pw-border); background: var(--pw-surface); border-radius: var(--pw-radius-sm); cursor: pointer; place-items: center; }
 
+/* Folded because the items don't fit on one line (fold.ts in packages/design), at any width. */
+.site-header[data-measure] .site-header__inner *, .site-header[data-measure] .site-header__inner { flex-shrink: 0 !important; }
+.js .site-header[data-compact] .site-header__inner { gap: var(--pw-space-4); }
+.js .site-header[data-compact] .menu-toggle { display: grid; }
+.js .site-header[data-compact] .site-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--pw-header-h)); background: var(--pw-bg); padding: var(--pw-space-6) var(--pw-gutter); flex-direction: column; align-items: stretch; justify-content: flex-start; overflow-y: auto; border-top: 1px solid var(--pw-border); }
+.js .site-header[data-compact] .site-nav[data-open] { display: flex; animation: pop var(--pw-duration) var(--pw-ease-out); }
+.js .site-header[data-compact] .site-nav__list { flex-direction: column; align-items: stretch; }
+.js .site-header[data-compact] .site-nav__link { font-size: var(--pw-text-lg); padding: var(--pw-space-3); width: 100%; }
+.js .site-header[data-compact] .dropdown__panel { position: static; width: auto; box-shadow: none; border: 0; padding: 0 0 0 var(--pw-space-2); background: transparent; animation: none; }
+.js .site-header[data-compact] .site-nav__actions { padding-top: var(--pw-space-4); border-top: 1px solid var(--pw-border); flex-wrap: wrap; }
+.js .site-header[data-compact] .site-nav__actions .btn { flex: 1; }
+.js .site-header[data-compact] .site-nav__actions .pw-theme-switch { margin-right: auto; }
+
 @media (max-width: 960px) {
   .site-header__inner { gap: var(--pw-space-4); }
   .js .menu-toggle { display: grid; }

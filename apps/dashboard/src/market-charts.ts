@@ -19,22 +19,27 @@ export function priceChart(trades: Trade[], now = Date.now()): string {
   const from = now - 7 * 86400_000;
   const pts = trades.filter(t => t.hour >= from && t.usdPerHour > 0).sort((a, b) => a.hour - b.hour);
   if (!pts.length) return '<p class="muted small">No trade in the last 7 days yet: the chart fills in as readers of selling sites lend while bids are open.</p>';
-  const W = 640, H = 200, L = 44, R = 12, T = 12, B = 26;
+  // The plot area is stretched to the box (lines only, non-scaling strokes); every label is plain HTML text
+  // placed in percent of that area, so nothing is distorted at any width.
   const top = niceTop(Math.max(...pts.map(p => p.usdPerHour)));
-  const x = (t: number) => L + (t - from) / (now - from) * (W - L - R);
-  const y = (v: number) => T + (1 - v / top) * (H - T - B);
+  const fx = (t: number) => (t - from) / (now - from) * 100;
+  const fy = (v: number) => (1 - v / top) * 100;
   const ticks = [0, top / 2, top];
   const days = Array.from({ length: 8 }, (_, i) => from + i * 86400_000);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.hour).toFixed(1)},${y(p.usdPerHour).toFixed(1)}`).join(' ');
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${fx(p.hour).toFixed(2)},${fy(p.usdPerHour).toFixed(2)}`).join(' ');
   const last = pts.at(-1)!;
+  const day = (d: number) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   return `<figure class="chart" aria-label="Clearing price per reference hour, last 7 days">
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-hidden="true" preserveAspectRatio="none">
-      ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${usd(v, 2)}</text>`).join('')}
-      ${days.filter((_, i) => i % 2 === 1 || i === 7).map(d => `<text x="${x(d)}" y="${H - 6}" class="axis" text-anchor="${d === days[7] ? 'end' : 'middle'}">${new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</text>`).join('')}
-      ${pts.length > 1 ? `<path d="${path}" class="line"/>` : ''}
-    </svg>
-    <div class="chart-marks">${pts.map(p => `<button type="button" class="dot" style="left:${(x(p.hour) / W * 100).toFixed(2)}%;top:${(y(p.usdPerHour) / H * 100).toFixed(2)}%"
-      aria-label="${esc(new Date(p.hour).toLocaleString())}: ${usd(p.usdPerHour)} per reference hour"><span class="tip"><b>${esc(new Date(p.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</b>${usd(p.usdPerHour)} per reference hour<br><small>${p.referenceSeconds.toFixed(1)} s of work · ${usd(p.usd, 6)} paid</small></span></button>`).join('')}</div>
+    <div class="chart-y" aria-hidden="true">${ticks.map(v => `<span style="top:${fy(v)}%">${usd(v, 2)}</span>`).join('')}</div>
+    <div class="chart-plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${ticks.map(v => `<line x1="0" x2="100" y1="${fy(v)}" y2="${fy(v)}" class="grid"/>`).join('')}
+        ${pts.length > 1 ? `<path d="${path}" class="line"/>` : ''}
+      </svg>
+      ${pts.map(p => `<button type="button" class="dot" style="left:${fx(p.hour).toFixed(2)}%;top:${fy(p.usdPerHour).toFixed(2)}%"
+      aria-label="${esc(new Date(p.hour).toLocaleString())}: ${usd(p.usdPerHour)} per reference hour"><span class="tip"><b>${esc(new Date(p.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</b>${usd(p.usdPerHour)} per reference hour<br><small>${p.referenceSeconds.toFixed(1)} s of work · ${usd(p.usd, 6)} paid</small></span></button>`).join('')}
+    </div>
+    <div class="chart-x" aria-hidden="true">${days.filter((_, i) => i % 2 === 1 || i === 7).map(d => `<span style="left:${fx(d)}%"${d === days[7] ? ' class="end"' : ''}>${day(d)}</span>`).join('')}</div>
     <figcaption class="small muted">Last: <b>${usd(last.usdPerHour)}</b> per reference hour. One point per hour that traded (average price paid that hour).</figcaption>
   </figure>`;
 }

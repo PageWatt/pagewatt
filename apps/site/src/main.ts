@@ -1,4 +1,5 @@
 import { initThemeSwitch } from '@pagewatt/design/theme';
+import { foldWhenFull } from '@pagewatt/design/fold';
 import { reducedMotion } from './util.ts';
 
 // pagewatt.com: the small script every page loads. Everything here is progressive: pages read fine
@@ -24,7 +25,10 @@ function header() {
     };
     toggle.addEventListener('click', () => set(toggle.getAttribute('aria-expanded') !== 'true'));
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.hasAttribute('data-open')) { set(false); toggle.focus(); } });
-    matchMedia('(min-width: 961px)').addEventListener('change', e => { if (e.matches) set(false); });
+    const inner = $('.site-header__inner');
+    const wide = matchMedia('(min-width: 961px)');
+    if (h && inner) foldWhenFull(h, inner, compact => { if (!compact && wide.matches) set(false); });
+    wide.addEventListener('change', e => { if (e.matches && !h?.hasAttribute('data-compact')) set(false); });
   }
   const dropdowns = $$<HTMLDetailsElement>('[data-dropdown]');
   document.addEventListener('click', e => dropdowns.forEach(d => { if (d.open && !d.contains(e.target as Node)) d.open = false; }));

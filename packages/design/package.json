@@ -11,7 +11,8 @@
     "./theme": "./theme.ts",
     "./theme-head.js": "./theme-head.js",
     "./static": "./static.ts",
-    "./wipe": "./wipe.ts"
+    "./wipe": "./wipe.ts",
+    "./fold": "./fold.ts"
   },
   "files": [
     "tokens.css",
@@ -20,7 +21,8 @@
     "theme.ts",
     "theme-head.js",
     "static.ts",
-    "wipe.ts"
+    "wipe.ts",
+    "fold.ts"
   ],
   "scripts": {
     "typecheck": "tsc -p ."
