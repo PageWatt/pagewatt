@@ -6,7 +6,7 @@
 // normalizeWords. Earnings-22 and AMI references mark noises and hesitations ("<crosstalk>", "um");
 // tags and filler words are removed from both sides before scoring, as Whisper's evaluation does.
 
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,25 +115,55 @@ async function main() {
   };
 
   // ---- 2. Consensus ----
-  console.log('\n### Crowd consensus (ROVER), every combination of k different models\n');
-  console.log('| Set | k | Models | Best single in the group | Consensus | Consensus, weighted | + page context |');
-  console.log('|---|---:|---|---:|---:|---:|---:|');
+  // Voters: every model, and the prompted runs as a "different setting" of the same model.
+  // The full table goes to data/combos.md; here, a summary per set and k, plus the named crowds.
+  const full: string[] = ['| Set | k | Voters | Best single in the group | Consensus | Weighted | + page context |', '|---|---:|---|---:|---:|---:|---:|'];
+  console.log('\n### Crowd consensus (ROVER): every combination of k different voters\n');
+  console.log('| Set | k | Groups | Weighted vote beats the group\'s best single model | Mean change vs best single | Best group | Its WER (best single in it) |');
+  console.log('|---|---:|---:|---:|---:|---|---:|');
+  const runGroup = (s: string, cs: Clip[], g: string[], weighted: boolean, ctx: boolean) => wer(cs, c => {
+    const hs: Hypothesis[] = g.map(m => ({ text: hyp[m]![c.id]!.text, weight: weighted ? weightOf(m.replace(/-prompt$/, ''), s, c.lang) : 1 }));
+    const vocab = ctx ? contextVocabulary(c.context) : undefined;
+    const r = consensus(hs, vocab ? { vocabulary: new Set(vocab.names.keys()), vocabularyBoost: 0.05 } : {});
+    return vocab ? correctWithContext(r.words, vocab).map(w => w.word).join(' ') : r.text;
+  });
+  const groupResults = new Map<string, { best: number; plain: number; weighted: number; ctx: number }>();
   for (const s of sets) {
     const cs = clips.filter(c => c.set === s);
-    const ms = modelsFor(cs);
-    for (const k of [2, 3, 4, 5]) {
+    const ms = Object.keys(hyp).filter(m => has(m, cs)).sort();
+    for (const k of [3, 5]) {
       if (ms.length < k) continue;
+      let n = 0, wins = 0, delta = 0, top: { g: string[]; w: number; best: number } | null = null;
       for (const g of combos(ms, k)) {
+        if (new Set(g.map(m => m.replace(/-prompt$/, ''))).size < 2) continue; // at least two different models
         const best = Math.min(...g.map(m => wer(cs, c => hyp[m]![c.id]!.text)));
-        const run = (c: Clip, weighted: boolean, ctx: boolean) => {
-          const hs: Hypothesis[] = g.map(m => ({ text: hyp[m]![c.id]!.text, weight: weighted ? weightOf(m, s, c.lang) : 1 }));
-          const vocab = ctx ? contextVocabulary(c.context) : undefined;
-          const r = consensus(hs, vocab ? { vocabulary: new Set(vocab.names.keys()), vocabularyBoost: 0.05 } : {});
-          return vocab ? correctWithContext(r.words, vocab).map(w => w.word).join(' ') : r.text;
-        };
-        console.log(`| ${s} | ${k} | ${g.join(', ')} | ${pct(best)} | ${pct(wer(cs, c => run(c, false, false)))} | ${pct(wer(cs, c => run(c, true, false)))} | ${pct(wer(cs, c => run(c, true, true)))} |`);
+        const r = { best, plain: runGroup(s, cs, g, false, false), weighted: runGroup(s, cs, g, true, false), ctx: runGroup(s, cs, g, true, true) };
+        groupResults.set(`${s}|${g.join(',')}`, r);
+        full.push(`| ${s} | ${k} | ${g.join(', ')} | ${pct(best)} | ${pct(r.plain)} | ${pct(r.weighted)} | ${pct(r.ctx)} |`);
+        n++; if (r.weighted < best) wins++; delta += r.weighted - best;
+        if (!top || r.weighted < top.w) top = { g, w: r.weighted, best };
       }
+      if (n) console.log(`| ${s} | ${k} | ${n} | ${wins} of ${n} | ${(delta / n * 100 >= 0 ? '+' : '') + (delta / n * 100).toFixed(1)} pts | ${top!.g.join(', ')} | ${pct(top!.w)} (${pct(top!.best)}) |`);
     }
+  }
+  await writeFile(join(DATA, 'combos.md'), full.join('\n') + '\n');
+
+  // The crowds the presets actually form: what a browser of each kind would run.
+  const NAMED: Array<[string, string, string[]]> = [
+    ['en', 'Small devices (≤ 210 MB): moonshine-tiny, whisper-tiny.en, whisper-base', ['moonshine-tiny', 'whisper-tiny.en', 'whisper-base']],
+    ['en', 'Default budget (≤ 320 MB): moonshine-base, whisper-base.en, whisper-small.en', ['moonshine-base', 'whisper-base.en', 'whisper-small.en']],
+    ['en', 'Mixed ladder: moonshine-base, whisper-small.en, whisper-turbo', ['moonshine-base', 'whisper-small.en', 'whisper-turbo']],
+    ['en', 'Best three: moonshine-base, whisper-base.en, whisper-turbo', ['moonshine-base', 'whisper-base.en', 'whisper-turbo']],
+    ['fr', 'whisper-small, whisper-small with page prompt, whisper-turbo', ['whisper-small', 'whisper-small-prompt', 'whisper-turbo']]
+  ];
+  console.log('\n### Named crowds (equal votes / weighted / weighted + page context)\n');
+  console.log('| Crowd | Set | Best single in it | Vote | Weighted | + context |');
+  console.log('|---|---|---:|---:|---:|---:|');
+  for (const [lang, label, g] of NAMED) for (const s of sets) {
+    const cs = clips.filter(c => c.set === s && c.lang === lang);
+    if (!cs.length || !g.every(m => has(m, cs))) continue;
+    const best = Math.min(...g.map(m => wer(cs, c => hyp[m]![c.id]!.text)));
+    console.log(`| ${label} | ${s} | ${pct(best)} | ${pct(runGroup(s, cs, g, false, false))} | ${pct(runGroup(s, cs, g, true, false))} | ${pct(runGroup(s, cs, g, true, true))} |`);
   }
 
   // ---- 3. Page context on single models ----

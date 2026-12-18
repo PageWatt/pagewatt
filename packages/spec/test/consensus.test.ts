@@ -118,3 +118,41 @@ describe('context and formats', () => {
     expect(toVtt(w).startsWith('WEBVTT\n\n00:00:10.000 --> ')).toBe(true);
   });
 });
+
+describe('job spec: ladder and crowd', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { validateJob, checkModelHash, variants, unitSeconds, crowdFactor } = await import('../src/index.ts');
+  const ex = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, '../examples', n + '.job.json'), 'utf8'));
+
+  it('accepts the crowd presets and checks every model hash', async () => {
+    for (const n of ['transcribe-crowd-en', 'transcribe-crowd-fr']) {
+      const j = ex(n);
+      expect(validateJob(j)).toEqual({ ok: true, errors: [] });
+      expect(await checkModelHash(j)).toBe(true);
+      j.alternates[0].model.files['config.json'] = 'f'.repeat(64);
+      expect(await checkModelHash(j)).toBe(false);
+    }
+  });
+
+  it('runs each alternate as its own job spec with its params', () => {
+    const v = variants(ex('transcribe-crowd-en'));
+    expect(v[0]!.index).toBe(0);
+    expect(v.length).toBeGreaterThan(2);
+    const turbo = v.find(x => x.job.model.id.includes('turbo'));
+    if (turbo) expect(turbo.job.params?.language).toBe('english');
+  });
+
+  it('refuses crowd on other tasks and bad alternates', () => {
+    const e = ex('embed-minilm'); e.verification.crowd = 3;
+    expect(validateJob(e).errors.join()).toMatch(/only for automatic-speech-recognition/);
+    const t = ex('transcribe-moonshine-tiny'); t.alternates = [{ model: { id: 'x' } }];
+    expect(validateJob(t).ok).toBe(false);
+  });
+
+  it('prices a crowd job at crowd × the work', () => {
+    const one = ex('transcribe-moonshine-tiny'), three = ex('transcribe-crowd-en');
+    expect(crowdFactor(three)).toBe(3);
+    expect(unitSeconds(three)).toBeCloseTo(3 * unitSeconds(one)!, 6);
+  });
+});
