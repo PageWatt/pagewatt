@@ -1,0 +1,10 @@
+{
+  "name": "@pagewatt/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The public website at pagewatt.com: home, manifesto, explainers, docs and trust pages.",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "typecheck": "tsc -p .", "deploy": "vite build && wrangler deploy" },
+  "dependencies": { "@pagewatt/design": "workspace:*" },
+  "devDependencies": { "vite": "^8.0.0" }
+}

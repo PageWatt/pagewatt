@@ -1,0 +1,12 @@
+// pagewatt.com and www.pagewatt.com: static site (no Worker code). Live numbers are fetched in the
+// browser from api.pagewatt.com (public, CORS-open reads only).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-site",
+  "compatibility_date": "2026-11-01",
+  "routes": [
+    { "pattern": "pagewatt.com", "custom_domain": true },
+    { "pattern": "www.pagewatt.com", "custom_domain": true }
+  ],
+  "assets": { "directory": "./dist", "html_handling": "auto-trailing-slash", "not_found_handling": "404-page" }
+}

@@ -80,6 +80,16 @@ importers:
         specifier: ^5.20261210.1
         version: 5.20261210.1
 
+  apps/site:
+    dependencies:
+      '@pagewatt/design':
+        specifier: workspace:*
+        version: link:../../packages/design
+    devDependencies:
+      vite:
+        specifier: ^8.0.0
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
+
   apps/testsite:
     devDependencies:
       '@cloudflare/workers-types':
@@ -104,6 +114,8 @@ importers:
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
+
+  packages/design: {}
 
   packages/recipes:
     dependencies:

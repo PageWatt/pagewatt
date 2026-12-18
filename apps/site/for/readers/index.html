@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PageWatt for readers</title>
+<meta name="description" content="Support the sites you read without ads: lend a capped, visible slice of your browser's GPU, only when you say yes. No account, no personal data, stop with one click.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap page-hero__inner">
+      <span class="eyebrow reveal">For readers</span>
+      <h1 class="h1 reveal" style="--d:80">Support the sites you read with a little computing power, not your attention.</h1>
+      <p class="lead reveal" style="--d:160">When a site uses PageWatt, it asks you first. Say yes, and while you read, your browser does small AI jobs for that site. You see a meter the whole time and can stop with one click. Say no, and nothing runs.</p>
+      <div class="actions reveal" style="--d:240">
+        <a class="btn btn--primary btn--lg" href="https://demo.pagewatt.com/">Try it on the demo <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn--lg" href="https://impact.pagewatt.com/">See your impact</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section__head"><span class="eyebrow reveal">What you get</span><h2 class="h2 reveal">A fair way to pay.</h2></div>
+      <div class="grid grid--3">
+        <div class="card reveal"><h3>Fewer ads, or none</h3><p>That's the idea of the deal, and each site decides how it rewards readers who lend compute. PageWatt itself never shows ads.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Useful work you can point to</h3><p>The search box on the site you read, transcripts of public recordings, a free index of public-domain books.</p></div>
+        <div class="card reveal" style="--d:160"><h3>A private impact page</h3><p>Tasks done, pages read without ads, causes helped. Private by default, tied to a random key in your browser. Share it only if you want.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--sunken">
+    <div class="wrap split">
+      <div class="split__sticky">
+        <span class="eyebrow reveal">What it costs you</span>
+        <h2 class="h2 reveal">A capped slice of a chip that was idle.</h2>
+        <p class="lead reveal">We would rather you know exactly what you are lending.</p>
+      </div>
+      <div class="table-wrap reveal">
+        <table class="compare">
+          <tbody>
+            <tr><td>GPU</td><td>At most 30% by default, only while the tab is open and in view. Pauses when you switch tabs.</td></tr>
+            <tr><td>CPU</td><td>Used only when your browser has no WebGPU, and always capped at 30%.</td></tr>
+            <tr><td>Download</td><td>The AI model, once per site (browsers keep separate caches per site). The banner says how big, for example about 90 MB for search. Default limit 320 MB per model.</td></tr>
+            <tr><td>Battery</td><td>Work uses power. Phones are off by default. Overnight mode runs only while charging.</td></tr>
+            <tr><td>Noise</td><td>In our tests the GPU stayed silent even at 100%. CPU work at high load is noisy, which is why it is capped.</td></tr>
+            <tr><td>Data about you</td><td>None. You're a random key kept in your browser; our servers only see a hash of it.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div class="split__sticky"><span class="eyebrow reveal">What you control</span><h2 class="h2 reveal">Everything, from one small meter.</h2></div>
+      <ul class="list-check reveal">
+        <li><b>Yes or no, per site.</b> Your answer is remembered on that site only. "No thanks" stays until you choose otherwise.</li>
+        <li><b>What you agreed to.</b> The banner names the site's own jobs and, if the site allows it, other sites, open-data causes or paying customers. Your yes covers only what was named; anything new asks again.</li>
+        <li><b>Pause and Stop.</b> On the meter, always visible. Stop means "don't ask me again on this site".</li>
+        <li><b>Where it runs.</b> Only in a visible tab, never in the background, never on a phone unless you turn it on.</li>
+        <li><b>Your impact page.</b> Private by default; a public link can be made private again by anyone holding one of its keys.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--sunken">
+    <div class="wrap split">
+      <div>
+        <span class="eyebrow reveal">Overnight mode</span>
+        <h2 class="h2 reveal mt-6">Lend a charging computer while you sleep.</h2>
+        <p class="lead reveal mt-6">overnight.pagewatt.com is an installable app. Press Start, leave it on screen while the device charges, and it works for PageWatt's public-data jobs and open-data causes. Unplug and it stops within about a second. Not on mobile data or data saver.</p>
+        <div class="actions mt-8 reveal"><a class="btn btn--dark" href="https://overnight.pagewatt.com/">Open overnight mode <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+      </div>
+      <div class="figure reveal" style="--d:120;margin:0;background:#0c0c0b;border-color:#2a2a27;color:#f1f1ec">
+        <svg class="diagram draw" viewBox="0 0 400 220" role="img" aria-label="A laptop plugged in at night, working while charging.">
+          <rect x="70" y="30" width="260" height="150" rx="10" fill="#141413" stroke="#3a3a36"/>
+          <rect x="40" y="180" width="320" height="12" rx="6" fill="#262624"/>
+          <text x="200" y="100" text-anchor="middle" style="fill:#7a7a74" font-size="12">Working · charging · no personal data</text>
+          <rect x="130" y="116" width="140" height="4" rx="2" fill="#262624"/>
+          <rect x="130" y="116" width="92" height="4" rx="2" fill="#4fd68a" class="f" style="--d:600"/>
+          <path class="d" pathLength="1" d="M360 186 C 380 186, 390 150, 370 140 S 340 110, 360 90" fill="none" stroke="#ffcc1f" stroke-width="2"/>
+          <circle cx="340" cy="40" r="14" fill="none" stroke="#a4a49d" stroke-width="1.5" class="f" style="--d:300"/>
+          <circle cx="347" cy="36" r="12" fill="#0c0c0b" class="f" style="--d:300"/>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap wrap--narrow">
+      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions readers ask.</h2></div>
+      <div class="faq reveal">
+        <details><summary>Is this crypto mining?</summary><div class="faq__a"><p>No. There is no coin, no token and no mining. Jobs can only run approved AI runtimes with models pinned by hash, in a sandbox with no network of its own. A hashed program that isn't a model must be reviewed before it can ever run.</p></div></details>
+        <details><summary>Can the site see my files or what I type?</summary><div class="faq__a"><p>No. The work runs in a sandboxed Web Worker that only receives public content to process. On a search page, your query is turned into numbers in your own browser and never sent to PageWatt.</p></div></details>
+        <details><summary>Do I earn money?</summary><div class="faq__a"><p>No, and that's deliberate. Contributor credits record what you did; they are non-transferable and never cash. When a site sells capacity, the site is paid, not individual readers.</p></div></details>
+        <details><summary>Why does it download a model?</summary><div class="faq__a"><p>The AI runs on your device, so it needs the model file. It comes from public CDNs (Hugging Face, jsDelivr), is checked file by file against its hash, and is cached. The banner shows the size before you agree.</p></div></details>
+        <details><summary>What is the 5% for PageWatt?</summary><div class="faq__a"><p>One task in twenty goes to PageWatt's own public-data jobs. That keeps the servers running without charging sites for their own traffic. The banner says so before you agree, and the public costs page will show whether the share covers the bills.</p></div></details>
+      </div>
+    </div>
+  </section>
+</main>
+<!--@footer-->
+</body>
+</html>
