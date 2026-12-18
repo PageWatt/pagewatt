@@ -651,7 +651,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .impact__h4 { margin: var(--pw-space-8) 0 var(--pw-space-3); font-size: var(--pw-text-base); }
 .impact__chart--small { height: 180px; }
 .impact__books { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--pw-space-2) var(--pw-space-8); font-size: var(--pw-text-sm); }
-.impact__books li { display: grid; grid-template-columns: 1fr 80px 70px; gap: var(--pw-space-3); align-items: center; padding: var(--pw-space-2) 0; border-bottom: 1px solid var(--pw-border); }
+.impact__books li { display: grid; grid-template-columns: 1fr 72px 96px; gap: var(--pw-space-3); align-items: center; padding: var(--pw-space-2) 0; border-bottom: 1px solid var(--pw-border); }
 .impact__books a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .impact__books .impact__muted { text-align: right; }
 .impact__bar-mini { height: 5px; border-radius: 3px; background: var(--pw-bg-sunken, var(--pw-border)); overflow: hidden; }

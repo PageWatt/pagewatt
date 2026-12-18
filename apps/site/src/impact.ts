@@ -156,7 +156,7 @@ function publishedBlock(c: Network['causes'][number]): string {
     </div>`;
   }
   return `<div class="impact__dest">
-    <p>${p?.configured ? `<b>First upload to the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a> tonight.</b>` : '<b>Not published outside PageWatt yet.</b>'} The results will be kept by the Internet Archive, uploaded automatically each day with new work, under ${esc(c.license)}. Until then they are only on PageWatt's servers (links below).</p>
+    <p>${p?.configured ? `<b>First upload to the <a href="${esc(p.itemUrl)}" rel="noopener">Internet Archive</a> tonight.</b>` : '<b>Not published outside PageWatt yet.</b>'} The results will be kept by the Internet Archive, uploaded automatically each day with new work, under ${esc(c.license)}. Until then they are only on PageWatt's servers (see "Live data on PageWatt" below).</p>
   </div>`;
 }
 
