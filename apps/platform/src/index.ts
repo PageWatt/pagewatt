@@ -403,6 +403,14 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    // Forget a contributor key: whoever holds the random key may delete its stats (docs/wipe/).
+    if (parts[1] === 'contributors' && parts.length === 3 && req.method === 'DELETE') {
+      const key = decodeURIComponent(parts[2]!);
+      if (!KEY.test(key)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
+      if (!env.DB) return fail(501, 'no database');
+      await new Contributors(d1(env.DB)).forget([await whoOf(key)]);
+      return json({ ok: true });
+    }
     if (parts[1] === 'market') return marketRoutes(req, env, parts);
     if (parts[1] === 'prompts') return promptRoutes(req, parts);
     if (parts[1] === 'admin' && parts[2] === 'ledger' && req.method === 'GET') {

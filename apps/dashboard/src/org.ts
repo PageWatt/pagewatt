@@ -6,6 +6,7 @@
 // Styles: org.css (custom properties only, light / dark / system themes, usable from 360px wide).
 
 import type { Ui } from './buy.ts';
+import { wipeOrigin } from '../../../packages/design/wipe.ts';
 import './org.css';
 
 export interface MeInfo {
@@ -332,7 +333,7 @@ export async function orgPage(ui: Ui, tab: string) {
     el.innerHTML = `
       <div class="card flush">
         <div class="toolbar"><div><h2>Your sessions</h2><p class="small muted">Where you are logged in to PageWatt (all your organizations). Sessions last 30 days.</p></div>
-          ${s.length > 1 ? '<button class="danger" id="others">Log out other devices</button>' : ''}</div>
+          <div>${s.length > 1 ? '<button class="danger" id="others">Log out other devices</button> ' : ''}<button class="danger" id="everywhere">Log out everywhere and remove local data</button></div></div>
         ${table(`<thead><tr><th>Device</th><th>Country</th><th>Started</th><th>Last active</th><th class="actions"></th></tr></thead><tbody>
           ${s.map(x => `<tr><td><b>${esc(x.device ?? 'Unknown device')}</b>${x.current ? ' <span class="tag">This device</span>' : ''}</td><td>${esc(x.country ?? '—')}</td>
             <td class="muted nowrap">${day(x.created)}</td><td class="muted nowrap">${x.current ? 'now' : ago(x.last_seen)}</td>
@@ -345,6 +346,12 @@ export async function orgPage(ui: Ui, tab: string) {
     document.getElementById('others')?.addEventListener('click', async () => {
       if (!(await confirmDialog(ui, 'Log out other devices?', 'Every other session of your account ends now. This one stays.', 'Log out others'))) return;
       try { await api('DELETE', '/me/sessions'); toast('Other devices logged out.'); reload(); } catch (e) { fail(e); }
+    });
+    document.getElementById('everywhere')?.addEventListener('click', async () => {
+      if (!(await confirmDialog(ui, 'Log out everywhere?', 'Every session of your account ends, this one too, and everything the dashboard stored in this browser is removed (pagewatt.com/docs/wipe/).', 'Log out and remove'))) return;
+      try { await api('DELETE', '/me/sessions'); await api('POST', '/auth/logout'); } catch { /* still remove local data */ }
+      await wipeOrigin();
+      location.href = '/login';
     });
     el.querySelectorAll<HTMLButtonElement>('[data-end]').forEach(b => b.onclick = async () => {
       try { await api('DELETE', `/me/sessions/${b.dataset.end}`); reload(); } catch (e) { fail(e); }

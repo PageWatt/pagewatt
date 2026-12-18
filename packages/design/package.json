@@ -10,7 +10,8 @@
     "./app.css": "./app.css",
     "./theme": "./theme.ts",
     "./theme-head.js": "./theme-head.js",
-    "./static": "./static.ts"
+    "./static": "./static.ts",
+    "./wipe": "./wipe.ts"
   },
   "files": [
     "tokens.css",
@@ -18,7 +19,8 @@
     "app.css",
     "theme.ts",
     "theme-head.js",
-    "static.ts"
+    "static.ts",
+    "wipe.ts"
   ],
   "scripts": {
     "typecheck": "tsc -p ."

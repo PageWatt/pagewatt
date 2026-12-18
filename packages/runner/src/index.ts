@@ -15,6 +15,8 @@ import type { SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
 import type { BannerConfig } from './style.ts';
 import { emit, hasCookie, modeOf, writeChoice, type LendState } from './lend.ts';
+import { freedText, wipe, type WipeResult } from './wipe.ts';
+export { wipe, isOurs, freedText, type WipeResult, type WipeEnv } from './wipe.ts';
 
 export interface RunnerOptions {
   /** Public site id, from the snippet's data-site. */
@@ -67,9 +69,11 @@ const MAX_CHUNK = 8;
 const STORE = 'pagewatt:';
 const DECLINE_DAYS = 30;
 
+/** After a wipe, nothing is written again on this page (work in flight can't re-create keys). */
+let wiped = false;
 const store = {
   get: (k: string) => { try { return localStorage.getItem(STORE + k); } catch { return null; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
+  set: (k: string, v: string) => { if (wiped) return; try { localStorage.setItem(STORE + k, v); } catch { /* private mode */ } }
 };
 
 /** Models this browser has downloaded and verified (kept in its cache): big models may go past the download budget. */
@@ -122,6 +126,24 @@ export class Runner {
     this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
     this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
+    this.ui.onWipe = () => { if (this.ui.confirmWipe()) void this.wipe().then(r => this.ui.wiped(freedText(r))); };
+  }
+
+  /** Stops all work and removes everything PageWatt stored for this site (PageWatt.wipe()). */
+  async wipe(): Promise<WipeResult> {
+    this.stopped = true;
+    this.sandbox?.kill('stopped');
+    this.sandbox = null;
+    this.wake.abort();
+    this.view.hide();
+    const was = this.lending;
+    this.lending = false;
+    wiped = true;
+    // Also forget this key's stats on the server (no personal data there, but the visitor asked for everything).
+    fetch(`${this.opt.api}/v1/contributors/${encodeURIComponent(this.key)}`, { method: 'DELETE', credentials: 'omit', keepalive: true }).catch(() => {});
+    const r = await wipe();
+    if (was) emit(document, 'stop', this.lendState());
+    return r;
   }
 
   private lending = false;

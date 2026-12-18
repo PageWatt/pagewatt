@@ -61,3 +61,18 @@ describe('contributor impact', () => {
     expect(validKeys(['a'.repeat(20), 'a'.repeat(20)])).toEqual(['a'.repeat(20)]);
   });
 });
+
+describe('forgetting a contributor key', () => {
+  it('removes the stats and public page of that key only', async () => {
+    const db = memoryDb();
+    const c = new Contributors(db);
+    const [wa, wb] = await Promise.all([whoOf('forgetMeKey_0000001'), whoOf('keepMeKey_000000002')]);
+    await c.add({ who: wa, site: 'platform', mode: 'own', tasks: 3, milli: 30, busyMs: 900, visits: 0 });
+    await c.add({ who: wb, site: 'platform', mode: 'own', tasks: 4, milli: 40, busyMs: 900, visits: 0 });
+    await c.share([wa]);
+    await c.forget([wa]);
+    expect((await c.impact([wa])).tasks).toBe(0);
+    expect(await c.profileOf([wa])).toBeNull();
+    expect((await c.impact([wb])).tasks).toBe(4);
+  });
+});
