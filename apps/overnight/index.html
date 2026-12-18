@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Overnight mode · PageWatt</title>
+<meta name="description" content="Lend your device's GPU to open-data causes while it charges. Opt-in, capped, stops when unplugged.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/overnight.webmanifest">
+<meta property="og:title" content="PageWatt Overnight mode">
+<meta property="og:description" content="Lend your device's GPU to open-data causes while it charges.">
+<meta property="og:image" content="https://overnight.pagewatt.com/og-image.png">
+<meta property="og:site_name" content="PageWatt">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="setup">
+  <header><svg class="logo" viewBox="0 0 120 128" width="21" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM9.9 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM22.3 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM34.8 12.6a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2ZM64.3 51.8l-4.4 17.4h17.4L56.2 94.5l4.4-17.6H43.3Z"/></svg>PageWatt <span>Overnight mode</span></header>
+  <main>
+    <h1>Lend your device while it charges</h1>
+    <p class="lead">Leave this page open on a charging phone, tablet or computer, and its graphics chip works on
+      <b>open-data causes</b>: free AI work on public content, published for everyone. No ads, no account, no mining.</p>
+    <section class="card" id="work"><h2>What it works on</h2><p class="muted">Checking…</p></section>
+    <section class="card">
+      <h2>When it runs</h2>
+      <ul class="checks" id="checks"><li class="muted">Checking this device…</li></ul>
+    </section>
+    <section class="card">
+      <h2>How much</h2>
+      <div class="caps" id="caps" role="radiogroup" aria-label="Usage cap"></div>
+      <p class="small muted" id="capnote"></p>
+      <label class="confirm" id="plugged" hidden><input type="checkbox"> This computer is plugged in. (This browser can't tell, so overnight mode trusts you and runs only while this page is open.)</label>
+    </section>
+    <button class="primary" id="start" disabled>Start overnight mode</button>
+    <p class="small muted" id="why"></p>
+    <section class="card plain">
+      <h2>The rules</h2>
+      <ul>
+        <li>Runs only after you press Start, only while this page is open and on screen, and only while the device charges.</li>
+        <li>Downloads an AI model once (size shown above), only on Wi-Fi or a wired connection when the device says which.</li>
+        <li>Runs only approved, sandboxed AI models on public content. Your device is identified only by a random key kept here.</li>
+        <li>Stops at once when you unplug, switch to mobile data, leave the page or press Stop.</li>
+        <li>The screen stays on but turns black, with a dim status that moves a little to protect the screen.</li>
+      </ul>
+      <p class="small"><a id="impact" href="https://impact.pagewatt.com" target="_blank" rel="noopener">See what your device has done</a> (private, no account).</p>
+    </section>
+    <p class="small muted" id="install"></p>
+  </main>
+</div>
+
+<div id="night" hidden>
+  <div class="panel" id="panel">
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Starting…</span></div>
+    <div class="detail" id="detail"></div>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="tonight" id="tonight"></div>
+    <div class="controls">
+      <button id="pause">Pause</button>
+      <button id="stop">Stop</button>
+      <a id="nightImpact" target="_blank" rel="noopener">Impact</a>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+</div>
+<script type="module" src="/src/app.ts"></script>
+</body>
+</html>

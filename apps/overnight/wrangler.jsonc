@@ -1,0 +1,8 @@
+// overnight.pagewatt.com: static app (no Worker code). It talks to api.pagewatt.com like the runner does.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-overnight",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "overnight.pagewatt.com", "custom_domain": true }],
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

@@ -53,6 +53,19 @@ importers:
         specifier: ^8.0.0
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
 
+  apps/overnight:
+    dependencies:
+      '@pagewatt/runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../../packages/spec
+    devDependencies:
+      vite:
+        specifier: ^8.0.0
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
+
   apps/platform:
     dependencies:
       '@pagewatt/spec':
