@@ -1,4 +1,4 @@
-// pagewatt.com/impact/: the hosted network's public numbers, from GET /v1/network (counts only).
+// pagewatt.com/stats/: the hosted network's public numbers, from GET /v1/network (counts only).
 
 const API = 'https://api.pagewatt.com';
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
