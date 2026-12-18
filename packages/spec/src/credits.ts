@@ -39,10 +39,10 @@ export const REFERENCE_SPEEDS: Record<string, ReferenceSpeed> = {
 export const WELCOME_CREDITS = 3600;
 
 /**
- * Platform share (SPEC §3.4): 1 task in 20 goes to PageWatt's own public-data jobs, which keep the
+ * Platform share (SPEC §3.4): 1 task in 100 goes to PageWatt's own public-data jobs, which keep the
  * servers running. Disclosed in the consent banner; if the platform has no work, the task stays with the site.
  */
-export const PLATFORM_SHARE = 0.05;
+export const PLATFORM_SHARE = 0.01;
 export const PLATFORM_SITE = 'platform';
 
 export const hasReferenceSpeed = (job: JobSpec) => job.model.sha256 in REFERENCE_SPEEDS;

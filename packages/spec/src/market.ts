@@ -16,7 +16,7 @@ import { MILLI, REFERENCE_SPEEDS } from './credits.ts';
 /** Seconds between two auctions. */
 export const AUCTION_SECONDS = 10;
 /** Default platform fee on settled market value (SPEC §8). The admin can change it (stored by the market). */
-export const MARKET_FEE = 0.01;
+export const MARKET_FEE = 0.001;
 /** Highest fee the admin can set. */
 export const MAX_MARKET_FEE = 0.2;
 /** Millicredits in one reference hour. */

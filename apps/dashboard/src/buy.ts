@@ -242,7 +242,7 @@ export async function marketPage(ui: Ui) {
     <h1>Market</h1>
     <p class="muted">Readers' idle browser capacity, sold by the sites they read, to buyers running AI jobs on public content.
     A batch auction runs at most every ${m.interval} seconds, and only while there are bids and readers.
-    Everyone pays the same clearing price. The fee is ${Math.round(m.fee * 100)}% of each sale.</p>
+    Everyone pays the same clearing price. The fee is ${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of each sale.</p>
     <div class="notice small"><b>Test mode:</b> prices are real auction results, but no money moves yet.</div>
     <div class="card">
       <h2>Last price</h2>

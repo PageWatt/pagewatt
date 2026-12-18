@@ -98,7 +98,7 @@ export class UI {
           <li>Uses at most ${cap}% of your ${device}, only while this tab is open and in view.</li>
           <li>Downloads an AI model once (about ${mb} MB, from Hugging Face).</li>
           <li>Runs only approved, sandboxed AI models. No mining, no personal data.</li>
-          <li>1 task in 20 (5%) goes to PageWatt's own public-data jobs, which keep its servers running.</li>
+          <li>1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep its servers running.</li>
           <li>You see a meter the whole time and can stop with one click.</li>
         </ul>
         <div class="row">

@@ -441,8 +441,8 @@ function capacityCard(cap: any): string {
       ${choice('off', 'Stop', 'readers only ever work for this site.')}
       <div id="idle-msg"></div>
       <p class="muted small">Readers are told about this in the consent banner before anything runs. The banner also tells them that
-      1 task in 20 (5%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>
-      ${days.length ? `<table><tr><th>Day</th><th>Own work</th><th>Earned</th><th>Bought</th><th>Donated</th><th>PageWatt 5%</th></tr>
+      1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>
+      ${days.length ? `<table><tr><th>Day</th><th>Own work</th><th>Earned</th><th>Bought</th><th>Donated</th><th>PageWatt 1%</th></tr>
         ${days.map(d => `<tr><td>${d}</td>${kinds.map(k => `<td>${cell(d, k)}</td>`).join('')}</tr>`).join('')}</table>
         <p class="small muted">Credits of work (tasks).</p>` : ''}
       ${cap.entries.length ? `<h2 style="margin-top:14px">Ledger</h2><table><tr><th>When</th><th>What</th><th>Credits</th></tr>

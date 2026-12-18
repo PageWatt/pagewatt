@@ -352,7 +352,7 @@ export default {
       // A buyer's queue has no visitors of its own: its jobs run only through market claims.
       if (isBuyerSite(r.site)) return json({ lease: null, retryAfter: 3600, reason: 'Not a website.' } satisfies LeaseResponse);
       const agreed = Array.isArray(r.accept) ? r.accept : [];
-      // Platform share (§3.4): 1 task in 20 for PageWatt's own public-data jobs, when the visitor was told.
+      // Platform share (§3.4): 1 task in 100 for PageWatt's own public-data jobs, when the visitor was told.
       if (agreed.includes('platform') && r.site !== PLATFORM_SITE && Math.random() < PLATFORM_SHARE) {
         const p: LeaseResponse = await queue(env, PLATFORM_SITE).lease(r, { via: r.site, mode: 'platform' });
         if (p.lease !== null) return json(p);
@@ -618,7 +618,7 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
   // The platform fee (a fraction of each sale, 0 to MAX_MARKET_FEE): PUT /v1/market/fee {fee}
   if (what === 'fee' && req.method === 'PUT') {
     const fee = (await body<{ fee?: number }>(req))?.fee;
-    if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, 'fee: a fraction from 0 to 0.2 (0.01 = 1%)');
+    if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, 'fee: a fraction from 0 to 0.2 (0.001 = 0.1%)');
     return json({ ok: true, fee });
   }
   if (what === 'bids' && id && req.method === 'DELETE') return (await m.cancelBid(id)) ? json({ ok: true }) : fail(404, 'no open bid with that id');

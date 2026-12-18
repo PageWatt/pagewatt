@@ -313,7 +313,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
   if (p3 === 'fee' && !p4 && req.method === 'PUT') {
     const fee = input.fee;
     const before = await m.fee();
-    if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, `fee: a fraction from 0 to ${MAX_MARKET_FEE} (0.01 = 1%)`);
+    if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, `fee: a fraction from 0 to ${MAX_MARKET_FEE} (0.001 = 0.1%)`);
     await a.log('market.fee', 'market', note, { from: before, to: fee });
     return json({ ok: true, fee });
   }

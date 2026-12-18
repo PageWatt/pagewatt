@@ -45,7 +45,7 @@ const MODES: Array<[string, string]> = [
   ['own', 'For the sites you were reading'],
   ['exchange', 'For other sites (their credits went to the site you read)'],
   ['cause', 'For open-data causes'],
-  ['platform', "For PageWatt's servers (the disclosed 5%)"]
+  ['platform', "For PageWatt's servers (the disclosed 1%)"]
 ];
 
 function view(t: Impact, mine: boolean): string {
