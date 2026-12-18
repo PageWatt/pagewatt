@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perpetual jobs · PageWatt docs</title>
+<meta name="description" content="Jobs that keep running: PageWatt checks your sitemap again on a schedule and processes only new or changed pages.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Perpetual jobs</h1>
+<p class="lead">A site indexer that never goes stale: the job watches your sitemap and processes new and changed pages, until you cancel it.</p>
+</header>
+<article class="prose">
+<h2>How it works</h2>
+<ul>
+<li>Create a sitemap job (search index or prompt job) with <code>watchHours</code>, from 6 to 720.</li>
+<li>Every <code>watchHours</code>, PageWatt reads the sitemap again. New pages are read. Known pages are read again only if their <code>&lt;lastmod&gt;</code> changed, or if the sitemap gives none.</li>
+<li>A page whose extracted text is unchanged (same SHA-256) creates no work. A changed page gets new tasks; its new results replace the old ones (same <code>ref</code>, higher <code>seq</code>).</li>
+<li>A finished job with new work becomes active again, and your <code>job.done</code> webhook fires again when the new work is done.</li>
+<li>Checks happen on demand, when readers visit (at most every 10 minutes per site), not on a timer per job. A site with no visitors is checked at the next visit.</li>
+</ul>
+<h2>Start one</h2>
+<p>Dashboard: in <strong>Run a prompt over your pages</strong>, tick <strong>Keep it running</strong>. API:</p>
+<div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
+  -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
+  -d '{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;, &quot;watchHours&quot;: 24}'</code></pre></div>
+<p>The job status shows <code>watch: {everyHours, lastCheck}</code>. Cancel the job to stop watching.</p>
+<h2>Tips</h2>
+<ul>
+<li>Keep <code>&lt;lastmod&gt;</code> accurate in your sitemap: unchanged pages are then not even downloaded.</li>
+<li>Pages that disappear from the sitemap keep their old results; filter them out with the sitemap if you need to.</li>
+<li>Up to 1,000 pages per job, on your verified domain only.</li>
+</ul>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/prompts/"><small>Previous</small>Prompts over pages</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>
