@@ -1,12 +1,15 @@
 // PageWatt dashboard: log in, add and verify a site, install the snippet, run jobs (Workload),
-// API keys and webhooks. Plain DOM, no framework.
+// API keys and webhooks; organizations, members and sharing (org.ts). Plain DOM, no framework.
+// Everything acts on the current organization, chosen in the header's organization picker.
 
 import { buyPage, marketPage, orderPage, type Ui } from './buy.ts';
 import { billingPage } from './money.ts';
+import { bindOrgPicker, confirmDialog, invitePage, orgPage, orgPicker, roleBadge, toast, type MeInfo } from './org.ts';
 import { bindSell, earningsCard, sellCard, speedrunAction, speedrunForm, speedrunLine, type SiteMarket, type Speedrun } from './sell.ts';
 
 const $app = document.getElementById('app')!;
 const $who = document.getElementById('who')!;
+const $org = document.getElementById('org-slot')!;
 
 // ---- Helpers ----
 
@@ -47,12 +50,23 @@ async function route() {
   clearTimeout(poll);
   const path = location.pathname;
   try {
-    if (path === '/login') return await loginPage();
-    if (path === '/market') { $who.textContent = ''; return await marketPage(ui()); }
-    const me = await api('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
-    if (!me) return go('/login');
-    $who.innerHTML = `${esc(me.email)} <button id="logout">Log out</button>`;
+    if (path === '/login') { $org.innerHTML = ''; return await loginPage(); }
+    if (path === '/market') { $who.textContent = ''; $org.innerHTML = ''; return await marketPage(ui()); }
+    const me = await api<MeInfo>('GET', '/me').catch(e => { if (e instanceof ApiError && e.status === 401) return null; throw e; });
+    if (!me) {
+      // An invitation link opened before logging in: come back to it after the login.
+      const token = new URLSearchParams(location.hash.slice(1)).get('token');
+      if (path === '/invite' && token) sessionStorage.setItem('pw_invite', token);
+      return go('/login');
+    }
+    if (path !== '/invite' && sessionStorage.getItem('pw_invite')) return go('/invite');
+    $who.innerHTML = `<span class="who-email">${esc(me.email)}</span> <button id="logout">Log out</button>`;
     document.getElementById('logout')!.onclick = async () => { await api('POST', '/auth/logout'); go('/login'); };
+    $org.innerHTML = orgPicker(ui(), me);
+    bindOrgPicker(ui(), me);
+    if (path === '/invite') return await invitePage(ui());
+    const org = path.match(/^\/org(?:\/([a-z-]+))?$/);
+    if (org) return await orgPage(ui(), org[1] ?? 'members');
     if (path === '/buy') return await buyPage(ui());
     if (path === '/billing') return await billingPage(ui());
     const o = path.match(/^\/buy\/orders\/([0-9a-f-]{36})$/);
@@ -112,24 +126,26 @@ async function loginPage() {
   };
 }
 
-function homePage(me: { sites: any[] }) {
+function homePage(me: MeInfo) {
+  const canAdd = me.permissions.includes('sites.add');
   $app.innerHTML = `
-    <h1>Your sites</h1>
+    <h1>Sites <span class="small muted">${esc(me.org.personal ? 'Personal' : me.org.name)}</span></h1>
     <div class="card">
-      ${me.sites.length ? `<table><tr><th>Site</th><th>Status</th><th></th></tr>
+      ${me.sites.length ? `<div class="table-wrap"><table><tr><th>Site</th><th>Status</th><th>Access</th><th></th></tr>
         ${me.sites.map(s => `<tr><td><b>${esc(s.domain)}</b><div class="small muted">id ${esc(s.id)}</div></td>
           <td>${s.verified ? '<span class="badge ok">verified</span>' : '<span class="badge warn">not verified yet</span>'}</td>
-          <td><a href="/sites/${esc(s.id)}" data-nav>Open</a></td></tr>`).join('')}</table>`
-        : '<p class="muted">No site yet. Add the first one below.</p>'}
+          <td>${s.shared ? `<span class="badge">shared by ${esc(s.shared.from)}</span> ${roleBadge(s.shared.role)}` : roleBadge(me.org.role)}</td>
+          <td><a href="/sites/${esc(s.id)}" data-nav>Open</a></td></tr>`).join('')}</table></div>`
+        : `<p class="muted">No site yet.${canAdd ? ' Add the first one below.' : ''}</p>`}
     </div>
-    <div class="card">
+    ${canAdd ? `<div class="card">
       <h2>Add a site</h2>
       <p class="muted small">The domain whose public pages your readers will process, e.g. <code>example.com</code> or <code>blog.example.com</code>.</p>
       <form class="row" id="add"><input type="text" name="domain" placeholder="example.com" required><button class="primary">Add site</button></form>
       <div id="add-msg"></div>
-    </div>`;
-  const form = document.getElementById('add') as HTMLFormElement;
-  form.onsubmit = async e => {
+    </div>` : ''}`;
+  const form = document.getElementById('add') as HTMLFormElement | null;
+  if (form) form.onsubmit = async e => {
     e.preventDefault();
     try {
       const s = await api('POST', '/me/sites', { domain: (form.elements.namedItem('domain') as HTMLInputElement).value });
@@ -148,12 +164,17 @@ async function sitePage(id: string) {
     api<SiteMarket>('GET', `/me/sites/${id}/market`).catch(() => null)
   ]) : [null, null];
   const runs = new Map<string, Speedrun>((mk?.speedruns ?? []).map(s => [s.job, s]));
+  // What the member's role (and, for a shared site, the share's role) allows here; the platform checks again.
+  const may = (a: string) => (site.permissions as string[]).includes(a);
+  const shares = may('site.manage') && !site.shared ? (await api('GET', `/me/sites/${id}/shares`).catch(() => ({ shares: [] }))).shares as any[] : [];
   const searchJob = jobs.find(j => j.name === 'search-index' && (j.state === 'done' || j.state === 'active'));
 
   $app.innerHTML = `
     <p class="small"><a href="/" data-nav>← Your sites</a></p>
     <h1>${esc(site.domain)} ${site.verified ? '<span class="badge ok">verified</span>' : '<span class="badge warn">not verified yet</span>'}</h1>
-    ${site.verified ? '' : verifyCard(site)}
+    ${site.shared ? `<div class="notice small">Shared with your organization by <b>${esc(site.shared.from)}</b> with the ${roleBadge(site.shared.role)} role.
+      Its owners keep the domain, its verification and its billing.</div>` : ''}
+    ${site.verified ? '' : may('site.manage') ? verifyCard(site) : '<div class="card"><p class="muted">An owner or admin must verify this domain first.</p></div>'}
     ${site.verified ? `
     <div class="card">
       <h2>1. Install</h2>
@@ -161,7 +182,7 @@ async function sitePage(id: string) {
       nothing runs unless they say yes. It shows only when there is work for your site.</p>
       <pre id="snippet">${esc(site.snippet)}</pre><button id="copy-snippet">Copy</button>
     </div>
-    <div class="card">
+    <div class="card${may('jobs.manage') ? '' : ' ro'}">
       <h2>2. Workload</h2>
       <div id="jobs">${jobsTable(id, jobs, runs)}</div>
       <div id="speedrun"></div>
@@ -184,8 +205,8 @@ async function sitePage(id: string) {
       </details>
       <div id="job-msg"></div>
     </div>
-    ${cap ? capacityCard(cap) : ''}
-    ${mk ? sellCard(ui(), mk) + earningsCard(ui(), mk) : ''}
+    ${cap ? `<div class="${may('site.manage') ? '' : 'ro'}">${capacityCard(cap)}</div>` : ''}
+    ${mk ? (may('site.manage') ? sellCard(ui(), mk) : '') + earningsCard(ui(), mk) : ''}
     <div class="card">
       <h2>3. Search box</h2>
       ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
@@ -196,25 +217,29 @@ async function sitePage(id: string) {
     <div class="card">
       <h2>API keys</h2>
       <p class="muted small">For scripts and CI: <code>Authorization: Bearer pw_…</code> on <code>https://api.pagewatt.com/v1/sites/${esc(id)}/jobs</code>.</p>
-      ${site.apiKeys.length ? `<table><tr><th>Label</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr>
-        ${site.apiKeys.map((k: any) => `<tr><td>${esc(k.label)}</td><td><code>${esc(k.prefix)}…</code></td><td>${when(k.created)}</td><td>${when(k.last_used)}</td>
-        <td><button class="danger" data-revoke="${esc(k.prefix)}">Revoke</button></td></tr>`).join('')}</table>` : ''}
-      <form class="row" id="new-key"><input type="text" name="label" placeholder="Label, e.g. deploy script" maxlength="60"><button>Create API key</button></form>
+      ${site.apiKeys.length ? `<div class="table-wrap"><table><tr><th>Label</th><th>Key</th><th>Access</th><th>Created</th><th>Last used</th><th></th></tr>
+        ${site.apiKeys.map((k: any) => `<tr><td>${esc(k.label)}${k.created_by_email ? `<div class="small muted">by ${esc(k.created_by_email)}</div>` : ''}</td><td><code>${esc(k.prefix)}…</code></td>
+        <td>${k.role === 'read' ? '<span class="role role-viewer">Read</span>' : '<span class="role role-developer">Jobs</span>'}</td><td>${when(k.created)}</td><td>${when(k.last_used)}</td>
+        <td>${may('keys.manage') ? `<button class="danger" data-revoke="${esc(k.prefix)}">Revoke</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
+      ${may('keys.manage') ? `<form class="row" id="new-key"><input type="text" name="label" placeholder="Label, e.g. deploy script" maxlength="60">
+        <select name="role" aria-label="Access"><option value="jobs">Jobs: list, create and control jobs</option><option value="read">Read: list jobs and results only</option></select>
+        <button>Create API key</button></form>` : ''}
       <div id="key-msg"></div>
     </div>
+    ${shares.length || (may('site.manage') && !site.shared) ? sharingCard(site, shares) : ''}
     <div class="card">
       <h2>Webhook</h2>
       <p class="muted small">We POST <code>{"event":"job.done", …}</code> when a job finishes, signed with
       <code>PageWatt-Signature: t=…,v1=HMAC-SHA256(secret, "t.body")</code>.</p>
       ${site.webhook.url ? `<p>Sending to <code>${esc(site.webhook.url)}</code> <button id="hook-test">Send a test</button> <button class="danger" id="hook-del">Remove</button></p>` : ''}
-      <form class="row" id="hook"><input type="url" name="url" placeholder="https://example.com/hooks/pagewatt" required><button>${site.webhook.url ? 'Replace' : 'Set webhook'}</button></form>
+      ${may('jobs.manage') ? `<form class="row" id="hook"><input type="url" name="url" placeholder="https://example.com/hooks/pagewatt" required><button>${site.webhook.url ? 'Replace' : 'Set webhook'}</button></form>` : ''}
       <div id="hook-msg"></div>
     </div>` : ''}
-    <div class="card">
+    ${site.shared ? '' : may('site.manage') ? `<div class="card">
       <h2>Remove this site</h2>
-      <p class="muted small">Deletes the site, its API keys and verification. Readers' browsers stop getting work for it.</p>
+      <p class="muted small">Deletes the site, its API keys, its shares and verification. Readers' browsers stop getting work for it.</p>
       <button class="danger" id="remove">Remove ${esc(site.domain)}</button>
-    </div>`;
+    </div>` : ''}`;
 
   const on = (sel: string, ev: string, fn: (e: Event) => void) => { const el = document.querySelector(sel); if (el) el.addEventListener(ev, fn); };
   const msg = (where: string, html: string) => { document.getElementById(where)!.innerHTML = html; };
@@ -270,6 +295,7 @@ async function sitePage(id: string) {
     try { await api('POST', `/sites/${id}/jobs/${b.dataset.job}/${b.dataset.act}`); void route(); } catch (x) { err('job-msg')(x); }
   });
   if (mk) bindSell(ui(), id, mk, () => void route());
+  if (!may('site.manage')) document.querySelectorAll<HTMLInputElement>('input[name=idle]').forEach(r => { r.disabled = true; });
   document.querySelectorAll<HTMLInputElement>('input[name=idle]').forEach(r => r.onchange = async () => {
     try { await api('PUT', `/me/sites/${id}/idle`, { choice: r.value }); msg('idle-msg', '<div class="notice">Saved.</div>'); }
     catch (x) { err('idle-msg')(x); }
@@ -278,7 +304,7 @@ async function sitePage(id: string) {
     e.preventDefault();
     const f = e.target as HTMLFormElement;
     try {
-      const k = await api('POST', `/me/sites/${id}/api-keys`, { label: (f.elements.namedItem('label') as HTMLInputElement).value || 'API key' });
+      const k = await api('POST', `/me/sites/${id}/api-keys`, { label: (f.elements.namedItem('label') as HTMLInputElement).value || 'API key', role: (f.elements.namedItem('role') as HTMLSelectElement).value });
       msg('key-msg', `<div class="notice">Copy this key now: it won't be shown again.<pre>${esc(k.key)}</pre></div>`);
     } catch (x) { err('key-msg')(x); }
   });
@@ -301,8 +327,20 @@ async function sitePage(id: string) {
   });
   on('#hook-del', 'click', async () => { await api('DELETE', `/me/sites/${id}/webhook`); void route(); });
   on('#remove', 'click', async () => {
-    if (!confirm(`Remove ${site.domain} from PageWatt?`)) return;
+    if (!(await confirmDialog(ui(), `Remove ${esc(site.domain)}?`, 'The site, its API keys, its shares with other organizations and its verification are deleted. Readers\' browsers stop getting work for it.', 'Remove site'))) return;
     await api('DELETE', `/me/sites/${id}`); go('/');
+  });
+  on('#share', 'submit', async e => {
+    e.preventDefault();
+    const f = e.target as HTMLFormElement;
+    try {
+      const r = await api('POST', `/me/sites/${id}/shares`, { org: (f.elements.namedItem('org') as HTMLInputElement).value.trim(), role: (f.elements.namedItem('role') as HTMLSelectElement).value });
+      toast(`Shared with ${r.org.name}.`); void route();
+    } catch (x) { err('share-msg')(x); }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-unshare]').forEach(b => b.onclick = async () => {
+    if (!(await confirmDialog(ui(), 'Stop sharing?', `${esc(b.dataset.name)} loses access to ${esc(site.domain)} at once.`, 'Stop sharing'))) return;
+    try { await api('DELETE', `/me/sites/${id}/shares/${b.dataset.unshare}`); void route(); } catch (x) { err('share-msg')(x); }
   });
 
   // Live progress while something is running.
@@ -317,6 +355,21 @@ async function sitePage(id: string) {
     };
     poll = setTimeout(tick, 5000);
   }
+}
+
+function sharingCard(site: any, shares: any[]): string {
+  return `
+    <div class="card">
+      <h2>Sharing</h2>
+      <p class="muted small">Let another organization work on ${esc(site.domain)}: <b>viewer</b> sees jobs, capacity and earnings;
+      <b>developer</b> also runs jobs, webhooks and API keys. Domain, verification, selling and billing stay with your organization.</p>
+      ${shares.length ? `<div class="table-wrap"><table><tr><th>Organization</th><th>Access</th><th>Since</th><th></th></tr>
+        ${shares.map(s => `<tr><td>${esc(s.org.name)}<div class="small muted"><code>${esc(s.org.id)}</code></div></td><td>${roleBadge(s.role)}</td><td>${when(s.since)}</td>
+        <td><button class="danger" data-unshare="${esc(s.org.id)}" data-name="${esc(s.org.name)}">Stop sharing</button></td></tr>`).join('')}</table></div>` : ''}
+      <form class="row" id="share"><input type="text" name="org" placeholder="Organization ID (in its Organization settings)" required>
+        <select name="role" aria-label="Access"><option value="viewer">Viewer</option><option value="developer">Developer</option></select><button>Share</button></form>
+      <div id="share-msg"></div>
+    </div>`;
 }
 
 function verifyCard(site: any): string {
