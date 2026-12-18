@@ -247,14 +247,21 @@ export async function orgPage(ui: Ui, tab: string) {
   }
 
   if (tab === 'sites') {
+    const offers = (await api('GET', '/me/share-offers').then(r => r.offers as any[]).catch(() => []));
     el.innerHTML = `
+      ${offers.length ? `<div class="card flush">
+        <div class="toolbar"><div><h2>Offers sent to your email</h2><p class="small muted">Another organization offered you access to one of its sites. Accepting adds it to <b>this</b> organization (switch organization first to pick another).</p></div></div>
+        ${table(`<thead><tr><th>Site</th><th>From</th><th>Access</th><th>Expires</th><th class="actions"></th></tr></thead><tbody>
+          ${offers.map(f => `<tr><td><b>${esc(f.domain)}</b></td><td>${esc(f.from)}${f.by ? `<div class="small muted">${esc(f.by)}</div>` : ''}</td><td>${roleBadge(f.role)}</td><td class="muted nowrap">${day(f.expires)}</td>
+            <td class="actions">${may('org.edit') ? `<button class="primary" data-offer-accept="${esc(f.id)}">Accept</button>` : ''} <button data-offer-decline="${esc(f.id)}">Decline</button></td></tr>`).join('')}</tbody>`)}
+      </div>` : ''}
       <div class="card flush">
         <div class="toolbar"><div><h2>Shared with this organization</h2><p class="small muted">Sites other organizations let you work on. Their owners keep the domain, its verification and its billing.</p></div></div>
         ${o.sharedWithUs.length ? table(`<thead><tr><th>Site</th><th>Owned by</th><th>Your access</th><th>Since</th><th class="actions"></th></tr></thead><tbody>
           ${o.sharedWithUs.map((s: any) => `<tr><td><a href="/sites/${esc(s.site)}" data-nav><b>${esc(s.domain)}</b></a><div class="small muted">${esc(s.site)}</div></td>
             <td>${esc(s.from.name)}</td><td>${roleBadge(s.role)}</td><td class="muted nowrap">${day(s.since)}</td>
             <td class="actions">${may('org.edit') ? `<button class="danger" data-drop="${esc(s.site)}" data-domain="${esc(s.domain)}">Remove</button>` : ''}</td></tr>`).join('')}</tbody>`)
-          : empty('No shared sites', `To work on another organization's site, give its admins this organization's ID: <code>${esc(o.org.id)}</code>.`)}
+          : empty('No shared sites', `To work on another organization's site, give its admins this organization's ID: <code>${esc(o.org.id)}</code>, or your email address.`)}
       </div>
       <div class="card flush">
         <div class="toolbar"><div><h2>Shared by this organization</h2><p class="small muted">To share a site, open it and use <b>Sharing</b>. Shares give viewer or developer access to that site only.</p></div></div>
@@ -264,6 +271,12 @@ export async function orgPage(ui: Ui, tab: string) {
             <td class="actions">${may('site.manage') ? `<button class="danger" data-unshare="${esc(s.site)}" data-org="${esc(s.org.id)}" data-name="${esc(s.org.name)}" data-domain="${esc(s.domain)}">Stop sharing</button>` : ''}</td></tr>`).join('')}</tbody>`)
           : empty('Nothing shared', 'None of this organization\'s sites is shared with another organization.')}
       </div>`;
+    el.querySelectorAll<HTMLButtonElement>('[data-offer-accept]').forEach(b => b.onclick = async () => {
+      try { await api('POST', `/me/share-offers/${b.dataset.offerAccept}/accept`); toast('Shared site added.'); reload(); } catch (e) { fail(e); }
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-offer-decline]').forEach(b => b.onclick = async () => {
+      try { await api('POST', `/me/share-offers/${b.dataset.offerDecline}/decline`); reload(); } catch (e) { fail(e); }
+    });
     el.querySelectorAll<HTMLButtonElement>('[data-drop]').forEach(b => b.onclick = async () => {
       if (!(await confirmDialog(ui, 'Remove shared site?', `This organization loses access to ${esc(b.dataset.domain)}. Its owners can share it again.`, 'Remove'))) return;
       try { await api('DELETE', `/me/org/shared/${b.dataset.drop}`); reload(); } catch (e) { fail(e); }

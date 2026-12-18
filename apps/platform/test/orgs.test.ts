@@ -199,6 +199,40 @@ describe('organizations through the API', () => {
     expect(adaId).not.toBe(carolOrg);
   });
 
+  it('shares by the name of one of my organizations, or by email as an offer that reveals nothing', async () => {
+    const p = platform();
+    const ada = await p.login('ada@example.org'), carol = await p.login('carol@example.org');
+    const site = (await p.call(ada, 'POST', '/v1/me/sites', { domain: 'tales.example' })).data;
+    await p.owners.markVerified((await p.owners.site(site.id))!);
+    const second = (await p.call(ada, 'POST', '/v1/me/orgs', { name: 'Example Press' })).data;
+    await p.call(carol, 'POST', '/v1/me/orgs', { name: 'Carol Media' });
+    const personal = async (email: string, token: string) => p.call(token, 'POST', `/v1/me/orgs/${(await p.owners.ownerFor(email)).id}/switch`);
+    await personal('ada@example.org', ada); await personal('carol@example.org', carol);
+
+    // A name resolves only among my own organizations: another person's organization name is not found.
+    expect((await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'example press', role: 'viewer' })).data).toMatchObject({ org: { id: second.id } });
+    const other = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'Carol Media', role: 'viewer' });
+    expect(other.status).toBe(400);
+    expect(other.data.error).toMatch(/email/);
+
+    // By email: the same 202 whether the address has an account or not.
+    const known = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'Carol@Example.org', role: 'developer' });
+    const unknown = await p.call(ada, 'POST', `/v1/me/sites/${site.id}/shares`, { org: 'nobody@example.org', role: 'developer' });
+    expect(known.status).toBe(202);
+    expect(unknown.status).toBe(202);
+    expect(Object.keys(known.data)).toEqual(Object.keys(unknown.data));
+    expect((await p.call(carol, 'GET', `/v1/me/sites/${site.id}`)).status).toBe(404);
+
+    // Carol sees the offer and accepts it into her current organization.
+    const offers = (await p.call(carol, 'GET', '/v1/me/share-offers')).data.offers;
+    expect(offers).toMatchObject([{ domain: 'tales.example', role: 'developer', by: 'ada@example.org' }]);
+    expect((await p.call(ada, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(400); // not ada's email
+    expect((await p.call(carol, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(200);
+    expect((await p.call(carol, 'GET', `/v1/me/sites/${site.id}`)).data).toMatchObject({ shared: { role: 'developer' } });
+    expect((await p.call(carol, 'POST', `/v1/me/share-offers/${offers[0].id}/accept`)).status).toBe(400); // used once
+    expect((await p.call(carol, 'GET', '/v1/me/share-offers')).data.offers).toEqual([]);
+  });
+
   it('API keys have a role: read keys list jobs, jobs keys change them', async () => {
     const p = platform();
     const ada = await p.login('ada@example.org');

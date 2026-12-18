@@ -23,6 +23,10 @@
 // Site sharing (from index.ts, once the site is resolved for the current organization):
 //   GET    /v1/me/sites/:id/shares            organizations the site is shared with          site.view
 //   POST   /v1/me/sites/:id/shares {org, role} share with another organization (viewer|developer) site.manage
+//          org: an organization ID, the name of one of my organizations, or an email (an offer: 202, same answer either way)
+//   GET    /v1/me/share-offers                offers sent to my email
+//   POST   /v1/me/share-offers/:id/accept     accept into the current organization                org.edit
+//   POST   /v1/me/share-offers/:id/decline
 //   DELETE /v1/me/sites/:id/shares/:org       stop sharing (or, from the receiving side, drop it: org.edit)
 
 import { dashboard, providers, sendEmail } from './auth.ts';
@@ -45,7 +49,7 @@ const memberView = (m: { owner: string; email: string; role: Role; created: numb
 
 export async function orgRoutes(req: Request, env: Env, owners: Owners, me: Me, parts: string[]): Promise<Response | null> {
   const [, , area, a, b] = parts; // v1 me <area> <a> <b>
-  if (area !== 'orgs' && area !== 'org' && area !== 'invites' && area !== 'sessions') return null;
+  if (area !== 'orgs' && area !== 'org' && area !== 'invites' && area !== 'share-offers' && area !== 'sessions') return null;
   if (!env.DB) return fail(501, 'Organizations need the account database.');
   const orgs = orgsFor(env);
   const need = (action: Action) => (can(me, action) ? null : fail(403, denied(action)));
@@ -83,6 +87,23 @@ export async function orgRoutes(req: Request, env: Env, owners: Owners, me: Me, 
       await audit(env, req, me, 'invite.decline', me.email, null, i.org);
       return json({ ok: true });
     }
+    return fail(404, 'not found');
+  }
+
+  // ---- Site share offers sent to my email (accepted into the current organization) ----
+  if (area === 'share-offers') {
+    if (!a && req.method === 'GET')
+      return json({ offers: (await orgs.shareOffersFor(me.email)).map(f => ({ id: f.id, site: f.site, domain: f.domain, role: f.role, from: f.from_name, by: f.from_email, created: f.created, expires: f.expires })) });
+    if (a && b === 'accept' && req.method === 'POST') {
+      if (!can(me, 'org.edit')) return fail(403, denied('org.edit'));
+      const out = await orgs.acceptShareOffer(me.email, a, me.org);
+      if ('error' in out) return fail(400, out.error);
+      await audit(env, req, me, 'share.receive', out.domain, `accepted an offer as ${out.role}`);
+      await audit(env, req, me, 'site.share', out.domain, `with ${me.orgName} (${me.org}) as ${out.role}, offer accepted by ${me.email}`, out.from);
+      return json({ ok: true, site: out.site, role: out.role });
+    }
+    if (a && b === 'decline' && req.method === 'POST')
+      return (await orgs.declineShareOffer(me.email, a)) ? json({ ok: true }) : fail(404, 'offer not found');
     return fail(404, 'not found');
   }
 
@@ -231,7 +252,16 @@ export async function shareRoutes(req: Request, env: Env, me: Me, site: Site & {
     if (!can(me, 'site.manage', res)) return fail(403, denied('site.manage'));
     const r = await body<{ org?: string; role?: string }>(req);
     const out = await orgs.share(site, typeof r?.org === 'string' ? r.org.trim() : r?.org, r?.role, me.id);
-    if ('error' in out) return fail(400, out.error);
+    if ('error' in out) return fail(out.status ?? 400, out.error);
+    if ('offer' in out) {
+      // Same answer whether or not the address has an account: sharing by email reveals nothing.
+      const link = `${dashboard(env)}/org/sites`;
+      await sendEmail(env, out.email, `${me.orgName} wants to share ${site.domain} with you on PageWatt`,
+        `${me.email} (${me.orgName}) offers you ${r!.role} access to ${site.domain} on PageWatt.\n\nLog in with ${out.email} and open Organization > Shared sites to accept it into one of your organizations (valid 7 days):\n\n${link}\n\nIf you don't know them, ignore this email.`,
+        `<p>${esc(me.email)} (${esc(me.orgName)}) offers you <b>${r!.role}</b> access to <b>${esc(site.domain)}</b> on PageWatt.</p><p><a href="${link}">Review the offer</a> (log in with ${esc(out.email)}; valid 7 days).</p><p>If you don't know them, ignore this email.</p>`).catch(() => null);
+      await audit(env, req, me, 'site.share', site.domain, `offered to ${out.email} as ${r!.role}`);
+      return json({ ok: true, offer: true, message: `If ${out.email} has or creates a PageWatt account, they can accept the offer in Organization > Shared sites for 7 days.` }, 202);
+    }
     await audit(env, req, me, 'site.share', site.domain, `with ${out.org.name} (${out.org.id}) as ${r!.role}`);
     await audit(env, req, me, 'share.receive', site.domain, `from ${me.orgName} as ${r!.role}`, out.org.id);
     return json({ ok: true, org: { id: out.org.id, name: out.org.name }, role: r!.role }, 201);
