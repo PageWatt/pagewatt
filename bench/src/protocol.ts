@@ -39,6 +39,10 @@ export interface RunResult {
   unit: WorkUnit['unit'];
   p50ms: number;
   stopped: boolean;
+  /** Preset "generate": prompt tokens read and tokens written per busy second, and busy seconds per page. */
+  promptTokensPerSecond?: number;
+  outputTokensPerSecond?: number;
+  secondsPerPage?: number;
 }
 
 export interface QualityRow {

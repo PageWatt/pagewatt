@@ -8,6 +8,7 @@ import {
   type Backend, type JobSpec, type TaskInfo, type WorkUnit
 } from '@pagewatt/spec';
 import { toJson, textOf } from './normalize.ts';
+import { loadGenerateTask } from './generate.ts';
 
 export { wordErrorRate, normalizeWords } from '@pagewatt/spec';
 export { toJson, textOf, encodeWav } from './normalize.ts';
@@ -52,7 +53,7 @@ export async function loadTask(
   onProgress?: (p: LoadProgress) => void
 ): Promise<LoadedTask> {
   // Prompt over pages: its own path (chat template, greedy decoding, strict output modes).
-  if (job.preset === 'generate') return (await import('./generate.ts')).loadGenerateTask(tf, job, backend, onProgress);
+  if (job.preset === 'generate') return loadGenerateTask(tf, job, backend, onProgress);
   const task = taskInfo(job);
   const unit = workUnit(job);
   const dtype = dtypeFor(job, backend);

@@ -24,6 +24,10 @@ const NOTES: Record<string, string> = {
   'sentiment-distilbert': 'Positive/negative sentiment of English text. About 68 MB on CPU, 268 MB on GPU.',
   'classify-image-mobilevit': 'Labels a photo with ImageNet classes. 23 MB. Full precision on both backends: the 8-bit build labelled cats as "stove".',
   'detect-objects-yolos': 'Finds and boxes objects in a photo (COCO classes). About 10 MB on CPU, 26 MB on GPU.',
+  'generate-qwen2-5-0-5b': 'Prompt over pages, summary (text). Qwen2.5 0.5B Instruct, multilingual, q4f16: 493 MB, GPU only (needs shader-f16).',
+  'classify-qwen2-5-0-5b': 'Prompt over pages, classify into 6 topics (label). Quality samples show the expected label: count matches.',
+  'extract-qwen2-5-0-5b': 'Prompt over pages, extract fields (JSON schema). Answers that break the schema are refused, as on the platform.',
+  'generate-smollm2-360m': 'Prompt over pages, summary (text). SmolLM2 360M Instruct, English, q4f16: 276 MB, GPU only. Faster, weaker.',
   'alt-text-vit-gpt2': 'Writes a one-line caption for a photo (draft alt text). About 0.3 GB on CPU, more on GPU.'
 };
 const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural: string }> = {
@@ -34,6 +38,7 @@ const UNIT_WORDS: Record<WorkUnit['unit'], { per: string; short: string; plural:
 };
 const defaultBatch = (j: JobSpec) => {
   const t = taskInfo(j);
+  if (j.preset === 'generate') return '1';
   return t.input === 'audio' || t.input === 'image' ? '4' : t.batch ? '16' : '8';
 };
 
@@ -185,7 +190,9 @@ function onWorkerMessage(e: MessageEvent<FromWorker>) {
   } else if (m.type === 'done') {
     runs.unshift(m.result); runs = runs.slice(0, 100); save();
     $('kBig').textContent = fmt(m.result.unitsPerSecond * 60);
-    finish(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.`);
+    const g = m.result.outputTokensPerSecond !== undefined
+      ? ` Generation (busy): ${fmt(m.result.promptTokensPerSecond ?? NaN, 0)} prompt tokens/s read, ${fmt(m.result.outputTokensPerSecond, 1)} tokens/s written, ${fmt(m.result.secondsPerPage ?? NaN, 1)} s per page.` : '';
+    finish(`Finished ${m.result.job} on ${label(m.result.backend)} in ${fmt(m.result.seconds, 1)} s${m.result.loadSeconds ? ` (model load ${fmt(m.result.loadSeconds, 1)} s)` : ''}.${g}`);
     render();
   } else if (m.type === 'quality') {
     const prev = quality[m.job];
@@ -289,13 +296,15 @@ function renderRuns() {
   if (!runs.length) { $('runsBody').innerHTML = '<tr><td colspan="9" class="mute">No runs yet.</td></tr>'; return; }
   $('runsBody').innerHTML = runs.map(r => {
     const unit = runUnit(r);
-    return `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${unit ? UNIT_WORDS[unit].short : ''}/s`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`;
+    return `<tr>${td('When', esc(new Date(r.when).toLocaleString()) + (r.stopped ? ' <span class="mute">(stopped)</span>' : ''))}${td('Job', esc(r.job))}${td('Backend', esc(label(r.backend)))}${td('Cap', r.cap + '%')}${td('Batch', String(r.batch))}${td('Load (s)', String(r.loadSeconds))}${td('Inputs/s', fmt(r.inputsPerSecond, 2))}${td('Throughput', `${fmt(r.unitsPerSecond, r.unitsPerSecond < 100 ? 1 : 0)} ${unit ? UNIT_WORDS[unit].short : ''}/s${r.outputTokensPerSecond !== undefined ? `<br><span class="mute">${fmt(r.outputTokensPerSecond, 1)} tok/s out · ${fmt(r.secondsPerPage ?? NaN, 1)} s/page</span>` : ''}`)}${td('Batch p50 (ms)', String(r.p50ms))}</tr>`;
   }).join('');
 }
 
 function renderQuality() {
   const j = job(), q = quality[j.name], t = taskInfo(j);
-  $('qNote').textContent = t.output === 'embedding'
+  $('qNote').textContent = j.preset === 'generate'
+    ? 'Runs six short web pages (history, science, literature, travel, politics, a how-to). For labels, the expected label is shown: count matches. Rate each result: could it be used as is?'
+    : t.output === 'embedding'
     ? 'Embeddings are numbers, so there is nothing to read here; the embed preset was checked in the first bench.'
     : t.input === 'text'
       ? 'Runs ten varied English sentences (interface text, finance, an idiom, dates, a literary line). Rate each result: could it be used as is?'
@@ -313,7 +322,7 @@ function renderQuality() {
   const opts: Array<[Rating, string]> = [['', 'Rate…'], ['ok', 'OK'], ['minor', 'Minor issue'], ['serious', 'Serious error']];
   const input = (r: QualityRow) => (r.image ? `<img src="${esc(r.image)}" alt="${esc(r.input)}" width="120" loading="lazy" style="border-radius:6px;display:block">` : esc(r.input));
   $('qOut').innerHTML = `<table class="stack"><thead><tr><th>#</th><th class="wrap">Input</th><th class="wrap">Model output</th><th>Your verdict</th></tr></thead><tbody>${q.rows.map((r, i) =>
-    `<tr>${td('#', String(i + 1))}${td('Input', input(r), 'wrap')}${td('Model output', `<span class="out">${esc(r.output)}</span>`, 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sample ${i + 1}">${opts.map(([v, s]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
+    `<tr>${td('#', String(i + 1))}${td('Input', input(r) + (r.reference ? `<br><span class="mute">expected: ${esc(r.reference)}</span>` : ''), 'wrap')}${td('Model output', `<span class="out">${esc(r.output)}</span>`, 'wrap')}${td('Your verdict', `<select data-i="${i}" aria-label="Verdict for sample ${i + 1}">${opts.map(([v, s]) => `<option value="${v}"${q.ratings[i] === v ? ' selected' : ''}>${s}</option>`).join('')}</select>`)}</tr>`).join('')}</tbody></table>`;
   for (const s of $('qOut').querySelectorAll('select')) s.addEventListener('change', () => {
     q.ratings[+s.dataset.i!] = s.value as Rating; save(); renderGate();
   });

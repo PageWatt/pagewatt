@@ -1,9 +1,13 @@
 // Bench worker: loads the approved runtime and the job's pinned model, then runs batches of any task.
 // Only one model stays loaded at a time (some are over 1 GB).
 
-import { RUNTIMES, checkModelHash, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { RUNTIMES, checkModelHash, encodeGenerateInput, taskInfo, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import { loadTask, wordErrorRate, type LoadedTask, type TaskInput, type TransformersModule } from '@pagewatt/recipes';
-import { AUDIO_SAMPLE, IMAGE_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts } from './samples.ts';
+import { AUDIO_SAMPLE, GENERATE_PAGES, IMAGE_SAMPLES, TEXT_SAMPLES, audioChunks, benchTexts } from './samples.ts';
+
+const pageInputs = () => GENERATE_PAGES.map(p => encodeGenerateInput({ text: p.text, title: p.title, url: p.url }));
+/** Token counters kept by the generate preset's loaded task. */
+const statsOf = (t: LoadedTask) => (t as LoadedTask & { stats?: { promptTokens: number; outputTokens: number; generateSeconds: number }; raw?: string[] });
 import type { FromWorker, QualityRow, ToWorker } from './protocol.ts';
 
 const post = (m: FromWorker) => postMessage(m);
@@ -86,6 +90,7 @@ async function benchInputs(job: JobSpec, audio?: Float32Array): Promise<TaskInpu
     return audioChunks(audio);
   }
   if (kind === 'image') { const imgs = await localImages(); return [...imgs, ...imgs]; }
+  if (job.preset === 'generate') return [...pageInputs(), ...pageInputs()];
   return benchTexts(job.task);
 }
 
@@ -98,14 +103,16 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
   const units = batches.map(b => task.units(b));
 
   phase('Warming up…', 0);
-  await task.run(batches[0]!);
+  await task.run(batches[0]!).catch(e => { if (m.job.preset !== 'generate') throw e; });
+  const st = statsOf(task).stats, base = st ? { ...st } : null;
 
   let n = 0, done = 0, total = 0;
   const lat: number[] = [];
   const t0 = performance.now();
   while (!stopFlag && (performance.now() - t0) / 1000 < m.seconds) {
     const k = n % batches.length, s = performance.now();
-    await task.run(batches[k]!);
+    // A generate answer that doesn't fit the job (wrong label, bad JSON) still took the time: count it.
+    await task.run(batches[k]!).catch(e => { if (m.job.preset !== 'generate') throw e; });
     const L = performance.now() - s;
     lat.push(L); n++; done += batches[k]!.length; total += units[k]!;
     if (m.cap < 100) await sleep(L * (100 / m.cap - 1));
@@ -122,7 +129,12 @@ async function bench(m: Extract<ToWorker, { type: 'bench' }>) {
       when: new Date().toISOString(), job: m.job.name, task: m.job.task, preset: m.job.preset, model: m.job.model.id,
       backend: m.backend, cap: m.cap, batch: m.batch, loadSeconds: +loadSeconds.toFixed(1), seconds: +secs.toFixed(1),
       inputsPerSecond: +(done / secs).toFixed(3), unitsPerSecond: +(total / secs).toFixed(1), unit: task.unit.unit,
-      p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag
+      p50ms: Math.round(lat[Math.floor(lat.length / 2)]!), stopped: stopFlag,
+      ...(st && base && st.generateSeconds > base.generateSeconds ? {
+        promptTokensPerSecond: +((st.promptTokens - base.promptTokens) / (st.generateSeconds - base.generateSeconds)).toFixed(1),
+        outputTokensPerSecond: +((st.outputTokens - base.outputTokens) / (st.generateSeconds - base.generateSeconds)).toFixed(1),
+        secondsPerPage: +((st.generateSeconds - base.generateSeconds) / Math.max(1, done)).toFixed(2)
+      } : {})
     }
   });
   phase(stopFlag ? 'Done (stopped early)' : 'Done', 100);
@@ -142,7 +154,18 @@ async function quality(m: Extract<ToWorker, { type: 'quality' }>) {
   phase('Running quality samples…', 50);
   const t0 = performance.now();
   let rows: QualityRow[];
-  if (kind === 'text') {
+  if (m.job.preset === 'generate') {
+    // Each page on its own: an answer that doesn't fit the job is shown with the reason, as the platform would refuse it.
+    const labels = m.job.params?.output === 'label';
+    rows = [];
+    for (const [i, input] of pageInputs().entries()) {
+      phase(`Running quality samples… ${i + 1}/${GENERATE_PAGES.length}`, 50 + 50 * i / GENERATE_PAGES.length);
+      let output: string;
+      try { output = display((await task.run([input]))[0]); }
+      catch (e) { output = `REFUSED (${e instanceof Error ? e.message : String(e)}). Raw answer: ${statsOf(task).raw?.[0] ?? ''}`; }
+      rows.push({ input: GENERATE_PAGES[i]!.title, output, ...(labels ? { reference: GENERATE_PAGES[i]!.label } : {}) });
+    }
+  } else if (kind === 'text') {
     const out = await task.run(TEXT_SAMPLES);
     rows = TEXT_SAMPLES.map((input, i) => ({ input, output: display(out[i]) }));
   } else if (kind === 'image') {
