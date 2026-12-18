@@ -13,8 +13,9 @@ import { imageEmbeds, loadImageTextToText, readImage, type ImageRuntime, type Mo
 
 export { wordErrorRate, normalizeWords } from '@pagewatt/spec';
 export { toJson, textOf, encodeWav } from './normalize.ts';
-export { loadGenerator, loadGenerateTask, answerOf, type ChatMessage, type Generator, type Generation, type GenerateStats } from './generate.ts';
+export { loadGenerator, loadGenerateTask, generateTaskFrom, chatTaskFrom, answerOf, type ChatMessage, type Generator, type Generation, type GenerateStats } from './generate.ts';
 export { readImage, l2normalize, type ImageRuntime } from './image.ts';
+export { loadWllamaGenerator, loadWebLlmGenerator, type WllamaModule, type WebLlmModule } from './llm.ts';
 
 /** Audio inputs are mono Float32 PCM at this rate (what speech models expect). */
 export const AUDIO_RATE = 16000;

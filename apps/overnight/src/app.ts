@@ -41,7 +41,8 @@ function gate(): string | null {
 // ---- Setup screen ----
 
 async function setup() {
-  device = await detectDevice();
+  // Overnight devices are plugged in and idle: they take large models (up to 5 GB), memory permitting.
+  device = { ...(await detectDevice()), largeModels: true };
   battery = await nav.getBattery?.().catch(() => null) ?? null;
   battery?.addEventListener('chargingchange', () => { renderChecks(); runner?.recheck(); });
   nav.connection?.addEventListener('change', () => { renderChecks(); runner?.recheck(); });
@@ -189,7 +190,7 @@ function brighten() {
 
 function start() {
   if (blocker()) return;
-  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false });
+  runner = new Runner({ site: SITE, api: API, impact: IMPACT, cap, view: night, gate, doneLabel: '', countVisit: false, largeModels: true });
   // Full screen is optional: the page works the same without it.
   void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   // What the contributor was told about: PageWatt's own jobs (this "site") and open-data causes.

@@ -7,8 +7,11 @@
 //   - public image URLs that are inputs of the batch being run.
 // It never talks to the job queue: the page leases and submits; the worker only computes.
 
-import { RUNTIMES, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
-import { loadTask, type LoadedTask, type TransformersModule } from '@pagewatt/recipes';
+import { RUNTIMES, WEBLLM_LIBS, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import {
+  chatTaskFrom, generateTaskFrom, loadTask, loadWebLlmGenerator, loadWllamaGenerator,
+  type LoadedTask, type TransformersModule, type WebLlmModule, type WllamaModule
+} from '@pagewatt/recipes';
 import type { FromSandbox, RunOutcome, ToSandbox } from './protocol.ts';
 
 // ---- Network lock ----
@@ -17,9 +20,40 @@ const allowedInputs = new Set<string>();
 self.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (url.startsWith('blob:') || url.startsWith('data:') || allowedInputs.has(url)) return netFetch(input, init);
+  // Runtimes that download models themselves (WebLLM) get only the job's pinned files, checked.
+  const pinned = await pinnedFile(url).catch(() => null);
+  if (pinned) return pinned;
   // A 404, not an exception: the runtime treats optional files it may not fetch as missing.
   return new Response('Blocked by the PageWatt sandbox', { status: 404 });
 }) as typeof fetch;
+// The Cache API's add()/addAll() fetch on their own, outside the lock above: route them through it.
+if (typeof Cache !== 'undefined') {
+  Cache.prototype.add = async function (this: Cache, req: RequestInfo | URL) {
+    const r = await self.fetch(req instanceof Request ? req.url : String(req));
+    if (!r.ok) throw new TypeError('Blocked by the PageWatt sandbox');
+    await this.put(req, r);
+  };
+  Cache.prototype.addAll = async function (this: Cache, reqs: Iterable<RequestInfo | URL>) { for (const r of reqs) await this.add(r); };
+}
+
+/**
+ * A file of the current job's model (any revision in the URL is replaced by the pinned one), or the
+ * reviewed WebLLM model library of that model, downloaded and checked. Null for anything else.
+ */
+async function pinnedFile(url: string): Promise<Response | null> {
+  const job = currentJob;
+  if (!job) return null;
+  const lib = WEBLLM_LIBS[job.model.id];
+  if (lib && url === lib.url) return new Response(await verified(url, lib.sha256, false), { headers: { 'content-type': 'application/wasm' } });
+  const prefix = `https://huggingface.co/${job.model.id}/resolve/`;
+  if (!url.startsWith(prefix)) return null;
+  const rest = url.slice(prefix.length).split('?')[0]!;
+  const path = rest.slice(rest.indexOf('/') + 1);
+  const sha = job.model.files[path];
+  if (!sha) return null;
+  const buf = await verified(`${prefix}${job.model.revision}/${path}`, sha, true);
+  return new Response(buf, { headers: { 'content-length': String(buf.byteLength) } });
+}
 for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts']) {
   try { Object.defineProperty(self, name, { value: undefined, configurable: false, writable: false }); } catch { /* not present */ }
 }
@@ -79,20 +113,34 @@ function bump(n: number) {
 }
 
 // ---- Runtime ----
-const runtimes: Record<string, TransformersModule> = {};
+const runtimes: Record<string, unknown> = {};
 let currentJob: JobSpec | null = null;
 
-async function runtime(name: string): Promise<TransformersModule> {
+/** A runtime file from the registry, downloaded once and checked against its sha256, as a blob: URL. */
+async function runtimeFile(name: string, file: string, type: string): Promise<string> {
+  const info = RUNTIMES[name]!;
+  const base = info.url.slice(0, info.url.lastIndexOf('/') + 1);
+  return URL.createObjectURL(new Blob([await verified(base + file, info.files.sha256[file]!, false)], { type }));
+}
+
+async function runtime(name: string): Promise<unknown> {
   if (runtimes[name]) return runtimes[name]!;
   const info = RUNTIMES[name];
   if (!info) throw new Error(`runtime ${name} is not approved`);
-  const base = info.url.slice(0, info.url.lastIndexOf('/') + 1);
-  const blobOf = async (file: string, type: string) =>
-    URL.createObjectURL(new Blob([await verified(base + file, info.files.sha256[file]!, false)], { type }));
+  if (info.kind === 'wllama') {
+    // Lazy: the module and its 10 MB engine load only for GGUF jobs. The engine is handed over as a blob: URL.
+    const [moduleUrl, wasmUrl] = await Promise.all([runtimeFile(name, info.files.module, 'text/javascript'), runtimeFile(name, info.files.wasm!, 'application/wasm')]);
+    runtimes[name] = { mod: await import(/* @vite-ignore */ moduleUrl), wasmUrl };
+    return runtimes[name];
+  }
+  if (info.kind === 'webllm') {
+    runtimes[name] = await import(/* @vite-ignore */ await runtimeFile(name, info.files.module, 'text/javascript'));
+    return runtimes[name];
+  }
   const [moduleUrl, loaderUrl, wasmUrl] = await Promise.all([
-    blobOf(info.files.module, 'text/javascript'),
-    blobOf(info.files.wasmLoader, 'text/javascript'),
-    blobOf(info.files.wasm, 'application/wasm')
+    runtimeFile(name, info.files.module, 'text/javascript'),
+    runtimeFile(name, info.files.wasmLoader!, 'text/javascript'),
+    runtimeFile(name, info.files.wasm!, 'application/wasm')
   ]);
   const tf = (await import(/* @vite-ignore */ moduleUrl)) as TransformersModule & { env: any };
   tf.env.allowLocalModels = false;
@@ -119,6 +167,24 @@ async function runtime(name: string): Promise<TransformersModule> {
   return tf;
 }
 
+/** Jobs for the LLM runtimes: preset "generate" or plain text-generation, on a wllama or WebLLM generator. */
+async function loadLlm(job: JobSpec, backend: Backend): Promise<LoadedTask> {
+  const kind = RUNTIMES[job.runtime]!.kind;
+  let gen;
+  if (kind === 'wllama') {
+    const rt = (await runtime(job.runtime)) as { mod: WllamaModule; wasmUrl: string };
+    // Every .gguf part, verified, in order (split files are named -00001-of-0000N).
+    const parts = Object.keys(job.model.files).filter(f => f.endsWith('.gguf')).sort();
+    const prefix = `https://huggingface.co/${job.model.id}/resolve/${job.model.revision}/`;
+    const blobs: Blob[] = [];
+    for (const p of parts) blobs.push(new File([await verified(prefix + p, job.model.files[p]!, true)], p.split('/').pop()!));
+    gen = await loadWllamaGenerator(rt.mod, rt.wasmUrl, job, backend, blobs);
+  } else {
+    gen = await loadWebLlmGenerator((await runtime(job.runtime)) as WebLlmModule, job);
+  }
+  return job.preset === 'generate' ? generateTaskFrom(gen, job, backend) : chatTaskFrom(gen, job, backend);
+}
+
 // ---- Tasks ----
 let loaded: LoadedTask | null = null;
 
@@ -134,10 +200,10 @@ async function load(job: JobSpec, backend: Backend): Promise<number> {
   }
   if (loaded) { await loaded.dispose(); loaded = null; }
   const t0 = performance.now();
-  const tf = await runtime(job.runtime);
   currentJob = job;
   progress = { loaded: 0, total: job.model.bytes[backend] ?? 0 };
-  loaded = await loadTask(tf, job, backend, () => { /* progress comes from the verified downloads */ });
+  if (RUNTIMES[job.runtime]!.kind !== 'transformers') loaded = await loadLlm(job, backend);
+  else loaded = await loadTask((await runtime(job.runtime)) as TransformersModule, job, backend, () => { /* progress comes from the verified downloads */ });
   return (performance.now() - t0) / 1000;
 }
 

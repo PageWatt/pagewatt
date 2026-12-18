@@ -7,8 +7,9 @@
 
 import { dialog } from './org.ts';
 import {
-  GENERATE_MODELS, proposeDraft, specFromDraft, type GenerateModelName, type JobSpec, type PromptDraft
+  GENERATE_MODELS, baseWithModel, proposeDraft, specFromDraft, type GenerateModelName, type JobSpec, type PromptDraft, type Resolved
 } from '@pagewatt/spec';
+import { pickerHtml, wirePicker } from './model-picker.ts';
 
 export interface ComposerUi {
   api: <T = any>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -22,7 +23,7 @@ export interface Composer {
   spec(source: JobSpec['source']): { spec: JobSpec; errors: string[] };
 }
 
-export function composerHtml(esc: ComposerUi['esc'], p: string, opts: { canSave: boolean; watch?: boolean }) {
+export function composerHtml(esc: ComposerUi['esc'], p: string, opts: { canSave: boolean; watch?: boolean; market?: boolean }) {
   return `
   <div class="composer" id="${p}">
     <label class="block"><b>Describe what you want</b> <span class="small muted">plain language, e.g. "rate how beginner-friendly each article is 1-5 and say why"</span>
@@ -33,8 +34,10 @@ export function composerHtml(esc: ComposerUi['esc'], p: string, opts: { canSave:
     <div class="row">
       <label>Output <select name="output"><option value="text">Text</option><option value="label">One label from a list</option><option value="json">JSON fields</option></select></label>
       <label>Max tokens <input type="number" name="max" min="1" max="512" value="160" style="width:6em"></label>
-      <label>Model <select name="model">${Object.entries(GENERATE_MODELS).map(([k, m]) => `<option value="${esc(k)}">${esc(m.label)}</option>`).join('')}</select></label>
+      <label>Model <select name="model">${Object.entries(GENERATE_MODELS).map(([k, m]) => `<option value="${esc(k)}">${esc(m.label)}</option>`).join('')}<option value="hf">Any Hugging Face model…</option></select></label>
     </div>
+    <details data-show-model="hf"><summary><b>Any Hugging Face model</b> <span class="small muted" data-out="picked">none picked yet</span></summary>
+      ${pickerHtml(p + '-models')}</details>
     <label class="block" data-show="label">Labels (comma separated) <input type="text" name="labels"></label>
     <label class="block" data-show="json">JSON schema (flat object: strings, numbers, booleans, enums, lists) <textarea name="schema" rows="3" class="mono"></textarea></label>
     ${opts.watch ? `<label><input type="checkbox" name="watch"> Keep it running: check the sitemap again every <input type="number" name="hours" min="6" max="720" value="24" style="width:5em"> hours and process new or changed pages</label>` : ''}
@@ -52,7 +55,7 @@ export function composerHtml(esc: ComposerUi['esc'], p: string, opts: { canSave:
   </div>`;
 }
 
-export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer> {
+export async function wireComposer(ui: ComposerUi, p: string, opts: { market?: boolean } = {}): Promise<Composer> {
   const { api, esc } = ui;
   const root = document.getElementById(p)!;
   const el = <T extends Element = HTMLInputElement>(n: string) => root.querySelector(`[name="${n}"]`) as unknown as T;
@@ -76,10 +79,24 @@ export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer>
     el('labels').value = (d.labels ?? []).join(', ');
     el<HTMLTextAreaElement>('schema').value = d.schema ? JSON.stringify(JSON.parse(d.schema), null, 1) : '';
     if (d.model) el<HTMLSelectElement>('model').value = d.model;
-    show();
+    else if (d.hfModel) {
+      el<HTMLSelectElement>('model').value = 'hf';
+      // A saved recipe with its own model: pin it again (the platform re-reads Hugging Face).
+      void api<Resolved>('POST', '/models/resolve', d.hfModel).then(r => { picked = r; out('picked', `${esc(r.model.id)} · ${esc(r.variant.label)}`); }).catch(() => {});
+    }
+    show(); showModel();
   };
   const show = () => root.querySelectorAll<HTMLElement>('[data-show]').forEach(x => { x.style.display = x.dataset.show === el<HTMLSelectElement>('output').value ? '' : 'none'; });
   el<HTMLSelectElement>('output').onchange = show;
+  // Any Hugging Face chat model: picked here, pinned by the platform.
+  let picked: Resolved | null = null;
+  const pickBox = root.querySelector<HTMLDetailsElement>('[data-show-model]')!;
+  const showModel = () => { pickBox.style.display = el<HTMLSelectElement>('model').value === 'hf' ? '' : 'none'; if (pickBox.style.display === '') pickBox.open = !picked; };
+  el<HTMLSelectElement>('model').onchange = showModel; showModel();
+  wirePicker(ui, p + '-models', { chatOnly: true, market: opts.market, onPick: r => {
+    picked = r;
+    out('picked', `${esc(r.model.id)} · ${esc(r.variant.label)} · ${esc(r.variant.reachLabel)}`);
+  } });
   sel.onchange = () => { const d = starts.get(sel.value); if (d) fill(d); };
   fill(templates[0]!.draft);
 
@@ -91,7 +108,9 @@ export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer>
       name, prompt: el<HTMLTextAreaElement>('prompt').value, output, schema, chunkChars,
       labels: output === 'label' ? el('labels').value.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       maxNewTokens: Number(el('max').value) || undefined,
-      model: el<HTMLSelectElement>('model').value as GenerateModelName
+      ...(el<HTMLSelectElement>('model').value === 'hf'
+        ? { hfModel: picked ? { id: picked.model.id, revision: picked.model.revision, variant: picked.variant.key } : undefined }
+        : { model: el<HTMLSelectElement>('model').value as GenerateModelName })
     };
   };
 
@@ -111,7 +130,7 @@ export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer>
       catch (x) { out('msg', `<div class="error">${esc((x as Error).message)}</div>`); }
     }
     if (act === 'preview') {
-      const base = bases[draft().model ?? 'qwen2.5-0.5b'];
+      const base = baseFor();
       const urls = el<HTMLTextAreaElement>('sample').value.split(/\s+/).filter(Boolean).slice(0, 3);
       if (!base || !urls.length) return out('preview', '<div class="error">Give 1 to 3 public page URLs.</div>');
       const { spec, errors } = specFromDraft(base, draft(), { type: 'urls', urls });
@@ -121,7 +140,17 @@ export async function wireComposer(ui: ComposerUi, p: string): Promise<Composer>
     }
   });
 
-  return { draft, spec: source => specFromDraft(bases[draft().model ?? 'qwen2.5-0.5b'], draft(), source) };
+  return { draft, spec: source => specFromDraft(baseFor(), draft(), source) };
+
+  /** The pinned base spec: a built-in model, or the picked Hugging Face model on its runtime. */
+  function baseFor(): JobSpec {
+    const d = draft();
+    if (el<HTMLSelectElement>('model').value === 'hf') {
+      if (!picked) throw new Error('Pick a Hugging Face model first (or choose a built-in model).');
+      return baseWithModel(bases['qwen2.5-0.5b'], picked);
+    }
+    return bases[d.model ?? 'qwen2.5-0.5b'];
+  }
 }
 
 /** Runs the job on sample pages in this browser's own sandbox (lazy: the sandbox code loads only here). */

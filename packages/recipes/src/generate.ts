@@ -90,6 +90,32 @@ export async function loadGenerator(
   };
 }
 
+/**
+ * Plain text-generation with an LLM runtime (no preset): each input is the user's message, the output is the
+ * model's answer. params.max_new_tokens (default 160) and an optional params.system.
+ */
+export function chatTaskFrom(gen: Generator, job: JobSpec, backend: Backend): LoadedTask {
+  const max = Math.min(Math.max(Number(job.params?.max_new_tokens ?? 160) || 160, 1), 2048);
+  const system = typeof job.params?.system === 'string' ? job.params.system : null;
+  const maxBytes = job.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
+  return {
+    job, backend, task: taskInfo(job), unit: workUnit(job),
+    dispose: () => gen.dispose(),
+    units: (inputs: TaskInput[]) => inputs.reduce<number>((s, x) => s + (typeof x === 'string' ? x.length : 0), 0),
+    async run(inputs: TaskInput[]) {
+      const out: unknown[] = [];
+      for (const x of inputs) {
+        if (typeof x !== 'string') throw new Error('text-generation takes text inputs.');
+        const messages: ChatMessage[] = system ? [{ role: 'system', content: system }, { role: 'user', content: x }] : [{ role: 'user', content: x }];
+        const { text } = await gen.generate(messages, max);
+        if (new TextEncoder().encode(JSON.stringify(text)).length > maxBytes) throw new Error(`Output is over the job's limit of ${maxBytes} bytes.`);
+        out.push(text);
+      }
+      return out;
+    }
+  };
+}
+
 /** Counters for the bench: tokens read and written since load. */
 export interface GenerateStats { promptTokens: number; outputTokens: number; generateSeconds: number }
 
@@ -101,8 +127,12 @@ export async function loadGenerateTask(
 ): Promise<LoadedTask & { stats: GenerateStats; raw: string[] }> {
   const dtype = job.model.dtype[backend];
   if (dtype === undefined) throw new Error(`Job "${job.name}" has no dtype for ${backend}.`);
+  return generateTaskFrom(await loadGenerator(tf, job.model, backend, dtype, onProgress), job, backend);
+}
+
+/** Preset "generate" on any Generator (transformers.js, wllama or WebLLM). */
+export function generateTaskFrom(gen: Generator, job: JobSpec, backend: Backend): LoadedTask & { stats: GenerateStats; raw: string[] } {
   const params = generateParams(job.params);
-  const gen = await loadGenerator(tf, job.model, backend, dtype, onProgress);
   const maxBytes = job.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
   const stats: GenerateStats = { promptTokens: 0, outputTokens: 0, generateSeconds: 0 };
   /** The model's raw answers of the last run (the bench shows them next to the parsed results). */

@@ -17,6 +17,8 @@ export interface ReferenceSpeed {
   perSecond: number;
   unit: 'character' | 'audio-second' | 'image';
   source: string;
+  /** Estimated from early completed tasks (SPEC §5.1), not yet confirmed by a bench run or the admin. */
+  estimated?: boolean;
 }
 
 /**
@@ -59,10 +61,68 @@ export const WELCOME_CREDITS = 3600;
 export const PLATFORM_SHARE = 0.01;
 export const PLATFORM_SITE = 'platform';
 
+// ---- Estimated speeds (any Hugging Face model, SPEC §5.1) ----
+
+/** Tasks a model must complete before its estimated speed may price market work. */
+export const ESTIMATE_MIN_TASKS = 20;
+
+/** Speeds estimated from completed tasks, keyed by model.sha256 (loaded by the platform from its database). */
+const ESTIMATED: Map<string, ReferenceSpeed> = new Map();
+
+export interface SpeedSample {
+  /** Work units done (taskUnits) and busy seconds spent, summed over accepted tasks. */
+  units: number;
+  seconds: number;
+  tasks: number;
+}
+
+/**
+ * A reference speed from samples: total units ÷ total reference-device seconds. Each sample's seconds are
+ * normalized first by its device's ratio (device speed ÷ reference device speed, 1 when unknown), so fast
+ * and slow devices land on the same scale. Null until ESTIMATE_MIN_TASKS tasks are in.
+ */
+export function estimateSpeed(model: string, unit: ReferenceSpeed['unit'], samples: Array<SpeedSample & { ratio?: number }>): ReferenceSpeed | null {
+  let units = 0, seconds = 0, tasks = 0;
+  for (const s of samples) {
+    const r = s.ratio && Number.isFinite(s.ratio) && s.ratio > 0 ? s.ratio : 1;
+    if (!(s.units > 0) || !(s.seconds > 0)) continue;
+    units += s.units; seconds += s.seconds * r; tasks += s.tasks;
+  }
+  if (tasks < ESTIMATE_MIN_TASKS || seconds <= 0) return null;
+  return { model, perSecond: units / seconds, unit, source: `estimated from ${tasks} tasks`, estimated: true };
+}
+
+/** Replaces the estimated speeds (the platform calls this with its table). Measured speeds always win. */
+export function setEstimatedSpeeds(list: Record<string, ReferenceSpeed>) {
+  ESTIMATED.clear();
+  for (const [k, v] of Object.entries(list)) if (!REFERENCE_SPEEDS[k]) ESTIMATED.set(k, v);
+}
+
 /** The reference speed of a job's model (and prompt, when the speed depends on it). */
 export function referenceSpeed(job: Pick<JobSpec, 'model' | 'params'>): ReferenceSpeed | undefined {
   const prompt = job.params?.prompt;
-  return (typeof prompt === 'string' ? REFERENCE_SPEEDS[`${job.model.sha256}|${prompt}`] : undefined) ?? REFERENCE_SPEEDS[job.model.sha256];
+  return (typeof prompt === 'string' ? REFERENCE_SPEEDS[`${job.model.sha256}|${prompt}`] : undefined) ?? REFERENCE_SPEEDS[job.model.sha256]
+    ?? ESTIMATED.get(job.model.sha256);
+}
+
+/** True when the job's model has a measured (bench) speed, not just an estimate or nothing. */
+export const hasMeasuredSpeed = (job: Pick<JobSpec, 'model' | 'params'>) => { const r = referenceSpeed(job); return !!r && !r.estimated; };
+
+/** Unit of the reference speed for a job (what taskUnits counts). */
+export function speedUnit(job: JobSpec): ReferenceSpeed['unit'] {
+  const kind = taskInfo(job).input;
+  return kind === 'text' ? 'character' : kind === 'audio' ? 'audio-second' : 'image';
+}
+
+/** Work in one task, in the unit of its reference speed (generate: input characters + the token allowance). */
+export function taskUnits(job: JobSpec, input: string): number {
+  const kind = taskInfo(job).input;
+  if (job.preset === 'generate' || (job.runtime !== 'transformers.js@3' && job.task === 'text-generation')) {
+    const max = Number(job.params?.max_new_tokens ?? GENERATE_DEFAULT_TOKENS[(job.params?.output as GenerateMode) ?? 'text'] ?? 160);
+    const text = job.preset === 'generate' ? decodeGenerateInput(input).text : input;
+    return text.length + max * GENERATED_TOKEN_CHARS;
+  }
+  return kind === 'text' ? input.length : kind === 'audio' ? (audioSeconds(input) ?? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30)) : 1;
 }
 
 export const hasReferenceSpeed = (job: JobSpec) => referenceSpeed(job) !== undefined;
@@ -71,13 +131,7 @@ export const hasReferenceSpeed = (job: JobSpec) => referenceSpeed(job) !== undef
 export function taskPrice(job: JobSpec, input: string): number | null {
   const ref = referenceSpeed(job);
   if (!ref) return null;
-  const kind = taskInfo(job).input;
-  if (job.preset === 'generate') {
-    const max = Number(job.params?.max_new_tokens ?? GENERATE_DEFAULT_TOKENS[(job.params?.output as GenerateMode) ?? 'text'] ?? 160);
-    return Math.max(1, Math.round(((decodeGenerateInput(input).text.length + max * GENERATED_TOKEN_CHARS) / ref.perSecond) * MILLI));
-  }
-  const units = kind === 'text' ? input.length : kind === 'audio' ? (audioSeconds(input) ?? (job.chunking?.unit === 'seconds' ? job.chunking.max : 30)) : 1;
-  return Math.max(1, Math.round((units / ref.perSecond) * MILLI));
+  return Math.max(1, Math.round((taskUnits(job, input) / ref.perSecond) * MILLI));
 }
 
 export const formatCredits = (milli: number) =>

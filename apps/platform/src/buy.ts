@@ -15,7 +15,7 @@
 //   GET  /v1/admin/buyers        PUT /v1/admin/buyers/:owner {state: new|trusted|blocked} (blocked kills their orders)
 //   POST /v1/admin/orders/:id/(approve|reject|kill) {note?}
 
-import { marketId, perUnitFromHour, unitSeconds, verifyOrder, workUnit, type JobSpec, type BuyOrder } from '@pagewatt/spec';
+import { marketId, perUnitFromHour, referenceSpeed, unitSeconds, verifyOrder, workUnit, type JobSpec, type BuyOrder } from '@pagewatt/spec';
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import transcribeEn from '../../../packages/spec/examples/transcribe-moonshine-tiny.job.json';
 import transcribeFr from '../../../packages/spec/examples/transcribe-whisper-small-fr.job.json';
@@ -27,6 +27,7 @@ import { can, currentMember, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
 import { canPay } from './pay.ts';
 import { promptSpec } from './prompts.ts';
+import { modelProblems } from './models.ts';
 import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import type { Owners } from './owners.ts';
 
@@ -122,6 +123,9 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       if (!(await canPay(env, buyer.owner))) return fail(402, 'Save a payment method first (dashboard, Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
 
       const checks = await checkOrder(o, buyer.state, Date.now(), fetchText);
+      // Any Hugging Face model: checked against Hugging Face (hashes, custom code, license for paid work).
+      if (!checks.errors.length) checks.errors.push(...await modelProblems({ ...o.job, modes: ['market'] }));
+      if (!checks.errors.length && referenceSpeed(o.job)?.estimated) checks.flags.push('model speed is estimated from early tasks, not measured');
       if (buyer.state !== 'trusted' && (await buyers.openBudget(buyer.owner)) + o.bid.budgetUsd * 1e9 > BUDGET_LIMIT.new * 1e9)
         checks.errors.push(`bid.budgetUsd: orders open in review or live may total at most $${BUDGET_LIMIT.new} until your account is trusted`);
       if (checks.errors.length || checks.price === null) return json({ errors: checks.errors.slice(0, 20) }, 422);

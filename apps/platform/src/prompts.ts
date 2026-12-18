@@ -10,12 +10,13 @@
 // Site jobs from a draft: POST /v1/sites/:site/jobs/prompt (index.ts).
 
 import {
-  DEFAULT_GENERATE_MODEL, GENERATE_MODELS, PROMPT_TEMPLATES, proposeDraft, specFromDraft,
+  DEFAULT_GENERATE_MODEL, GENERATE_MODELS, MODEL_ID_RE, PROMPT_TEMPLATES, baseWithModel, proposeDraft, specFromDraft,
   type GenerateModelName, type JobSpec, type PromptDraft
 } from '@pagewatt/spec';
 import qwen from '../../../packages/spec/examples/generate-qwen2.5-0.5b.job.json';
 import smollm from '../../../packages/spec/examples/generate-smollm2-360m.job.json';
 import { d1 } from './db.ts';
+import { resolvePick } from './models.ts';
 import { fetchPage, type FetchPage } from './buyers.ts';
 import { extractPage } from './extract.ts';
 import { encodeGenerateInput, isPublicUrl } from '@pagewatt/spec';
@@ -46,8 +47,25 @@ export function readDraft(x: unknown): PromptDraft | null {
     labels: Array.isArray(d.labels) ? d.labels.map(String) : undefined,
     schema: typeof d.schema === 'string' ? d.schema : d.schema && typeof d.schema === 'object' ? JSON.stringify(d.schema) : undefined,
     maxNewTokens: typeof d.maxNewTokens === 'number' ? d.maxNewTokens : undefined,
-    chunkChars: typeof d.chunkChars === 'number' ? d.chunkChars : undefined
+    chunkChars: typeof d.chunkChars === 'number' ? d.chunkChars : undefined,
+    hfModel: readPick(d.hfModel)
   };
+}
+
+function readPick(x: unknown): PromptDraft['hfModel'] {
+  if (!x || typeof x !== 'object') return undefined;
+  const p = x as Record<string, unknown>;
+  if (typeof p.id !== 'string' || !MODEL_ID_RE.test(p.id)) return undefined;
+  return { id: p.id, variant: typeof p.variant === 'string' ? p.variant.slice(0, 200) : undefined, revision: typeof p.revision === 'string' ? p.revision.slice(0, 64) : undefined };
+}
+
+/** Like promptSpec, but a draft with a Hugging Face model pick is resolved and pinned here (never trusted from the client). */
+export async function promptSpecAsync(d: PromptDraft, source: JobSpec['source'], f?: (url: string, init?: RequestInit) => Promise<Response>): Promise<{ spec: JobSpec; errors: string[] }> {
+  if (!d.hfModel) return promptSpec(d, source);
+  let r;
+  try { r = await resolvePick(d.hfModel, f); } catch (e) { return { spec: promptSpec(d, source).spec, errors: [String((e as Error).message)] }; }
+  if (r.variant.format === 'onnx' && r.task !== 'text-generation') return { spec: promptSpec(d, source).spec, errors: [`${d.hfModel.id} is a "${r.task}" model, not a chat model`] };
+  return specFromDraft(baseWithModel(GENERATE_BASES[DEFAULT_GENERATE_MODEL], r), d, source);
 }
 
 /** A generate job spec from a draft, for a source. */

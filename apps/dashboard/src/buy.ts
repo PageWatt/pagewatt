@@ -3,7 +3,8 @@
 
 import { term } from './glossary.ts';
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';
-import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput } from '@pagewatt/spec';
+import { pickerHtml, wirePicker } from './model-picker.ts';
+import { keyId, newBuyerKey, signOrder, type BuyOrder, type OrderInput, type Resolved } from '@pagewatt/spec';
 
 export interface Ui {
   app: HTMLElement;
@@ -121,7 +122,11 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
         <div class="row"><label>Job <select name="preset">${presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select></label>
           <input type="text" name="name" placeholder="Name, e.g. dickens-index" pattern="[a-z0-9][a-z0-9-]{0,62}" title="lowercase letters, digits and dashes" required class="w-name"></div>
         <details id="buy-prompt"><summary><b>Prompt jobs</b>: write your own instruction (choose a "Prompt:" job above)</summary>
-          ${composerHtml(esc, 'buy-composer', { canSave: true })}</details>
+          ${composerHtml(esc, 'buy-composer', { canSave: true, market: true })}</details>
+        <details id="buy-model"><summary><b>Use another model</b>: any Hugging Face model for this job's task <span class="small muted" id="buy-model-picked">(the preset's model)</span></summary>
+          <p class="small muted">The market prices work in reference seconds, so a model needs a speed: measured on the bench, or estimated
+          from its first ${'20'} completed tasks on own traffic or a private fleet. Until then the order is refused with that reason.</p>
+          ${pickerHtml('buy-models')}</details>
         <p class="small muted">Inputs: a JSON array or one JSON object per line, each <code>{"ref": "https://the-public-page", "input": "its text"}</code>
         (for audio, <code>input</code> is the public URL of the file). The sites they come from are listed in the order automatically.</p>
         <input type="file" name="file" accept=".json,.jsonl,.txt,application/json">
@@ -172,9 +177,25 @@ function wireNewOrder(ui: Ui, presets: any[]) {
   const promptBox = document.getElementById('buy-prompt') as HTMLDetailsElement;
   const openPrompt = async () => {
     promptBox.style.display = isPrompt() ? '' : 'none';
-    if (isPrompt()) { promptBox.open = true; composer ??= await wireComposer(ui, 'buy-composer').catch(() => null); }
+    if (isPrompt()) { promptBox.open = true; composer ??= await wireComposer(ui, 'buy-composer', { market: true }).catch(() => null); }
   };
-  el<HTMLSelectElement>('preset').onchange = () => { showUnit(); void openPrompt(); }; showUnit(); void openPrompt();
+  // Another model for a preset's task (not for prompt jobs: their composer has its own picker).
+  let model: Resolved | null = null;
+  let wiredFor = '';
+  const modelBox = document.getElementById('buy-model') as HTMLDetailsElement;
+  const setupModel = () => {
+    modelBox.style.display = isPrompt() ? 'none' : '';
+    const p = presets.find(x => x.id === el<HTMLSelectElement>('preset').value);
+    if (isPrompt() || wiredFor === p.id) return;
+    model = null; wiredFor = p.id;
+    document.getElementById('buy-model-picked')!.textContent = '(the preset\'s model)';
+    modelBox.innerHTML = modelBox.innerHTML; // fresh picker for the new task
+    wirePicker(ui, 'buy-models', { task: p.job.task, market: true, onPick: r => {
+      model = r;
+      document.getElementById('buy-model-picked')!.textContent = `${r.model.id} · ${r.variant.label}`;
+    } });
+  };
+  el<HTMLSelectElement>('preset').onchange = () => { showUnit(); void openPrompt(); setupModel(); }; showUnit(); void openPrompt(); setupModel();
   const out = (html: string) => { document.getElementById('order-msg')!.innerHTML = html; };
   f.onsubmit = async e => {
     e.preventDefault();
@@ -193,7 +214,7 @@ function wireNewOrder(ui: Ui, presets: any[]) {
       const deadline = el('deadline').value;
       const order: BuyOrder = {
         v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
-        job: promptJob(composer, isPrompt(), p.job, el('name').value, origins),
+        job: promptJob(composer, isPrompt(), model && !isPrompt() ? { ...p.job, runtime: model.runtime, model: model.model } : p.job, el('name').value, origins),
         inputs,
         bid: { usdPerUnit: Number(el('price').value), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
       };
