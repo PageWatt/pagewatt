@@ -22,6 +22,8 @@ const COMPUTE = [
   { id: 'desktop', label: 'Desktop workers', sub: 'Windows app, Linux script', dots: 8 },
   { id: 'overnight', label: 'Overnight devices', sub: 'charging phones, laptops', dots: 8 }
 ];
+/** Distance of a packet from the middle of its link, in pixels. */
+const LANE = 6;
 const BUYERS = new Set(['console', 'code', 'llm']);
 
 function colors(el: HTMLElement) {
@@ -66,7 +68,7 @@ export function netmap(canvas: HTMLCanvasElement) {
       const cx = W - colW - 12;
       let y = top;
       for (const c of COMPUTE) {
-        const h = c.dots > 20 ? 118 : c.dots > 10 ? 74 : 56;
+        const h = c.dots > 20 ? 118 : c.dots > 10 ? 80 : 64;
         nodes.push({ ...c, x: cx, y, w: colW, h, side: 'compute' }); y += h + gap;
       }
       // The organization: its own coordinator and devices, closed.
@@ -78,14 +80,14 @@ export function netmap(canvas: HTMLCanvasElement) {
       nodes.push({ id: 'hub', label: 'PageWatt coordinator', sub: 'queues · market · receipts', x: W * 0.2, y: 300, w: W * 0.6, h: 70, side: 'hub' });
       let y = 410;
       for (const c of COMPUTE) {
-        const h = c.dots > 20 ? 110 : c.dots > 10 ? 70 : 56;
+        const h = c.dots > 20 ? 110 : c.dots > 10 ? 80 : 64;
         nodes.push({ ...c, x: 12, y, w, h, side: 'compute' }); y += h + gap;
       }
       nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: 12, y: y + 12, w, h: H - y - 24, side: 'org' });
     }
     // Device dots inside compute groups and the organization.
     for (const c of COMPUTE) {
-      const n = node(c.id), area = { x: n.x + 10, y: n.y + 38, w: n.w - 20, h: n.h - 46 };
+      const n = node(c.id), area = { x: n.x + 10, y: n.y + 46, w: n.w - 20, h: n.h - 54 };
       const cols = Math.max(1, Math.floor(area.w / 13)), rows = Math.max(1, Math.floor(area.h / 13));
       for (let i = 0; i < Math.min(c.dots, cols * rows); i++) dots.push({ x: area.x + (i % cols) * 13 + 4, y: area.y + Math.floor(i / cols) * 13 + 4, group: c.id, busy: 0 });
     }
@@ -158,11 +160,6 @@ export function netmap(canvas: HTMLCanvasElement) {
       }
       ctx.textAlign = 'left';
     }
-    // Organization coordinator and ring
-    const oh = node('orghub');
-    roundRect(oh.x, oh.y, oh.w, oh.h, 8); ctx.fillStyle = C.fleet; ctx.fill();
-    ctx.fillStyle = C.surface; ctx.font = `600 12px ${C.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(oh.label, oh.x + oh.w / 2, oh.y + oh.h / 2); ctx.textAlign = 'left';
     // Devices
     for (const d of dots) {
       const col = d.group === 'org' ? C.fleet : d.group === 'exchange' ? C.exchange : C.own;
@@ -171,12 +168,24 @@ export function netmap(canvas: HTMLCanvasElement) {
     }
     // Packets
     for (const p of packets) {
-      const x = p.from[0] + (p.to[0] - p.from[0]) * p.t, y = p.from[1] + (p.to[1] - p.from[1]) * p.t;
-      ctx.fillStyle = C[p.kind];
+      // Two lanes, like a road: each packet keeps to its right, so tasks and results never overlap.
+      const dx = p.to[0] - p.from[0], dy = p.to[1] - p.from[1], len = Math.hypot(dx, dy) || 1;
+      const x = p.from[0] + dx * p.t - (dy / len) * LANE, y = p.from[1] + dy * p.t + (dx / len) * LANE;
       ctx.beginPath();
-      if (p.back) ctx.arc(x, y, 3, 0, 7); else ctx.rect(x - 3, y - 3, 6, 6);
-      ctx.fill();
+      if (p.back) {
+        // Result: a hollow ring.
+        ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+        ctx.strokeStyle = C[p.kind]; ctx.lineWidth = 2; ctx.stroke();
+      } else {
+        // Task: a solid square.
+        ctx.rect(x - 4, y - 4, 8, 8); ctx.fillStyle = C[p.kind]; ctx.fill();
+      }
     }
+    // Organization coordinator, above its packets
+    const oh = node('orghub');
+    roundRect(oh.x, oh.y, oh.w, oh.h, 8); ctx.fillStyle = C.fleet; ctx.fill();
+    ctx.fillStyle = C.surface; ctx.font = `600 12px ${C.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(oh.label, oh.x + oh.w / 2, oh.y + oh.h / 2); ctx.textAlign = 'left';
   }
 
   function frame(now: number) {
