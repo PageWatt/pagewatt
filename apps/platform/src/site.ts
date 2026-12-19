@@ -128,6 +128,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   remainingMilli(job: string) { return this.queue.remainingMilli(job); }
   /** A new round of a finished open job, for a house bid (market.ts). */
   repeatJob(job: string) { return this.queue.repeatJob(job); }
+  closeStalledRound(id: string) { return this.queue.closeStalledRound(id); }
 
   // ---- Private fleet (SPEC §6.5): one queue per organization, named by its fleet site id ----
 

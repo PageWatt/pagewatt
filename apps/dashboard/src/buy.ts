@@ -330,7 +330,6 @@ export async function marketPage(ui: Ui, signedIn = false) {
   const markets = new Map<string, { task: string; model: string }>((m.markets as any[]).map(x => [x.market, { task: x.task, model: x.model }]));
   const label = (id: string) => { const k = markets.get(id); return k ? `${esc(k.task)} <span class="small muted">${esc(k.model)}</span>` : esc(id.split('@')[0]); };
   const bids = m.book.bids as any[], asks = m.book.asks as any[], trades = (m.trades ?? []) as any[];
-  const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   const recent = (m.recent as any[]).filter(r => r.usdPerHour !== null).slice(0, 10);
   const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
   const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
@@ -361,7 +360,16 @@ export async function marketPage(ui: Ui, signedIn = false) {
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
         <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
         <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table></details>
-      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with the sites and computers of PageWatt's own organization, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : ''}
+    </div>
+    ${(m.places as any[] | undefined)?.length ? `<div class="card">
+      <h2>Take part from a browser</h2>
+      <p class="small muted">Anyone can process the work of the open bids by opening one of these pages of PageWatt and accepting its request. The page has to stay visible. The work is done for the site being read, and the reader is not paid.</p>
+      <table><tr><th>Page</th><th>Sells from /h</th></tr>${(m.places as any[]).map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td><td>${usd(p.usdPerHour)}</td></tr>`).join('')}</table>
+    </div>` : ''}
+    <div class="card">
+      <h2>Latest work</h2>
+      ${(m.latest as any[] | undefined)?.length ? `<table><tr><th>Time</th><th>Market</th><th>Done by</th><th>Work</th><th>Price /h</th></tr>${(m.latest as any[]).slice(0, 10).map(f => `<tr><td>${new Date(f.at).toLocaleTimeString()}</td><td>${label(f.market)}</td><td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td>${f.referenceSeconds.toFixed(1)} s</td><td>${usd(f.usdPerHour)}</td></tr>`).join('')}</table>`
+        : '<p class="small muted">No work has been completed recently.</p>'}
     </div>
     <div class="card">
       <h2>Recent trades</h2>

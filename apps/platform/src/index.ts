@@ -53,6 +53,7 @@ import { renderTranscript, TRANSCRIPT_FORMATS, type TranscriptFormat, type Windo
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
+import { OWN_PAGES } from './own-pages.ts';
 import { Owners, type Site } from './owners.ts';
 import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
 import { securityRoutes } from './security.ts';
@@ -778,6 +779,10 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       markets: [...markets.values()],
       // standing: how many of a level's orders are PageWatt's own standing bids (house.ts), said as such.
       book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0 })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
+      // Completed leases, newest first, as they happen (the last 40). standing: PageWatt's own order, for which no money is paid.
+      latest: book.fills.map(f => ({ at: f.at, market: f.market, referenceSeconds: f.work / MILLI, usd: f.amount / 1e9, usdPerHour: f.price / 1e6, standing: f.own, by: f.by })),
+      // PageWatt's own sites that sell: pages anyone can open to take part as a reader.
+      places: book.places.map(p => ({ ...OWN_PAGES[p.site]!, usdPerHour: p.reserve / 1e6 })),
       recent: book.recent.map(r => ({ interval: r.n, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / MILLI, demandSeconds: r.demand / MILLI, supplySeconds: r.supply / MILLI })),
       last24h: { referenceHours: book.day.work / 3.6e6, usd: book.day.amount / 1e9 },
       // Real trades, one row per hour and market (from the sales that become signed receipts), newest first.

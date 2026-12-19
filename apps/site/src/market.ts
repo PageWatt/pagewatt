@@ -13,6 +13,8 @@ interface Market {
   last24h: { referenceHours: number; usd: number };
   markets: Array<{ market: string; task: string; model: string; unit: string; usdPerUnit: number | null; bids: number }>;
   book: { bids: Array<{ market: string; usdPerHour: number; orders: number; standing?: number }>; asks: Array<{ usdPerHour: number; sellers: number; forecastSeconds?: number }> };
+  latest?: Array<{ at: number; market: string; referenceSeconds: number; usd: number; usdPerHour: number; standing: boolean; by: 'computer' | 'site' }>;
+  places?: Array<{ name: string; url: string; usdPerHour: number }>;
   trades?: Array<{ hour: number; market: string; referenceSeconds: number; usd: number; usdPerHour: number }>;
 }
 
@@ -38,10 +40,16 @@ function render(m: Market) {
   const { bids, asks } = m.book;
   const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
   const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
-  const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   $('[data-book]')!.innerHTML = bookChart(bids, asks)
-    + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires capacity online, from a reader of a selling site or a computer of a selling organization. None is lending at the moment.</p>` : '')
-    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with the sites and computers of PageWatt's own organization, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : '');
+    + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires capacity online, from a reader of a selling site or a computer of a selling organization. None is lending at the moment.</p>` : '');
+
+  $('[data-places]')!.innerHTML = (m.places ?? []).map(p => {
+    const open = [...new Set(bids.filter(b => b.usdPerHour >= p.usdPerHour).map(b => task(b.market)))];
+    return `<tr><td>${esc(p.name)}</td><td class="num">${usd(p.usdPerHour)}</td><td>${open.join(', ') || '<span class="muted">None at present</span>'}</td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the page</a></td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="muted">No page is selling at present.</td></tr>';
+  $('[data-latest]')!.innerHTML = (m.latest ?? []).slice(0, 15).map(f => `<tr><td>${new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td>${task(f.market)}</td>
+    <td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td class="num">${f.referenceSeconds.toFixed(1)} s</td><td class="num">${usd(f.usdPerHour)}</td><td class="num">${usd(f.usd, 6)}${f.standing ? ' <span class="muted">(not paid)</span>' : ''}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">No work has been completed recently.</td></tr>';
 
   const trades = (m.trades ?? []).slice().sort((a, b) => b.hour - a.hour).slice(0, 20);
   $('[data-trades]')!.innerHTML = trades.map(t => `<tr><td>${new Date(t.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
@@ -62,5 +70,5 @@ export async function start() {
     }
   };
   await load();
-  setInterval(() => { if (!document.hidden) void load(); }, 30_000);
+  setInterval(() => { if (!document.hidden) void load(); }, 10_000);
 }

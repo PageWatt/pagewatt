@@ -613,6 +613,28 @@ export class Queue {
     return st;
   }
 
+  /**
+   * A standing market job (house bid) in which every task left only waits for a second device that has not come
+   * for 10 minutes: those single results are kept as done and unverified, like the tasks that are not sampled
+   * for a second check, if their contributor is trusted. A task whose results disagree is given up. Without
+   * this, one connected computer alone would stop the bid for good. Returns whether the job is now done.
+   */
+  closeStalledRound(id: string): boolean {
+    const job = this.job(id);
+    if (!job || job.state !== 'active') return false;
+    const left = (more: string) => this.sql.exec<{ id: string }>(`SELECT id FROM tasks WHERE job = ? AND kind = 'work' AND state IN ('queued', 'leased') ${more}`, id);
+    if (left(`AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id) LIMIT 1`).length) return false;
+    const tasks = left('LIMIT 500').map(t => ({ id: t.id, results: this.sql.exec<{ output: string; at: number; ok: number }>(
+      'SELECT r.output, r.at, (c.accepted >= ? AND c.banned = 0) AS ok FROM results r JOIN contributors c ON c.key = r.contributor WHERE r.task = ?', this.trustAfter, t.id) }));
+    if (tasks.some(t => t.results.some(r => this.now() - r.at < 600_000 || !r.ok))) return false;
+    for (const t of tasks) {
+      if (t.results.length === 1) this.sql.exec(`UPDATE tasks SET state = 'done', lease = NULL, result = ?, verified = 0 WHERE id = ?`, t.results[0]!.output, t.id);
+      else this.sql.exec(`UPDATE tasks SET state = 'failed', lease = NULL WHERE id = ?`, t.id);
+    }
+    this.finishJobIfDone(id);
+    return this.job(id)?.state === 'done';
+  }
+
   /** The job spec: public, since every contributor receives it. */
   spec(id: string): JobSpec | null { const j = this.job(id); return j ? JSON.parse(j.spec) as JobSpec : null; }
 
@@ -640,8 +662,9 @@ export class Queue {
   /** What runs on this site now, for the consent banner. Public. */
   info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number;
     alternates?: Array<{ model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }> }> {
-    return this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`).map(row => {
+    return this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`).flatMap(row => {
       const spec = JSON.parse(row.spec) as JobSpec;
+      if (spec.modes && !spec.modes.includes('own')) return []; // sold through the market only: not this site's own work
       const st = this.status(row.id)!;
       return { id: row.id, name: spec.name, task: spec.task, preset: spec.preset, model: spec.model.id, dtype: spec.model.dtype, bytes: spec.model.bytes, tasks: st.tasks, done: st.done,
         ...(spec.alternates?.length ? { alternates: spec.alternates.map(a => ({ model: a.model.id, dtype: a.model.dtype, bytes: a.model.bytes })) } : {}) };
@@ -665,6 +688,8 @@ export class Queue {
       const spec = JSON.parse(row.spec) as JobSpec;
       // The privacy lease filter (SPEC §6.5): private-fleet work only to a device proven to be in this queue's organization.
       if (!canLease(levelOf(spec), { queueOrg: this.fleetOrg(), fleetOrg: outside ? null : fleetOrg, encrypted: req.device.fhe === true })) continue;
+      // A job sold only through the market (repeatJob) is not done for free by its own site's readers.
+      if (!outside && spec.modes && !spec.modes.includes('own')) continue;
       // Fleet devices and capacity providers selling idle time take open-level work only.
       if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;

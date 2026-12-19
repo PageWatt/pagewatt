@@ -61,7 +61,7 @@ export class MarketDO extends DurableObject<Env> {
   }
   // ---- House bids (admin console): the platform owner's standing bids ----
   placeHouseBid(b: Omit<NewBid, 'budget' | 'deadline'>, daily: number, template: string) { return this.market.placeHouseBid(b, daily, template); }
-  houseBids() { return this.market.houseBids().map(({ info, ...b }) => ({ ...b, info: info ? JSON.parse(info) as BidInfo : null })); }
+  houseBids() { return this.market.houseBids().map(({ info, ...b }) => ({ ...b, now: this.market.livePrice({ ...b, info }), info: info ? JSON.parse(info) as BidInfo : null })); }
   isHouse(bid: string) { return this.market.isHouse(bid); }
 
   placeOwnBid(b: NewBid, maxOpen: number) { return this.market.placeOwnBid(b, maxOpen); }
@@ -138,6 +138,7 @@ export class MarketDO extends DurableObject<Env> {
       try {
         const q = this.env.SITES.get(this.env.SITES.idFromName(b.site));
         milli = await q.remainingMilli(b.job);
+        if (milli > 0 && this.market.isHouse(b.id) && await q.closeStalledRound(b.job)) milli = 0;
         // A house bid's job is done: its next round keeps the bid on the book (Queue.repeatJob).
         if (milli <= 0 && this.market.isHouse(b.id)) {
           const next = await q.repeatJob(b.job);

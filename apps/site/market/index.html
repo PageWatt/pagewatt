@@ -21,7 +21,7 @@
   <div class="wrap" style="padding-bottom: var(--pw-space-24)">
     <div class="stats">
       <div class="stat"><span class="stat__label">Last price</span><span class="stat__value" data-f="price">–</span><span class="stat__note">Per reference hour, a standard unit equal to the work done by a typical laptop graphics processor in one hour.</span></div>
-      <div class="stat"><span class="stat__label">Last 24 hours</span><span class="stat__value" data-f="traded">–</span><span class="stat__note">Paid for <span data-f="hours">–</span> reference hours of verified work.</span></div>
+      <div class="stat"><span class="stat__label">Last 24 hours</span><span class="stat__value" data-f="traded">–</span><span class="stat__note">Value of <span data-f="hours">–</span> reference hours of verified work. PageWatt's own orders are included, although no money is paid for them.</span></div>
       <div class="stat"><span class="stat__label">Open bids</span><span class="stat__value" data-f="bids">–</span><span class="stat__note" data-f="bidsnote">Orders waiting for capacity.</span></div>
       <div class="stat"><span class="stat__label">Fee</span><span class="stat__value" data-f="fee">–</span><span class="stat__note">Share of each sale kept by PageWatt. Buyers pay sites directly.</span></div>
     </div>
@@ -34,8 +34,16 @@
     <p class="market__lead">Open orders, grouped by price per reference hour. Participants are not identified, and only the number of buyers and sites at each price is shown.</p>
     <div class="market__card" data-book></div>
 
-    <h2 class="h2 impact__h">Recent trades</h2>
-    <div class="table-wrap"><table><thead><tr><th>Hour</th><th>Market</th><th class="num">Work</th><th class="num">Paid</th><th class="num">Average price /h</th></tr></thead><tbody data-trades></tbody></table></div>
+    <h2 class="h2 impact__h">Take part</h2>
+    <p class="market__lead">Anyone can process the work of the open bids by opening one of these pages of PageWatt and accepting its request. The page has to stay visible. The work is done for the site being read, and the reader is not paid.</p>
+    <div class="table-wrap"><table><thead><tr><th>Page</th><th class="num">Sells from /h</th><th>Open bids it can take</th><th></th></tr></thead><tbody data-places></tbody></table></div>
+
+    <h2 class="h2 impact__h">Latest work</h2>
+    <p class="market__lead">Each row is a batch of tasks that a device has just completed and that has been accepted.</p>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Market</th><th>Done by</th><th class="num">Work</th><th class="num">Price /h</th><th class="num">Value</th></tr></thead><tbody data-latest></tbody></table></div>
+
+    <h2 class="h2 impact__h">Trades by hour</h2>
+    <div class="table-wrap"><table><thead><tr><th>Hour</th><th>Market</th><th class="num">Work</th><th class="num">Value</th><th class="num">Average price /h</th></tr></thead><tbody data-trades></tbody></table></div>
     <p class="market__lead">Each hour of trades is recorded in a receipt signed by PageWatt. The documentation explains <a href="/docs/receipts/">how to verify a receipt</a>.</p>
 
     <div class="grid grid--3 market__cta">
@@ -44,7 +52,7 @@
       <a class="card card--link" href="https://dashboard.pagewatt.com/market#provide"><span class="card__kicker">Computers</span><h3>Take the open bids</h3><p>The dashboard shows whether a connected computer can take market work at present, and can set it to start without waiting until the computer is unused.</p><span class="link-arrow">Use a computer <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
     </div>
 
-    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/market</code>, refreshed every 30 seconds while the page is open. See also <a href="/for/buyers/">information for buyers</a> and the <a href="/stats/">network statistics</a>.</p>
+    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/market</code>, refreshed every 10 seconds while the page is open. See also <a href="/for/buyers/">information for buyers</a> and the <a href="/stats/">network statistics</a>.</p>
   </div>
 </main>
 <!--@footer-->

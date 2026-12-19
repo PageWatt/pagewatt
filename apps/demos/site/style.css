@@ -1,0 +1,16 @@
+body { margin: 0 auto; max-width: 720px; padding: 0 18px 40px; font: 18px/1.65 var(--pw-font-serif); color: var(--pw-text); background: var(--pw-bg); }
+a { color: var(--pw-link); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--pw-focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--pw-border); font: 600 15px var(--pw-font-sans); }
+nav > a { color: var(--pw-text); text-decoration: none; }
+h1 { font-size: clamp(26px, 5vw, 32px); line-height: 1.2; }
+small { color: var(--pw-text-muted); }
+li { margin: 6px 0; }
+.poems { columns: 2 240px; font-size: 16px; } .poems li { break-inside: avoid; }
+.note { font: 14px/1.5 var(--pw-font-sans); color: var(--pw-text-muted); border-left: 3px solid var(--pw-border-strong); padding-left: 10px; min-height: 21px; }
+.filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter button { font: 14px var(--pw-font-sans); color: inherit; background: var(--pw-surface); border: 1px solid var(--pw-border-strong); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.filter button[aria-pressed=true] { background: var(--pw-accent); border-color: var(--pw-accent); color: var(--pw-on-accent); }
+footer { margin-top: 40px; border-top: 1px solid var(--pw-border); font: 13px/1.5 var(--pw-font-sans); color: var(--pw-text-muted); }
+:root { --pagewatt-text: var(--pw-text); --pagewatt-muted: var(--pw-text-muted); --pagewatt-border: var(--pw-border-strong); --pagewatt-bg: var(--pw-surface); --pagewatt-link: var(--pw-link); --pagewatt-focus: var(--pw-focus); }

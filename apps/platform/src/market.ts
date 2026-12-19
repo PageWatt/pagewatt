@@ -24,6 +24,7 @@
 
 import { AUCTION_SECONDS, amountNano, clear, HOUR_MILLI, MARKET_FEE, MAX_MARKET_FEE, type Clearing, type Receipt } from '@pagewatt/spec';
 import { TAB_LIMIT_CENTS } from './direct.ts';
+import { OWN_PAGES } from './own-pages.ts';
 import type { Sql } from './queue.ts';
 import { LEASE_TTL_SECONDS } from './queue.ts';
 
@@ -57,6 +58,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS house (bid TEXT PRIMARY KEY, daily INTEGER NOT NULL, day INTEGER NOT NULL, template TEXT NOT NULL)`,
   // Direct payments: the organization that pays each bid; what it used and paid per selling site (nano-dollars);
   // and each selling site's organization (null: run by the platform, nobody to pay) with its limit per buyer.
+  // The last 40 completed leases, for the public market page.
+  `CREATE TABLE IF NOT EXISTS latest (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, market TEXT NOT NULL, work INTEGER NOT NULL, amount INTEGER NOT NULL, price INTEGER NOT NULL, own INTEGER NOT NULL, computer INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS own_payers (payer TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
@@ -74,6 +77,14 @@ export interface HouseBid extends BidRow { daily: number; day: number; template:
 /** Trades per hour and market: work (millicredits), what buyers paid (nano-dollars), the average price (µUSD per reference hour). */
 export interface Trade { hour: number; market: string; work: number; amount: number; price: number }
 type Alloc = Map<string, { qty: number; used: number }>;
+/** One completed lease: work (millicredits) that was accepted and its price. `own`: PageWatt's own bid, for which no money is paid. */
+export interface Fill { at: number; market: string; work: number; amount: number; price: number; own: boolean; by: 'computer' | 'site' }
+/** A house bid waits until it can buy about one lease's worth (millicredits). */
+const HOUSE_LOT = 5000;
+/** Hours of its budget a house bid may have waiting at most. */
+const HOUSE_CATCH_UP = 3;
+/** After a seller's device could run nothing of a bid, that pair is left alone for this long (ms), so other bids get the capacity. */
+const UNFIT_MS = 60_000;
 
 export class Market {
   private seen = new Map<string, number>();
@@ -81,6 +92,7 @@ export class Market {
   private lastAuction = -1;
   private alloc: { n: number; price: number | null; bids: Alloc; asks: Alloc } = { n: -1, price: null, bids: new Map(), asks: new Map() };
   private recent: Array<{ n: number; price: number | null; volume: number; demand: number; supply: number }> = [];
+  private unfit = new Map<string, number>();
   private bookCache: { at: number; value: ReturnType<Market['readBook']> } | null = null;
 
   constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
@@ -215,6 +227,11 @@ export class Market {
       this.sql.exec('UPDATE bids SET budget = spent + ? WHERE id = ?', h.daily, h.bid);
       this.sql.exec('UPDATE house SET day = ? WHERE bid = ?', today, h.bid);
     }
+    // Capacity that did not come is not caught up for more than three hours: the rest of that budget lapses.
+    for (const b of this.houseBids()) {
+      const p = this.housePace(b);
+      if (p && p.waiting > HOUSE_CATCH_UP) this.sql.exec('UPDATE bids SET budget = budget - ? WHERE id = ?', Math.round((p.waiting - HOUSE_CATCH_UP) * b.daily / 24), b.id);
+    }
     return due.length;
   }
   /** A house bid moves to its job's next round (the previous one is done). */
@@ -269,35 +286,48 @@ export class Market {
     for (const b of this.openBids())
       if (!this.isHouse(b.id) && b.budget - this.committed(b) < amountNano(1000, b.price)) this.sql.exec(`UPDATE bids SET state = 'spent' WHERE id = ?`, b.id);
     const asks = sellers.map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
-    const bids = this.openBids().map(b => {
+    const bids = this.openBids().map(row => ({ ...row, price: this.livePrice(row) })).map(b => {
       const affordable = Math.floor(Math.max(0, b.budget - this.committed(b)) * HOUR_MILLI / (b.price * 1000 || 1));
       const out = this.sql.exec<{ r: number | null }>('SELECT SUM(CASE WHEN lease IS NULL THEN reserved ELSE cost END) AS r FROM open_claims WHERE bid = ?', b.id)[0]!.r ?? 0;
       // Less than one reference second of money left (a house bid at the end of its day): nothing to buy.
       let qty = affordable < 1000 ? 0 : Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - out));
+      const pace = this.housePace(b);
+      if (pace !== null) qty = pace.lot >= Math.min(pace.enough, affordable) ? Math.min(qty, pace.lot) : 0;
       if (this.direct && qty > 0) {
         // Only capacity of sites that still extend this buyer a tab: a buyer at its limits must not take volume from others.
         qty = Math.min(qty, asks.reduce((s, a) => s + (a.price > b.price || a.id === b.site ? 0 : Math.min(a.qty, this.milliFor(this.room(b.id, a.id), b.price))), 0));
       }
+      // Nothing here can run it (see confirm): it must not hold capacity that other bids could use.
+      if (qty > 0 && asks.every(a => a.qty <= 0 || a.price > b.price || a.id === b.site || this.isUnfit(b.id, a.id))) qty = 0;
       return { id: b.id, price: b.price, qty };
     });
     const own = (id: string) => this.direct && this.paysNobody(id);
     const c = clear(bids.filter(b => !own(b.id)), asks);
     // PageWatt's own bids (direct payments): after the buyers, they take what is left of its own sites. They never
     // move the price buyers pay, nor hold capacity of sites they can't use.
-    for (const b of bids.filter(b => own(b.id) && b.qty > 0)) {
-      const site = this.bid(b.id)!.site;
-      const free = asks.filter(a => a.id !== site && a.price <= (c.price ?? b.price) && this.room(b.id, a.id) === Infinity)
-        .map(a => ({ ...a, left: a.qty - (c.asks.get(a.id) ?? 0) })).filter(a => a.left > 0);
+    const share = (id: string) => this.housePace(this.bid(id)!)?.share ?? 0; // the bid furthest behind its day goes first
+    let lo = c.price ?? 0, hi = c.price ?? Infinity; // the buyers' price when there is one, else these bids' own range
+    for (const b of bids.filter(b => own(b.id) && b.qty > 0).sort((x, y) => share(x.id) - share(y.id))) {
+      if (b.price < lo) continue;
+      const site = this.bid(b.id)!.site, top = Math.min(hi, b.price);
       let want = b.qty, got = 0;
-      for (const a of free) { const q = Math.min(want, a.left); if (q <= 0) break; want -= q; got += q; c.asks.set(a.id, (c.asks.get(a.id) ?? 0) + q); }
+      for (const a of [...asks].sort((x, y) => x.price - y.price)) {
+        const left = a.qty - (c.asks.get(a.id) ?? 0);
+        if (left <= 0 || a.id === site || a.price > top || this.room(b.id, a.id) !== Infinity || this.isUnfit(b.id, a.id)) continue;
+        const q = Math.min(want, left);
+        want -= q; got += q; lo = Math.max(lo, a.price);
+        c.asks.set(a.id, (c.asks.get(a.id) ?? 0) + q);
+        if (want <= 0) break;
+      }
       if (!got) continue;
+      hi = top;
       c.bids.set(b.id, got); c.volume += got;
-      c.price ??= Math.max(...free.map(a => a.price));
     }
+    if (c.price === null && c.volume > 0) c.price = Math.round((lo + hi) / 2); // like clear(): halfway between seller and buyer
     const total = (o: Array<{ qty: number }>) => o.reduce((s, x) => s + x.qty, 0);
     const alloc = (m: Map<string, number>): Alloc => new Map([...m].map(([id, qty]) => [id, { qty, used: 0 }]));
     this.alloc = { n, price: c.price, bids: alloc(c.bids), asks: alloc(c.asks) };
-    this.recent.unshift({ n, price: c.price, volume: c.volume, demand: total(bids), supply: total(asks) });
+    this.recent.unshift({ n, price: c.price, volume: 0, demand: total(bids), supply: total(asks) });
     this.recent.length = Math.min(this.recent.length, 60);
     // Jobs with nothing left and no work out are done (a house bid's job gets a new round instead).
     for (const b of this.openBids()) {
@@ -307,6 +337,30 @@ export class Market {
     }
     return c;
   }
+
+  /**
+   * A house bid comes back to the market every hour with 1/24 of its daily budget, each bid at its own minutes past
+   * the hour (12 apart), so the book trades all day. lot: millicredits it may buy now; enough: the least worth buying;
+   * share: the part of the day's budget already used. Null for other bids.
+   */
+  private housePace(b: BidRow): { lot: number; enough: number; share: number; waiting: number } | null {
+    const h = this.sql.exec<{ daily: number; place: number }>('SELECT daily, (SELECT COUNT(*) FROM house x WHERE x.rowid < house.rowid) AS place FROM house WHERE bid = ?', b.id)[0];
+    if (!h) return null;
+    const used = this.committed(b) - (b.budget - h.daily);
+    // A lapsed part lowers the budget (renewHouse) and so counts as used.
+    const released = h.daily * Math.max(0, Math.floor((this.now() % 86_400_000 - (h.place % 5) * 720_000) / 3_600_000) + 1) / 24;
+    const milli = (nano: number) => Math.floor(nano * HOUR_MILLI / (b.price * 1000 || 1));
+    return { lot: milli(Math.max(0, released - used)), enough: Math.max(1000, Math.min(HOUSE_LOT, milli(h.daily / 24))), share: used / h.daily, waiting: Math.max(0, released - used) / (h.daily / 24) };
+  }
+  /**
+   * What a bid offers now. A buyer's bid is its limit. A house bid follows its own backlog: 85% of its base price when
+   * little work is waiting, 30 points more for each hour's worth waiting, up to 175%. It falls again as work is done.
+   */
+  livePrice(b: BidRow): number {
+    const pace = this.housePace(b);
+    return pace === null ? b.price : Math.round(b.price * (0.85 + 0.3 * Math.min(3, pace.waiting)) / 1000) * 1000;
+  }
+  private isUnfit(bid: string, seller: string): boolean { return (this.unfit.get(`${bid} ${seller}`) ?? 0) > this.now(); }
 
   /** Millicredits `nano` dollars buy at `price`; none when that is under one reference second. */
   private milliFor(nano: number, price: number): number {
@@ -329,7 +383,7 @@ export class Market {
     const open = [...this.alloc.bids].filter(([id, a]) => a.qty > a.used && !skip.includes(id)).sort((x, y) => (y[1].qty - y[1].used) - (x[1].qty - x[1].used));
     for (const [bidId, a] of open) {
       const bid = this.bid(bidId);
-      if (!bid || bid.state !== 'open' || bid.site === seller) continue; // a site never sells to its own bid
+      if (!bid || bid.state !== 'open' || bid.site === seller || this.isUnfit(bidId, seller)) continue; // a site never sells to its own bid
       const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM, this.direct ? this.milliFor(this.room(bidId, seller), this.alloc.price) : Infinity);
       if (limit <= 0) continue; // this buyer owes this site its limit: another buyer's work, if any
       const id = crypto.randomUUID();
@@ -348,7 +402,13 @@ export class Market {
     const unused = lease ? Math.max(0, c.reserved - cost) : c.reserved;
     for (const a of [this.alloc.asks.get(c.seller), this.alloc.bids.get(c.bid)]) if (a) a.used = Math.max(0, a.used - unused);
     if (lease) this.sql.exec('UPDATE open_claims SET lease = ?, cost = ? WHERE id = ?', lease, Math.min(cost, c.reserved), claimId);
-    else this.sql.exec('DELETE FROM open_claims WHERE id = ?', claimId);
+    else {
+      this.sql.exec('DELETE FROM open_claims WHERE id = ?', claimId);
+      if (this.unfit.size > 500) this.unfit.clear();
+      this.unfit.set(`${c.bid} ${c.seller}`, this.now() + UNFIT_MS);
+    }
+    // What was traded in an auction is the work devices took, not what was allocated.
+    if (lease && this.recent[0]?.n === this.alloc.n) this.recent[0].volume += Math.min(cost, c.reserved);
     return c.bid;
   }
 
@@ -366,6 +426,9 @@ export class Market {
       ON CONFLICT (hour, bid, seller) DO UPDATE SET work = work + excluded.work, amount = amount + excluded.amount, fee = fee + excluded.fee`,
       this.hour(), c.bid, c.seller, paid, amount, fee);
     this.sql.exec('UPDATE bids SET spent = spent + ? WHERE id = ?', amount, c.bid);
+    this.sql.exec('INSERT INTO latest (at, market, work, amount, price, own, computer) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      this.now(), b.market, paid, amount, c.price, this.paysNobody(c.bid) ? 1 : 0, c.seller.startsWith('fleet-') ? 1 : 0);
+    this.sql.exec('DELETE FROM latest WHERE id <= (SELECT MAX(id) FROM latest) - 40');
     const from = this.directFrom(), payer = from !== null && this.hour() >= from ? this.payerOf(c.bid) : null;
     if (payer) this.sql.exec('INSERT INTO tabs (payer, seller, used) VALUES (?, ?, ?) ON CONFLICT (payer, seller) DO UPDATE SET used = used + excluded.used', payer, c.seller, amount);
     return { amount, fee };
@@ -438,11 +501,17 @@ export class Market {
   }
 
   /**
-   * The last price (µUSD per reference hour): the last auction that traded since the object started,
-   * else the average price of the latest hour with sales (auctions are kept in memory only), or null.
+   * The last price (µUSD per reference hour): the last completed lease,
+   * else the average price of the latest hour with sales, or null.
    */
   lastPrice(): number | null {
-    return this.recent.find(r => r.price !== null)?.price ?? this.trades(1)[0]?.price ?? null;
+    return this.fills()[0]?.price ?? this.trades(1)[0]?.price ?? null;
+  }
+
+  /** The last completed leases, newest first (the table keeps 40). */
+  fills(): Fill[] {
+    return this.sql.exec<{ at: number; market: string; work: number; amount: number; price: number; own: number; computer: number }>(
+      'SELECT at, market, work, amount, price, own, computer FROM latest ORDER BY id DESC LIMIT 40').map(({ own, computer, ...f }) => ({ ...f, own: !!own, by: computer ? 'computer' : 'site' }));
   }
 
   /** Recent trades, newest hour first: one row per hour and market (no identities). */
@@ -460,13 +529,20 @@ export class Market {
   book() {
     if (!this.bookCache || this.now() - this.bookCache.at > 30_000) this.bookCache = { at: this.now(), value: this.readBook() };
     const v = this.bookCache.value;
-    // last: the last auction that traded, else the latest hour of real sales (the book is read at most every 30 s).
-    return { ...v, recent: this.recent, last: this.recent.find(r => r.price !== null)?.price ?? v.lastTrade };
+    // last: the last completed lease, else the latest hour of real sales (the book is read at most every 30 s).
+    const { sellers, ...shown } = v, fills = this.fills();
+    return { ...shown, places: sellers.filter(s => s.site in OWN_PAGES), recent: this.recent.map(r => ({ ...r, price: r.volume > 0 ? r.price : null })), fills, last: fills[0]?.price ?? v.lastTrade };
   }
   private readBook() {
     // house: how many of a level's orders are the platform's standing bids (shown as such).
-    const bidLevels = this.sql.exec<{ market: string; price: number; n: number; house: number }>(
-      `SELECT market, price, COUNT(*) AS n, SUM(id IN (SELECT bid FROM house)) AS house FROM bids WHERE state = 'open' GROUP BY market, price ORDER BY price DESC`);
+    const byLevel = new Map<string, { market: string; price: number; n: number; house: number }>();
+    for (const b of this.openBids()) {
+      const price = this.livePrice(b), key = `${b.market} ${price}`;
+      const l = byLevel.get(key) ?? { market: b.market, price, n: 0, house: 0 };
+      l.n++; if (this.isHouse(b.id)) l.house++;
+      byLevel.set(key, l);
+    }
+    const bidLevels = [...byLevel.values()].sort((x, y) => y.price - x.price);
     const levels = new Map<number, { price: number; n: number; supply: number }>();
     for (const s of this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers')) {
       const l = levels.get(s.reserve) ?? { price: s.reserve, n: 0, supply: 0 };
@@ -475,7 +551,7 @@ export class Market {
     }
     const totals = this.sql.exec<{ work: number | null; amount: number | null }>('SELECT SUM(work) AS work, SUM(amount) AS amount FROM sales WHERE hour >= ?', this.hour() - 23 * 3600)[0]!;
     const trades = this.trades(168); // a week of hours: the market page charts the price
-    return { bids: bidLevels, asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 }, trades, lastTrade: trades[0]?.price ?? null };
+    return { bids: bidLevels, sellers: this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers ORDER BY reserve'), asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 }, trades, lastTrade: trades[0]?.price ?? null };
   }
 
   /** Totals for checks: what buyers paid, the platform kept, and what the receipts say. */

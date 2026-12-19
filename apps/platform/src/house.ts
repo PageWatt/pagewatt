@@ -11,6 +11,7 @@
 //   DELETE /v1/admin/house/bids/:id        cancels it
 //   PUT    /v1/admin/house/asks/:site      {usdPerHour: number | null}  the site's reserve (null: stop selling)
 //
+// usdPerHour is a house bid's base price: what it offers follows its backlog, from 85% to 175% (Market.livePrice).
 // A house bid never closes on its own: its budget renews each UTC day (at auction time) and its job gets a
 // new round when it is done (market-do.ts, Queue.repeatJob). Self-trades are skipped by the claim (a site never
 // sells to its own bid), so the bid's site must differ from the selling site whose readers should run it.
@@ -45,7 +46,7 @@ export function houseBidCheck(r: HouseBidRequest | null, spec: JobSpec | null, s
   if (unitSeconds(spec) === null) return { status: 422, error: "This job's model has no reference speed, so it can't be traded." };
   if (status.state !== 'active' && status.state !== 'done') return { status: 409, error: `The job is ${status.state}: give a running or finished job.` };
   if (typeof r.usdPerHour !== 'number' || !(r.usdPerHour > 0) || r.usdPerHour > MAX_USD_PER_HOUR) return { status: 400, error: `usdPerHour: above 0 and at most ${MAX_USD_PER_HOUR} (per reference hour)` };
-  if (typeof r.dailyUsd !== 'number' || !(r.dailyUsd >= 0.01) || r.dailyUsd > HOUSE_DAILY_MAX_USD) return { status: 400, error: `dailyUsd: from 0.01 to ${HOUSE_DAILY_MAX_USD}` };
+  if (typeof r.dailyUsd !== 'number' || !(r.dailyUsd >= 0.001) || r.dailyUsd > HOUSE_DAILY_MAX_USD) return { status: 400, error: `dailyUsd: from 0.001 to ${HOUSE_DAILY_MAX_USD}` };
   const info: BidInfo = { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
   return { price: Math.round(r.usdPerHour * 1e6), daily: Math.round(r.dailyUsd * 1e9), info, market: marketId(spec), repeat: status.state === 'done' };
 }
@@ -68,7 +69,7 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
         const sellsToo = view.sellers.some(s => s.site === b.site);
         return {
           id: b.id, site: b.site, job: b.job, template: b.template, market: b.market, task: b.info?.task ?? null, model: b.info?.model.id ?? null,
-          payer: { org, name: orgs.get(org) ?? null }, usdPerHour: b.price / 1e6, dailyUsd: b.daily / 1e9,
+          payer: { org, name: orgs.get(org) ?? null }, usdPerHour: b.price / 1e6, usdPerHourNow: b.now / 1e6, dailyUsd: b.daily / 1e9,
           today: { budgetUsd: b.budget / 1e9, spentUsd: b.spent / 1e9 }, renewedDay: new Date(b.day * 86_400_000).toISOString().slice(0, 10),
           round: job ? { state: job.state, tasks: job.tasks, done: job.done } : null,
           ...(sellsToo && view.sellers.length === 1 ? { warning: 'Its site is the only selling site: a site never sells to its own bid, so nothing can trade.' } : {}),

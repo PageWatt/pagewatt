@@ -31,32 +31,31 @@ describe('house bids', () => {
   it('stand on the book as standing orders and trade with another site, never with their own', () => {
     const { m, bid, tick } = setup();
     const book = m.book();
-    expect(book.bids).toEqual([{ market: 'feature-extraction@x', price: 100_000, n: 1, house: 1 }]);
+    expect(book.bids).toEqual([{ market: 'feature-extraction@x', price: 145_000, n: 1, house: 1 }]); // base 0.10, two hours' worth waiting
     expect(book.asks.map(a => a.price)).toEqual([50_000]);
     expect(m.houseBids()).toMatchObject([{ id: bid, daily: 1e9, template: 'template', budget: 1e9, state: 'open' }]);
 
-    expect(tick()!.price).toBe(75_000);
+    expect(tick()!.price).toBe(97_500);
     expect(m.claim('tales-pagewatt-com')).toBeNull(); // self-trade: the bid's own site never sells to it
     const c = m.claim('demo-pagewatt-com')!;
     expect(c).toMatchObject({ bid, site: 'tales-pagewatt-com', job: 'round-1' });
     m.confirm(c.id, 'lease-1', 3000);
-    expect(m.settle('lease-1', 3000)!.amount).toBe(amountNano(3000, 75_000));
+    expect(m.settle('lease-1', 3000)!.amount).toBe(amountNano(3000, 97_500));
   });
 
   it('renew their daily budget the next day instead of closing, and do not carry over what was left', () => {
     const daily = 2e6; // $0.002 a day: about 72 reference seconds at $0.10 per hour
     const { clock, m, bid, tick } = setup(daily);
     m.setSeller('demo-pagewatt-com', 99_000);
-    // Spend the whole day's budget.
+    // Spend the whole day's budget, hour by hour.
     let lease = 0;
-    for (let k = 0; k < 200 && m.bid(bid)!.spent < daily - amountNano(1000, 100_000); k++) {
+    for (let k = 0; k < 23 * 6; k++) {
       tick();
       const c = m.claim('demo-pagewatt-com');
-      if (!c) continue;
-      m.confirm(c.id, `L${++lease}`, c.limit);
-      m.settle(`L${lease}`, c.limit);
+      if (c) { m.confirm(c.id, `L${++lease}`, c.limit); m.settle(`L${lease}`, c.limit); }
+      if (k % 6 === 5 && k < 22 * 6) clock.t += 3_540_000;
     }
-    expect(m.bid(bid)!.spent).toBeGreaterThan(daily - amountNano(1000, 100_000));
+    expect(m.bid(bid)!.spent).toBeGreaterThan(daily * 0.9);
     tick();
     expect(m.bid(bid)!.state).toBe('open'); // a regular bid would be "spent" now
     expect(m.claim('demo-pagewatt-com')).toBeNull(); // but it buys nothing more today
@@ -67,7 +66,8 @@ describe('house bids', () => {
     clock.t += DAY;
     tick();
     const b = m.bid(bid)!;
-    expect(b.budget).toBe(b.spent + daily);
+    expect(b.budget).toBeGreaterThan(b.spent); // renewed
+    expect(b.budget).toBeLessThanOrEqual(b.spent + daily); // less what lapsed while no device was there
     expect(m.claim('demo-pagewatt-com')).not.toBeNull();
     // A day with no spending: still one day's budget, not two.
     const before = m.bid(bid)!.budget;
@@ -87,6 +87,67 @@ describe('house bids', () => {
     m.rebind(bid, 'round-2');
     tick();
     expect(m.claim('demo-pagewatt-com')).toMatchObject({ bid, job: 'round-2' });
+  });
+
+  it('come back every hour with a 24th of the daily budget', () => {
+    const { clock, m, bid, tick } = setup(24e6); // $0.024 a day: 36 reference seconds an hour at $0.10
+    m.setSeller('demo-pagewatt-com', 100_000);
+    let n = 0;
+    const hour = () => { // trades of the next 55 minutes
+      let work = 0;
+      for (let k = 0; k < 330; k++) { tick(); const c = m.claim('demo-pagewatt-com'); if (c) { m.confirm(c.id, `H${++n}`, c.limit); work += c.limit; m.settle(`H${n}`, c.limit); } }
+      return work;
+    };
+    expect(hour()).toBeGreaterThan(45_000); // 01:00: two hours' worth since midnight
+    const spent = m.bid(bid)!.spent;
+    tick();
+    expect(m.claim('demo-pagewatt-com')).toBeNull(); // nothing more until the next hour
+    clock.t += 300_000;
+    const next = hour();
+    expect(next).toBeGreaterThan(25_000);
+    expect(next).toBeLessThanOrEqual(36_000 + 5_000);
+    expect(m.bid(bid)!.spent).toBeGreaterThan(spent);
+  });
+
+  it('offer more while work waits, and less as it is done', () => {
+    const { m, bid, tick } = setup(24e6);
+    const offer = () => m.livePrice(m.bid(bid)!), start = offer();
+    let n = 0;
+    for (let k = 0; k < 60; k++) { tick(); const c = m.claim('demo-pagewatt-com'); if (c) { m.confirm(c.id, `P${++n}`, c.limit); m.settle(`P${n}`, c.limit); } }
+    expect(start).toBe(145_000);
+    expect(offer()).toBeLessThan(95_000);
+    expect(new Set(m.book().fills.map(f => f.price)).size).toBeGreaterThan(3); // the clearing price moved
+  });
+
+  it('catch up on three hours at most after capacity was away', () => {
+    const { clock, m, bid, tick } = setup(24e6);
+    clock.t += 12 * 3_600_000;
+    tick();
+    const left = m.bid(bid)!.budget - m.bid(bid)!.spent;
+    expect(left).toBeLessThanOrEqual(24e6 * (11 + 3) / 24); // 13:00: 10 hours left today, and 3 of those missed
+    expect(left).toBeGreaterThan(24e6 * 12 / 24);
+  });
+
+  it('share the capacity: a bid whose work does not fit the device leaves it to the others', () => {
+    const { clock, m, bid } = setup(24e6);
+    const second = m.placeHouseBid({ owner: 'buyer:org-owner', site: 'poems-pagewatt-com', job: 'p', market: 'text@y', price: 120_000 }, 24e6);
+    clock.t += 1_800_000;
+    const turn = () => { clock.t += 10_000; m.observe('demo-pagewatt-com'); m.auction(new Map([[bid, 1e6], [second, 1e6]]), 'demo-pagewatt-com'); return m.claim('demo-pagewatt-com')!; };
+    const c = turn();
+    m.confirm(c.id, null, 0);
+    expect(turn().bid).not.toBe(c.bid);
+  });
+
+  it('count as traded what devices took, and list completed leases', () => {
+    const { m, tick } = setup();
+    tick();
+    const c = m.claim('demo-pagewatt-com')!;
+    expect(m.book().recent[0]).toMatchObject({ volume: 0, price: null });
+    m.confirm(c.id, 'L', 2000);
+    expect(m.book().recent[0]).toMatchObject({ volume: 2000, price: 97_500 });
+    expect(m.book().fills).toEqual([]);
+    m.settle('L', 2000);
+    expect(m.book().fills).toMatchObject([{ work: 2000, price: 97_500, own: true, by: 'site' }]);
   });
 
   it('can be cancelled, which takes them off the book', () => {
@@ -109,8 +170,8 @@ describe('house bids', () => {
     const restarted = new Market(sql, () => clock.t);
     const book = restarted.book();
     expect(book.recent).toEqual([]); // auctions are in memory only
-    expect(book.last).toBe(75_000);
-    expect(book.trades).toMatchObject([{ market: 'feature-extraction@x', work: 3600, amount: amountNano(3600, 75_000), price: 75_000 }]);
+    expect(book.last).toBe(97_500);
+    expect(book.trades).toMatchObject([{ market: 'feature-extraction@x', work: 3600, amount: amountNano(3600, 97_500), price: 97_500 }]);
     expect(book.day.work).toBe(3600);
     expect(restarted.isHouse(bid)).toBe(true);
   });
@@ -146,6 +207,23 @@ describe('repeated rounds of a finished job (Queue.repeatJob)', () => {
     expect(jobs).toEqual([template, r2, r3].sort()); // round 1 deleted
     expect(sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ?`, r1)[0]!.n).toBe(0);
     expect(q.latestSearch()).toBe(r2);
+  });
+
+  it('ends a round in which only second checks are missing, when no second device has come for 10 minutes', async () => {
+    let t = 1_000_000;
+    const sql = memorySql();
+    const q = new Queue(sql, () => t, () => 0, 0); // every task is sampled for a second check; contributors trusted
+    const created = await q.createJob({ spec: example('embed-minilm'), inputs });
+    if (!('id' in created)) throw new Error(created.errors.join());
+    const job = created.id;
+    expect(q.closeStalledRound(job)).toBe(false); // nothing done yet
+    const tasks = sql.exec<{ id: string }>(`SELECT id FROM tasks WHERE job = ? AND kind = 'work'`, job);
+    sql.exec(`INSERT INTO contributors (key, accepted) VALUES ('one', 100)`);
+    for (const x of tasks) sql.exec(`INSERT INTO results (task, contributor, backend, output, at) VALUES (?, 'one', 'webgpu', '[1]', ?)`, x.id, t);
+    expect(q.closeStalledRound(job)).toBe(false); // a second device may still come
+    t += 601_000;
+    expect(q.closeStalledRound(job)).toBe(true);
+    expect(q.status(job)).toMatchObject({ state: 'done', done: 5, verified: 0 });
   });
 
   it('refuses jobs that are not open', async () => {

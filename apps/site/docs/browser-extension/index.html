@@ -17,7 +17,7 @@
 <p class="lead">The PageWatt extension for Chrome and Edge applies one choice to every website that uses PageWatt, and keeps one shared copy of the AI models that these websites download.</p>
 </header>
 <article class="prose">
-<div class="note"><p>The extension is not available in the Chrome Web Store or Microsoft Edge Add-ons yet. Websites will look for it once it has been published.</p></div>
+<div class="note"><p>The extension is being reviewed by Microsoft Edge Add-ons and is not in the Chrome Web Store. In the meantime it can be <a href="#install">installed by hand</a>.</p></div>
 <h2>Purpose</h2>
 <p>Browsers keep the data of each website separate. Without the extension, a reader answers the request of each website, and a model used by ten websites is downloaded ten times. The extension is optional, and PageWatt works without it.</p>
 <h2>The choice</h2>
@@ -30,6 +30,15 @@
 <p>The other rules of the <a href="/docs/consent/">consent banner and meter</a> do not change. The meter is visible on each page, work stops when the page is hidden, and phones and tablets do not take part. A website on which <strong>Stop</strong> was pressed does not start again by itself. When the choice is withdrawn in the extension, work stops at once on every open page where it was based on that choice.</p>
 <h2>Shared models</h2>
 <p>The extension downloads model files from Hugging Face at the exact version named by a job, and keeps a file only if its SHA-256 hash is the expected one. The page checks the hash again before using the file. The extension stores these files but does not run them. The space used is limited to 2 GB by default, and the files that have not been used for the longest time are deleted first. The AI runtimes, about 22 MB, are still stored separately for each website.</p>
+<h2 id="install">Installation by hand</h2>
+<p>Chrome and Edge install extensions with one click only from their stores. The package below is installed in developer mode, on a computer:</p>
+<ol>
+<li>Download <a href="/downloads/pagewatt-extension.zip" download>pagewatt-extension.zip</a> and extract it into a folder that will be kept. The browser loads the extension from this folder each time it starts.</li>
+<li>Open <code>chrome://extensions</code> in Chrome, or <code>edge://extensions</code> in Edge.</li>
+<li>Turn on <strong>Developer mode</strong>.</li>
+<li>Click <strong>Load unpacked</strong> and select the folder that contains <code>manifest.json</code>. The extension then opens its page, where a choice can be saved.</li>
+</ol>
+<p>An extension installed in this way is not updated automatically. A new version is installed by replacing the files in the folder and clicking the reload button on the extensions page. The browser may show a reminder about developer mode when it starts. When a store version is installed later, this copy should be removed first.</p>
 <h2 id="permissions">Permissions and privacy</h2>
 <ul>
 <li>The extension has no access to the content of websites or to the browsing history. Its only permissions are to store data in the browser and to use more storage space than usual.</li>
@@ -40,7 +49,7 @@
 <h2>Removal</h2>
 <p><strong>Delete all</strong> in the extension removes the shared models. Uninstalling the extension removes the models and the choice. The data stored by each website is described in <a href="/docs/wipe/">Data removal</a>.</p>
 <h2>Building from source</h2>
-<p>The <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/extension">source code</a> is built with <code>pnpm --filter @pagewatt/extension run build</code>. The folder <code>apps/extension/dist</code> can then be loaded on the extensions page of the browser, in developer mode. To test such a build, a website adds the identifier shown on that page to the script tag of the runner, as <code>data-extension="identifier"</code>.</p>
+<p>The <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/extension">source code</a> is built with <code>pnpm --filter @pagewatt/extension run build</code>. The folder <code>apps/extension/dist</code> can then be loaded as described above. It has the same identifier as the published package. A site that uses another build adds its identifier to the script tag of the runner, as <code>data-extension="identifier"</code>.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/banner/"><small>Next</small>Banner customization</a></nav>
 </main>

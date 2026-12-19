@@ -2,8 +2,8 @@
 // the model files. The runner embeds the extension's bridge page as a hidden frame. Without the extension the frame
 // fails to load and nothing changes.
 
-/** Ids of the published extension, one per store. Empty until it is published: no page looks for it. */
-export const EXTENSION_IDS: string[] = [];
+/** Ids of the extension: Edge Add-ons and the package on pagewatt.com share one. */
+export const EXTENSION_IDS: string[] = ['haneomdpcjmeennofjdfndkllpnhncpf'];
 
 export interface GlobalChoice { mode: 'ask' | 'all' | 'never'; scope: string[]; cap: number }
 
@@ -39,5 +39,6 @@ function connect(id: string): Promise<Extension | null> {
 }
 
 export async function findExtension(ids: string[]): Promise<Extension | null> {
+  if (!('chrome' in window)) return null; // Firefox and Safari can't have it
   return (await Promise.all(ids.filter(id => /^[a-p]{32}$/.test(id)).map(connect))).find(e => e) ?? null;
 }
