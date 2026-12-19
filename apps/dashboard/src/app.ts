@@ -163,7 +163,7 @@ async function route() {
     // The market page is public: signed out it has no account bar; signed in, the same bar as every other page.
     if (path === '/market') {
       if (me && !me.restricted) accountBar(me); else { $who.textContent = ''; $org.innerHTML = ''; showSide(false); }
-      return await marketPage(ui());
+      return await marketPage(ui(), !!me && !me.restricted);
     }
     if (!me) {
       if (path === '/computers/connect') rememberConnect(); // back to it after the login

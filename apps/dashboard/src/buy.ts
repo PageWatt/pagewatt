@@ -2,6 +2,7 @@
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
 import { bookChart, priceChart } from '@pagewatt/design/market-charts';
+import { toast } from './org.ts';
 import { pagedTable } from './table.ts';
 import { term } from './glossary.ts';
 import { composerHtml, wireComposer, type Composer } from './prompt.ts';
@@ -287,7 +288,43 @@ export async function orderPage(ui: Ui, id: string) {
 
 // ---- Public market page ----
 
-export async function marketPage(ui: Ui) {
+interface Lender {
+  id: string; label: string; online: boolean; editable: boolean; status: { state?: string; detail?: string } | null;
+  settings: { market: boolean; idleMinutes: number; paused: boolean };
+}
+
+/** The member's own ways to take the open bids: their computers, with a button to work now, and this browser. */
+async function provideCard(ui: Ui, el: HTMLElement) {
+  const { api, esc } = ui;
+  const d = await api<{ computers: Lender[]; sells: boolean }>('GET', '/me/computers').catch(() => null);
+  if (!d) { el.hidden = true; return; } // a role without access to the computers
+  const row = (c: Lender) => {
+    const s = c.settings, takes = d.sells && s.market, now = takes && !s.paused && s.idleMinutes === 0;
+    const state = !c.online ? 'Offline' : s.paused ? 'Paused from the dashboard' : !takes ? 'Does not take market work' : c.status?.detail || 'Online, waiting';
+    const button = !c.editable || !c.online || !d.sells ? ''
+      : now ? `<button type="button" data-lend="away" data-id="${esc(c.id)}">Only while I am away</button>`
+        : `<button type="button" data-lend="now" data-id="${esc(c.id)}">Work now</button>`;
+    return `<tr><td><a href="/computers#${esc(c.id)}" data-nav>${esc(c.label)}</a></td><td>${esc(state)}</td><td>${button}</td></tr>`;
+  };
+  el.innerHTML = `<h2>Provide capacity</h2>
+    ${d.sells ? '' : '<p class="small">Your organization does not sell its capacity yet. A price has to be set first: <a href="/sell-capacity" data-nav>Sell capacity</a>.</p>'}
+    ${d.computers.length ? `<table><tr><th>Computer</th><th>Status</th><th></th></tr>${d.computers.map(row).join('')}</table>
+      <p class="small muted"><b>Work now</b> lets the computer take market work while it is in use, until it is changed back. The change applies within a few minutes, and the other limits (GPU share, hours, battery, full-screen apps) stay as set.</p>`
+      : '<p class="small">No computer is connected. The <a href="https://pagewatt.com/download/">desktop worker</a> processes market work in the background.</p>'}
+    <p class="small">A browser can also provide capacity without any installation: the <a href="https://overnight.pagewatt.com/" target="_blank" rel="noopener">overnight page</a> works while it stays open and visible and the device is charging.</p>
+    <p class="small muted">An open bid is taken only if its price is at least your own, and not every bid is open to every seller.</p>`;
+  el.querySelectorAll<HTMLButtonElement>('[data-lend]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const now = b.dataset.lend === 'now';
+    try {
+      await api('PUT', `/me/computers/${b.dataset.id}`, now ? { market: true, paused: false, idleMinutes: 0 } : { idleMinutes: 3 });
+      toast(now ? 'Saved. The computer may now take market work while it is in use.' : 'Saved. The computer works after 3 minutes without keyboard or mouse.');
+      await provideCard(ui, el);
+    } catch (e) { toast((e as Error).message, 'error'); b.disabled = false; }
+  });
+}
+
+export async function marketPage(ui: Ui, signedIn = false) {
   const { app, api, esc } = ui;
   const m = await api('GET', '/market');
   const markets = new Map<string, { task: string; model: string }>((m.markets as any[]).map(x => [x.market, { task: x.task, model: x.model }]));
@@ -312,17 +349,19 @@ export async function marketPage(ui: Ui) {
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
         ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : ''}
     </div>
+    <div class="card" id="provide"><h2>Provide capacity</h2>${signedIn ? '<p class="small muted">Loading…</p>'
+      : '<p class="small">Computers, browsers and sites can process the work of open bids. <a href="/login" data-nav>Log in</a> to connect a computer or to sell a site\'s idle capacity.</p>'}</div>
     <div class="card">
       <h2>Order book</h2>
       <p class="small muted">Open orders, grouped by price per reference hour. Participants are not identified.</p>
       ${bookChart(bids, asks)}
       ${waiting ? `<div class="notice small"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
-        A trade also needs readers online: the auction runs while readers of selling sites are on a page and lending. None are right now; trades resume when they are.</div>` : ''}
+        A trade also needs capacity online: a reader of a selling site, or a computer of a selling organization. None is lending at the moment.</div>` : ''}
       <details><summary class="small">Show as a table</summary>
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
         <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
         <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table></details>
-      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with PageWatt's own sites, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : ''}
+      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with the sites and computers of PageWatt's own organization, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : ''}
     </div>
     <div class="card">
       <h2>Recent trades</h2>
@@ -335,4 +374,7 @@ export async function marketPage(ui: Ui) {
         ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
           <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}
     </div>`;
+  const provide = document.getElementById('provide')!;
+  if (signedIn) await provideCard(ui, provide);
+  if (location.hash === '#provide') provide.scrollIntoView({ block: 'start' });
 }

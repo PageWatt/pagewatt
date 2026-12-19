@@ -25,7 +25,9 @@ function render(m: Market) {
   set('traded', usd(m.last24h.usd, 4));
   set('hours', m.last24h.referenceHours.toLocaleString('en-US', { maximumFractionDigits: 3 }));
   set('bids', String(m.markets.reduce((s, x) => s + x.bids, 0)));
-  set('markets', String(m.markets.length));
+  const open = m.markets.reduce((s, x) => s + x.bids, 0), house = m.book.bids.reduce((s, b) => s + (b.standing ?? 0), 0), n = m.markets.length;
+  set('bidsnote', !open ? 'No order is waiting for capacity.'
+    : `${open === 1 ? 'Order' : 'Orders'} waiting for capacity, in ${n} ${n === 1 ? 'market' : 'markets'}.${house ? ` ${house === open ? (open === 1 ? 'It is a standing order' : 'All are standing orders') : `${house} of them ${house === 1 ? 'is a standing order' : 'are standing orders'}`} of PageWatt, reserved for its own sites and computers.` : ''}`);
   set('fee', `${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`);
 
   $('[data-price]')!.innerHTML = priceChart(m.trades ?? []);
@@ -38,8 +40,8 @@ function render(m: Market) {
   const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
   const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   $('[data-book]')!.innerHTML = bookChart(bids, asks)
-    + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires readers of selling sites to be online and lending, and none are at the moment.</p>` : '')
-    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with PageWatt's own sites, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : '');
+    + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires capacity online, from a reader of a selling site or a computer of a selling organization. None is lending at the moment.</p>` : '')
+    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with the sites and computers of PageWatt's own organization, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : '');
 
   const trades = (m.trades ?? []).slice().sort((a, b) => b.hour - a.hour).slice(0, 20);
   $('[data-trades]')!.innerHTML = trades.map(t => `<tr><td>${new Date(t.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
