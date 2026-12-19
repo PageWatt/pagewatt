@@ -13,6 +13,7 @@ import json, pagewatt
 
 key = pagewatt.Key.new().save("buyer-key.json")   # keep this file secret
 print(json.dumps(key.public_jwk))                   # register it: dashboard → Buy compute → keys
+# or, with a key file created on the dashboard: key = pagewatt.Key.load("pagewatt-buyer-key-….json")
 
 client = pagewatt.Client(key)
 job = pagewatt.preset_job("embed")                  # or any job spec (see the job-spec docs)

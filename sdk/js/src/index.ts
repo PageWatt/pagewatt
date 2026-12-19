@@ -44,7 +44,9 @@ export class Key {
     return Key.fromJwk(await crypto.subtle.exportKey('jwk', pair.privateKey) as PrivateJwk);
   }
 
-  static async fromJwk(jwk: PrivateJwk): Promise<Key> {
+  /** Takes a private JWK, or the parsed content of the key file that the dashboard downloads ({kid, label, privateJwk}). */
+  static async fromJwk(input: PrivateJwk | { privateJwk: PrivateJwk }): Promise<Key> {
+    const jwk = input && 'privateJwk' in input ? input.privateJwk : input;
     if (jwk?.kty !== 'OKP' || jwk.crv !== 'Ed25519' || !jwk.d || !jwk.x) throw new Error('expected a private Ed25519 JWK ({kty: OKP, crv: Ed25519, d, x})');
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'Ed25519' }, false, ['sign']);
     return new Key(key, { kty: 'OKP', crv: 'Ed25519', d: jwk.d, x: jwk.x });

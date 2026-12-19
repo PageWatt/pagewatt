@@ -13,7 +13,7 @@ from typing import Any, Iterable, Iterator, Optional
 from . import _ed25519 as ed
 
 API = "https://api.pagewatt.com"
-USER_AGENT = "pagewatt-python/0.2.1"
+USER_AGENT = "pagewatt-python/0.2.2"
 # Most inputs one order lists inline; bigger batches are split into several orders (or use a source).
 MAX_ORDER_INPUTS = 20_000
 
@@ -41,6 +41,9 @@ class Key:
 
     @classmethod
     def from_jwk(cls, jwk: dict) -> "Key":
+        """Takes a private JWK, or the content of the key file that the dashboard downloads ({kid, label, privateJwk})."""
+        if isinstance(jwk.get("privateJwk"), dict):
+            jwk = jwk["privateJwk"]
         if jwk.get("kty") != "OKP" or jwk.get("crv") != "Ed25519" or "d" not in jwk:
             raise ValueError("expected a private Ed25519 JWK ({kty: OKP, crv: Ed25519, d, x})")
         key = cls(ed.from_b64url(jwk["d"]))

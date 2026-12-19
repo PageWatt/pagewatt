@@ -7,7 +7,7 @@ Only public content is accepted: each input refers to a public https page.
 ```js
 import { Client, Key, presetJob } from 'pagewatt';
 
-const key = await Key.create();                 // keep key.privateJwk secret (Key.fromJwk to load it again)
+const key = await Key.create();                 // keep key.privateJwk secret (Key.fromJwk loads it, or a key file from the dashboard)
 console.log(JSON.stringify(key.publicJwk));     // register it: dashboard → Buy compute → keys
 
 const client = new Client(key);

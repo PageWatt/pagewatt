@@ -26,6 +26,8 @@ class Keys(unittest.TestCase):
     def test_jwk_round_trip_and_kid(self):
         k = pagewatt.Key.new()
         k2 = pagewatt.Key.from_jwk(k.private_jwk)
+        # The key file the dashboard downloads wraps the JWK.
+        self.assertEqual(pagewatt.Key.from_jwk({"kid": k.kid, "label": "key", "note": "", "privateJwk": {**k.private_jwk, "alg": "Ed25519", "ext": True, "key_ops": ["sign"]}}).kid, k.kid)
         self.assertEqual(k2.x, k.x)
         self.assertEqual(len(k.kid), 16)
         with self.assertRaises(ValueError):

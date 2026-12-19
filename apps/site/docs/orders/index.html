@@ -34,7 +34,7 @@
 <p>The <code>pagewatt</code> library (<code>pip install pagewatt</code>, without required dependencies) creates the key, signs orders, divides large batches and retrieves results. Before the first order, the <code>public_jwk</code> of the key must be registered in the dashboard under Buy compute.</p>
 <div class="code"><div class="code__head"><span>python</span></div><pre><code>import json, pagewatt
 
-key = pagewatt.Key.new().save(&quot;buyer-key.json&quot;)     # later: pagewatt.Key.load(&quot;buyer-key.json&quot;)
+key = pagewatt.Key.new().save(&quot;buyer-key.json&quot;)     # later: pagewatt.Key.load(&quot;buyer-key.json&quot;), which also reads key files from the dashboard
 print(json.dumps(key.public_jwk))                     # paste this in the dashboard
 
 client = pagewatt.Client(key)

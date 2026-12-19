@@ -27,6 +27,8 @@ describe('JS SDK', () => {
     expect(parsed.from).toEqual({ type: 'sitemap', url: 'https://news.example.com/sitemap.xml' });
     expect(parsed.inputs).toEqual([]);
     expect((await Key.fromJwk(key.privateJwk)).publicJwk).toEqual(key.publicJwk);
+    // The key file the dashboard downloads wraps the JWK.
+    expect((await Key.fromJwk({ kid: await key.kid(), label: 'key', privateJwk: key.privateJwk } as { privateJwk: typeof key.privateJwk })).publicJwk).toEqual(key.publicJwk);
   });
 
   it('refuses unclear orders and slices big batches', async () => {
