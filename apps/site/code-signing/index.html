@@ -18,20 +18,18 @@
   </section>
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
-<div class="note"><p>Current releases are not signed yet. The project plans to sign them through the SignPath Foundation.</p></div>
-<h2>Certificate</h2>
-<p>Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+<div class="note"><p>Current releases are not signed. This page describes how they are built and how a signature would be approved.</p></div>
 <h2>Roles</h2>
 <ul>
 <li><strong>Committers and reviewers.</strong> The <a href="https://github.com/orgs/PageWatt/people">members of the PageWatt organization</a> on GitHub maintain the source code and review contributions from other people before they are merged.</li>
-<li><strong>Approvers.</strong> The <a href="https://github.com/orgs/PageWatt/people?query=role%3Aowner">owners of the organization</a> approve each signing request manually.</li>
+<li><strong>Approvers.</strong> The <a href="https://github.com/orgs/PageWatt/people?query=role%3Aowner">owners of the organization</a> approve each release manually, and would approve each request for a signature.</li>
 </ul>
 <h2>Builds</h2>
-<p>The program is built by <a href="https://github.com/PageWatt/pagewatt/blob/main/.github/workflows/desktop.yml">GitHub Actions</a> from the <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/desktop">public source code</a>. Only files produced by this build are to be signed. The SHA-256 value of each release is published on the <a href="/download/">download page</a> and on <a href="https://github.com/PageWatt/pagewatt/releases">GitHub</a>.</p>
+<p>The program is built by <a href="https://github.com/PageWatt/pagewatt/blob/main/.github/workflows/desktop.yml">GitHub Actions</a> from the <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/desktop">public source code</a>. Only files produced by this build are published. The SHA-256 value of each release is published on the <a href="/download/">download page</a> and on <a href="https://github.com/PageWatt/pagewatt/releases">GitHub</a>.</p>
 <h2>Privacy and system changes</h2>
 <p>The <a href="/privacy/#desktop">privacy policy</a> lists the data sent by the program. The program requires no installation. It adds an entry to the Windows startup list only if the option "Start with Windows" is enabled, and the entry is removed when the option is disabled. The <a href="/download/">download page</a> explains how to remove the program.</p>
 <h2>Reports</h2>
-<p>Suspected misuse of a signed file can be reported privately, as described in the <a href="https://github.com/PageWatt/pagewatt/blob/main/SECURITY.md">security policy</a>.</p>
+<p>Suspected misuse of a file can be reported privately, as described in the <a href="https://github.com/PageWatt/pagewatt/blob/main/SECURITY.md">security policy</a>.</p>
     </article>
   </div>
 </main>
