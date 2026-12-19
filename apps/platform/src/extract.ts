@@ -35,12 +35,18 @@ function closing(h: string, name: string, afterOpen: number): { start: number; e
   return { start: h.length, end: h.length };
 }
 
-/** Inner HTML of the first element whose opening tag matches `open` (a regex capturing the tag name). */
-function innerOf(h: string, open: RegExp): string | null {
-  const m = open.exec(h);
-  if (!m) return null;
-  const start = m.index + m[0].length;
-  return h.slice(start, closing(h, m[1]!, start).start);
+/**
+ * Inner HTML of the largest element whose opening tag matches `open` (a global regex capturing the tag name).
+ * Wikipedia marks the small page indicators (coordinates, protection icon) above the article with the article's own class.
+ */
+function largestInner(h: string, open: RegExp): string | null {
+  let best: string | null = null;
+  for (let m; (m = open.exec(h));) {
+    const start = m.index + m[0].length, close = closing(h, m[1]!, start);
+    if (best === null || close.start - start > best.length) best = h.slice(start, close.start);
+    open.lastIndex = close.end;
+  }
+  return best;
 }
 
 /** Removes every element carrying one of these classes, with its content. */
@@ -59,9 +65,10 @@ function dropClasses(h: string, classes: Set<string>): string {
  * else <main> or <article> when present, else <body>.
  */
 export function extractPage(html: string): PageText {
-  let h = html.replace(/<!--[\s\S]*?-->/g, '');
+  // data-* attributes go first: Wikipedia's (data-mw) hold HTML of their own, whose ">" would end the tag early.
+  let h = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\sdata-[\w-]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
   const titleMatch = h.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const wiki = innerOf(h, /<(\w+)\b[^>]*?\bclass\s*=\s*"[^"]*\bmw-parser-output\b[^"]*"[^>]*>/i);
+  const wiki = largestInner(h, /<(\w+)\b[^>]*?\bclass\s*=\s*"[^"]*\bmw-parser-output\b[^"]*"[^>]*>/gi);
   const wikiTitle = wiki === null ? undefined : h.match(/<h1\b[^>]*\bid="firstHeading"[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   if (wiki !== null) h = dropClasses(wiki, WIKI_NOISE);
   for (const tag of DROP) h = h.replace(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ');

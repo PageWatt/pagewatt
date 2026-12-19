@@ -55,6 +55,14 @@ describe('reading pages', () => {
       paragraphs: ['The harbor lights guide boats home.', 'History', 'The first lamp was lit in 1820, two miles out.', 'The old lamp.']
     });
   });
+  it('reads a Wikipedia article below its page indicators, and past HTML held in data-mw attributes', () => {
+    const html = `<html><head><title>Harbor - Wikipedia</title></head><body><main>
+<h1 id="firstHeading">Harbor</h1><div class="mw-indicators"><div id="mw-indicator-coordinates" class="mw-indicator"><div class="mw-parser-output">Coordinates: 19 N 81 W</div></div></div>
+<div id="mw-content-text"><div class="mw-content-ltr mw-parser-output" lang="en">
+<div class="shortdescription noprint" data-mw='{"parts":[{"template":{"params":{"map":{"wt":"<div>x</div><br/>\\"Tossed\\""}}}}]}'>Sheltered water</div>
+<p>A harbor shelters ships.</p><p data-mw="{&quot;a&quot;:1}">Many have a lighthouse.</p></div></div></main></body></html>`;
+    expect(extractPage(html)).toEqual({ title: 'Harbor', paragraphs: ['A harbor shelters ships.', 'Many have a lighthouse.'] });
+  });
   it('reads sitemaps and sitemap indexes', () => {
     expect(parseSitemap('<urlset><url><loc>https://a.org/x</loc></url><url><loc> https://a.org/y?a=1&amp;b=2 </loc></url></urlset>').pages)
       .toEqual(['https://a.org/x', 'https://a.org/y?a=1&b=2']);
