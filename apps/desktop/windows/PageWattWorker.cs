@@ -28,19 +28,24 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyDescription("Runs PageWatt AI tasks in the background, within limits set on the dashboard")]
 [assembly: System.Reflection.AssemblyCompany("PageWatt")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 PageWatt. Apache License 2.0.")]
-[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.1.1")]
+[assembly: System.Reflection.AssemblyVersion("0.1.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.2.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.2")]
 
 namespace PageWatt
 {
     static class Program
     {
-        public const string Version = "0.1.1";
+        public const string Version = "0.1.2";
         public const int Port = 47213;
         public const string Origin = "https://overnight.pagewatt.com";
         public const string Dashboard = "https://dashboard.pagewatt.com/";
-        public static readonly string DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PageWatt", "Worker");
+        /// <summary>Set when installed from the Microsoft Store (an MSIX package), null for the plain .exe.</summary>
+        public static readonly string Package = Native.PackageFamily();
+        // A Store app keeps its files in its package's folder, which Windows deletes when it is uninstalled.
+        public static readonly string DataDir = Package == null
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PageWatt", "Worker")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", Package, "LocalState", "Worker");
 
         [STAThread]
         static void Main()
@@ -114,8 +119,17 @@ namespace PageWatt
                 lock (Shared.Lock) Shared.PausedUntil = Shared.PausedUntil > Now() ? 0 : Now() + 3600000;
                 Render();
             };
-            startup.Checked = Autostart.Enabled;
-            startup.Click += delegate { Autostart.Set(!Autostart.Enabled); startup.Checked = Autostart.Enabled; };
+            if (Program.Package != null)
+            {
+                // Windows manages the startup of Store apps: the menu opens its settings page.
+                startup.Text = "Start with Windows (settings)…";
+                startup.Click += delegate { Open("ms-settings:startupapps"); };
+            }
+            else
+            {
+                startup.Checked = Autostart.Enabled;
+                startup.Click += delegate { Autostart.Set(!Autostart.Enabled); startup.Checked = Autostart.Enabled; };
+            }
             sign.Click += delegate
             {
                 lock (Shared.Lock) Shared.Command = Shared.State == "signed-out" ? "signin" : "signout";
@@ -425,6 +439,19 @@ namespace PageWatt
             }
             catch (Exception) { }
             return "Windows";
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder name);
+        /// <summary>The MSIX package this program runs from, or null.</summary>
+        public static string PackageFamily()
+        {
+            try
+            {
+                uint n = 256;
+                var name = new StringBuilder((int)n);
+                return GetCurrentPackageFamilyName(ref n, name) == 0 ? name.ToString() : null;
+            }
+            catch (EntryPointNotFoundException) { return null; } // Windows 7
         }
 
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);

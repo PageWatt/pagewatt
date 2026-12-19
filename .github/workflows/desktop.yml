@@ -1,7 +1,7 @@
 # Builds the desktop worker from this repository's source, on a clean Windows machine:
 # pagewatt-worker.exe (C# 5, the csc.exe that ships with Windows' .NET Framework 4.x) and the Linux script.
-# The files and their SHA-256 sums are kept as the run's artifact. Code signing (SignPath Foundation,
-# free for open source) plugs in here once the project is accepted.
+# The files and their SHA-256 sums are kept as the run's artifact. It also packs the Microsoft Store version
+# (MSIX, signed by the Store itself), installs it on the build machine and checks that it starts and is removed cleanly.
 name: Desktop worker
 on:
   push:
@@ -26,4 +26,17 @@ jobs:
             apps/site/public/downloads/pagewatt-worker.exe
             apps/site/public/downloads/pagewatt-worker
             apps/site/public/downloads/SHA256SUMS.txt
+          if-no-files-found: error
+      - run: node apps/desktop/store.mjs
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+      - run: ./apps/desktop/store-test.ps1
+        shell: powershell
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagewatt-worker-store
+          path: apps/desktop/dist/pagewatt-worker.msix
           if-no-files-found: error
