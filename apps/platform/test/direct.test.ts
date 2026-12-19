@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUCTION_SECONDS } from '@pagewatt/spec';
 import { orgBlockers } from '../src/deletion.ts';
 import { cleanDetails, Direct, DUE_DAYS } from '../src/direct.ts';
-import { directRoutes, runDirect, syncSeller } from '../src/direct-routes.ts';
+import { payProblem } from '../src/pay.ts';
+import { directRoutes, runDirect, syncOwnPayer, syncSeller } from '../src/direct-routes.ts';
 import { Market } from '../src/market.ts';
 import { Money } from '../src/money.ts';
 import { Orgs } from '../src/orgs.ts';
@@ -27,6 +28,7 @@ function platform() {
     receiptsFrom: async (h: number, n: number) => market.receiptsFrom(h, n),
     cancelOwners: async (o: string[]) => market.cancelOwners(o),
     directSync: async (s: any) => {
+      for (const x of s.own ?? []) market.setOwnPayer(x);
       for (const x of s.payers ?? []) market.setPayer(x[0], x[1]);
       for (const x of s.terms ?? []) market.setSellerTerms(x[0], x[1], x[2]);
       for (const x of s.paid ?? []) market.setPaid(x[0], x[1], x[2]);
@@ -214,5 +216,30 @@ describe('direct payments', () => {
     expect(cleanDetails({})).toHaveProperty('error');
     expect(cleanDetails({ note: 'Bank transfer, ask us', limitUsd: 4 })).toHaveProperty('error');
     expect(cleanDetails({ note: 'Bank transfer, ask us' })).toEqual({ link: null, note: 'Bank transfer, ask us', limitCents: 1000 });
+  });
+
+  it('never matches a bid of PageWatt itself with a site that would be owed money', async () => {
+    const p = platform();
+    const ours = await p.seller('Ours', 'ours.example', 0.05), other = await p.seller('Other', 'other.example', 0.04);
+    p.pass(2 * HOUR);
+    const house = p.market.placeHouseBid({ owner: `buyer:${ours.id}`, payer: ours.id, site: 'tales', job: 'j', market: 'm', price: 0.1e6, budget: 0 } as any, 1e9, 'template');
+    const sold = (site: string) => p.market.tab(ours.id, site).used;
+    for (let i = 0; i < 5; i++) p.round([other.site, ours.site]);
+    expect(sold(other.site)).toBe(0);
+    expect(p.market.bid(house)!.spent).toBeGreaterThan(0); // it ran on its own site
+    await p.hour();
+    expect((await p.direct.tabs({ payer: ours.id })).reduce((n, x) => n + x.owed, 0)).toBe(0);
+    // A test order the platform's owner places by hand is covered too, at any price.
+    p.env.PROTECTED_ACCOUNTS = ours.person;
+    await syncOwnPayer(p.env, ours.id);
+    expect(await payProblem(p.env, ours.id)).toBeNull();
+    p.bid(ours.id, 5);
+    for (let i = 0; i < 5; i++) p.round([other.site, ours.site]);
+    expect(sold(other.site)).toBe(0);
+    // An ordinary buyer still uses the other site.
+    const lab = await p.org('Lab');
+    p.bid(lab.id, 0.2); p.round([other.site]);
+    expect(p.market.tab(lab.id, other.site).used).toBeGreaterThan(0);
+    expect(await payProblem(p.env, lab.id)).toContain('Agree to pay');
   });
 });

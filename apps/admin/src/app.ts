@@ -149,7 +149,7 @@ function confirmAction(o: { title: string; body: string; confirm: string; danger
         const text = note?.value.trim() ?? '';
         if (o.note === 'required' && !text) { note!.focus(); return; }
         const fields: Record<string, string | boolean> = {};
-        bg.querySelectorAll<HTMLInputElement>('input[id]').forEach(i => { fields[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
+        bg.querySelectorAll<HTMLInputElement>('input[id], textarea[id]').forEach(i => { fields[i.id] = i.type === 'checkbox' ? i.checked : i.value; });
         done({ note: text, fields });
       }
     });
@@ -184,12 +184,13 @@ const ICONS: Record<string, string> = {
   sites: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
   controls: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="19" cy="7" r="2"/>',
   alerts: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  messages: '<path d="M3 6h18v12H3z"/><path d="M3 7l9 7 9-7"/>',
   audit: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>'
 };
 const NAV: Array<[string, Array<[string, string]>]> = [
   ['Monitor', [['overview', 'Overview'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
-  ['Operate', [['review', 'Review queue'], ['sites', 'Sites'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
+  ['Operate', [['review', 'Review queue'], ['messages', 'Messages'], ['sites', 'Sites'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
   ['Records', [['audit', 'Audit log'], ['history', 'History']]]
 ];
 const counts = { review: 0, alerts: 0, critical: false };
@@ -263,6 +264,7 @@ async function route() {
     else if (p === 'market') await marketPage();
     else if (p === 'money') await moneyPage();
     else if (p === 'review') await reviewPage();
+    else if (p === 'messages') await messagesPage();
     else if (p === 'sites' && arg) await sitePage(decodeURIComponent(arg));
     else if (p === 'sites') await sitesPage();
     else if (p === 'controls') await controlsPage();
@@ -445,7 +447,7 @@ function housePanel(h: Any) {
   const asks = (h.asks as Any[]).map(a => [siteLink(a.site), usd(a.usdPerHour, 3), `<button class="ghost-danger" data-house-unask="${esc(a.site)}">Stop selling</button>`]);
   return `<div class="grid two">
     ${panel('House bids', table(['Bid', 'Site and round', 'Payer', ['Price / ref. h', 'r'], ['Today', 'r'], ''], bids, ['No house bid', 'Place one so the public book always shows a buyer.']),
-      { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids paid by a real organization. The budget renews each UTC day; a finished job starts a new round. A site never sells to its own bid.' })}
+      { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids of PageWatt. They run only on sites of the same organization or of the platform, so no money is owed. Work on other sites uses exchange credits. The budget renews each UTC day.' })}
     ${panel('House asks (selling sites)', table(['Site', ['Reserve / ref. h', 'r'], ''], asks, ['No site is selling']),
       { flush: true, actions: '<button data-house-ask>Set reserve</button>', foot: esc(h.howToTrade) })}
   </div>`;
@@ -454,7 +456,7 @@ function wireHouse() {
   const field = (id: string, label: string, value = '', type = 'text') => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(value)}" ${type === 'number' ? 'step="any" min="0"' : ''}></div>`;
   $app.querySelector<HTMLButtonElement>('[data-house-bid]')?.addEventListener('click', async () => {
     const c = await confirmAction({ title: 'Place a house bid', confirm: 'Place bid', note: true,
-      body: `<p class="muted">A standing bid on an open job of one site, paid by an organization. Leave the job empty to use the site's latest search index; a finished job starts a new round.</p>
+      body: `<p class="muted">A standing bid on an open job of one site. It is matched only with sites of the same organization or of the platform, and no money is paid. Leave the job empty to use the site's latest search index; a finished job starts a new round.</p>
         ${field('site', 'Site whose job is paid for', 'tales-pagewatt-com')}${field('job', 'Job id (optional)')}${field('org', 'Paying organization id (optional: the site\'s own)')}
         ${field('usdPerHour', 'Price, USD per reference hour', '0.10', 'number')}${field('dailyUsd', 'Daily budget, USD', '1', 'number')}` });
     if (!c) return;
@@ -474,7 +476,7 @@ function wireHouse() {
     catch (e) { toast((e as Error).message, true); }
   });
   $app.querySelectorAll<HTMLButtonElement>('[data-house-cancel]').forEach(b => { b.onclick = () => act(
-    { title: 'Cancel this house bid?', body: 'It leaves the book now. Work already out still settles and is paid.', confirm: 'Cancel bid', danger: true, note: true },
+    { title: 'Cancel this house bid?', body: 'It leaves the book now. Work already out still settles.', confirm: 'Cancel bid', danger: true, note: true },
     note => api('DELETE', `/house/bids/${b.dataset.houseCancel}`, { note }), 'House bid cancelled.'); });
   $app.querySelectorAll<HTMLButtonElement>('[data-house-unask]').forEach(b => { b.onclick = () => act(
     { title: `Stop selling ${b.dataset.houseUnask}?`, body: 'Its readers no longer run buyers\' work.', confirm: 'Stop selling', danger: true, note: true },
@@ -788,6 +790,24 @@ async function alertsPage() {
   $app.innerHTML = `${head('Alerts', 'Computed when you open this page: switches, review queue, market activity, receipts, ledger balance, verification on the busiest sites, and the free-plan estimate. Nothing is emailed.', { at: a.at })}
     ${panel(`${(a.alerts as Any[]).length} alert${(a.alerts as Any[]).length === 1 ? '' : 's'}`, (a.alerts as Any[]).length ? (a.alerts as Any[]).map(alertRow).join('') : empty('All clear', 'Nothing needs attention.'), { flush: true,
       foot: 'Verification alerts use the queue health read on Work & quality (at most every 10 minutes): open it to refresh them.' })}`;
+}
+
+// ---- Private requests (contact.ts) ----
+
+async function messagesPage() {
+  const { messages } = await api('GET', '/contact') as { messages: Any[] };
+  const topic: Record<string, string> = { privacy: 'Personal data', legal: 'Legal notice', abuse: 'Abuse' };
+  $app.innerHTML = `${head('Messages', 'Private requests sent through pagewatt.com/contact/. Support takes place on the <a href="https://github.com/PageWatt/pagewatt/discussions" target="_blank" rel="noopener">public forum</a>. An answer is emailed from PageWatt, without your own address.', { at: Date.now() })}
+    ${panel('Requests', table(['Received', 'Subject', 'From', 'Message', 'State', ''], messages.map(m => [when(m.created), esc(topic[m.topic] ?? m.topic), esc(m.email),
+      `<span class="wrap" style="white-space:pre-wrap">${esc(m.message)}</span>${m.reply ? `<span class="sub wrap" style="white-space:pre-wrap">Answer: ${esc(m.reply)}</span>` : ''}`, badge(m.state, m.state === 'open' ? 'warn' : m.state === 'answered' ? 'ok' : ''),
+      m.state === 'open' ? `<span class="row"><button class="small primary" data-reply="${esc(m.id)}">Answer</button><button class="small" data-close="${esc(m.id)}">Close</button></span>` : '']), ['No request']), { flush: true, hint: 'Open requests first · erased one year after closing' })}`;
+  $app.querySelectorAll<HTMLButtonElement>('[data-reply]').forEach(b => (b.onclick = async () => {
+    const c = await confirmAction({ title: 'Answer this request', confirm: 'Send the answer', body: '<div class="field"><label for="answer">Answer</label><textarea id="answer" rows="8" maxlength="10000" required></textarea></div>' });
+    if (!c) return;
+    try { await api('POST', `/contact/${b.dataset.reply}/reply`, { text: String(c.fields.answer ?? '') }); toast('Answer sent.'); void route(); } catch (e) { toast((e as Error).message, true); }
+  }));
+  $app.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b => (b.onclick = () => act({ title: 'Close without an answer?', body: 'Use this for spam or requests that need no answer.', confirm: 'Close' },
+    () => api('POST', `/contact/${b.dataset.close}/close`, {}), 'Closed.')));
 }
 
 // ---- Audit log (§9.5) ----

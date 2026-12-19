@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Support and contact · PageWatt</title>
+<meta name="description" content="The public support forum of PageWatt, and a private form for privacy requests, legal notices and reports of abuse.">
+<!--@head-->
+<style>
+.contact-form{display:grid;gap:var(--pw-space-4);max-width:36rem}
+.contact-form[hidden]{display:none}
+.contact-form label{display:grid;gap:6px;font-weight:600}
+.contact-form input,.contact-form select,.contact-form textarea{font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--pw-border-strong);border-radius:var(--pw-radius-md);background:var(--pw-bg);color:var(--pw-text);width:100%;box-sizing:border-box}
+.contact-form .trap{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap wrap--narrow page-hero__inner">
+      <span class="eyebrow reveal">Help</span>
+      <h1 class="h1 reveal" style="--d:80">Support and contact</h1>
+      <p class="lead reveal" style="--d:160">Questions, problems and suggestions are discussed on a public forum. A private form is available for requests that cannot be made in public.</p>
+      <div class="actions reveal" style="--d:240"><a class="btn btn--dark" href="https://github.com/PageWatt/pagewatt/discussions">Open the forum <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+    </div>
+  </section>
+  <div class="wrap wrap--narrow" data-doc>
+    <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
+<h2 id="forum">Public forum</h2>
+<p>The forum is hosted on GitHub Discussions. It can be read by anyone, and a free GitHub account is needed to post.</p>
+<ul>
+<li><a href="https://github.com/PageWatt/pagewatt/discussions/categories/q-a">Questions and answers</a> about the installation and use of PageWatt</li>
+<li><a href="https://github.com/PageWatt/pagewatt/discussions/categories/ideas">Suggestions</a> for new functions</li>
+<li><a href="https://github.com/PageWatt/pagewatt/issues">Reports of errors</a> in the software</li>
+</ul>
+<p>The <a href="/ask/">AskBot</a> answers questions from the documentation without an account. Questions about a payment are settled between the buyer and the site concerned.</p>
+<h2 id="security">Security vulnerabilities</h2>
+<p>Vulnerabilities are reported privately, as described in the <a href="https://github.com/PageWatt/pagewatt/security/policy">security policy</a>.</p>
+<h2 id="private">Private requests</h2>
+<p>The form is reserved for requests concerning personal data, legal notices and reports of unlawful content or abuse. Support questions sent through the form are not answered. The email address is used only for the answer, and the message is erased one year after the request has been closed.</p>
+<form id="contact-form" class="contact-form" hidden>
+<label>Subject<select name="topic" required><option value="">Choose a subject</option><option value="privacy">Personal data and privacy rights</option><option value="legal">Legal notice</option><option value="abuse">Unlawful content or abuse</option></select></label>
+<label>Email address<input type="email" name="email" required maxlength="200" autocomplete="email"></label>
+<label>Message<textarea name="message" required minlength="20" maxlength="4000" rows="7"></textarea></label>
+<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<div><button class="btn btn--dark" type="submit">Send</button></div>
+</form>
+<p id="contact-msg" role="status"></p>
+<noscript><p>The form requires JavaScript.</p></noscript>
+    </article>
+  </div>
+</main>
+<!--@footer-->
+<script type="module" src="/src/contact.ts"></script>
+</body>
+</html>

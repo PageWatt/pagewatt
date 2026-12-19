@@ -71,7 +71,7 @@ button:focus-visible, .text:focus-visible, .impact:focus-visible { outline: 2px 
 .meter button[data-a=pause] { min-width: 68px; }
 .impact { flex: none; font-size: 13px; color: var(--k); text-decoration: none; border-radius: 4px; }
 .impact:hover { text-decoration: underline; }
-.fine { color: var(--m); font-size: 12px; margin-top: 10px; }
+.fine { color: var(--m); font-size: 12px; margin-top: 10px; } .fine a { color: var(--k); }
 button.link { all: unset; color: var(--k); cursor: pointer; text-decoration: underline; font-size: 12px; }
 .meter .wipe { display: none; margin: 6px 12px 0 0; } .meter.open .wipe { display: inline; }
 `;
@@ -133,7 +133,7 @@ export class UI {
           <button class="primary" data-a="yes">${yes}</button>
           <button data-a="no">${no}</button>
         </div>
-        <div class="fine">${t.model}: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. ${t.fine} ${this.onManage ? `<button class="link" data-m="1">${t.manage}</button> · ` : ''}<button class="link" data-w="1">${t.wipe}</button></div>
+        <div class="fine">${t.model}: ${esc([...new Set([...jobs.map(j => j.model), ...extra.models])].join(', '))}. ${t.fine} <a href="https://pagewatt.com/privacy/" target="_blank" rel="noopener">${t.privacy}</a> ${this.onManage ? `<button class="link" data-m="1">${t.manage}</button> · ` : ''}<button class="link" data-w="1">${t.wipe}</button></div>
       </div>`;
     return new Promise(resolve => {
       this.card.querySelectorAll<HTMLButtonElement>('button[data-a]').forEach(b => b.addEventListener('click', () => resolve(b.dataset.a === 'yes')));
@@ -216,7 +216,7 @@ interface Words {
   market: string; exchange: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
-  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string;
+  model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string;
 }
 
 // The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
@@ -237,7 +237,7 @@ const EN: Words = {
     'You see a meter the whole time and can stop with one click.'],
   yes: { lend: 'Lend compute', 'lend-ads': 'Lend compute, hide ads', support: 'Support with compute' },
   no: { no: 'No thanks', later: 'Not now', ads: 'No, show ads' },
-  model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.',
+  model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.', privacy: 'Privacy',
   pause: 'Pause', resume: 'Resume', stop: 'Stop', stopTitle: "Stop and don't ask again on this site",
   impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)',
   manage: 'Manage downloads', wipe: 'Remove PageWatt data from this site',
@@ -264,7 +264,7 @@ interface WordsFile {
   heading: string; adsHeading: string; leadGpu: string; leadCpu: string; builds: string; buildsWhere: string; gives: string;
   market: string; exchange: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
-  model: string; fine: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
+  model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
   manage: string; wipe: string; wipeConfirm: string; wiped: string;
 }
 
@@ -281,7 +281,7 @@ export function fromFile(f: WordsFile): Words {
     market: f.market, exchange: f.exchange, or: f.or,
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
-    model: esc(f.model), fine: esc(f.fine), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),
+    model: esc(f.model), fine: esc(f.fine), privacy: esc(f.privacy), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),
     impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped
   };
 }

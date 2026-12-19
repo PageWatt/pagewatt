@@ -29,6 +29,7 @@ import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './bu
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
+import { contactAdmin, openMessages } from './contact.ts';
 import { d1 } from './db.ts';
 import { Direct } from './direct.ts';
 import { isDirect } from './direct-routes.ts';
@@ -135,6 +136,8 @@ async function alerts(env: Env, a: AdminDb, deep: boolean): Promise<Alert[]> {
   const review = await a.ordersInReview();
   if (review.n) out.push({ level: 'warning', code: 'review', title: `${review.n} order${review.n > 1 ? 's' : ''} awaiting review`, detail: `Oldest waiting since ${new Date(review.oldest!).toISOString().slice(0, 16).replace('T', ' ')} UTC.`, link: '#/review' });
 
+  const messages = env.DB ? await openMessages(d1(env.DB)) : 0;
+  if (messages) out.push({ level: 'warning', code: 'messages', title: `${messages} private request${messages > 1 ? 's' : ''} to answer`, detail: 'Privacy requests must be answered within one month.', link: '#/messages' });
   if (isDirect(env) && env.DB) {
     const t = await new Direct(d1(env.DB)).totals();
     if (t.overdue) out.push({ level: 'warning', code: 'payments-overdue', title: `${t.overdue} overdue payment${t.overdue > 1 ? 's' : ''} from buyers to sites`, detail: 'The bids of these buyers are stopped until they pay.', link: '#/money' });
@@ -215,6 +218,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
   const m = marketDO(env);
 
   if (req.method === 'GET') {
+    if (what === 'contact' && !p3) return contactAdmin(req, env, d1(env.DB), parts, {}, async () => {});
     if (what === 'house' && !p3) return houseRoutes(req, env, d1(env.DB), parts, {}, async () => {});
     if (what === 'overview' && !p3) {
       const [today, contributors, sw, book, paused, review] = await Promise.all([
@@ -313,6 +317,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     await a.log('rollup', null, note, { days: done });
     return json({ ok: true, days: done });
   }
+  if (what === 'contact') return contactAdmin(req, env, d1(env.DB), parts, input, (action, target) => a.log(action, target, note));
   if (what === 'house') return houseRoutes(req, env, d1(env.DB), parts, input, (action, target, detail) => a.log(action, target, note, detail));
   if (what !== 'controls') return fail(404, 'not found');
 

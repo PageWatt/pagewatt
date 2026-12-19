@@ -1,7 +1,7 @@
 // House orders (SPEC §7.4): standing orders the platform owner places from the admin console so the public
-// market always shows a real book. Nothing here is simulated: a house bid is a bid like any other, paid by
-// a real organization (by default the one that owns the bid's site) through the usual hourly charges, and
-// a house ask is a selling site's reserve. Trades still happen only when a selling site's reader lends.
+// market always shows a real book. With direct payments PageWatt pays no money, so a house bid is matched
+// only with sites of the same organization or run by the platform (Market.room), where nothing is owed. Work that
+// PageWatt needs from other sites goes through the exchange, paid in credits. A house ask is a selling site's reserve. Trades still happen only when a selling site's reader lends.
 //
 // Admin token only (admin.ts routes /v1/admin/house…):
 //   GET    /v1/admin/house                 house bids (with their job round and payer), asks (selling sites)
@@ -20,7 +20,7 @@ import type { BidInfo } from './market-do.ts';
 import type { Db } from './db.ts';
 import { fail, json, SITE_ID, type Env } from './http.ts';
 import { payProblem } from './pay.ts';
-import { syncSeller } from './direct-routes.ts';
+import { syncOwnPayer, syncSeller } from './direct-routes.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -95,6 +95,7 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
     if (unpaid) return fail(402, `That organization cannot pay yet: ${unpaid}`);
     const job = out.repeat ? await q!.repeatJob(jobId!) : jobId!;
     if (!job) return fail(409, 'This finished job has no finished tasks to repeat.');
+    await syncOwnPayer(env, org);
     const bid = await m.placeHouseBid({ owner: `buyer:${org}`, payer: org, site: site!, job, market: out.market, price: out.price, info: out.info }, out.daily, jobId!);
     await log('house.bid.place', site!, { bid, job, template: jobId, org, usdPerHour: out.price / 1e6, dailyUsd: out.daily / 1e9 });
     return json({ id: bid, site, job, template: jobId, org, usdPerHour: out.price / 1e6, dailyUsd: out.daily / 1e9 }, 201);

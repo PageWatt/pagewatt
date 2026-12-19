@@ -70,6 +70,7 @@ import { isBuyerSite } from './buyers.ts';
 import { validWebhookUrl } from './webhook.ts';
 import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 import { liveSources, overview } from './overview.ts';
+import { contactRoute } from './contact.ts';
 import { isPlatformAdmin } from './protected.ts';
 import { altTextExport, planImageJob, type ImageJobRequest } from './images.ts';
 export { SiteQueue } from './site.ts';
@@ -448,6 +449,8 @@ export default {
       if (typeof r.contributor !== 'string' || !KEY.test(r.contributor)) return fail(400, 'contributor: invalid');
       return json(await queue(env, r.site).submit(r));
     }
+
+    if (parts[1] === 'contact' && parts.length === 2 && env.DB) return contactRoute(req, d1(env.DB));
 
     // ---- Accounts ----
     if (parts[1] === 'auth') {

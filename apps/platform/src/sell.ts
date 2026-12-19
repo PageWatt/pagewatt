@@ -12,7 +12,7 @@ import { body, fail, json, type Env } from './http.ts';
 import { denied, type Action } from './iam.ts';
 import type { Site } from './owners.ts';
 import { payProblem } from './pay.ts';
-import { isDirect } from './direct-routes.ts';
+import { isDirect, syncOwnPayer } from './direct-routes.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -106,6 +106,7 @@ export async function sellRoutes(req: Request, env: Env, site: Site, parts: stri
     const [spec, status] = await Promise.all([queue(env, site.id).spec(job), queue(env, site.id).status(job)]);
     const out = speedrunBid(site.id, job, await body<SpeedrunRequest>(req), spec, status?.state ?? null);
     if ('error' in out) return fail(out.status, out.error);
+    if (site.org) await syncOwnPayer(env, site.org);
     const placed = await m.placeOwnBid({ ...out.bid, payer: site.org }, SPEEDRUN_LIMIT_USD * 1e9);
     if ('error' in placed) return fail(409, placed.error);
     await log('speedrun.place', `job ${job.slice(0, 8)}: $${out.bid.price / 1e6} per reference hour, budget $${usd(out.bid.budget)}`);

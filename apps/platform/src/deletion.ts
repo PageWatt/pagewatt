@@ -29,6 +29,7 @@ import { isProtected, PROTECTED, protectedIds } from './protected.ts';
 import { twoFactorFor, verified } from './security.ts';
 import { stripeFor } from './stripe.ts';
 import { Direct } from './direct.ts';
+import { purgeMessages } from './contact.ts';
 
 export const GRACE_DAYS = 30;
 /** Per hourly run: organizations and accounts purged (each organization is a few dozen writes). */
@@ -142,6 +143,11 @@ export async function accountPlan(env: Env, db: Db, me: Owner) {
 export async function purgeDeleted(env: Env, now = Date.now()) {
   if (!env.DB) return { orgs: 0, accounts: 0 };
   const db = d1(env.DB), cutoff = now - GRACE_DAYS * 864e5;
+  // Expired login links (they hold an email address), sessions and trusted devices are not kept.
+  await db.run('DELETE FROM login_links WHERE expires < ?', now - 864e5);
+  await db.run('DELETE FROM sessions WHERE expires < ?', now);
+  await db.run('DELETE FROM trusted_devices WHERE expires < ?', now);
+  await purgeMessages(db, now);
   const orgs = await db.all<{ id: string }>('SELECT id FROM orgs WHERE deleted_at IS NOT NULL AND deleted_at < ? ORDER BY deleted_at LIMIT ?', cutoff, PURGE_ORGS_PER_RUN);
   for (const o of orgs) await purgeOrg(env, db, o.id);
   const accounts = await db.all<{ id: string; email: string }>(

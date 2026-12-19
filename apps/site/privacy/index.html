@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Privacy · PageWatt</title>
-<meta name="description" content="The data that PageWatt stores about readers, site owners and buyers, where it is kept and how it can be deleted.">
+<title>Privacy and GDPR · PageWatt</title>
+<meta name="description" content="The personal data that PageWatt processes, the purposes and legal bases, recipients, retention periods, and the rights of the people concerned under the GDPR.">
 <!--@head-->
 </head>
 <body>
@@ -13,12 +13,13 @@
     <div class="wrap wrap--narrow page-hero__inner">
       <span class="eyebrow reveal">Trust</span>
       <h1 class="h1 reveal" style="--d:80">Privacy</h1>
-      <p class="lead reveal" style="--d:160">Readers of websites that use PageWatt do not have accounts and are identified only by a random key created in their own browser. This page lists the data that is stored, where it is stored and for what purpose.</p>
+      <p class="lead reveal" style="--d:160">Readers of websites that use PageWatt do not have accounts and are identified only by a random key created in their own browser. This policy lists the data that is processed, the purposes, the recipients and the rights of the people concerned. Version of 19 December 2026.</p>
     </div>
   </section>
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
-<div class="note"><p>This page is a description of the system in plain language.</p></div>
+<h2 id="controller">Controller</h2>
+<p>The operator of PageWatt is the controller of the processing described on this page, within the meaning of the General Data Protection Regulation (GDPR) and the equivalent law of the United Kingdom. A site that uses PageWatt is the controller of its own website and of the content it submits. For that content, PageWatt acts as a processor under the <a href="/data-processing/">data processing terms</a>. Requests can be sent through the <a href="#contact">contact</a> below.</p>
 <h2>Readers (contributors)</h2>
 <ul>
 <li><strong>Random key.</strong> The key is created in the browser and kept in the local storage of the site. The platform does not store it. Contributions are recorded under its <strong>SHA-256 hash</strong>, by day, site and kind of work.</li>
@@ -31,7 +32,7 @@
 </ul>
 <h2>Site owners and buyers</h2>
 <ul>
-<li><strong>Account.</strong> PageWatt stores the verified email address (from the email link, GitHub or Google) and uses a session cookie for the dashboard. A session records a device label, such as "Chrome on Windows", and a country. IP addresses are not stored.</li>
+<li><strong>Account.</strong> PageWatt stores the verified email address (from the email link, GitHub or Google) and uses a session cookie for the dashboard. A session records a device label, such as "Chrome on Windows", and a country. IP addresses are not stored in the database of PageWatt (see <a href="#recipients">recipients</a> for the technical logs of the host).</li>
 <li><strong>Two-factor authentication.</strong> If it is enabled, the authenticator secret is stored in encrypted form and the recovery codes are stored as hashes. If the option "Trust this device" is selected, a random cookie is placed on the device and its hash is stored by PageWatt.</li>
 <li><strong>Sites.</strong> The stored data are the domain, its verification status, the setting for idle capacity, the reserve price, hashes of the API keys, and the webhook URL and secret.</li>
 <!--@if privateFleet--><li><strong>Private fleet.</strong> For each enrolled device, PageWatt stores the name entered by the user, a public key and a hash of the runner's local key. It also stores the organization's data key, <em>wrapped</em> for each device, which PageWatt cannot open. Private inputs and results are stored in encrypted form in the end-to-end mode. In the hybrid mode they are not stored, and PageWatt keeps only URLs and acknowledgments.</li><!--@endif-->
@@ -52,10 +53,64 @@
 <li><strong>Records that are kept.</strong> Records of payments (usage, amounts, dates, orders) are kept for accounting and tax purposes, with the name and email address replaced by an anonymous identifier such as <code>deleted-3f9a…</code>. Signed market receipts are kept unchanged. They contain the identifiers of sites and organizations, but no names of people. The references of payments are erased. The payment services used by buyers and sites keep their own records.</li>
 <li>An account or organization cannot be deleted while a payment is pending, such as an amount owed to a site, or a payment from a buyer that has not been confirmed. The dashboard shows the reason and how to resolve it.</li>
 </ul>
-<h2>This website</h2>
-<p>pagewatt.com does not use cookies, analytics, trackers, or fonts and scripts from third parties. It stores the choice of color theme (light, dark or system) in local storage. The live figures on the home page are public data read from api.pagewatt.com.</p>
-<h2>Location of data</h2>
-<p>The platform runs on Cloudflare (Workers, Durable Objects, D1). Readers' browsers download models directly from Hugging Face and jsDelivr. Login emails and payment statements are sent through Resend.</p>
+<h2 id="purposes">Purposes and legal bases</h2>
+<div class="table-wrap"><table>
+<tr><th>Processing</th><th>Purpose</th><th>Legal basis (GDPR)</th></tr>
+<tr><td>Use of the reader's device, and storage of the key and models in the browser</td><td>Running the tasks that the reader has agreed to process</td><td>Consent, Article 6(1)(a). It can be withdrawn at any time in the meter, without effect on earlier processing.</td></tr>
+<tr><td>Contributions recorded under the hash of the key</td><td>Verifying results, preventing falsified work and showing contributions</td><td>Legitimate interest in reliable results, Article 6(1)(f)</td></tr>
+<tr><td>Accounts, sites, orders, receipts and statements</td><td>Providing the service requested</td><td>Contract, Article 6(1)(b). For a person acting for an organization, legitimate interest, Article 6(1)(f).</td></tr>
+<tr><td>Sessions, technical logs and audit logs</td><td>Security, prevention of abuse and correction of errors</td><td>Legitimate interest in a secure service, Article 6(1)(f)</td></tr>
+<tr><td>Private requests sent through the contact form (email address and message)</td><td>Answering the request</td><td>Legal obligation for data protection requests, Article 6(1)(c), and otherwise legitimate interest, Article 6(1)(f)</td></tr>
+<tr><td>Records of payments after deletion</td><td>Accounting, and proof in the event of a dispute</td><td>Legal obligation where one applies, Article 6(1)(c), and otherwise legitimate interest, Article 6(1)(f)</td></tr>
+</table></div>
+<p>Data is not sold or used for advertising. No decision with legal or similarly significant effects on a person is taken by automated means alone. An email address is necessary to open an account, while the other information is optional or depends on the functions used.</p>
+<h2 id="recipients">Recipients</h2>
+<div class="table-wrap"><table>
+<tr><th>Recipient</th><th>Role and data</th></tr>
+<tr><td>Cloudflare</td><td>Hosts the platform and websites (Workers, Durable Objects, D1). As the host, it processes the IP address of each request. Technical logs of requests, which can contain the IP address and type of browser, are kept for up to 7 days.</td></tr>
+<tr><td>Resend</td><td>Sends login emails, invitations, payment statements and notices. It receives the email address and the content of the message.</td></tr>
+<tr><td>GitHub, Google</td><td>Confirm the email address of users who choose to log in with one of these services.</td></tr>
+<tr><td>Hugging Face, jsDelivr</td><td>Provide models and runtimes, which the browser or desktop worker downloads directly after consent. They receive the IP address of the device. Images or audio processed in a task are downloaded from the websites that publish them.</td></tr>
+<tr><td>Buyers and sites</td><td>See the name, amounts and payment details needed to pay each other.</td></tr>
+</table></div>
+<h2 id="transfers">International transfers</h2>
+<p>The operator and some recipients are located outside the European Economic Area, and data may be processed in other countries, including the United States. Transfers to Cloudflare and Resend are covered by the safeguards in their data processing agreements, which include the standard contractual clauses of the European Commission. Further information about these safeguards can be requested through the contact below.</p>
+<h2 id="retention">Retention</h2>
+<div class="table-wrap"><table>
+<tr><th>Data</th><th>Period</th></tr>
+<tr><td>Contributions under the hash of a key</td><td>Until they are removed by the reader</td></tr>
+<tr><td>Account, organizations, sites, jobs and results</td><td>Until they are deleted, followed by a recovery period of 30 days for accounts and organizations</td></tr>
+<tr><td>Login links</td><td>Valid for 15 minutes, and erased about one day later</td></tr>
+<tr><td>Sessions</td><td>30 days at most, or until logging out</td></tr>
+<tr><td>Audit log of an organization</td><td>Until the organization is deleted</td></tr>
+<tr><td>Records of payments and signed receipts</td><td>As long as required for accounting or for the settlement of claims, without the name after deletion</td></tr>
+<tr><td>Private requests and their answers</td><td>One year after the request has been closed</td></tr>
+<tr><td>Technical logs of the host</td><td>Up to 7 days</td></tr>
+</table></div>
+<h2 id="cookies">Cookies and local storage</h2>
+<div class="table-wrap"><table>
+<tr><th>Where</th><th>What is stored</th><th>Purpose</th></tr>
+<tr><td>Sites that use PageWatt</td><td>Local storage: the choice made in the banner, the random key, settings and downloaded models. After consent, the cookie <code>pagewatt_lend</code> for 180 days.</td><td>Remembering the choice and running the tasks</td></tr>
+<tr><td>dashboard.pagewatt.com</td><td>A session cookie for up to 30 days, a cookie for 10 minutes during login with GitHub or Google, and a cookie for each trusted device if this option is selected</td><td>Login and security</td></tr>
+<tr><td>pagewatt.com</td><td>Local storage: the choice of color theme. This website does not use cookies, analytics, trackers, or fonts and scripts from third parties. The live figures on the home page are public data read from api.pagewatt.com.</td><td>Display</td></tr>
+</table></div>
+<p>The items used for login, security and display are strictly necessary or record a choice made by the user, and do not require separate consent.</p>
+<h2 id="rights">Rights</h2>
+<p>Under the GDPR and similar laws, people can request access to their data, its correction or deletion, the restriction of processing and a copy in a portable format. They can object to processing based on legitimate interest, and can withdraw their consent at any time.</p>
+<ul>
+<li><strong>Readers.</strong> The contributions of a key can be viewed on the <a href="https://impact.pagewatt.com/">contribution page</a> and erased through <a href="/docs/wipe/">data removal</a>. Since PageWatt does not know the identity of readers, other requests must include information that makes it possible to find the data, such as the key (GDPR, Article 11).</li>
+<li><strong>Account holders.</strong> The data can be downloaded and the account deleted under Account security in the dashboard.</li>
+<li><strong>Other requests.</strong> Requests sent through the contact below are answered within one month. This period can be extended by two months for complex requests, in which case the person is informed.</li>
+</ul>
+<p>A complaint can be submitted to the data protection authority of the country in which the person lives or works. The authorities of the European Union are listed by the <a href="https://www.edpb.europa.eu/about-edpb/about-edpb/members_en">European Data Protection Board</a>.</p>
+<h2 id="children">Children</h2>
+<p>The service is not directed at children. Accounts are reserved for adults, and the <a href="/terms/#sites">terms of use</a> prohibit the installation of the runner on websites directed mainly at children.</p>
+<h2 id="security">Security and data breaches</h2>
+<p>Connections are encrypted, keys and session identifiers are stored as hashes where possible, and access to administration is restricted. Further details are given on the <a href="/security/">security page</a>. A personal data breach is reported to the competent authority and to the people concerned when the law requires it.</p>
+<h2 id="changes">Changes</h2>
+<p>Changes are published on this page with their date, and earlier versions can be read in the <a href="https://github.com/PageWatt/pagewatt/commits/main/apps/site/privacy/index.html">public history</a>. Account holders are informed of significant changes.</p>
+<h2 id="contact">Contact</h2>
+<p>Requests concerning personal data can be sent through the <a href="/contact/#private">private form</a>, without an account. General questions can be asked on the <a href="https://github.com/PageWatt/pagewatt/discussions">public forum</a>, where personal data should not be posted.</p>
     </article>
   </div>
 </main>

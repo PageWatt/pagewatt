@@ -57,6 +57,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS house (bid TEXT PRIMARY KEY, daily INTEGER NOT NULL, day INTEGER NOT NULL, template TEXT NOT NULL)`,
   // Direct payments: the organization that pays each bid; what it used and paid per selling site (nano-dollars);
   // and each selling site's organization (null: run by the platform, nobody to pay) with its limit per buyer.
+  `CREATE TABLE IF NOT EXISTS own_payers (payer TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
   `CREATE TABLE IF NOT EXISTS seller_terms (site TEXT PRIMARY KEY, org TEXT, lim INTEGER NOT NULL)`
@@ -98,6 +99,11 @@ export class Market {
   }
   private payerOf(bid: string): string | null { return this.sql.exec<{ payer: string }>('SELECT payer FROM bid_payers WHERE bid = ?', bid)[0]?.payer ?? null; }
   setPayer(bid: string, payer: string) { this.sql.exec('INSERT INTO bid_payers (bid, payer) VALUES (?, ?) ON CONFLICT (bid) DO UPDATE SET payer = excluded.payer', bid, payer); }
+  /** The platform owner's organizations, which never pay money: their bids run only where nothing is owed. */
+  setOwnPayer(payer: string) { this.sql.exec('INSERT INTO own_payers (payer) VALUES (?) ON CONFLICT (payer) DO NOTHING', payer); }
+  private paysNobody(bid: string): boolean {
+    return this.isHouse(bid) || this.sql.exec('SELECT 1 FROM bid_payers b JOIN own_payers o ON o.payer = b.payer WHERE b.bid = ?', bid).length > 0;
+  }
   /** Open bids whose paying organization is not recorded (placed before direct payments). */
   unknownPayers(): Array<{ bid: string; owner: string }> {
     return this.sql.exec(`SELECT id AS bid, owner FROM bids WHERE state = 'open' AND id NOT IN (SELECT bid FROM bid_payers)`);
@@ -114,10 +120,13 @@ export class Market {
     return this.sql.exec<{ used: number; paid: number }>('SELECT used, paid FROM tabs WHERE payer = ? AND seller = ?', payer, seller)[0] ?? { used: 0, paid: 0 };
   }
   /** Nano-dollars of work `payer` may still take from `seller`: the limit, less what is owed and what is being worked on. */
-  private room(payer: string | null, seller: string): number {
-    if (!this.direct || !payer) return Infinity;
+  private room(bid: string, seller: string): number {
+    if (!this.direct) return Infinity;
+    const payer = this.payerOf(bid);
     const terms = this.sql.exec<{ org: string | null; lim: number }>('SELECT org, lim FROM seller_terms WHERE site = ?', seller)[0];
     if (terms && (terms.org === null || terms.org === payer)) return Infinity; // nobody to pay, or one's own site
+    if (this.paysNobody(bid)) return 0; // PageWatt pays no money: its own bids run on its own sites only
+    if (!payer) return Infinity;
     const t = this.tab(payer, seller);
     const out = this.sql.exec<{ reserved: number; cost: number; lease: string | null; price: number }>(
       'SELECT c.reserved, c.cost, c.lease, c.price FROM open_claims c JOIN bid_payers p ON p.bid = c.bid WHERE c.seller = ? AND p.payer = ?', seller, payer)
@@ -267,12 +276,24 @@ export class Market {
       let qty = affordable < 1000 ? 0 : Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - out));
       if (this.direct && qty > 0) {
         // Only capacity of sites that still extend this buyer a tab: a buyer at its limits must not take volume from others.
-        const payer = this.payerOf(b.id);
-        qty = Math.min(qty, asks.reduce((s, a) => s + (a.price > b.price || a.id === b.site ? 0 : Math.min(a.qty, this.milliFor(this.room(payer, a.id), b.price))), 0));
+        qty = Math.min(qty, asks.reduce((s, a) => s + (a.price > b.price || a.id === b.site ? 0 : Math.min(a.qty, this.milliFor(this.room(b.id, a.id), b.price))), 0));
       }
       return { id: b.id, price: b.price, qty };
     });
-    const c = clear(bids, asks);
+    const own = (id: string) => this.direct && this.paysNobody(id);
+    const c = clear(bids.filter(b => !own(b.id)), asks);
+    // PageWatt's own bids (direct payments): after the buyers, they take what is left of its own sites. They never
+    // move the price buyers pay, nor hold capacity of sites they can't use.
+    for (const b of bids.filter(b => own(b.id) && b.qty > 0)) {
+      const site = this.bid(b.id)!.site;
+      const free = asks.filter(a => a.id !== site && a.price <= (c.price ?? b.price) && this.room(b.id, a.id) === Infinity)
+        .map(a => ({ ...a, left: a.qty - (c.asks.get(a.id) ?? 0) })).filter(a => a.left > 0);
+      let want = b.qty, got = 0;
+      for (const a of free) { const q = Math.min(want, a.left); if (q <= 0) break; want -= q; got += q; c.asks.set(a.id, (c.asks.get(a.id) ?? 0) + q); }
+      if (!got) continue;
+      c.bids.set(b.id, got); c.volume += got;
+      c.price ??= Math.max(...free.map(a => a.price));
+    }
     const total = (o: Array<{ qty: number }>) => o.reduce((s, x) => s + x.qty, 0);
     const alloc = (m: Map<string, number>): Alloc => new Map([...m].map(([id, qty]) => [id, { qty, used: 0 }]));
     this.alloc = { n, price: c.price, bids: alloc(c.bids), asks: alloc(c.asks) };
@@ -309,7 +330,7 @@ export class Market {
     for (const [bidId, a] of open) {
       const bid = this.bid(bidId);
       if (!bid || bid.state !== 'open' || bid.site === seller) continue; // a site never sells to its own bid
-      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM, this.direct ? this.milliFor(this.room(this.payerOf(bidId), seller), this.alloc.price) : Infinity);
+      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM, this.direct ? this.milliFor(this.room(bidId, seller), this.alloc.price) : Infinity);
       if (limit <= 0) continue; // this buyer owes this site its limit: another buyer's work, if any
       const id = crypto.randomUUID();
       ask.used += limit; a.used += limit;

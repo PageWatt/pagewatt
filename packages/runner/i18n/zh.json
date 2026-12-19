@@ -29,7 +29,7 @@
   "ads": "不，显示广告"
  },
  "model": "模型",
- "fine": "只处理公开内容。由 PageWatt 提供支持。",
+ "fine": "只处理公开内容。由 PageWatt 提供支持。", "privacy": "隐私",
  "pause": "暂停",
  "resume": "继续",
  "stop": "停止",

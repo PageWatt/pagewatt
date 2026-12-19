@@ -23,4 +23,4 @@ The following subjects are of particular interest:
 
 The hosted service (`*.pagewatt.com`) and everything in this repository. Please test against your own
 accounts and sites only, and do not disrupt the service or access other people's data.
-Payments are in Stripe test mode until launch.
+Payments between buyers and sites take place outside PageWatt.

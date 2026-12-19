@@ -70,7 +70,8 @@ export class MarketDO extends DurableObject<Env> {
   directFrom() { return this.market.directFrom(); }
   directInfo() { return { from: this.market.directFrom(), sellers: this.market.sellerSites(), unknown: this.market.unknownPayers() }; }
   /** What the account database knows: who pays a bid, each selling site's organization and limit, totals paid. */
-  directSync(s: { payers?: Array<[bid: string, payer: string]>; terms?: Array<[site: string, org: string | null, limit: number]>; paid?: Array<[payer: string, seller: string, nano: number]> }) {
+  directSync(s: { own?: string[]; payers?: Array<[bid: string, payer: string]>; terms?: Array<[site: string, org: string | null, limit: number]>; paid?: Array<[payer: string, seller: string, nano: number]> }) {
+    for (const o of s.own ?? []) this.market.setOwnPayer(o);
     for (const [bid, payer] of s.payers ?? []) this.market.setPayer(bid, payer);
     for (const [site, org, limit] of s.terms ?? []) this.market.setSellerTerms(site, org, limit);
     for (const [payer, seller, nano] of s.paid ?? []) this.market.setPaid(payer, seller, nano);

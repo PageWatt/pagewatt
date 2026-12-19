@@ -13,7 +13,7 @@ interface Owe extends Tab { payee: string; link: string | null; note: string | n
 interface Owed extends Tab { payer: string; buyer: string }
 interface Payment extends Pay { siteName: string; buyer: string; kind: 'paid' | 'waived'; state: 'sent' | 'confirmed' | 'rejected' }
 export interface DirectMoney {
-  mode: 'direct'; statementUsd: number; dueDays: number; terms: number | null;
+  mode: 'direct'; statementUsd: number; dueDays: number; terms: number | null; /** The platform owner's organization. */ paysNobody?: boolean;
   details: { link: string | null; note: string | null; limitUsd: number };
   paying: { tabs: Owe[]; payments: Payment[] }; earning: { tabs: Owed[]; payments: Payment[] };
 }
@@ -49,10 +49,10 @@ export function directBilling(ui: Ui, m: DirectMoney, reload: () => void) {
     the money, and takes no fee. Invoices, taxes and refunds are handled between the buyer and the site.</p>
     <div class="card">
       <h2>Payments to sites</h2>
-      ${m.terms ? '' : `<form id="terms" class="notice">
+      ${m.paysNobody ? '<div class="notice">This organization belongs to the operator of PageWatt. Its orders run only on its own sites, so they never create an amount to pay. Work on other sites uses credits.</div>' : m.terms ? '' : `<form id="terms" class="notice">
         <p><b>Agreement for buyers.</b> Orders and speed-up bids can be placed once this is accepted.</p>
         <label><input type="checkbox" name="ok" required> My organization will pay each site directly for the accepted work shown on its signed receipts,
-        within ${m.dueDays} days of a statement.</label>
+        within ${m.dueDays} days of a statement, and accepts the <a href="https://pagewatt.com/terms/" target="_blank" rel="noopener">terms of use</a>.</label>
         <p><button class="primary">Accept</button></p></form>`}
       <p class="small muted">The amount owed to each site adds up until it reaches ${usd(m.statementUsd, 0)}. The payment is then due within ${m.dueDays} days. It can also be made earlier.
       When the amount reaches the limit set by a site, that site stops processing your orders until it confirms a payment. An overdue payment stops all open bids.</p>
@@ -64,7 +64,7 @@ export function directBilling(ui: Ui, m: DirectMoney, reload: () => void) {
     </div>
     <div class="card">
       <h2>Getting paid</h2>
-      <p class="small muted">Buyers of your readers' or devices' capacity see these details and pay you with them. They are needed before capacity can be sold.</p>
+      <p class="small muted">Buyers of your readers' or devices' capacity see these details and pay you with them. They are needed before capacity can be sold. The <a href="https://pagewatt.com/terms/" target="_blank" rel="noopener">terms of use</a> describe the obligations of sellers.</p>
       <form id="details">
         <label class="field">Payment link<input type="url" name="link" maxlength="500" placeholder="https://" value="${esc(m.details.link ?? '')}"></label>
         <p class="small muted">The address of your own payment page, for example a Stripe payment link where the buyer enters the amount, or a PayPal.me link.</p>

@@ -281,7 +281,13 @@ describe('deletion', () => {
     expect((await p.call(t, 'POST', `/v1/me/orgs/${org}/switch`)).status).toBe(200);
     expect((await p.call(t, 'POST', '/v1/me/org/delete', { confirm: 'Acme', code: await codeAt(secret, step - 1 + 3) })).status).toBe(400); // outside the window
     p.raw.prepare('UPDATE orgs SET deleted_at = ? WHERE id = ?').run(Date.now() - (GRACE_DAYS - 1) * 864e5, org);
+    // The hourly run also erases expired login links and sessions, and keeps the current ones.
+    const old = Date.now() - 2 * 864e5, live = (await p.db.first<{ n: number }>('SELECT count(*) n FROM sessions'))!.n;
+    p.raw.prepare('INSERT INTO login_links (hash, email, created, expires) VALUES (?, ?, ?, ?)').run('old-link', 'someone@example.org', old, old);
+    p.raw.prepare('INSERT INTO sessions (hash, owner, expires) VALUES (?, ?, ?)').run('old-session', 'x', old);
     expect(await purgeDeleted(p.env)).toEqual({ orgs: 0, accounts: 0 });
+    expect(await p.db.first('SELECT 1 FROM login_links WHERE hash = ?', 'old-link')).toBeNull();
+    expect((await p.db.first<{ n: number }>('SELECT count(*) n FROM sessions'))!.n).toBe(live);
     p.raw.prepare('UPDATE orgs SET deleted_at = ? WHERE id = ?').run(Date.now() - (GRACE_DAYS + 1) * 864e5, org);
     expect(await purgeDeleted(p.env)).toEqual({ orgs: 1, accounts: 0 });
     const ts = await tombstone(org);

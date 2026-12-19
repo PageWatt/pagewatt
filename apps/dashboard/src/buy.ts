@@ -322,8 +322,7 @@ export async function marketPage(ui: Ui) {
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
         <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
         <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table></details>
-      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's,
-        for work on public pages. Its budget renews each day, so the book always has a buyer.</p>` : ''}
+      ${standing ? `<p class="small muted">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with PageWatt's own sites, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : ''}
     </div>
     <div class="card">
       <h2>Recent trades</h2>

@@ -39,7 +39,7 @@ function render(m: Market) {
   const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   $('[data-book]')!.innerHTML = bookChart(bids, asks)
     + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires readers of selling sites to be online and lending, and none are at the moment.</p>` : '')
-    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's, for work on public pages. Its budget is renewed each day.</p>` : '');
+    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt for its own work on public pages. It is matched only with PageWatt's own sites, and no money is paid for it, although these trades are included in the prices and volumes shown. Its budget is renewed each day.</p>` : '');
 
   const trades = (m.trades ?? []).slice().sort((a, b) => b.hour - a.hour).slice(0, 20);
   $('[data-trades]')!.innerHTML = trades.map(t => `<tr><td>${new Date(t.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>

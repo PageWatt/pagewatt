@@ -10,6 +10,7 @@
 // Admin (pay.ts): GET /v1/admin/money, POST /v1/admin/money/run, as with Stripe.
 
 import { sendEmail } from './auth.ts';
+import { protectedIds } from './protected.ts';
 import { d1 } from './db.ts';
 import { cleanDetails, Direct, DUE_DAYS, STATEMENT_CENTS, type PaymentRow, type Tab } from './direct.ts';
 import { body, fail, json, type Env } from './http.ts';
@@ -50,6 +51,17 @@ export async function syncSeller(env: Env, site: string) {
   await marketDO(env).directSync({ terms: [[site, t.org, t.limit]] });
 }
 
+/** Organizations owned by the platform's owner (PROTECTED_ACCOUNTS): they never pay money, so their bids run only on their own or the platform's sites. */
+export async function ownOrgs(env: Env): Promise<string[]> {
+  const ids = [...protectedIds(env)];
+  if (!env.DB || !ids.length) return [];
+  return (await d1(env.DB).all<{ org: string }>(`SELECT DISTINCT org FROM members WHERE role = 'owner' AND owner IN (${ids.map(() => '?').join(',')})`, ...ids)).map(r => r.org);
+}
+/** Before a bid is placed: the market must already know that this payer pays nobody. */
+export async function syncOwnPayer(env: Env, org: string) {
+  if (isDirect(env) && (await ownOrgs(env)).includes(org)) await marketDO(env).directSync({ own: [org] });
+}
+
 /** Hourly: receipts become tabs, statements go out, overdue buyers stop, the market's copies are refreshed. */
 export async function runDirect(env: Env, now = Date.now()) {
   const db = d1(env.DB!), direct = new Direct(db, () => now), money = new Money(db, null), m = marketDO(env);
@@ -65,7 +77,7 @@ export async function runDirect(env: Env, now = Date.now()) {
   for (const b of info.unknown) { const p = await direct.payerOf(b.owner); if (p) payers.push([b.bid, p]); }
   const terms: Array<[string, string | null, number]> = [];
   for (const site of info.sellers) { const t = await direct.sellerTerms(site); terms.push([site, t.org, t.limit]); }
-  await m.directSync({ payers, terms, paid: await direct.paidTotals() });
+  await m.directSync({ own: await ownOrgs(env), payers, terms, paid: await direct.paidTotals() });
 
   const s = await direct.statements();
   let stopped = 0;
@@ -108,7 +120,7 @@ async function view(env: Env, org: string) {
   });
   const payment = (p: PaymentRow) => ({ id: p.id, siteName: n.site(p.seller), buyer: n.org(p.payer), usd: p.cents / 100, kind: p.kind, state: p.state, reference: p.reference, created: p.created });
   return {
-    mode: 'direct', statementUsd: STATEMENT_CENTS / 100, dueDays: DUE_DAYS, terms: d.terms,
+    mode: 'direct', statementUsd: STATEMENT_CENTS / 100, dueDays: DUE_DAYS, terms: d.terms, paysNobody: (await ownOrgs(env)).includes(org),
     details: { link: d.link, note: d.note, limitUsd: d.limitCents / 100 },
     paying: { tabs: owe.map(t => ({ ...tab(t), payee: t.payee, ...payees.get(t.payee)! })), payments: out.map(payment) },
     earning: { tabs: owed.map(t => ({ ...tab(t), payer: t.payer, buyer: n.org(t.payer), limitUsd: d.limitCents / 100 })), payments: received.map(payment) }

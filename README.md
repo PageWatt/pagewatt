@@ -9,6 +9,8 @@ also run the system on their own devices.
 Website: [pagewatt.com](https://pagewatt.com) · Documentation: [pagewatt.com/docs](https://pagewatt.com/docs/) ·
 Market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [pagewatt.com/docs/job-spec](https://pagewatt.com/docs/job-spec/)
 
+Questions and suggestions are discussed on the [forum](https://github.com/PageWatt/pagewatt/discussions).
+
 ## Principles
 
 1. **Consent.** No work runs before the visitor has agreed. A meter with pause and stop buttons remains
@@ -21,8 +23,8 @@ Market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [pagewa
    cannot contain code. It runs in a sandboxed Web Worker. Programs such as WebAssembly modules must be
    reviewed before they are added to the list of runtimes.
 4. **No token.** Contributor credits cannot be transferred or exchanged for money.
-5. **Open source.** The code in this repository is open source. The hosted platform is funded by a fee on
-   paid capacity and a disclosed share of 1% of contributed tasks. Work done by a site's own visitors is free.
+5. **Open source.** The code in this repository is open source. The hosted platform is funded by a
+   disclosed share of 1% of contributed tasks. Work done by a site's own visitors is free.
 6. **Payments.** Buyers pay sites directly. PageWatt calculates the amounts from signed receipts, takes no fee, and does not receive or hold funds.
 
 ## Repository

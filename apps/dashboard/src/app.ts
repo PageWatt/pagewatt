@@ -241,7 +241,7 @@ async function loginPage() {
         ${p.google ? '<a class="button" href="/api/auth/google/start">Continue with Google</a>' : ''}
       </div>
       ${!p.email && !p.github && !p.google ? '<div class="error">No login method is set up yet.</div>' : ''}
-      <p class="small muted">Only your email address is stored, to identify your account. No password is needed, and no tracking is used.</p>
+      <p class="small muted">By logging in, you accept the <a href="https://pagewatt.com/terms/" target="_blank" rel="noopener">terms of use</a>. The email address identifies the account, as described in the <a href="https://pagewatt.com/privacy/" target="_blank" rel="noopener">privacy policy</a>. No password or tracking is used.</p>
     </div>`;
   const form = document.getElementById('email-form') as HTMLFormElement | null;
   if (form) form.onsubmit = async e => {

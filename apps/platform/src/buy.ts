@@ -27,6 +27,7 @@ import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
 import { can, currentMember, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
+import { syncOwnPayer } from './direct-routes.ts';
 import { payProblem } from './pay.ts';
 import { promptSpec } from './prompts.ts';
 import { modelProblems } from './models.ts';
@@ -60,6 +61,7 @@ async function placeBid(env: Env, o: OrderRow, buyer: Buyer): Promise<string | n
   const spec = await queue(env, buyer.site).spec(o.job);
   if (!spec) return null;
   await queue(env, buyer.site).setJobState(o.job, 'active');
+  await syncOwnPayer(env, o.owner);
   return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, payer: o.owner, site: buyer.site, job: o.job, market: o.market, price: o.price, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
 }
 

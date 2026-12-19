@@ -29,7 +29,7 @@
   "ads": "아니요, 광고 보기"
  },
  "model": "모델",
- "fine": "공개 콘텐츠만 처리합니다. PageWatt 기반.",
+ "fine": "공개 콘텐츠만 처리합니다. PageWatt 기반.", "privacy": "개인정보 보호",
  "pause": "일시 정지",
  "resume": "다시 시작",
  "stop": "중지",

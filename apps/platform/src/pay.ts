@@ -26,7 +26,7 @@ import { audit } from './org-routes.ts';
 import { Money, NANO_PER_CENT, MIN_CHARGE_CENTS, DISPUTE_DAYS } from './money.ts';
 import type { Owners } from './owners.ts';
 import { Direct } from './direct.ts';
-import { directAdminView, directRoutes, isDirect, runDirect } from './direct-routes.ts';
+import { directAdminView, directRoutes, isDirect, ownOrgs, runDirect } from './direct-routes.ts';
 import { stripeFor, stripeV2For, testMode, type StripeCall } from './stripe.ts';
 
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -196,7 +196,7 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
 
 /** Why an organization cannot pay for market work now, or null: no agreement or overdue payments (direct), no saved card (Stripe). */
 export async function payProblem(env: Env, org: string): Promise<string | null> {
-  if (env.DB && isDirect(env)) return new Direct(d1(env.DB)).buyProblem(org);
+  if (env.DB && isDirect(env)) return (await ownOrgs(env)).includes(org) ? null : new Direct(d1(env.DB)).buyProblem(org);
   if (!env.DB || !stripeFor(env)) return null; // payments off (self-hosted, local): nothing to check
   return (await new Money(d1(env.DB), null).owner(org))?.stripe_payment_method ? null
     : 'Save a payment method first (dashboard, Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.';
