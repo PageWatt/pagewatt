@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser extension · PageWatt docs</title>
+<meta name="description" content="The PageWatt browser extension applies one choice to every website that uses PageWatt and keeps one shared copy of the AI models.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Browser extension</h1>
+<p class="lead">The PageWatt extension for Chrome and Edge applies one choice to every website that uses PageWatt, and keeps one shared copy of the AI models that these websites download.</p>
+</header>
+<article class="prose">
+<div class="note"><p>The extension is not available in the Chrome Web Store or Microsoft Edge Add-ons yet. Websites will look for it once it has been published.</p></div>
+<h2>Purpose</h2>
+<p>Browsers keep the data of each website separate. Without the extension, a reader answers the request of each website, and a model used by ten websites is downloaded ten times. The extension is optional, and PageWatt works without it.</p>
+<h2>The choice</h2>
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Effect</th></tr>
+<tr><td>Ask on each website</td><td>Each website shows its own request. This is the setting after installation.</td></tr>
+<tr><td>Lend on every website</td><td>Websites that use PageWatt run tasks without showing a request, within the kinds of work and the GPU limit selected in the extension. A lower limit set by the website still applies.</td></tr>
+<tr><td>Do not ask</td><td>No request is shown. Websites where lending was already accepted are not affected.</td></tr>
+</table></div>
+<p>The other rules of the <a href="/docs/consent/">consent banner and meter</a> do not change. The meter is visible on each page, work stops when the page is hidden, and phones and tablets do not take part. A website on which <strong>Stop</strong> was pressed does not start again by itself. When the choice is withdrawn in the extension, work stops at once on every open page where it was based on that choice.</p>
+<h2>Shared models</h2>
+<p>The extension downloads model files from Hugging Face at the exact version named by a job, and keeps a file only if its SHA-256 hash is the expected one. The page checks the hash again before using the file. The extension stores these files but does not run them. The space used is limited to 2 GB by default, and the files that have not been used for the longest time are deleted first. The AI runtimes, about 22 MB, are still stored separately for each website.</p>
+<h2 id="permissions">Permissions and privacy</h2>
+<ul>
+<li>The extension has no access to the content of websites or to the browsing history. Its only permissions are to store data in the browser and to use more storage space than usual.</li>
+<li>It does not record the websites that contact it, and sends no data to PageWatt.</li>
+<li>Each website keeps its own random contributor key, so the extension does not allow the work done on different websites to be linked.</li>
+<li>Any website can detect that the extension is installed, and can read the selected option, the kinds of work and the GPU limit. From the time taken to deliver a file, a website could also infer that a model had already been downloaded.</li>
+</ul>
+<h2>Removal</h2>
+<p><strong>Delete all</strong> in the extension removes the shared models. Uninstalling the extension removes the models and the choice. The data stored by each website is described in <a href="/docs/wipe/">Data removal</a>.</p>
+<h2>Building from source</h2>
+<p>The <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/extension">source code</a> is built with <code>pnpm --filter @pagewatt/extension run build</code>. The folder <code>apps/extension/dist</code> can then be loaded on the extensions page of the browser, in developer mode. To test such a build, a website adds the identifier shown on that page to the script tag of the runner, as <code>data-extension="identifier"</code>.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/banner/"><small>Next</small>Banner customization</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

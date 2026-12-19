@@ -15,6 +15,7 @@ import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
 import type { BannerConfig } from './style.ts';
 import { emit, hasCookie, modeOf, writeChoice, type LendState } from './lend.ts';
+import { EXTENSION_IDS, findExtension, type Extension } from './extension.ts';
 import { freedText, wipe, type WipeResult } from './wipe.ts';
 export { wipe, isOurs, freedText, type WipeResult, type WipeEnv } from './wipe.ts';
 
@@ -48,6 +49,8 @@ export interface RunnerOptions {
   banner?: BannerConfig;
   /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
   largeModels?: boolean;
+  /** Browser extension ids to look for (default: the published ones). */
+  extensions?: string[];
   /** Loads the "Manage downloads" panel (manage-ui.ts) when the visitor asks: runner.js imports cdn.pagewatt.com/manage.js. */
   manage?: () => Promise<{ openManager(o: { host?: string; wipe?: () => Promise<unknown>; theme?: 'light' | 'dark' | 'auto' }): Promise<void> }>;
 }
@@ -198,14 +201,18 @@ export class Runner {
     if (!quiet && changed) emit(document, on ? 'lend' : 'stop', this.lendState());
   }
 
-  private doneText(n: number) { return `${n} tasks done${this.opt.doneLabel === '' ? '' : ' ' + (this.opt.doneLabel ?? 'for this site')}`; }
+  private doneText(n: number) { return `${n} tasks done${this.opt.doneLabel === '' ? '' : ' ' + (this.opt.doneLabel ?? 'for this site')}${this.global ? ', allowed by your extension' : ''}`; }
+
+  /** The browser extension, if installed, and whether this page lends because of its choice (no consent is stored for the site then). */
+  private ext: Extension | null = null;
+  private global = false;
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
     this.device = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     const capable = !this.device.mobile && this.device.backends.length > 0;
     // Before any network call: a visitor who chose to lend on a capable device keeps the deal.
-    this.setLending(capable && !!consentScope(store.get('consent')), true);
+    this.setLending(capable && !!(consentScope(store.get('consent')) || store.get('global')), true);
     emit(document, 'ready', this.lendState());
     if (!capable) return; // off on mobile by default; a device that can't lend doesn't count as lending
     const answer = store.get('consent');
@@ -216,7 +223,20 @@ export class Runner {
     // The visitor must have been told about every kind of work that may run.
     const needed = new Set<Scope>(['own', 'platform', ...elsewhere.filter(e => fitting.some(f => f.job.model === e.model)).map(e => e.kind)]);
     const given = consentScope(answer);
+    this.ext = await findExtension(this.opt.extensions ?? EXTENSION_IDS);
     if (given && [...needed].every(k => given.has(k))) { this.scope = given; return this.start(); }
+    const mode = this.ext?.choice.mode;
+    // The extension's choice for every site. A "no" given on this site stays a no.
+    if (mode === 'all' && !answer?.startsWith('no:')) {
+      const may = this.ext!.choice.scope;
+      if (!this.fitting(jobs).length && !elsewhere.some(e => may.includes(e.kind))) return;
+      this.follow();
+      this.ext!.onChange = () => this.follow();
+      return this.start();
+    }
+    store.set('global', '');
+    if (!given) this.setLending(false);
+    if (mode === 'never') return;
     const backend = fitting[0]!.backend;
     const mb = (f: { job: { bytes: JobSpec['model']['bytes'] }; backend: Backend }) => Math.round((f.job.bytes[f.backend] ?? 0) / 1e6);
     const own = this.fitting(jobs);
@@ -226,6 +246,16 @@ export class Runner {
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
     if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
+  }
+
+  /** Applies the extension's choice; when it is withdrawn, work stops at once (nothing is recorded for the site). */
+  private follow() {
+    const c = this.ext!.choice;
+    this.global = c.mode === 'all';
+    store.set('global', this.global ? '1' : '');
+    if (!this.global) return this.halt();
+    this.scope = new Set(SCOPES.filter(k => c.scope.includes(k)));
+    this.cap = Math.min(this.opt.cap ?? 30, c.cap);
   }
 
   /** Whether this page view has been counted on the impact page yet. */
@@ -264,7 +294,7 @@ export class Runner {
   async start(scope?: Scope[]) {
     if (scope) store.set('consent', `yes:${scope.join(',')}`);
     const given = consentScope(store.get('consent'));
-    if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
+    if (this.global) { /* the scope is the extension's */ } else if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
     this.device ??= { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
     this.setLending(true);
@@ -279,8 +309,14 @@ export class Runner {
 
   /** Stops everything at once and remembers the choice. */
   stop() {
-    this.stopped = true;
     store.set('consent', `no:${Date.now()}`);
+    store.set('global', '');
+    this.global = false;
+    this.halt();
+  }
+  private halt() {
+    if (this.ext) this.ext.onChange = () => {};
+    this.stopped = true;
     this.sandbox?.kill('stopped');
     this.sandbox = null;
     this.wake.abort();
@@ -362,7 +398,7 @@ export class Runner {
     this.lastLevel = level;
     const where = backend === 'webgpu' ? 'GPU' : 'CPU';
     const cap = this.capFor(backend);
-    if (!this.sandbox?.alive) this.sandbox = new Sandbox();
+    if (!this.sandbox?.alive) this.sandbox = new Sandbox(this.ext?.files());
     const sandbox = this.sandbox;
     sandbox.onProgress = (loaded, total) =>
       this.status('loading', 'Downloading the AI model', `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB, once (then cached)`, true, total ? loaded / total : undefined);

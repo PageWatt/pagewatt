@@ -15,8 +15,10 @@ export class Sandbox {
   /** Download progress of the model being loaded. */
   onProgress: (loadedBytes: number, totalBytes: number) => void = () => {};
 
-  constructor() {
+  /** files: a line to the browser extension's shared model files (extension.ts). */
+  constructor(files?: MessagePort) {
     this.worker = new SandboxWorker();
+    if (files) this.worker.postMessage({ type: 'files' } satisfies ToSandbox, [files]);
     this.worker.onmessage = (e: MessageEvent<FromSandbox>) => {
       const m = e.data;
       if (m.type === 'progress') return this.onProgress(m.loadedBytes, m.totalBytes);
@@ -33,7 +35,7 @@ export class Sandbox {
 
   get alive() { return this.dead === null; }
 
-  private call<T>(msg: ToSandbox, transfer: Transferable[] = []): Promise<T> {
+  private call<T>(msg: Extract<ToSandbox, { id: number }>, transfer: Transferable[] = []): Promise<T> {
     if (this.dead) return Promise.reject(new Error(this.dead));
     return new Promise<T>((resolve, reject) => {
       this.pending.set(msg.id, { resolve, reject });

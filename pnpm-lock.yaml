@@ -67,6 +67,19 @@ importers:
         specifier: 3.8.1
         version: 3.8.1
 
+  apps/extension:
+    dependencies:
+      '@pagewatt/design':
+        specifier: workspace:*
+        version: link:../../packages/design
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../../packages/spec
+    devDependencies:
+      vite:
+        specifier: ^8.0.0
+        version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)
+
   apps/impact:
     dependencies:
       '@pagewatt/design':

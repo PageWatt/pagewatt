@@ -59,6 +59,8 @@ pnpm bench       # job bench at http://localhost:5173
 The platform runs locally with `wrangler dev` (see `apps/platform/README.md`). To run your own
 coordinator instead of the hosted one, see [Self-hosting](https://pagewatt.com/docs/self-hosting/).
 The desktop worker builds on Windows with `node apps/desktop/build.mjs` (no SDK needed).
+The browser extension (`apps/extension`, one choice and one model cache for every site) builds with
+`pnpm --filter @pagewatt/extension run build`.
 
 ## Code signing policy
 

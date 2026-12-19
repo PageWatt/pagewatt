@@ -90,6 +90,8 @@ async function verified(url: string, sha256: string, countProgress: boolean): Pr
     }
     await cache!.delete(url); // corrupted or stale: download again
   }
+  const shared = await fromExtension(url, sha256, countProgress);
+  if (shared && (await sha256Hex(shared)) === sha256) return shared; // not copied to this site's cache
   const r = await netFetch(viaMirror(url), { credentials: 'omit', cache: 'no-store' });
   if (!r.ok || !r.body) throw new Error(`download failed (${r.status}) for ${url}`);
   const parts: Uint8Array[] = [];
@@ -105,6 +107,30 @@ async function verified(url: string, sha256: string, countProgress: boolean): Pr
   // The size is kept with the file: "Manage downloads" (manage-ui.ts) shows it without reading the file.
   await cache?.put(url, new Response(buf, { headers: { 'content-length': String(buf.byteLength) } })).catch(() => { /* quota: fine, just not cached */ });
   return buf;
+}
+/** The browser extension's shared copy of a model file, if the extension is installed; else null. */
+let files: MessagePort | null = null, fileId = 0;
+function fromExtension(url: string, sha: string, countProgress: boolean): Promise<ArrayBuffer | null> {
+  const port = files, id = ++fileId;
+  if (!port || mirror.models || !url.startsWith(HF)) return Promise.resolve(null);
+  return new Promise(resolve => {
+    let seen = 0, timer = 0;
+    const end = (buf: ArrayBuffer | null) => {
+      clearTimeout(timer); port.removeEventListener('message', on);
+      if (countProgress) bump((buf?.byteLength ?? 0) - seen);
+      resolve(buf);
+    };
+    // Silent for a minute (its frame was removed): carry on without it.
+    const wait = () => { clearTimeout(timer); timer = setTimeout(() => { files = null; end(null); }, 60_000) as unknown as number; };
+    const on = (e: MessageEvent<{ id: number; n?: number; buf: ArrayBuffer | null }>) => {
+      if (e.data.id !== id) return;
+      if (!e.data.n) return end(e.data.buf);
+      seen += e.data.n; wait();
+      if (countProgress) bump(e.data.n);
+    };
+    port.addEventListener('message', on); port.start(); wait();
+    port.postMessage({ id, url, sha });
+  });
 }
 let lastPost = 0;
 function bump(n: number) {
@@ -278,6 +304,7 @@ async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: Ru
 
 self.onmessage = async (e: MessageEvent<ToSandbox>) => {
   const m = e.data;
+  if (m.type === 'files') { files = e.ports[0] ?? null; return; }
   try {
     if (m.type === 'load') { mirror = m.mirror ?? {}; post({ type: 'loaded', id: m.id, seconds: await load(m.job, m.backend, m.fheKey) }); }
     else if (m.type === 'run') post({ type: 'ran', id: m.id, ...(await run(m.inputs)) });

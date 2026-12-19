@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "PageWatt",
+  "version": "0.1.0",
+  "description": "One choice for every website that uses PageWatt, and one shared copy of the AI models they download.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAphBLSGUu02gZ2Wq84bvusAZKKsU1qSOYHJ2qYcX/IHXHIUetOodpERT2kqEp24yGnj7f98yJ6qEodQjR7zohc16A96uFXQojQ0DWD3osFZSRZnztDtWQLudiXdZ5PiD3X8wmq8C9nC9FdZgzVUNjzJWCR8p4cvfvhXGvXnFIcjB5Twlfuy1J1r2IpmJrGQ1UZfYBvcujoxADFhWrqCZNm6swge6X6XE2s9Av6bbBl8hsJe81+Um8SlesRiF1LfODa3NtzRwu5M+08zvZfJ0aVVmI38T2qzXyGWBuxlU2r/ccxC37oyVycm7AbFteytyJpC2YHTyNTAZ/oxm6qWhRtQIDAQAB",
+  "minimum_chrome_version": "120",
+  "homepage_url": "https://pagewatt.com/docs/browser-extension/",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "192": "icon-192.png"
+  },
+  "action": {
+    "default_title": "PageWatt",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "popup.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "bridge.html"
+      ],
+      "matches": [
+        "https://*/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ]
+    }
+  ]
+}

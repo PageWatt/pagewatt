@@ -1,0 +1,29 @@
+# Builds the browser extension, tests it in Chrome with a real model (apps/extension/test/e2e.mjs), and keeps the
+# zip sent to the stores as the run's artifact.
+name: Browser extension
+on:
+  push:
+    branches: [main]
+    paths: ['apps/extension/**', 'packages/runner/**', 'packages/spec/**', '.github/workflows/extension.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pagewatt/runner --filter @pagewatt/extension run build
+      - run: pnpm --filter @pagewatt/extension run e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagewatt-extension
+          path: apps/extension/pagewatt-extension.zip
+          if-no-files-found: error

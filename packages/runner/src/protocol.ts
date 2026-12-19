@@ -11,6 +11,7 @@ export interface Mirror { models?: string; runtime?: string }
 export type SandboxInput = string | Float32Array;
 
 export type ToSandbox =
+  | { type: 'files' }
   | { type: 'load'; id: number; job: JobSpec; backend: Backend; mirror?: Mirror; fheKey?: string }
   | { type: 'run'; id: number; inputs: SandboxInput[] };
 

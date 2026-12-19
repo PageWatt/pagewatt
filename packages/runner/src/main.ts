@@ -4,6 +4,7 @@
 // data-impact (contributor impact page), and the banner look: data-bg, -text, -accent, -on-accent,
 // -link, -font, -radius, -position, -size, -theme, -logo, -lang, -intro, -yes, -no, -ads (style.ts).
 // Ads-off integration (lend.ts): PageWatt.state(), pagewatt:* events, html.pagewatt-lending, cookie pagewatt_lend.
+// data-extension: ids of the PageWatt browser extension to look for (for testing an unpublished build).
 // data-model-mirror and data-runtime-mirror: internal mirrors for self-hosted, air-gapped setups (every
 // file is still checked against its pinned sha256).
 
@@ -28,6 +29,7 @@ else {
     cap: d.cap ? Number(d.cap) : undefined,
     impact: (d.impact ?? 'https://impact.pagewatt.com').replace(/\/$/, ''),
     banner: parseConfig(d),
+    extensions: d.extension?.split(','),
     mirror: d.modelMirror || d.runtimeMirror ? { models: d.modelMirror, runtime: d.runtimeMirror } : undefined,
     // "Manage downloads": manage.js sits next to runner.js and loads only when the visitor opens it.
     manage: () => import(/* @vite-ignore */ new URL('manage.js', script?.src || 'https://cdn.pagewatt.com/').href)

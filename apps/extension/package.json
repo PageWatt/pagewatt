@@ -1,0 +1,15 @@
+{
+  "name": "@pagewatt/extension",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "PageWatt browser extension: one choice for every site, one shared copy of the models.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node scripts/pack.ts",
+    "typecheck": "tsc -p .",
+    "e2e": "node test/e2e.mjs"
+  },
+  "dependencies": { "@pagewatt/design": "workspace:*", "@pagewatt/spec": "workspace:*" },
+  "devDependencies": { "vite": "^8.0.0" }
+}

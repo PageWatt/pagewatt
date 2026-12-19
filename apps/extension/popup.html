@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PageWatt</title>
+<script type="module" src="/src/popup.ts"></script>
+</head>
+<body>
+<main>
+  <header><img src="icon-192.png" alt="" width="24" height="24"><h1>PageWatt</h1></header>
+  <p id="welcome" hidden>The extension is installed. It changes nothing until a choice is saved below.</p>
+  <form id="form">
+    <fieldset>
+      <legend>On websites that use PageWatt</legend>
+      <label><input type="radio" name="mode" value="ask"> <span><b>Ask on each website</b><small>Each website shows its own request, as it does without the extension.</small></span></label>
+      <label><input type="radio" name="mode" value="all"> <span><b>Lend on every website</b><small>Part of the graphics processor (GPU), or of the main processor if the GPU cannot be used, runs AI tasks while a page is open and visible. No request is shown.</small></span></label>
+      <label><input type="radio" name="mode" value="never"> <span><b>Do not ask</b><small>No request is shown. Websites where lending was already accepted are not affected.</small></span></label>
+    </fieldset>
+    <fieldset id="lend" hidden>
+      <legend>What may run</legend>
+      <label><input type="checkbox" checked disabled> <span>Tasks of the website being read</span></label>
+      <label><input type="checkbox" name="exchange"> <span>Tasks of other websites, which earn credits for the website being read</span></label>
+      <label><input type="checkbox" name="market"> <span>Tasks of paying customers on public data, which earn money for the website being read</span></label>
+      <label class="range"><span>GPU limit</span><input type="range" name="cap" min="5" max="100" step="5"><output></output></label>
+      <small>One task in 100 is for PageWatt's own work on public data. The PageWatt meter stays visible on each page, with buttons to pause or stop. Work stops when the page is hidden, and a website where it was stopped does not start again by itself. Phones and tablets do not take part.</small>
+    </fieldset>
+    <p class="row"><button class="primary">Save</button> <span id="saved" role="status"></span></p>
+  </form>
+  <section>
+    <h2>Shared AI models</h2>
+    <p><small>Models are downloaded once and used by every PageWatt website, instead of once per website.</small></p>
+    <ul id="files"></ul>
+    <p class="row"><label>Use at most <select id="limit"></select></label> <button id="clear" type="button">Delete all</button></p>
+  </section>
+  <footer><a href="https://pagewatt.com/privacy/#extension" target="_blank" rel="noopener">Privacy</a> · <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/extension" target="_blank" rel="noopener">Source code</a> · <span id="version"></span></footer>
+</main>
+</body>
+</html>
