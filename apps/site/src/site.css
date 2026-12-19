@@ -428,6 +428,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .prose h3 { font-size: var(--pw-text-lg); margin-top: var(--pw-space-10); }
 .prose h2 + *, .prose h3 + * { margin-top: var(--pw-space-3); }
 .prose a { color: var(--pw-link); }
+/* Buttons inside text keep their own colors (white on the accent for primary). */
+.prose a.btn { color: var(--_fg); text-decoration: none; }
 .prose ul, .prose ol { padding-left: 1.25rem; display: grid; gap: var(--pw-space-2); }
 .prose li::marker { color: var(--pw-text-subtle); }
 .prose strong { font-weight: var(--pw-weight-semibold); }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Job spec · PageWatt docs</title>
-<meta name="description" content="PageWatt job spec v0.2: fields, approved runtimes and tasks, model pinning, presets and work units.">
+<meta name="description" content="PageWatt job spec: fields, approved runtimes and tasks, model pinning, presets and work units.">
 <!--@head-->
 </head>
 <body>
@@ -13,7 +13,7 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
-<h1>Job spec v0.2</h1>
+<h1>Job spec</h1>
 <p class="lead">A job is a declarative document: an approved runtime, a task it supports, and a model whose every file is pinned by hash. No arbitrary code.</p>
 </header>
 <article class="prose">
@@ -76,7 +76,7 @@
 }</code></pre></div>
 <h2>Fields</h2>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>spec</code></td><td>Always <code>pagewatt/job@0.2</code>.</td></tr>
+<tr><td><code>spec</code></td><td>Always <code>pagewatt/job@0.2</code>: the version of the job format, so a coordinator knows how to read the job. It changes only if the format does.</td></tr>
 <tr><td><code>name</code></td><td>Your label.</td></tr>
 <tr><td><code>runtime</code></td><td>On the approved list: <code>transformers.js@3</code> (ONNX, pinned to 3.8.1)<!--@if anyModel-->, <code>wllama@4</code> (GGUF via llama.cpp, 4.1.0, GPU or CPU, text-generation), <code>webllm@0.2</code> (MLC, 0.2.89, GPU, text-generation, reviewed model libraries only)<!--@endif-->. Every runtime file is hash-checked.</td></tr>
 <tr><td><code>task</code></td><td>A task the runtime supports (table below).</td></tr>
