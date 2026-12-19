@@ -57,7 +57,7 @@ function render(m: Market) {
     return `<tr><td>${esc(p.name)}</td><td class="num">${usd(p.usdPerHour)}</td><td>${open.join(', ') || '<span class="muted">None at present</span>'}</td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the page</a></td></tr>`;
   }).join('') || '<tr><td colspan="4" class="muted">No page is selling at present.</td></tr>';
   $('[data-latest]')!.innerHTML = (m.latest ?? []).slice(0, 15).map(f => `<tr><td>${new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td>${task(f.market)}</td>
-    <td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td class="num">${f.referenceSeconds.toFixed(1)} s</td><td class="num">${usd(f.usdPerHour)}</td><td class="num">${usd(f.usd, 6)}${f.standing ? ' <span class="muted">(not paid)</span>' : ''}</td></tr>`).join('')
+    <td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td class="num">${f.referenceSeconds.toFixed(1)} s</td><td class="num">${usd(f.usdPerHour)}</td><td class="num">${usd(f.usd, 6)}</td></tr>`).join('')
     || '<tr><td colspan="6" class="muted">No work has been completed recently.</td></tr>';
 
   const trades = (m.trades ?? []).slice().sort((a, b) => b.hour - a.hour).slice(0, 20);

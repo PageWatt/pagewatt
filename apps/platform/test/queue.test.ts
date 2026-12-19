@@ -107,6 +107,25 @@ describe('jobs', () => {
     expect(q.lease(laptop('m2'), { via: 'seller', mode: 'market', job: 'no-such-job', limit: 1e6 }).lease).toBeNull();
   });
 
+  it('a selling site cannot confirm its own answers: every opinion on a market task comes from another site', async () => {
+    const { q } = setup([0.5], 20); // new keys: every result needs a second one
+    const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(12) })) as { id: string };
+    const sell = (who: string, via: string, answer: (s: string) => unknown) => {
+      const l = q.lease(laptop(who), { via, mode: 'market', job: id, limit: 1e9 });
+      if (!l.lease) return 0;
+      return q.submit({ site: 'demo', lease: l.lease, contributor: who, busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: answer(t.input) })) }).accepted;
+    };
+    // One seller with many keys, all giving the same false answer: it gets each task once, and nothing is accepted as done.
+    for (let k = 0; k < 60; k++) sell(`fake-${k}`, 'bad-seller', junk);
+    expect(q.status(id)!.done).toBe(0);
+    expect(sell('fake-99', 'bad-seller', junk)).toBe(0);
+    // Readers of two other sites settle every task, with the true answers.
+    for (let k = 0; k < 80; k++) sell(`reader-${k}`, k % 2 ? 'site-a' : 'site-b', vec);
+    expect(q.status(id)!.state).toBe('done');
+    const truth = new Map(inputs(12).map(x => [x.ref, vec(x.input)]));
+    for (const r of q.results(id)) expect(r.output).toEqual(truth.get(r.ref));
+  });
+
   it('paused jobs hand out no work', async () => {
     const { q } = setup();
     const { id } = (await q.createJob({ spec: example('embed-minilm'), inputs: inputs(3) })) as { id: string };

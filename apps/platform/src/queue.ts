@@ -108,6 +108,8 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   // Model ladder: which of the job's models (0 = main, then alternates) a lease and a result used.
   'ALTER TABLE leases ADD COLUMN variant INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE results ADD COLUMN variant INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE results ADD COLUMN outlier INTEGER NOT NULL DEFAULT 0',
+  // Market results: the selling site they came through (see lease: a second opinion comes from another one).
+  'ALTER TABLE results ADD COLUMN via TEXT',
   // Crowd-voted transcripts: the consensus words with their confidence (JSON).
   'ALTER TABLE tasks ADD COLUMN detail TEXT',
   // Model ladder without crowd voting: a duplicate check compares two results of the same model (the first result's).
@@ -699,6 +701,8 @@ export class Queue {
         if (available <= 0) continue;
       }
       if (outside?.mode === 'market') available = outside.limit;
+      // Paid work: a seller must not confirm its own answers with a second key, so every opinion on a task comes from another site.
+      const sold = outside?.mode === 'market' ? outside.via : null;
       for (const backend of req.device.backends) {
         const ranked = rankVariants(spec, backend, req.device, req.rates);
         if (!ranked.length) continue;
@@ -707,8 +711,9 @@ export class Queue {
              AND (backend_lock IS NULL OR backend_lock = ?)
              AND (variant_lock IS NULL OR variant_lock = ?)
              AND NOT EXISTS (SELECT 1 FROM results rc WHERE rc.task = tasks.id AND rc.contributor = ?)
+             AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM results rv WHERE rv.task = tasks.id AND rv.via = ?))
              ${fresh ? 'AND NOT EXISTS (SELECT 1 FROM results r WHERE r.task = tasks.id AND r.variant = ?)' : 'AND ? IS NOT NULL'}
-           ORDER BY seq LIMIT ?`, row.id, backend, variant, req.contributor, variant, n);
+           ORDER BY seq LIMIT ?`, row.id, backend, variant, req.contributor, sold, sold, variant, n);
         // Crowd jobs: votes should come from different models. The device takes the best model it
         // fits that has not voted on some queued task yet; only if every model it fits has, the best one.
         let pick = ranked[0]!, work: Array<{ id: string; input: string }> = [];
@@ -787,6 +792,7 @@ export class Queue {
     let accepted = 0, rejected = 0, worth = 0, workDone = 0, units = 0;
 
     for (const r of req.results ?? []) {
+      if (!r || typeof r !== 'object' || typeof r.id !== 'string') { rejected++; continue; }
       const task = inLease.has(r.id) ? this.task(r.id) : undefined;
       inLease.delete(r.id);
       if (!task || (task.kind === 'work' && task.lease !== lease.id)) { rejected++; continue; }
@@ -826,8 +832,8 @@ export class Queue {
         continue;
       }
 
-      this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at, variant) VALUES (?, ?, ?, ?, ?, ?)',
-        task.id, req.contributor, lease.backend, text, this.now(), lease.variant ?? 0);
+      this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at, variant, via) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        task.id, req.contributor, lease.backend, text, this.now(), lease.variant ?? 0, lease.mode === 'market' ? lease.via : null);
       if (crowd > 1) this.settleCrowd(task, spec, crowd);
       else {
         if (!trusted && !task.dup) { this.sql.exec('UPDATE tasks SET dup = 1 WHERE id = ?', task.id); task.dup = 1; }

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WordPress plugin · PageWatt docs</title>
+<meta name="description" content="Installation and settings of the PageWatt plugin for WordPress.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>WordPress plugin</h1>
+<p class="lead">The PageWatt plugin is intended for public sites running WordPress 6.3 or later. It adds the runner to the pages of the site, and readers who agree build a search index by meaning.</p>
+</header>
+<article class="prose">
+<h2>Features</h2>
+<ul>
+<li>The runner is added to public pages, with the consent banner, the meter and the pause and stop buttons. It is off on phones by default.</li>
+<li>The shortcode <code>[pagewatt_search]</code> adds a search box. Queries are processed in the reader's browser.</li>
+<li>A <strong>Lend compute</strong> link in the footer, or the shortcode <code>[pagewatt_lend]</code>, allows readers who refused to change their choice.</li>
+<li>The plugin serves the verification file of the domain, so that no file has to be uploaded and no DNS record added.</li>
+</ul>
+<p>Drafts, previews, private and password-protected pages, search results and the administration never receive the runner. The site must be served over https.</p>
+<h2>Installation</h2>
+<p>The plugin is not in the WordPress plugin directory yet. It is installed from a file:</p>
+<ol class="steps">
+<li><h3>Install the plugin</h3><p>Download <a href="/downloads/pagewatt-wordpress.zip" download>pagewatt-wordpress.zip</a>. In the administration of WordPress, open <strong>Plugins</strong>, <strong>Add New</strong>, <strong>Upload Plugin</strong>, select the file, and activate the plugin.</p></li>
+<li><h3>Verify the domain</h3><p>Add the domain of the site at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> and copy the verification code, which starts with <code>pagewatt-verify=</code>. Paste it under <strong>Settings</strong>, <strong>PageWatt</strong> in WordPress, save, and press <strong>Verify</strong> in the dashboard. The permalinks of the site must not be set to "Plain".</p></li>
+<li><h3>Enter the site id</h3><p>Copy the site id shown in the dashboard into the same page and save. The request to readers appears from this moment.</p></li>
+<li><h3>Build the index</h3><p>Open the site in the dashboard, enter the address of its sitemap and press <strong>Build a search index from this sitemap</strong>. The sitemap of WordPress is <code>https://your.site/wp-sitemap.xml</code>. SEO plugins often replace it with their own.</p></li>
+<li><h3>Add the search box</h3><p>Add the shortcode <code>[pagewatt_search]</code> to a page.</p></li>
+</ol>
+<h2>Settings</h2>
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Verification code</td><td>Empty</td><td>Served at <code>/.well-known/pagewatt-verify.txt</code></td></tr>
+<tr><td>Site id</td><td>Empty</td><td>If it is empty, the plugin adds nothing to the site.</td></tr>
+<tr><td>Largest share of the GPU used</td><td>30</td><td>In percent (5–100). CPU use is always limited to 30%.</td></tr>
+<tr><td>Position of the request</td><td>Bottom right</td><td>One of the positions described in <a href="/docs/banner/">Customize the banner</a></td></tr>
+<tr><td>Search index</td><td><code>latest</code></td><td>Index used by the search box: the newest one, or a job id</td></tr>
+<tr><td>Link in the footer</td><td>On</td><td>Display of the Lend compute link</td></tr>
+</tbody></table></div>
+<h2>Members-only content</h2>
+<p>PageWatt processes only content that anyone can read. If another plugin hides part of a page from visitors who are not members, that page can be excluded with a filter:</p>
+<div class="code"><div class="code__head"><span>php</span></div><pre><code>add_filter( 'pagewatt_is_public', function ( $public ) {
+  return $public &amp;&amp; ! my_page_is_members_only();
+} );</code></pre></div>
+<p>Such pages should also be left out of the sitemap used for the index.</p>
+<h2>Removal</h2>
+<p>When the plugin is deactivated, its script is no longer added to the pages. When it is deleted, its settings are deleted too. The site and its jobs are deleted in the dashboard.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/mediawiki/"><small>Previous</small>MediaWiki extension</a><a class="next" href="/docs/consent/"><small>Next</small>Consent banner and meter</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

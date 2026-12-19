@@ -15,6 +15,8 @@ export interface Env {
   /** Owner accounts (D1). Absent in a single-site self-hosted setup: only the admin token works then. */
   DB?: D1Database;
   ADMIN_TOKEN?: string;
+  /** Requests per address (tooMany). Absent when self-hosted without it. */
+  RATE?: RateLimit;
   /** Where the dashboard lives, e.g. https://dashboard.pagewatt.com. Login cookies belong to it. */
   DASHBOARD_ORIGIN?: string;
   /** "1" in local development: login links are returned instead of emailed when no email service is set. */
@@ -64,7 +66,32 @@ export async function body<T>(req: Request): Promise<T | null> {
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY) return null;
   const text = await req.text();
   if (text.length > MAX_BODY) return null;
+  if (tooDeep(text)) return null;
   try { return JSON.parse(text) as T; } catch { return null; }
+}
+
+/** JSON nested beyond `max` levels: no request needs it, and passing it on to a Durable Object would fail. */
+export function tooDeep(text: string, max = 64): boolean {
+  let depth = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (quoted) { if (c === 92) i++; else if (c === 34) quoted = false; } // \ and "
+    else if (c === 34) quoted = true;
+    else if (c === 91 || c === 123) { if (++depth > max) return true; } // [ {
+    else if (c === 93 || c === 125) depth--; // ] }
+  }
+  return false;
+}
+
+/**
+ * At most RATE_LIMIT requests a minute from one address (wrangler.jsonc), counted by Cloudflare at each location and not
+ * stored by PageWatt. A lending browser sends about 25 a minute, so a school or office behind one address has room.
+ */
+export async function tooMany(req: Request, env: Env): Promise<Response | null> {
+  if (!env.RATE) return null; // self-hosted without the binding
+  const { success } = await env.RATE.limit({ key: req.headers.get('cf-connecting-ip') ?? 'local' });
+  return success ? null : new Response(JSON.stringify({ error: 'Too many requests from this address. Try again in a minute.' }),
+    { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '60', ...CORS } });
 }
 
 export function cookie(req: Request, name: string): string | null {

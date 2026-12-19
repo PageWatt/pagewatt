@@ -25,6 +25,17 @@ Browsers call `POST /v1/lease` and `POST /v1/submit`. Progress and results are p
 
 Live at https://api.pagewatt.com. Owners use it through https://dashboard.pagewatt.com (`apps/dashboard`).
 
+## Stress test
+
+`scripts/stress.ts` sends simulated contributors, honest and cheating, malformed requests, a flood from one address and an
+emergency stop to a platform on this computer. It refuses any other address. Start the platform with a throwaway state folder:
+
+```
+npx wrangler d1 migrations apply pagewatt --local --persist-to ../../.stress
+npx wrangler dev --port 8799 --persist-to ../../.stress
+node scripts/stress.ts http://localhost:8799 [malformed,load,random,patient,collusion,takeover,flood,emergency]
+```
+
 ## Self-host (one site, no accounts)
 
 Run your own collector on your Cloudflare account: remove the `routes` and `d1_databases` entries from

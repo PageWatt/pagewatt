@@ -52,7 +52,7 @@ import { onDomain } from './extract.ts';
 import { renderTranscript, TRANSCRIPT_FORMATS, type TranscriptFormat, type WindowResult } from './transcript.ts';
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
-import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
+import { body, CORS, fail, json, sameSecret, SITE_ID, type Env, tooMany } from './http.ts';
 import { OWN_PAGES } from './own-pages.ts';
 import { RANGES, type Range } from './market.ts';
 import { Owners, type Site } from './owners.ts';
@@ -392,6 +392,7 @@ export default {
     const url = new URL(req.url);
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] !== 'v1') return url.pathname === '/' ? json({ service: 'pagewatt-platform', api: 'v1' }) : fail(404, 'not found');
+    const busy = await tooMany(req, env); if (busy) return busy;
     const owners = env.DB ? new Owners(d1(env.DB)) : null;
     await refreshSpeeds(env.DB);
 
