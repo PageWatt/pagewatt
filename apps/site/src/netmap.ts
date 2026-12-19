@@ -7,7 +7,9 @@ import { reducedMotion } from './util.ts';
 type Kind = 'own' | 'exchange' | 'market' | 'fleet';
 interface Node { id: string; label: string; sub?: string; x: number; y: number; w: number; h: number; side: 'demand' | 'hub' | 'compute' | 'org' }
 interface Dot { x: number; y: number; group: string; busy: number }
-interface Packet { from: [number, number]; to: [number, number]; t: number; speed: number; kind: Kind; back: boolean; next?: () => void }
+type Pt = [number, number];
+/** A packet follows `path` exactly. `inside`: the last steps within a box, between the line's end and a device. */
+interface Packet { path: Pt[]; t: number; speed: number; kind: Kind; back: boolean; inside: boolean; next?: () => void }
 
 const DEMAND = [
   { id: 'sites', label: 'Websites', sub: 'search, alt text, transcripts' },
@@ -22,8 +24,6 @@ const COMPUTE = [
   { id: 'desktop', label: 'Desktop workers', sub: 'Windows app, Linux script', dots: 8 },
   { id: 'overnight', label: 'Overnight devices', sub: 'charging phones, laptops', dots: 8 }
 ];
-/** Distance of a packet from the middle of its link, in pixels. */
-const LANE = 6;
 const BUYERS = new Set(['console', 'code', 'llm']);
 
 function colors(el: HTMLElement) {
@@ -47,10 +47,26 @@ export function netmap(canvas: HTMLCanvasElement) {
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
   const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]!;
   const node = (id: string) => nodes.find(n => n.id === id)!;
-  const edge = (n: Node, toward: Node): [number, number] => {
-    if (W < 700) return [n.x + n.w / 2, toward.y > n.y ? n.y + n.h : n.y];
-    return [toward.x > n.x ? n.x + n.w : n.x, n.y + n.h / 2];
-  };
+  const mid = (n: Node) => n.y + n.h / 2;
+  /** The grey line between a box and the coordinator, as points from the box. On phones it runs along a side rail. */
+  function route(n: Node): Pt[] {
+    const hub = node('hub'), left = n.side === 'demand';
+    const a: Pt = [left ? n.x + n.w : n.x, mid(n)], b: Pt = [left ? hub.x : hub.x + hub.w, mid(hub)];
+    if (W >= 700) return [a, b];
+    const rail = left ? 12 : W - 12;
+    return [[left ? n.x : n.x + n.w, mid(n)], [rail, mid(n)], [rail, mid(hub)], b];
+  }
+  const length = (path: Pt[]) => path.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - path[i]![0], q[1] - path[i]![1]), 0);
+  /** The point at fraction t of a path. */
+  function at(path: Pt[], t: number): Pt {
+    let left = length(path) * t;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!, b = path[i]!, d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (left <= d && d > 0) return [a[0] + (b[0] - a[0]) * left / d, a[1] + (b[1] - a[1]) * left / d];
+      left -= d;
+    }
+    return path[path.length - 1]!;
+  }
 
   function layout() {
     const r = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -75,15 +91,15 @@ export function netmap(canvas: HTMLCanvasElement) {
       const ow = Math.min(500, W * 0.5);
       nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: W * 0.5 - ow / 2 - 30, y: 410, w: ow, h: 170, side: 'org' });
     } else {
-      const w = W - 24, dh = 44, gap = 8;
-      DEMAND.forEach((d, i) => nodes.push({ ...d, x: 12, y: 12 + i * (dh + gap), w, h: dh, side: 'demand' }));
+      const w = W - 48, dh = 44, gap = 8;
+      DEMAND.forEach((d, i) => nodes.push({ ...d, x: 24, y: 12 + i * (dh + gap), w, h: dh, side: 'demand' }));
       nodes.push({ id: 'hub', label: 'PageWatt coordinator', sub: 'queues · market · receipts', x: W * 0.2, y: 300, w: W * 0.6, h: 70, side: 'hub' });
       let y = 410;
       for (const c of COMPUTE) {
         const h = c.dots > 20 ? 110 : c.dots > 10 ? 80 : 64;
-        nodes.push({ ...c, x: 12, y, w, h, side: 'compute' }); y += h + gap;
+        nodes.push({ ...c, x: 24, y, w, h, side: 'compute' }); y += h + gap;
       }
-      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: 12, y: y + 12, w, h: H - y - 24, side: 'org' });
+      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: 24, y: y + 12, w, h: H - y - 24, side: 'org' });
     }
     // Device dots inside compute groups and the organization.
     for (const c of COMPUTE) {
@@ -101,19 +117,17 @@ export function netmap(canvas: HTMLCanvasElement) {
     C = colors(canvas);
   }
 
-  function send(from: [number, number], to: [number, number], kind: Kind, back: boolean, next?: () => void) {
-    const d = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    packets.push({ from, to, t: 0, speed: rnd(160, 260) / Math.max(40, d), kind, back, next });
+  function send(path: Pt[], kind: Kind, back: boolean, inside: boolean, next?: () => void) {
+    packets.push({ path, t: 0, speed: rnd(160, 260) / Math.max(60, length(path)), kind, back, inside, next });
   }
 
   /** One unit of work: a request goes to the coordinator, a task to a device, the result back, then out. */
   function job() {
-    const hub = node('hub');
     if (Math.random() < 0.22) {
       // Private fleet: the organization's coordinator and its own devices only.
       const oh = node('orghub'), d = pick(dots.filter(x => x.group === 'org'));
-      const c: [number, number] = [oh.x + oh.w / 2, oh.y + oh.h / 2];
-      send(c, [d.x, d.y], 'fleet', false, () => { d.busy = 1; send([d.x, d.y], c, 'fleet', true); });
+      const c: Pt = [oh.x + oh.w / 2, oh.y + oh.h / 2], spoke: Pt[] = [c, [d.x, d.y]];
+      send(spoke, 'fleet', false, true, () => { d.busy = 1; send([...spoke].reverse(), 'fleet', true, true); });
       return;
     }
     const src = pick(nodes.filter(n => n.side === 'demand'));
@@ -121,10 +135,11 @@ export function netmap(canvas: HTMLCanvasElement) {
     const group = kind === 'market' ? pick(['readers', 'readers', 'desktop', 'overnight', 'exchange']) : (Math.random() < 0.25 ? 'exchange' : pick(['readers', 'readers', 'readers', 'desktop']));
     const k: Kind = group === 'exchange' && kind === 'own' ? 'exchange' : kind;
     const d = pick(dots.filter(x => x.group === group));
-    const a = edge(src, hub), h1 = edge(hub, src), h2 = edge(hub, node(group));
-    send(a, h1, k, false, () => send(h2, [d.x, d.y], k, false, () => {
+    // Along the sender's line, through the coordinator, along the group's line; then to the device inside the box.
+    const way = [...route(src), ...route(node(group)).reverse()], door = way[way.length - 1]!;
+    send(way, k, false, false, () => send([door, [d.x, d.y]], k, false, true, () => {
       d.busy = 1;
-      send([d.x, d.y], h2, k, true, () => send(h1, a, k, true));
+      send([[d.x, d.y], door], k, true, true, () => send([...way].reverse(), k, true, false));
     }));
   }
 
@@ -133,15 +148,25 @@ export function netmap(canvas: HTMLCanvasElement) {
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
+  function line(path: Pt[]) {
+    ctx.beginPath(); path.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+  }
+
+  /** A task is a plain circle, a result an empty one. */
+  function drawPacket(p: Packet) {
+    const [x, y] = at(p.path, p.t);
+    ctx.beginPath(); ctx.arc(x, y, p.back ? 4 : 5, 0, 7);
+    ctx.fillStyle = p.back ? C.surface : C[p.kind]; ctx.fill();
+    if (p.back) { ctx.strokeStyle = C[p.kind]; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    const hub = node('hub');
     // Links
     ctx.strokeStyle = C.border; ctx.lineWidth = 1; ctx.setLineDash([]);
-    for (const n of nodes) if (n.side === 'demand' || n.side === 'compute') {
-      const a = edge(n, hub), b = edge(hub, n);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    }
+    for (const n of nodes) if (n.side === 'demand' || n.side === 'compute') line(route(n));
+    // Packets on the links, under the boxes: they leave one box and enter the next.
+    for (const p of packets) if (!p.inside) drawPacket(p);
     // Boxes
     for (const n of nodes) {
       if (n.id === 'orghub') continue;
@@ -160,27 +185,18 @@ export function netmap(canvas: HTMLCanvasElement) {
       }
       ctx.textAlign = 'left';
     }
+    // The organization's own links
+    const own = node('orghub');
+    ctx.strokeStyle = C.border; ctx.lineWidth = 1;
+    for (const d of dots) if (d.group === 'org') line([[own.x + own.w / 2, mid(own)], [d.x, d.y]]);
     // Devices
     for (const d of dots) {
       const col = d.group === 'org' ? C.fleet : d.group === 'exchange' ? C.exchange : C.own;
       ctx.fillStyle = C.border; ctx.beginPath(); ctx.arc(d.x, d.y, 4, 0, 7); ctx.fill();
       if (d.busy > 0) { ctx.globalAlpha = d.busy; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(d.x, d.y, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     }
-    // Packets
-    for (const p of packets) {
-      // Two lanes, like a road: each packet keeps to its right, so tasks and results never overlap.
-      const dx = p.to[0] - p.from[0], dy = p.to[1] - p.from[1], len = Math.hypot(dx, dy) || 1;
-      const x = p.from[0] + dx * p.t - (dy / len) * LANE, y = p.from[1] + dy * p.t + (dx / len) * LANE;
-      ctx.beginPath();
-      if (p.back) {
-        // Result: a hollow ring.
-        ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
-        ctx.strokeStyle = C[p.kind]; ctx.lineWidth = 2; ctx.stroke();
-      } else {
-        // Task: a solid circle.
-        ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = C[p.kind]; ctx.fill();
-      }
-    }
+    // Packets inside the boxes
+    for (const p of packets) if (p.inside) drawPacket(p);
     // Organization coordinator, above its packets
     const oh = node('orghub');
     roundRect(oh.x, oh.y, oh.w, oh.h, 8); ctx.fillStyle = C.fleet; ctx.fill();
