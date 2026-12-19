@@ -1,8 +1,13 @@
 {
   "name": "pagewatt",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "Apache-2.0",
   "description": "Client library for buying batch AI processing (embeddings, transcription, alt text) on the PageWatt market.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PageWatt/pagewatt.git",
+    "directory": "sdk/js"
+  },
   "homepage": "https://pagewatt.com/docs/orders/",
   "type": "module",
   "exports": {
