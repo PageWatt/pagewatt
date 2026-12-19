@@ -460,7 +460,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .docs-main { padding: var(--pw-space-10) 0 var(--pw-space-24); min-width: 0; max-width: 46rem; }
 .docs-main > header { display: grid; gap: var(--pw-space-3); padding-bottom: var(--pw-space-8); margin-bottom: var(--pw-space-8); border-bottom: 1px solid var(--pw-border); }
 .docs-main > header h1 { font-size: var(--pw-text-3xl); letter-spacing: var(--pw-tracking-display); }
-.crumbs { font-size: var(--pw-text-sm); color: var(--pw-text-muted); display: flex; gap: var(--pw-space-2); flex-wrap: wrap; }
+.crumbs { font-size: var(--pw-text-sm); color: var(--pw-text-muted); display: flex; gap: var(--pw-space-2); flex-wrap: wrap; align-items: center; }
 .crumbs a { text-decoration: none; } .crumbs a:hover { text-decoration: underline; }
 .toc { position: sticky; top: var(--pw-header-h); align-self: start; padding: var(--pw-space-10) 0; font-size: var(--pw-text-sm); }
 .toc h2 { font-size: var(--pw-text-xs); text-transform: uppercase; letter-spacing: var(--pw-tracking-caps); color: var(--pw-text-subtle); margin-bottom: var(--pw-space-3); font-family: var(--pw-font-sans); }
