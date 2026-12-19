@@ -26,6 +26,7 @@ function png(svg: string, file: string, width?: number) {
 png(square(32, 1), 'favicon-32.png');
 png(readFileSync(join(dir, 'favicon-16.svg'), 'utf8').replace('<svg ', '<svg width="16" height="16" '), 'favicon-16.png');
 png(square(180, 0.7, '#fff'), 'apple-touch-icon.png');
+png(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><g transform="translate(19 16) scale(0.75)"><rect x="-3" y="-3" width="126" height="134" rx="13" fill="#fff"/>${path}</g></svg>`, 'icon-128.png'); // browser extension stores: transparent margin, white outline for dark pages
 png(square(192, 0.6, '#fff'), 'icon-192.png'); // inside the 80% safe zone of maskable icons
 png(square(512, 0.6, '#fff'), 'icon-512.png');
 

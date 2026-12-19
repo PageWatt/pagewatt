@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 
 const here = join(import.meta.dirname, '..'), dist = join(here, 'dist'), brand = join(here, '../../brand/web');
-for (const [from, to] of [['favicon-16.png', 'icon-16.png'], ['favicon-32.png', 'icon-32.png'], ['icon-192.png', 'icon-192.png']] as const) copyFileSync(join(brand, from), join(dist, to));
+for (const [from, to] of [['favicon-16.png', 'icon-16.png'], ['favicon-32.png', 'icon-32.png'], ['icon-128.png', 'icon-128.png'], ['icon-192.png', 'icon-192.png']] as const) copyFileSync(join(brand, from), join(dist, to));
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter(f => f.isFile())
   .map(f => join(f.parentPath, f.name)).sort();
