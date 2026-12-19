@@ -28,5 +28,4 @@ jobs:
         run: |
           npx tsc -p tsconfig.build.json
           node -e "const p=require('./package.json'); delete p.devDependencies; require('fs').writeFileSync('package.json', JSON.stringify(p, null, 2))"
-          # Add --provenance once the repository is public (npm accepts it only from public repos).
-          npm publish --access public
+          npm publish --access public --provenance
