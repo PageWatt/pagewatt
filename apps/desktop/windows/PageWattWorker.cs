@@ -25,13 +25,18 @@ using Microsoft.Win32;
 
 [assembly: System.Reflection.AssemblyTitle("PageWatt worker")]
 [assembly: System.Reflection.AssemblyProduct("PageWatt")]
-[assembly: System.Reflection.AssemblyVersion("0.1.0.0")]
+[assembly: System.Reflection.AssemblyDescription("Runs PageWatt AI tasks in the background, within limits set on the dashboard")]
+[assembly: System.Reflection.AssemblyCompany("PageWatt")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright 2026 PageWatt. Apache License 2.0.")]
+[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.1.1")]
 
 namespace PageWatt
 {
     static class Program
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.1";
         public const int Port = 47213;
         public const string Origin = "https://overnight.pagewatt.com";
         public const string Dashboard = "https://dashboard.pagewatt.com/";

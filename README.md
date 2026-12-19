@@ -58,6 +58,14 @@ The platform runs locally with `wrangler dev` (see `apps/platform/README.md`). T
 coordinator instead of the hosted one, see [Self-hosting](https://pagewatt.com/docs/self-hosting/).
 The desktop worker builds on Windows with `node apps/desktop/build.mjs` (no SDK needed).
 
+## Code signing policy
+
+Current releases of the Windows desktop worker are not signed yet. The project plans to use the SignPath
+Foundation: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). Roles and release procedure are described in the
+[code signing policy](https://pagewatt.com/code-signing/), and data handling in the
+[privacy policy](https://pagewatt.com/privacy/#desktop).
+
 ## Security
 
 Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).

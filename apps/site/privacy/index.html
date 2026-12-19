@@ -38,6 +38,13 @@
 <li><strong>Buyers.</strong> The stored data are the buyer's name, the registered <em>public</em> signing keys, and the orders with their signatures and the results of automatic checks.</li>
 <li><strong>Payments.</strong> Payments are handled by Stripe, which stores cards, bank details, invoices and payouts. PageWatt stores Stripe identifiers, amounts and receipts, and does not store card or bank numbers.</li>
 </ul>
+<h2 id="desktop">Desktop worker</h2>
+<ul>
+<li><strong>Data sent to PageWatt.</strong> Once the computer has been connected to an account, the desktop worker sends the name of the computer, the version of the operating system and of the program, the graphics processor, its status once a minute, and the results of its tasks. The status states whether the worker is running, waiting or paused, for example because the computer is in use or on battery.</li>
+<li><strong>Other connections.</strong> The program loads its page from overnight.pagewatt.com and downloads models from Hugging Face and jsDelivr. For some jobs it also downloads the public images or audio files to be processed.</li>
+<li><strong>Files.</strong> The program does not read the user's documents or browsing data. It keeps its models, settings and a log file in its own folder, which can be deleted as described on the <a href="/download/">download page</a>.</li>
+<li><strong>Stopping.</strong> Data is no longer sent when the program is closed. The computer can also be removed on the Computers page of the dashboard.</li>
+</ul>
 <h2>Download and deletion of data</h2>
 <ul>
 <li><strong>Download.</strong> <em>Download my data</em>, under Account security, provides a JSON file with the account, its organizations, and their sites, jobs, financial records and audit log, to the extent permitted by the user's role.</li>
