@@ -41,7 +41,7 @@ export async function billingPage(ui: Ui) {
       it reaches ${usd(m.minChargeUsd)} (smaller amounts wait for the next charge). Every hour of work has a signed receipt.</p>
       <p>${m.card ? `Card: <b>${esc(m.card)}</b>` : '<span class="muted">No card yet.</span>'}
         <button class="${m.card ? '' : 'primary'}" id="portal">${m.card ? 'Manage card and invoices on Stripe' : 'Add a card on Stripe'}</button></p>
-      <p class="small muted">Stripe keeps your card, sends your invoices by email and lists them in its portal. PageWatt never sees card details.</p>
+      <p class="small muted">Stripe stores your card, sends invoices by email and lists them in its portal. PageWatt does not receive card details.</p>
       <table>
         <tr><th>Work used</th><td>${usd(p.usedUsd, 4)}</td><th>Charged</th><td>${usd(p.chargedUsd)}</td><th>Not charged yet</th><td>${usd(p.unbilledUsd, 4)}</td></tr>
       </table>
@@ -82,10 +82,10 @@ export async function billingPage(ui: Ui) {
   if (pf) pf.onsubmit = ev => { ev.preventDefault(); void redirect('/me/money/payouts', { country: (pf.elements.namedItem('country') as HTMLSelectElement).value }); };
   app.querySelectorAll<HTMLButtonElement>('[data-contest]').forEach(b => b.onclick = async () => {
     const v = await dialog({ title: 'Contest this charge', confirm: 'Send', esc, body: `
-      <p>Tell us what was wrong with the work this charge paid for. A person reviews it; refunds go back to your card.</p>
+      <p>Describe the problem with the work to which this charge applies. The dispute is reviewed by a person, and refunds are made to your card.</p>
       <label class="field">What was wrong<textarea name="reason" rows="4" required minlength="10" maxlength="2000" placeholder="e.g. which results failed and why"></textarea></label>` });
     if (!v) return;
-    try { await api('POST', '/me/money/disputes', { charge: b.dataset.contest, reason: v.reason }); toast('Sent. We will review it.'); void billingPage(ui); }
+    try { await api('POST', '/me/money/disputes', { charge: b.dataset.contest, reason: v.reason }); toast('The dispute was sent and will be reviewed.'); void billingPage(ui); }
     catch (err) { msg(`<div class="error">${esc((err as Error).message)}</div>`); }
   });
 }

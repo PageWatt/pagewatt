@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>How PageWatt works: runner, sandbox, verification, market</title>
-<meta name="description" content="The PageWatt protocol: the runner and consent, the sandboxed worker, declarative job specs, fractional leases, verification by duplicates and known answers, credits, the batch auction, signed receipts and payouts.">
+<title>How PageWatt works</title>
+<meta name="description" content="A description of the PageWatt protocol: the runner and consent, the sandbox, the job format, the assignment and verification of tasks, credits, the auction, receipts and payments.">
 <!--@head-->
 </head>
 <body>
@@ -12,16 +12,16 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">How it works</span>
-      <h1 class="h1 reveal" style="--d:80">From a reader's yes to a signed receipt.</h1>
-      <p class="lead reveal" style="--d:160">Every piece of PageWatt, in the order work flows through it. Each part is small on purpose: a script, a sandbox, a queue, an auction. The same pieces serve a public website's readers on the hosted network, and an organization that runs its own coordinator: <a href="/for/enterprises/">PageWatt for organizations</a>.</p>
+      <h1 class="h1 reveal" style="--d:80">How PageWatt works</h1>
+      <p class="lead reveal" style="--d:160">This page describes the components of PageWatt in the order in which a job passes through them. The same components are used on public websites, with the hosted coordinator, and by organizations that install their own (see <a href="/for/enterprises/">PageWatt for organizations</a>).</p>
     </div>
   </section>
 
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding-bottom: var(--pw-space-24)">
 
-      <h2 id="overview">The whole system</h2>
-      <p>Two halves. In the reader's browser: the <strong>runner</strong> (consent, meter, device checks) and a <strong>sandboxed worker</strong> that runs the models. On Cloudflare: the <strong>platform API</strong>, one <strong>queue per site</strong> (a Durable Object with its own SQLite), one <strong>market</strong> object, and a D1 database for accounts, the credits ledger and contributions. Models never come from PageWatt: they load from public CDNs, checked against their hashes.</p>
+      <h2 id="overview">Architecture</h2>
+      <p>The system has two parts. In the reader's browser, the <strong>runner</strong> handles consent, the meter and the device checks, and a <strong>sandboxed worker</strong> runs the models. On Cloudflare, the <strong>platform API</strong> is connected to one <strong>queue per site</strong> (a Durable Object with its own SQLite database), a single <strong>market</strong> object, and a D1 database for accounts, credits and contributions. Models are loaded from public content delivery networks and checked against their hashes.</p>
       <figure class="figure reveal">
         <svg class="diagram diagram--wide draw" viewBox="0 0 720 400" role="img" aria-label="Architecture: the reader's browser with the page, runner and sandboxed worker; the worker fetches the runtime and model from public CDNs; the runner leases tasks and submits results to the platform API, which uses per-site queues, a market object and a D1 database.">
           <rect x="10" y="10" width="300" height="380" rx="14" class="box-soft"/>
@@ -33,7 +33,7 @@
           <text x="48" y="188" class="t-bold on-ink">Sandboxed Web Worker</text>
           <text x="48" y="208" class="t-small on-ink" opacity=".75">approved runtime (transformers.js 3.8.1)</text>
           <text x="48" y="226" class="t-small on-ink" opacity=".75">hash-pinned model · no network of its own</text>
-          <text x="48" y="244" class="t-small on-ink" opacity=".75">only computes: never talks to the queue</text>
+          <text x="48" y="244" class="t-small on-ink" opacity=".75">never communicates with the queue</text>
           <path class="d line" pathLength="1" d="M160 126V160" style="--d:200"/>
           <rect x="30" y="290" width="260" height="76" rx="10" class="box"/>
           <text x="48" y="318" class="t-bold">Hugging Face · jsDelivr</text>
@@ -79,7 +79,7 @@
           <text x="26" y="164" class="t-bold on-ink">Sandboxed Web Worker</text>
           <text x="26" y="186" class="t-small on-ink" opacity=".75">approved runtime (transformers.js 3.8.1)</text>
           <text x="26" y="204" class="t-small on-ink" opacity=".75">hash-pinned model · no network of its own</text>
-          <text x="26" y="222" class="t-small on-ink" opacity=".75">only computes: never talks to the queue</text>
+          <text x="26" y="222" class="t-small on-ink" opacity=".75">never communicates with the queue</text>
           <path class="d line" pathLength="1" d="M150 240V264" style="--d:200"/>
           <rect x="12" y="264" width="276" height="76" rx="10" class="box"/>
           <text x="26" y="290" class="t-bold">Page + runner.js</text>
@@ -111,37 +111,37 @@
           <text x="26" y="708" class="t-small t-muted">buyer charges · site payouts · fee</text>
           <path class="d line" pathLength="1" d="M78 502V522M222 502V522M150 602V614" style="--d:700"/>
         </svg>
-        <figcaption>The worker computes; only the page talks to the platform. Results live in each site's Durable Object; R2 is reserved for large outputs.</figcaption>
+        <figcaption>The worker performs the computation, and only the page communicates with the platform. Results are stored in the Durable Object of each site. R2 storage is reserved for large outputs.</figcaption>
       </figure>
 
       <h2 id="runner">1. The runner and the consent banner</h2>
-      <p>A site adds one tag: <code data-long>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="…" defer&gt;&lt;/script&gt;</code>. The runner (11.9 KB gzipped) first asks the platform what would run here (<code>GET /v1/sites/:site/info</code>) and checks what this device can do: WebGPU or CPU, a coarse memory class, 16-bit GPU math. Nothing that identifies the visitor leaves the page.</p>
-      <p>If there is work this device can run, the banner says what it builds, from which pages, how much of the GPU it uses, the model and its download size, and where idle capacity may go (other sites, paying customers). Nothing runs until <strong>Lend compute</strong> is pressed. The answer is stored on that site, and it only covers what the banner named: new kinds of work ask again. <a href="/docs/consent/">Exact wording</a>.</p>
-      <p>Then the meter stays on screen: status, a progress bar, an Impact link, Pause and Stop. Work runs only while the tab is visible, at the cap (30% by default: the runner rests between tasks), CPU at most 30%, and not on phones unless the reader turns it on.</p>
+      <p>A site adds one tag: <code data-long>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="…" defer&gt;&lt;/script&gt;</code>. The runner (11.9 KB gzipped) asks the platform which jobs are available (<code>GET /v1/sites/:site/info</code>) and checks the capabilities of the device: WebGPU or CPU, an approximate memory class, and support for 16-bit GPU arithmetic. No information that identifies the visitor is sent.</p>
+      <p>If the device can run some of the work, a banner states what the work produces, which pages it uses, how much of the GPU it needs, the model and its download size, and whether idle capacity may be used for other sites or paying customers. Work starts only after the reader presses <strong>Lend compute</strong>. The answer is stored for that site and covers only what the banner named, so that new kinds of work require a new request. The documentation gives the <a href="/docs/consent/">exact wording</a>.</p>
+      <p>A meter then remains on screen. It shows the status and a progress bar, with an Impact link and buttons to pause and stop. Work runs only while the tab is visible. The runner rests between tasks to stay within the limit, which is 30% of the GPU by default and 30% of the CPU in all cases. Phones are excluded unless the reader enables them.</p>
 
       <h2 id="sandbox">2. The sandbox</h2>
-      <p>Jobs run in a Web Worker whose first lines replace <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>EventSource</code> and <code>importScripts</code> before any other code runs. After that it can load only:</p>
+      <p>Jobs run in a Web Worker. Before any other code runs, the worker replaces <code>fetch</code>, <code>XMLHttpRequest</code>, <code>WebSocket</code>, <code>EventSource</code> and <code>importScripts</code>. It can then load only:</p>
       <ul>
         <li>the approved runtime's files, each checked against its sha256 before it runs;</li>
         <li>the model files listed in the job, each checked against its sha256, cached or not;</li>
         <li>public audio URLs that are inputs of the batch being run.</li>
       </ul>
-      <p>It never talks to the job queue: the page leases and submits, the worker only computes. That is why a job can't mine, phone home or read the page.</p>
+      <p>The worker does not communicate with the job queue. The page requests tasks and submits results. A job therefore cannot mine cryptocurrency, contact other servers or read the page.</p>
 
-      <h2 id="jobs">3. Declarative jobs</h2>
-      <p>A job is JSON, not code: an approved <strong>runtime</strong>, a <strong>task</strong> that runtime supports (25 in transformers.js 3, across text, audio and images), a <strong>model</strong> whose every file is pinned by hash, a public <strong>source</strong>, chunking, parameters (plain values only), an output cap and verification rates. A hashed <em>model</em> runs without review because it is data. A hashed <em>program</em> needs review before it joins the registry: a hash proves which code runs, not what it does. <a href="/docs/job-spec/">Job spec reference</a>.</p>
+      <h2 id="jobs">3. Job format</h2>
+      <p>A job is a JSON document that contains no code. It names an approved <strong>runtime</strong>, a <strong>task</strong> supported by that runtime (transformers.js 3 has 25, for text, audio and images), a <strong>model</strong> whose files are each identified by a hash, a public <strong>source</strong>, the size of the pieces, parameters, a limit on output size and the verification rates. A <em>model</em> can run without review, because it is data. A <em>program</em> must be reviewed before it is added to the list of runtimes, since a hash identifies the code but does not describe its behavior. See the <a href="/docs/job-spec/">job spec reference</a>.</p>
 
-      <h2 id="leases">4. Fractional work, sized to each browser</h2>
-      <p>Every job is cut into small tasks: a passage, at most 30 seconds of audio. A browser asks for work with its device profile and its measured speed per model. The platform picks a job whose model <strong>fits</strong> the device (the right build exists, the download is within the site's budget of 320 MB by default, the size suits the device's memory class) and leases <strong>as many tasks as it does in about 5 seconds</strong>, at most 32. An unmeasured device gets one task, which measures it. Expired leases go back to the queue.</p>
+      <h2 id="leases">4. Assignment of tasks</h2>
+      <p>Each job is divided into small tasks, such as a passage of text or up to 30 seconds of audio. A browser requests work by sending its device profile and its measured speed for each model. The platform selects a job whose model <strong>suits</strong> the device: a compatible version exists, the download is within the site's limit (320 MB by default), and the size is appropriate for the device's memory class. It then assigns <strong>as many tasks as the device can complete in about 5 seconds</strong>, up to 32. A device that has not been measured receives a single task, which serves as a measurement. Tasks that are not returned in time go back to the queue.</p>
 
       <h2 id="verification">5. Verification</h2>
-      <p>On the open network, data is public, so confidentiality is not the risk. <strong>Integrity</strong> is: a poisoned embedding to game a search. <!--@if privateFleet-->(Private work has its own levels and runs only on its organization's devices: see <a href="/docs/privacy-levels/">Privacy levels</a>.)<!--@endif--> So:</p>
+      <p>Data on the open network is public, so the main concern is the <strong>integrity</strong> of the results. A contributor could, for example, return false embeddings to influence a search. <!--@if privateFleet-->(Private work runs only on the devices of its organization, as described under <a href="/docs/privacy-levels/">privacy levels</a>.)<!--@endif--> Several methods are used:</p>
       <ul>
-        <li><strong>Duplicates.</strong> About 5% of tasks go to two browsers and must agree within tolerance. If they disagree, a third breaks the tie and whoever is outside the agreeing pair gets a strike. Embeddings compare across GPU and CPU (honest fp32 and q8 MiniLM agree at a cosine of 0.977 or more); text, images and audio compare within one backend.</li>
-        <li><strong>Known answers.</strong> About 2% of tasks have an answer computed by a trusted run, mixed in unseen. A wrong known answer is two strikes. For owner jobs, known answers grow from results two browsers agreed on.</li>
-        <li><strong>Bans.</strong> Two strikes and a contributor key gets no more work; every result it gave that no one confirmed goes back to the queue. New keys need confirmation until 20 accepted results.</li>
-        <li><strong>Output limits.</strong> Malformed or oversized outputs are refused before storage; runaway transcripts (the same words looping) are rejected.</li>
-        <!--@if crowdTranscription--><li><strong>Crowd voting (transcription).</strong> A crowd-verified job sends each 30-second window to three browsers, on different models where it can. Their transcripts are aligned word by word and each word is decided by a vote, weighted by each model's measured accuracy. The result keeps a confidence per word. A transcript far from the others, or of the wrong length, is set aside and one more browser is asked; a browser that is outvoted again and again gets strikes. In testing this caught 92% of transcripts of the wrong clip and 80% of half-done ones, and set aside about 1 honest transcript in 100. <a href="/docs/transcription/">Transcription guide</a>.</li><!--@endif-->
+        <li><strong>Duplicates.</strong> About 5% of tasks are given to two browsers, whose results must agree within a tolerance. If they differ, a third browser is asked, and the contributor whose result does not match the other two receives a strike. Embeddings can be compared between GPU and CPU (correct fp32 and q8 results of MiniLM have a cosine similarity of at least 0.977). Text, images and audio are compared only between devices of the same type.</li>
+        <li><strong>Known answers.</strong> About 2% of tasks have an answer that was computed in a trusted run, and contributors cannot tell them apart from other tasks. A wrong answer counts as two strikes. For jobs created by site owners, results on which two browsers agreed are added to the known answers.</li>
+        <li><strong>Exclusion.</strong> After two strikes, a contributor key receives no further work, and its unconfirmed results return to the queue. The results of a new key must be confirmed until 20 have been accepted.</li>
+        <li><strong>Output limits.</strong> Results that are malformed or too large are refused before they are stored. Transcripts in which the same words repeat in a loop are also rejected.</li>
+        <!--@if crowdTranscription--><li><strong>Voting on transcripts.</strong> In a crowd-verified job, each window of 30 seconds is sent to three browsers, using different models where possible. The transcripts are aligned word by word, and each word is decided by a vote weighted by the measured accuracy of the models. The result includes a confidence value for each word. A transcript that differs greatly from the others, or has the wrong length, is set aside and another browser is asked. Browsers that are repeatedly outvoted receive strikes. In tests, this method detected 92% of transcripts of the wrong recording and 80% of incomplete ones, and set aside about 1% of correct transcripts. See the <a href="/docs/transcription/">transcription guide</a>.</li><!--@endif-->
       </ul>
       <figure class="figure reveal">
         <svg class="diagram diagram--wide draw" viewBox="0 0 720 200" role="img" aria-label="A task goes to two browsers; their results are compared; agreement marks it verified, disagreement goes to a third browser and the outlier gets a strike.">
@@ -171,17 +171,17 @@
           <text x="225" y="316" text-anchor="middle" class="t-small t-bold f" style="--d:1200">outlier gets a strike</text>
         </svg>
       </figure>
-      <div class="note"><p>Duplicates catch cheating, not model errors: two honest browsers running the same model reproduce the same wrong answer. That's why every preset is checked for quality before it ships<!--@if crowdTranscription-->, and why crowd voting asks different models: their mistakes differ, so the vote can fix some of them<!--@endif-->.</p></div>
+      <div class="note"><p>Duplicates detect falsified results but not the errors of a model, since two browsers running the same model produce the same mistake. The quality of each preset is therefore checked before it is released<!--@if crowdTranscription-->, and crowd-verified transcription uses different models, whose errors are less likely to coincide<!--@endif-->.</p></div>
 
       <h2 id="credits">6. Credits and the exchange</h2>
-      <p><strong>1 credit = 1 reference second</strong>, a standard unit of GPU work (what a typical integrated laptop graphics chip does in a second). A task's price is its work in input units divided by its model's measured reference speed, so every task shares one currency. Credits live in a double-entry ledger where every transaction sums to zero and overdrafts are refused atomically.</p>
-      <p>A browser works first for the <strong>site being read</strong>, its own queue. When that queue is empty, a site that sells serves the <strong>buyers' bids</strong> it won in the current auction; after that comes the site's <strong>idle choice</strong>: bank (other sites' jobs, paid in credits) or off.</p>
-      <p>A site sets credits aside for a job ("Get outside help"); outside leases reserve their price, so a job never pays more than it set aside, and unspent credits come back when it ends. Readers' work is also recorded as contributor credits, keyed by a hash of their random key: a non-transferable record, never cash.</p>
+      <p><strong>One credit equals one reference second</strong>, a standard unit of GPU work that corresponds to what a typical integrated laptop graphics processor does in one second. The price of a task is the size of its input divided by the measured reference speed of its model, so that different tasks can be compared. Credits are recorded in a double-entry ledger in which each transaction sums to zero, and transactions that would exceed a balance are refused.</p>
+      <p>A browser first works for the <strong>site being read</strong>. When that queue is empty and the site sells capacity, the browser processes the <strong>buyers' bids</strong> that the site won in the current auction. It then follows the site's <strong>setting for idle capacity</strong>, which is either to process the jobs of other sites in exchange for credits or to remain idle.</p>
+      <p>A site reserves credits for a job with the option "Get outside help". The price of each task is reserved when it is assigned, so a job cannot cost more than the amount set aside, and unspent credits are returned when it ends. Readers' work is also recorded as contributor credits under a hash of their random key. These credits cannot be transferred or exchanged for money.</p>
 
       <h2 id="market">7. The market</h2>
-      <p>Sites that sell set one <strong>reserve price in USD per reference hour</strong>. Buyers (and sites in speedrun mode) place <strong>limit bids</strong> on a market, one per task and model. Every tradable model has a reference speed, so all bids convert to a price per reference hour and meet in <strong>one sealed batch auction, at most every 10 seconds</strong>. It runs only on demand: when a selling site's idle reader asks for work while bids are open. No bids or no readers, nothing runs.</p>
-      <p>The clearing price is where the most work trades (the midpoint when several prices trade the same). All winners pay or receive that one price; best orders fill first, the marginal level pro rata. Payment is only for verified work, and rejected tasks are re-queued at no charge. The order book, recent auctions and last price are public at <a href="/market/">pagewatt.com/market</a> and <code>GET /v1/market</code>.</p>
-      <p>Storage keeps only the order book and real transactions: about five rows written per market lease, zero when nothing trades.</p>
+      <p>Sites that sell capacity set a <strong>reserve price in US dollars per reference hour</strong>. Buyers, and sites that want a job completed faster, submit <strong>limit bids</strong>. There is one market for each combination of task and model. Because each model that can be traded has a reference speed, all bids can be converted to a price per reference hour and compared in <strong>a single sealed auction, held at most every 10 seconds</strong>. An auction takes place only when bids are open and an idle reader of a selling site requests work.</p>
+      <p>The clearing price is the one at which the most work is traded, or the midpoint if several prices give the same volume. All successful participants pay or receive this price. The best orders are filled first, and orders at the marginal price are filled in proportion. Only verified work is paid for, and rejected tasks return to the queue at no charge. The order book, recent auctions and the last price are published at <a href="/market/">pagewatt.com/market</a> and through <code>GET /v1/market</code>.</p>
+      <p>Only the order book and completed transactions are stored. This amounts to about five database rows for each assignment of work, and none when nothing is traded.</p>
       <figure class="figure reveal">
         <svg class="diagram diagram--wide draw" viewBox="0 0 720 170" role="img" aria-label="Every 10 seconds at most: forecast idle supply, collect open bids, clear at one price, allocate work to winning sellers' idle readers.">
           <g class="f" style="--d:100"><rect x="10" y="50" width="150" height="70" rx="10" class="box"/><text x="85" y="80" text-anchor="middle" class="t-bold">Supply</text><text x="85" y="100" text-anchor="middle" class="t-small t-muted">idle readers, by reserve</text></g>
@@ -190,7 +190,7 @@
           <g class="f" style="--d:700"><rect x="550" y="50" width="160" height="70" rx="10" class="box-accent"/><text x="630" y="80" text-anchor="middle" class="t-bold">Allocate</text><text x="630" y="100" text-anchor="middle" class="t-small t-muted">leases to winners</text></g>
           <path class="d line" pathLength="1" d="M160 85H190M340 85H370M520 85H550" style="--d:300"/>
           <path class="d line-accent dash" pathLength="1" d="M630 120 C 630 160, 85 160, 85 120" style="--d:1000"/>
-          <text x="360" y="160" text-anchor="middle" class="t-small t-muted f" style="--d:1200">at most every 10 s, only while there are bids and idle readers</text>
+          <text x="360" y="160" text-anchor="middle" class="t-small t-muted f" style="--d:1200">at most every 10 s, if there are bids and idle readers</text>
         </svg>
         <svg class="diagram diagram--narrow draw" viewBox="0 0 300 360" role="img" aria-label="Every 10 seconds at most: forecast idle supply, collect open bids, clear at one price, allocate work to winning sellers' idle readers.">
           <g class="f" style="--d:100"><rect x="30" y="10" width="220" height="60" rx="10" class="box"/><text x="140" y="35" text-anchor="middle" class="t-bold">Supply</text><text x="140" y="55" text-anchor="middle" class="t-small t-muted">idle readers, by reserve</text></g>
@@ -199,21 +199,21 @@
           <g class="f" style="--d:700"><rect x="30" y="238" width="220" height="60" rx="10" class="box-accent"/><text x="140" y="263" text-anchor="middle" class="t-bold">Allocate</text><text x="140" y="283" text-anchor="middle" class="t-small t-muted">leases to winners</text></g>
           <path class="d line" pathLength="1" d="M140 70V86M140 146V162M140 222V238" style="--d:300"/>
           <path class="d line-accent dash" pathLength="1" d="M250 268 C 292 268, 292 40, 250 40" style="--d:1000"/>
-          <text x="150" y="326" text-anchor="middle" class="t-small t-muted f" style="--d:1200">at most every 10 s, only while there</text>
+          <text x="150" y="326" text-anchor="middle" class="t-small t-muted f" style="--d:1200">at most every 10 s, if there</text>
           <text x="150" y="344" text-anchor="middle" class="t-small t-muted f" style="--d:1200">are bids and idle readers</text>
         </svg>
       </figure>
 
       <h2 id="receipts">8. Receipts, charges and payouts</h2>
       <ul>
-        <li><strong>Receipts.</strong> One per hour for each bid and seller that traded: market, hour, accepted work, amount and fee. Written once the hour's leases can no longer settle, signed with Ed25519, verifiable with the key at <code>GET /v1/market/key</code>. Both sides can download them. <a href="/docs/tutorials/verify-receipt/">Verify one</a>.</li>
-        <li><strong>Charges.</strong> Buyers save a card on a Stripe-hosted page. Verified work is charged in hourly batches, capped by the order budget. Invoices and payment methods are handled on Stripe's side.</li>
-        <li><strong>Payouts.</strong> Selling sites connect a Stripe Express account; transfers go out weekly from settled batches, minus the fee, after a short dispute window. Sites follow payouts in Stripe's Express dashboard.</li>
-        <li><strong>Fee.</strong> 0.1% of settled market value by default, kept from the seller's payout. PageWatt never holds money directly and never sees card or bank details.</li>
+        <li><strong>Receipts.</strong> One receipt is issued per hour for each bid and seller that traded. It records the market, the hour, the accepted work, the amount and the fee. It is written once all assignments of that hour have been settled, is signed with Ed25519, and can be verified with the key at <code>GET /v1/market/key</code>. Both parties can download it. A tutorial explains <a href="/docs/tutorials/verify-receipt/">how to verify a receipt</a>.</li>
+        <li><strong>Charges.</strong> Buyers register a card on a page hosted by Stripe. Verified work is charged in hourly batches, up to the budget of the order. Stripe manages invoices and payment methods.</li>
+        <li><strong>Payouts.</strong> Sites that sell capacity connect a Stripe Express account. Transfers are made weekly from settled batches, after a short period for disputes and less the fee. Payouts can be followed in the Stripe Express dashboard.</li>
+        <li><strong>Fee.</strong> The fee is 0.1% of the settled value by default and is deducted from the seller's payout. PageWatt does not hold funds directly and does not receive card or bank details.</li>
       </ul>
 
       <div class="cta-band mt-12">
-        <div><h2>Read the spec, then try it.</h2><p>The docs cover the job spec, every API route, and step-by-step tutorials.</p></div>
+        <div><h2>Documentation</h2><p>The documentation covers the job spec, the API and step-by-step tutorials.</p></div>
         <div class="actions"><a class="btn btn--primary btn--lg" href="/docs/">Open the docs <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
       </div>
     </article>

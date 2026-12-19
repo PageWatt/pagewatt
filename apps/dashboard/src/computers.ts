@@ -44,7 +44,7 @@ export async function connectPage(ui: Ui, me: MeInfo) {
       <h2>${esc(ask.label)}</h2>
       <p>The PageWatt worker on <b>${esc(ask.label)}</b> asks to work for ${where}.</p>
       <ul class="small muted">
-        <li>It works in the background, within limits you set on the next page: GPU share, hours, only while you're away, never on battery unless you allow it.</li>
+        <li>It works in the background within the limits set on the next page, which cover the GPU share, the hours, and whether it runs while the computer is in use or on battery.</li>
         <li>It takes only work you tick: ${ask.org.personal ? '' : 'your organization\'s private jobs, '}other sites' open jobs (paid in credits) and, if you sell capacity, buyers' open jobs.</li>
         <li>You can pause it or remove it here at any time.</li>
       </ul>
@@ -111,7 +111,7 @@ export async function computersPage(ui: Ui) {
       <ol class="small">
         <li><a href="${DOWNLOAD}">Download the PageWatt worker</a> (Windows: one 26 KB file, no install; Linux: one script).</li>
         <li>Run it. Your browser opens a page here: click <b>Connect</b>.</li>
-        <li>Set its limits on this page. Its icon next to the clock shows what it's doing; right-click it to pause or quit.</li>
+        <li>Set its limits on this page. The icon in the notification area shows its status. Right-click it to pause or quit.</li>
       </ol>
     </div>`;
 
@@ -151,7 +151,7 @@ export async function computersPage(ui: Ui) {
     });
     el.querySelector<HTMLButtonElement>('[data-act="remove"]')?.addEventListener('click', async () => {
       const c = d.computers.find(x => x.id === id)!;
-      if (!(await confirmDialog(ui, `Remove ${esc(c.label)}?`, 'It stops working for this organization within a minute and has to be connected again to work. The program stays on the computer: quit it there or delete the file.', 'Remove'))) return;
+      if (!(await confirmDialog(ui, `Remove ${esc(c.label)}?`, 'The computer stops working for this organization within a minute and has to be connected again before further use. The program itself remains on the computer, where it can be closed or deleted.', 'Remove'))) return;
       try { await api('DELETE', `/me/fleet/devices/${id}`); toast(`${c.label} removed.`); await computersPage(ui); }
       catch (e) { toast((e as Error).message, 'error'); }
     });
@@ -160,7 +160,7 @@ export async function computersPage(ui: Ui) {
 }
 
 function gpuNote(p: number) {
-  return p >= 90 ? 'Works almost all the time: the computer may get warm and the fan loud.'
-    : p >= 50 ? `Works ${p}% of the time and rests the rest. Fine for a desktop; a laptop may warm up.`
-      : `Works ${p}% of the time and rests the rest, so the computer stays cool and quiet.`;
+  return p >= 90 ? 'Works almost all the time. The computer may become warm and the fan loud.'
+    : p >= 50 ? `Works ${p}% of the time and rests otherwise. Suitable for desktop computers; laptops may become warm.`
+      : `Works ${p}% of the time and rests otherwise, which limits heat and noise.`;
 }

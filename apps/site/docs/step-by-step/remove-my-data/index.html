@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Remove everything PageWatt stored on my computer (step by step) · PageWatt docs</title>
-<meta name="description" content="Your choice, your random key and the downloaded AI models are gone, and your space comes back.">
+<title>Remove stored data from a computer (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide removes the stored choice, the random key and the downloaded AI models from a browser.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,27 +38,27 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Remove everything PageWatt stored on my computer</h1>
-<p class="lead">Your choice, your random key and the downloaded AI models are gone, and your space comes back.</p>
+<h1>Remove stored data from a computer</h1>
+<p class="lead">This guide removes the stored choice, the random key and the downloaded AI models from a browser.</p>
 </header>
 <article class="prose">
 <p class="muted small">For readers and contributors.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of example.org"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>example.org</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>PageWatt · Paused</h4><div class="sbs-row"><span class="sbs-mut">Remove PageWatt data from this site</span><span class="sbs-btn sbs-btn--p">OK</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>1 minute per website</div><div><b>You need</b><ul><li>The websites where you said yes to lending compute</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>1 minute per website</div><div><b>Requirements</b><ul><li>The addresses of the websites on which computing power was lent</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open a website where you lent compute</h3><p>Your browser keeps PageWatt's data in a separate box for each website, so you clean each one there.</p></li>
-<li><h3>Open the meter</h3><p>Click the text of the PageWatt meter at the bottom of the page (or look at the small print of the banner).</p></li>
-<li><h3>Press Remove PageWatt data from this site</h3><p class="sbs-check">a message that says how many MB came back. PageWatt is stopped.</p></li>
-<li><h3>Clean PageWatt's own sites</h3><p>Open <a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a> and <a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> and press <strong>Remove all my data</strong>.</p></li>
+<li><h3>Open the website</h3><p>Browsers keep the data of each website separate. PageWatt's data therefore has to be removed on each website where computing power was lent.</p></li>
+<li><h3>Open the meter</h3><p>Click the text of the PageWatt meter at the bottom of the page, or look at the small print of the banner.</p></li>
+<li><h3>Press Remove PageWatt data from this site</h3><p class="sbs-check">a message states how much space was freed. PageWatt has stopped.</p></li>
+<li><h3>Remove data from PageWatt's own sites</h3><p>Open <a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a> and <a href="https://overnight.pagewatt.com/wipe">overnight.pagewatt.com/wipe</a> and press <strong>Remove all my data</strong>.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>I can't find the meter</strong></dt><dd>You never said yes there, or you pressed Stop. Remove the site's data by hand: see the docs page below.</dd></dl>
-<h2>Next</h2>
-<ul><li><a href="/docs/wipe/">What PageWatt stores, and removing it by hand</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The meter is not displayed</strong></dt><dd>Either computing power was not lent on this website or Stop was pressed. The data can be removed in the settings of the browser, as described on the page below.</dd></dl>
+<h2>Related guides</h2>
+<ul><li><a href="/docs/wipe/">Data removal</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/overnight/"><small>Previous</small>Run overnight mode</a><!--@if encrypted--><a class="next" href="/docs/step-by-step/encrypted-scoring/"><small>Next</small>Encrypted scoring (Node example)</a><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/overnight/"><small>Previous</small>Use overnight mode</a><!--@if encrypted--><a class="next" href="/docs/step-by-step/encrypted-scoring/"><small>Next</small>Compute scores on encrypted data</a><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

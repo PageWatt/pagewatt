@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Use any Hugging Face model · PageWatt docs</title>
-<meta name="description" content="Run any public Hugging Face model on PageWatt: ONNX with transformers.js, GGUF with llama.cpp (wllama), MLC with WebLLM. Pinning, sizes, who can run it, licenses, prices.">
+<title>Hugging Face models · PageWatt docs</title>
+<meta name="description" content="The use of public Hugging Face models with PageWatt: supported formats and runtimes, size limits, licenses and prices.">
 <meta name="pagewatt-feature" content="anyModel">
 <!--@head-->
 </head>
@@ -14,54 +14,54 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
-<h1>Use any Hugging Face model</h1>
-<p class="lead">Presets (MiniLM, moonshine, whisper-small, Qwen 0.5B…) are tested defaults, not limits. Any public model that an approved runtime can read runs on PageWatt, on GPU or CPU, for any task that runtime supports.</p>
+<h1>Hugging Face models</h1>
+<p class="lead">PageWatt can run any public model that one of its approved runtimes is able to read, on GPU or CPU, for the tasks supported by that runtime. The presets (MiniLM, Moonshine, Whisper small, Qwen 0.5B and others) are models whose settings have been tested.</p>
 </header>
 <article class="prose">
-<h2>Which models run</h2>
+<h2>Supported formats</h2>
 <div class="table-wrap"><table><thead><tr><th>Format on Hugging Face</th><th>Runtime</th><th>Runs on</th><th>Tasks</th></tr></thead><tbody>
-<tr><td>ONNX (library <code>transformers.js</code>, an <code>onnx/</code> folder)</td><td><code>transformers.js@3</code></td><td>GPU (WebGPU) or CPU (WASM)</td><td>all 26 tasks: embeddings, classification, translation, transcription, image tasks, text generation… (decoder LLMs not in <code>q4f16</code>: on an Intel Iris Xe GPU that build wrote broken text, so it is refused)</td></tr>
+<tr><td>ONNX (library <code>transformers.js</code>, an <code>onnx/</code> folder)</td><td><code>transformers.js@3</code></td><td>GPU (WebGPU) or CPU (WASM)</td><td>all 26 tasks, including embeddings, classification, translation, transcription, image tasks and text generation. Decoder language models in <code>q4f16</code> are refused, because this version produced corrupted text on an Intel Iris Xe GPU</td></tr>
 <tr><td>GGUF (llama.cpp files, e.g. <code>…-Q4_K_M.gguf</code>)</td><td><code>wllama@4</code> (llama.cpp in WebAssembly)</td><td>GPU or CPU (multi-threaded when the page is cross-origin isolated)</td><td>text generation (prompts, chat)</td></tr>
-<tr><td>MLC (repos ending in <code>-MLC</code>)</td><td><code>webllm@0.2</code></td><td>GPU only</td><td>text generation, the runtime of the built-in prompt models (Qwen2.5 0.5B and 1.5B); only models whose compiled library was reviewed (Llama 3.2 1B, Llama 3.1 8B, Qwen2.5 0.5B/1.5B/7B, Phi-3.5 mini, Gemma 2 2B, Mistral 7B, SmolLM2 360M; all q4f16_1, which needs <code>shader-f16</code>)</td></tr>
+<tr><td>MLC (repos ending in <code>-MLC</code>)</td><td><code>webllm@0.2</code></td><td>GPU only</td><td>text generation. This is the runtime of the built-in prompt models (Qwen2.5 0.5B and 1.5B). Only models whose compiled library has been reviewed are accepted (Llama 3.2 1B, Llama 3.1 8B, Qwen2.5 0.5B/1.5B/7B, Phi-3.5 mini, Gemma 2 2B, Mistral 7B, SmolLM2 360M; all in q4f16_1, which needs <code>shader-f16</code>)</td></tr>
 </tbody></table></div>
-<p>Models are data, so they need no review. Runtimes are programs: each one is pinned file by file and was reviewed before it entered the registry (what the code does, what it may fetch). That is why an MLC model also needs its compiled model library on the reviewed list: that library is code.</p>
+<p>Models are data and do not need to be reviewed. Runtimes are programs. Before a runtime is added to the list, its behavior and the files it loads are reviewed, and each of its files is identified by a hash. An MLC model includes a compiled library, which is code, and this library must therefore also be on the reviewed list.</p>
 
-<h2>Pick a model</h2>
+<h2>Selecting a model</h2>
 <ol>
-<li>In the dashboard, open <b>Run a prompt over your pages</b> (or, in the buyer console, <b>Use another model</b>), and choose <b>Any Hugging Face model…</b>.</li>
-<li>Choose a format and search. The search runs from your browser against Hugging Face's public API.</li>
-<li>Click <b>Details</b>: you see each variant (quantization), its download size on GPU and CPU, where it runs and who can run it, and the license.</li>
-<li>Click <b>Use this</b>. The platform reads Hugging Face again itself, pins the exact commit and every file with its sha256, and writes the job's <code>model</code> block. It never trusts what the browser saw.</li>
+<li>In the dashboard, open <b>Run a prompt over your pages</b>, or <b>Use another model</b> in the buyer console, and choose <b>Any Hugging Face model…</b>.</li>
+<li>Choose a format and enter a search. The search is sent from the browser to the public API of Hugging Face.</li>
+<li>Click <b>Details</b> to display each variant (quantization), its download size on GPU and CPU, the devices that can run it, and the license.</li>
+<li>Click <b>Use this</b>. The platform retrieves the information from Hugging Face again, records the exact commit and the SHA-256 hash of each file, and writes the <code>model</code> block of the job. The data received from the browser is not relied upon.</li>
 </ol>
 
-<h2>Who can run it (size routing)</h2>
-<div class="table-wrap"><table><thead><tr><th>Download</th><th>Who runs it</th></tr></thead><tbody>
-<tr><td>up to 320 MB</td><td>any consenting visitor (the default per-site download budget)</td></tr>
-<tr><td>320 MB to 1 GB</td><td>visitors who raised their download budget or already hold the model, overnight devices, private fleets</td></tr>
-<tr><td>1 GB to 5 GB (a 7–8B model in 4-bit)</td><td>only devices that opted in to large models: overnight mode and private fleets, with 8 GB of memory reported, a GPU with large buffers (WebGPU <code>maxBufferSize</code> ≥ 1 GB), and for CPU over 4 GB a cross-origin-isolated page</td></tr>
+<h2>Devices by model size</h2>
+<div class="table-wrap"><table><thead><tr><th>Download</th><th>Devices</th></tr></thead><tbody>
+<tr><td>up to 320 MB</td><td>any visitor who has agreed (the default download limit per site)</td></tr>
+<tr><td>320 MB to 1 GB</td><td>visitors who raised their download limit or already have the model, overnight devices, private fleets</td></tr>
+<tr><td>1 GB to 5 GB (a 7–8B model in 4-bit)</td><td>only devices on which large models have been enabled, in overnight mode and private fleets. They must report 8 GB of memory and have a GPU with large buffers (WebGPU <code>maxBufferSize</code> ≥ 1 GB). Models over 4 GB on the CPU also require a cross-origin isolated page</td></tr>
 <tr><td>over 5 GB</td><td>refused</td></tr>
 </tbody></table></div>
-<p>A website's banner never asks visitors for a multi-gigabyte download.</p>
+<p>The banner of a website does not ask visitors for downloads of several gigabytes.</p>
 
-<h2>What is refused</h2>
+<h2>Models that are refused</h2>
 <ul>
-<li>Repos that need their own code (<code>trust_remote_code</code>, the <code>custom_code</code> tag or an <code>auto_map</code> in the config): our runtimes never run code from a model repo.</li>
-<li>Gated and private repos: contributors' browsers download anonymously.</li>
-<li>Large files that are not in Git LFS (no sha256 to pin).</li>
-<li>For paid market work: models under a non-commercial license (e.g. <code>cc-by-nc-4.0</code>). They still run on your own traffic and your private fleet. Licenses with conditions (Llama, Gemma…) are shown with a warning: read them.</li>
+<li>Repositories that require their own code (<code>trust_remote_code</code>, the <code>custom_code</code> tag or an <code>auto_map</code> in the configuration), because the runtimes do not run code from a model repository</li>
+<li>Gated and private repositories, because contributors' browsers download files anonymously</li>
+<li>Large files that are not stored in Git LFS, for which no SHA-256 hash is available</li>
+<li>For paid market work, models with a non-commercial license (such as <code>cc-by-nc-4.0</code>). They can still be used on a site's own traffic and in a private fleet. Licenses with conditions (Llama, Gemma and others) are shown with a warning and should be read before use</li>
 </ul>
 
-<h2>Prices for models nobody measured</h2>
-<p>The market trades reference seconds (1 credit = 1 reference second of GPU work), so a model needs a speed. Presets have measured speeds. For any other model:</p>
+<h2>Prices of models without a measured speed</h2>
+<p>The market trades reference seconds (one credit is one reference second of GPU work), which requires the speed of each model to be known. The speeds of the presets have been measured. For other models:</p>
 <ol>
-<li>It runs immediately on your own traffic and your private fleet (free, no price needed).</li>
-<li>Every accepted lease adds its work (characters, audio seconds or images) and busy seconds to the model's sample. Once 20 tasks are in, the speed is <b>estimated</b> and the model can be traded; orders that use it are flagged for review.</li>
-<li>The estimate stays marked "estimated" until it is confirmed (by a measurement or the admin). Measured speeds always win over estimates.</li>
+<li>The model can be used immediately on a site's own traffic and in a private fleet, where no price is needed.</li>
+<li>Each accepted assignment adds its work (characters, seconds of audio or images) and its computing time to the sample of the model. After 20 tasks, the speed is <b>estimated</b> and the model can be traded. Orders that use it are flagged for review.</li>
+<li>The speed remains marked as estimated until it is confirmed by a measurement or by the administrator. Measured speeds take precedence over estimates.</li>
 </ol>
-<p>Devices differ in speed: each sample can be normalized by the device's speed relative to the reference unit. Until runners report that ratio, samples count as reference-speed, and the estimate is the average over all devices.</p>
+<p>Devices differ in speed, and each sample can be adjusted by the speed of the device relative to the reference unit. Until runners report this ratio, samples are treated as having reference speed, and the estimate is the average over all devices.</p>
 
-<h2>Verifiable results</h2>
-<p>LLM runtimes decode greedily (temperature 0), so the same input on the same backend gives the same output, and duplicate checks compare results per backend as for every other job.</p>
+<h2>Verification of results</h2>
+<p>Language model runtimes use greedy decoding (temperature 0), so that the same input gives the same output on the same type of device. Duplicates are compared between devices of the same type, as for other jobs.</p>
 
 <h2>API</h2>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>POST /v1/models/resolve  { &quot;id&quot;: &quot;owner/name&quot;, &quot;revision&quot;?: &quot;main&quot; | commit, &quot;variant&quot;?: dtype | gguf file | &quot;mlc&quot; }
@@ -70,7 +70,7 @@
 GET  /v1/models/speeds   estimated speeds (model sha256, units, seconds, tasks, confirmed)
 
 POST /v1/sites/:site/jobs/prompt  { &quot;draft&quot;: { …, &quot;hfModel&quot;: { &quot;id&quot;: &quot;bartowski/Qwen2.5-7B-Instruct-GGUF&quot;, &quot;variant&quot;: &quot;Qwen2.5-7B-Instruct-Q4_K_M.gguf&quot; } } }</code></pre></div>
-<p>Jobs and orders that carry a model block PageWatt did not pin are checked against Hugging Face, file by file, before they are accepted.</p>
+<p>Jobs and orders with a model block that was not created by PageWatt are checked against Hugging Face, file by file, before they are accepted.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/prompts/"><small>Previous</small>Prompts over pages</a><a class="next" href="/docs/perpetual-jobs/"><small>Next</small>Perpetual jobs</a></nav>
 </main>

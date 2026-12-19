@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PageWatt for teams and capacity providers</title>
-<meta name="description" content="Run your organization's private AI work on the laptops you already have, end-to-end encrypted or inside your network. Or offer your own devices' idle time on the market.">
+<meta name="description" content="How a team can process private AI work on its own computers, and how owners of devices without a website can sell idle capacity on the market.">
 <meta name="pagewatt-feature" content="providers">
 <!--@head-->
 </head>
@@ -13,42 +13,42 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">For teams and capacity providers</span>
-      <h1 class="h1 reveal" style="--d:80">The laptops you already pay for, doing your AI work.</h1>
-      <p class="lead reveal" style="--d:160">A company intranet does not care about ads or reselling anything. It wants its documents indexed, its calls transcribed and its tickets labelled without a cloud bill, and without its data going anywhere it shouldn't. That is the private fleet.</p>
+      <h1 class="h1 reveal" style="--d:80">PageWatt for teams and capacity providers</h1>
+      <p class="lead reveal" style="--d:160">A team can use a private fleet to process its own documents, recordings and tickets on computers that it already has. The data is available only to the organization's members. Owners of devices can also sell their idle time on the market without having a website.</p>
       <div class="actions reveal" style="--d:240">
         <a class="btn btn--primary btn--lg" href="https://dashboard.pagewatt.com/fleet">Set up a private fleet <span class="arrow" aria-hidden="true">&rarr;</span></a>
-        <a class="btn btn--lg" href="/docs/privacy-levels/">Read the privacy levels</a>
+        <a class="btn btn--lg" href="/docs/privacy-levels/">Privacy levels</a>
       </div>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">Private fleet</span><h2 class="h2 reveal">Only your colleagues' devices. Never visitors, never other organizations.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Private fleet</span><h2 class="h2 reveal">Processing on members' devices</h2></div>
       <div class="grid grid--3">
-        <div class="card reveal"><h3>Who runs the work</h3><p>Members of your organization enroll their own device in the dashboard and press Start, or leave it on overnight while it charges. Same rules as everywhere: explicit consent, a visible meter, a usage cap, stops when the tab is hidden.</p></div>
-        <div class="card reveal" style="--d:80"><h3>How the data travels</h3><p><b>End-to-end encrypted</b> through PageWatt (your key, made and wrapped in your admins' browsers; PageWatt relays ciphertext only), or <b>hybrid</b>: devices fetch inputs from your intranet and post results to your endpoint, PageWatt only sees task ids. Or <b>self-host</b> the platform inside your network.</p></div>
-        <div class="card reveal" style="--d:160"><h3>What it costs</h3><p>Nothing: it is your own traffic. No market, no fees. Idle devices stay idle by default; an admin may choose to sell idle time (public jobs only).</p></div>
+        <div class="card reveal"><h3>Devices</h3><p>Members of the organization enroll their own device in the dashboard and start it, or leave it to work overnight while it is charging. Consent, the meter, the usage limit and the pause when the tab is hidden work as on public websites. Visitors and other organizations do not receive this work.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Transmission of data</h3><p>In the <b>end-to-end encrypted</b> mode, PageWatt relays only encrypted data. The key is created and protected in the browsers of the organization's administrators. In the <b>hybrid</b> mode, devices retrieve inputs from the intranet and send results to an internal endpoint, and PageWatt receives only task identifiers. The organization can also <b>self-host</b> the platform in its own network.</p></div>
+        <div class="card reveal" style="--d:160"><h3>Cost</h3><p>There is no charge, since the work is the organization's own and does not use the market. Devices remain idle when there is no work, unless an administrator decides to sell the idle time, which is then used for public jobs only.</p></div>
       </div>
       <div class="prose reveal" style="margin-top:2rem">
-        <p><b>Honest limit:</b> a member's device can read what it processes. Members are insiders: approve devices as you would grant access to the documents. PageWatt, visitors and other organizations cannot read your inputs.</p>
+        <p><b>Limitation:</b> a member's device can read the data that it processes. Devices should therefore be approved in the same way as access to the documents themselves. PageWatt, visitors and other organizations cannot read the inputs.</p>
       </div>
     </div>
   </section>
 
   <section class="section section--sunken">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">Capacity providers</span><h2 class="h2 reveal">No website? Sell your own devices' idle time.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Capacity providers</span><h2 class="h2 reveal">Sale of idle time without a website</h2></div>
       <div class="grid grid--2">
-        <div class="card reveal"><h3>How it works</h3><ul class="list-check">
-          <li>Create an organization (it can be just you) and open <b>Sell capacity</b> in the dashboard.</li>
-          <li>Enroll your devices, set a reserve price per reference hour, and start them (overnight mode is the natural fit).</li>
-          <li>Your offer joins the public order book. Devices take open-level market jobs only: public content, never anyone's private or fragmented work.</li>
-          <li>Earnings are paid to your organization every Monday through Stripe Connect, after Stripe's identity checks, minus the market fee.</li>
+        <div class="card reveal"><h3>Procedure</h3><ul class="list-check">
+          <li>Create an organization, which may have a single member, and open <b>Sell capacity</b> in the dashboard.</li>
+          <li>Enroll the devices, set a reserve price per reference hour and start them. Overnight mode is suited to this purpose.</li>
+          <li>The offer is added to the public order book. The devices receive only open market jobs, which consist of public content.</li>
+          <li>Earnings are paid to the organization every Monday through Stripe Connect, after Stripe's identity checks and less the market fee.</li>
         </ul></div>
-        <div class="card reveal" style="--d:80"><h3>What it is not</h3><ul class="list-check list-x">
-          <li>No token, no crypto, no mining: jobs are declarative and hash-pinned.</li>
-          <li>Anonymous readers never get cash: their credits stay non-transferable. Money flows only to organizations, through Stripe.</li>
+        <div class="card reveal" style="--d:80"><h3>Restrictions</h3><ul class="list-check list-x">
+          <li>Jobs are declarative and use models identified by their hash, which excludes cryptocurrency mining. PageWatt has no token.</li>
+          <li>Payments are made only to organizations, through Stripe. Readers of websites receive credits, which cannot be transferred or exchanged for money.</li>
         </ul></div>
       </div>
     </div>

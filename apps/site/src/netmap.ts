@@ -19,7 +19,7 @@ const DEMAND = [
   { id: 'llm', label: 'LiteLLM · OpenAI batch', sub: 'existing pipelines' }
 ];
 const COMPUTE = [
-  { id: 'readers', label: "Readers' browsers", sub: 'said yes on a banner', dots: 54 },
+  { id: 'readers', label: "Readers' browsers", sub: 'with consent', dots: 54 },
   { id: 'exchange', label: 'Other sites\' readers', sub: 'exchange for credits', dots: 18 },
   { id: 'desktop', label: 'Desktop workers', sub: 'Windows app, Linux script', dots: 8 },
   { id: 'overnight', label: 'Overnight devices', sub: 'charging phones, laptops', dots: 8 }
@@ -89,7 +89,7 @@ export function netmap(canvas: HTMLCanvasElement) {
       }
       // The organization: its own coordinator and devices, closed.
       const ow = Math.min(500, W * 0.5);
-      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: W * 0.5 - ow / 2 - 30, y: 410, w: ow, h: 170, side: 'org' });
+      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet, internal data', x: W * 0.5 - ow / 2 - 30, y: 410, w: ow, h: 170, side: 'org' });
     } else {
       const w = W - 48, dh = 44, gap = 8;
       DEMAND.forEach((d, i) => nodes.push({ ...d, x: 24, y: 12 + i * (dh + gap), w, h: dh, side: 'demand' }));
@@ -99,7 +99,7 @@ export function netmap(canvas: HTMLCanvasElement) {
         const h = c.dots > 20 ? 110 : c.dots > 10 ? 80 : 64;
         nodes.push({ ...c, x: 24, y, w, h, side: 'compute' }); y += h + gap;
       }
-      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet: data stays inside', x: 24, y: y + 12, w, h: H - y - 24, side: 'org' });
+      nodes.push({ id: 'org', label: 'Organization, self-hosted', sub: 'private fleet, internal data', x: 24, y: y + 12, w, h: H - y - 24, side: 'org' });
     }
     // Device dots inside compute groups and the organization.
     for (const c of COMPUTE) {

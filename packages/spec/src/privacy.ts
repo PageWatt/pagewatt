@@ -26,19 +26,19 @@ export const PRIVACY_INFO: Record<PrivacyLevel, { label: string; who: string; wh
     label: 'Open',
     who: 'Any visitor who agreed to lend their browser, on any site.',
     what: 'Public content only: pages, audio and images anyone can already read.',
-    limits: 'Contributors can read every input. Never use it for anything that is not already public.'
+    limits: 'Contributors can read every input, so this level is suitable only for content that is already public.'
   },
   'private-fleet': {
     label: 'Private fleet',
-    who: "Only your organization's members, on devices they enrolled themselves. Never visitors, never other organizations.",
+    who: "Only your organization's members, on devices that they have enrolled. Visitors and other organizations are excluded.",
     what: 'Any content your members may see: uploaded files, or intranet URLs their own browser can open.',
-    limits: 'Members can read what their device works on. Throughput is limited to your own devices. Never sold on the market.'
+    limits: 'Members can read what their device works on. Throughput is limited to your own devices. The jobs are not sold on the market.'
   },
   fragmented: {
     label: 'Fragmented',
     who: 'Any consenting visitor, like open work.',
-    what: 'Text you pseudonymized on your side: names, emails, numbers… replaced by placeholders, cut into small fragments, shuffled.',
-    limits: 'Partial privacy, not encryption: the words around the placeholders stay readable, and detection misses some names. For low-sensitivity text. Tasks that need the whole document lose quality.'
+    what: 'Text you pseudonymized on your side: names, emails, numbers and similar data are replaced by placeholders, and the text is divided into small fragments and shuffled.',
+    limits: 'This level gives partial privacy and is not encryption. The words around the placeholders remain readable, and some names are not detected. It is intended for text of low sensitivity. Tasks that need the whole document lose quality.'
   },
   encrypted: {
     label: 'Encrypted',

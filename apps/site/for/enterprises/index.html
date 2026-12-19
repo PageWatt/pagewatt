@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt inside an organization: AI jobs on your own devices</title>
-<meta name="description" content="Run the PageWatt coordinator inside your own network. Colleagues' browsers that opt in run your organization's AI jobs under the same rules as on the web: asked first, a visible meter, a sandbox, hash-pinned models. Data, models and results stay inside your deployment.">
+<title>PageWatt for organizations</title>
+<meta name="description" content="How an organization can run PageWatt on its own devices: self-hosting, deployment modes, privacy levels, account controls and answers to common security questions.">
 <!--@head-->
 </head>
 <body>
@@ -11,21 +11,21 @@
 <main id="main">
   <section class="page-hero">
     <div class="wrap page-hero__inner">
-      <span class="eyebrow reveal">Inside an organization</span>
-      <h1 class="h1 reveal" style="--d:80">The protocol, on your own devices.</h1>
-      <p class="lead reveal" style="--d:160">An organization can run the PageWatt coordinator itself, inside its own network. Colleagues who opt in lend a capped slice of their computer's graphics chip to the organization's own AI jobs, under the same rules as on the public web: asked first, a visible meter, a sandbox, models pinned by hash. The data, the models and the results stay inside the deployment.</p>
+      <span class="eyebrow reveal">For organizations</span>
+      <h1 class="h1 reveal" style="--d:80">PageWatt for organizations</h1>
+      <p class="lead reveal" style="--d:160">An organization can install the PageWatt coordinator in its own network. Members who agree to it lend part of their computer's graphics processor to the organization's AI jobs. As on public websites, each person is asked for consent, a meter is displayed, and the work runs in a sandbox with models identified by their hash. The data, the models and the results remain within the installation.</p>
       <p class="paper__links reveal" style="--d:240"><a href="/docs/self-hosting/">Self-hosting guide</a><a href="#controls">Account controls</a><a href="#security">Security questions</a></p>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap wrap--narrow">
-      <header class="paper__head"><span class="paper__n">1</span><h2 class="h2">Why run it inside</h2></header>
+      <header class="paper__head"><span class="paper__n">1</span><h2 class="h2">Characteristics</h2></header>
       <dl class="paper__defs reveal">
-        <dt>Hardware already owned</dt><dd>Most office computers have a graphics chip that sits idle for most of the day. A browser can run small AI models on it, with nothing to install.</dd>
-        <dt>Data stays inside</dt><dd>With your own coordinator, tasks, inputs and results never cross the internet. Models and the runtime can load from an internal mirror; every file is still checked against its sha256.</dd>
-        <dt>Same rules as the web</dt><dd>Each device opts in with its user's own click, shows a meter with a stop button, and stops when the tab is hidden. An organization cannot switch it on remotely.</dd>
-        <dt>Same job format</dt><dd>Declarative jobs: an approved runtime, a task it supports, a model pinned by hash. Transcription and embeddings for search are the tested presets.</dd>
+        <dt>Existing hardware</dt><dd>Most office computers have a graphics processor that is idle for much of the day. A browser can run small AI models on it without any installation.</dd>
+        <dt>Location of data</dt><dd>With a self-hosted coordinator, tasks, inputs and results do not pass through the internet. Models and runtimes can be loaded from an internal server, and each file is still checked against its SHA-256 hash.</dd>
+        <dt>Consent</dt><dd>Each user enables the device personally. A meter with a stop button is displayed, and work stops when the tab is hidden. The organization cannot enable a device remotely.</dd>
+        <dt>Job format</dt><dd>Jobs use the same format as on the public network: an approved runtime, a task that it supports and a model identified by its hash. Transcription and embeddings for search are available as tested presets.</dd>
       </dl>
     </div>
   </section>
@@ -34,9 +34,9 @@
     <div class="wrap split">
       <div class="split__sticky">
         <span class="paper__n">2</span>
-        <h2 class="h2">The self-hosted deployment</h2>
-        <p>The coordinator is one Cloudflare Worker with a Durable Object per queue. The same code runs on <code>workerd</code>, Cloudflare's open-source runtime, so it can live entirely inside your network.</p>
-        <p class="small"><a class="link-arrow" href="/docs/self-hosting/">Step-by-step self-hosting <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+        <h2 class="h2">Self-hosted installation</h2>
+        <p>The coordinator is a Cloudflare Worker with one Durable Object per queue. The same code runs on <code>workerd</code>, the open-source runtime published by Cloudflare, and can therefore be installed entirely within a private network.</p>
+        <p class="small"><a class="link-arrow" href="/docs/self-hosting/">Self-hosting guide <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
       <div class="stack-6">
         <figure class="figure figure--sm reveal">
@@ -68,10 +68,10 @@
           </svg>
         </figure>
         <ul class="list-check reveal">
-          <li><b>Coordinator.</b> <code>wrangler dev --local</code> runs it on one machine for a team; for a service, run <code>workerd</code> in a container behind your reverse proxy, with persistent storage.</li>
-          <li><b>Runner.</b> The same <code>runner.js</code>, pointed at your coordinator with <code>data-api</code>, on an intranet page.</li>
-          <li><b>Mirrors.</b> <code>data-model-mirror</code> and <code>data-runtime-mirror</code> load the pinned files from internal servers. Hashes are checked as usual.</li>
-          <li><b>Jobs.</b> Created through the API with an admin token: a runtime, a pinned model and your inputs. Results by API or webhook.</li>
+          <li><b>Coordinator.</b> For a small team, <code>wrangler dev --local</code> runs it on one machine. For a permanent service, <code>workerd</code> runs in a container behind a reverse proxy, with persistent storage.</li>
+          <li><b>Runner.</b> The same <code>runner.js</code> is placed on an intranet page and directed to the coordinator with <code>data-api</code>.</li>
+          <li><b>Mirrors.</b> With <code>data-model-mirror</code> and <code>data-runtime-mirror</code>, the files are loaded from internal servers. Their hashes are checked as usual.</li>
+          <li><b>Jobs.</b> Jobs are created through the API with an administrator token and specify a runtime, a model and the inputs. Results are read through the API or sent to a webhook.</li>
         </ul>
       </div>
     </div>
@@ -81,8 +81,8 @@
     <div class="wrap">
       <div class="section__head">
         <span class="eyebrow reveal">Deployment modes</span>
-        <h2 class="h2 reveal">Why would internal work go through the internet? It doesn't have to.</h2>
-        <p class="lead reveal">Your data never leaves your network, or leaves it only encrypted with your key.</p>
+        <h2 class="h2 reveal">Comparison of deployment modes</h2>
+        <p class="lead reveal">PageWatt can be deployed in three ways, which differ in the information that leaves the organization's network.</p>
       </div>
       <figure class="reveal modes" role="group" aria-label="Three deployment modes. Hosted: devices exchange encrypted data through PageWatt, which cannot read it. Hybrid: devices fetch and post data inside the company network; only task ids go to PageWatt. Self-hosted: the coordinator and model mirror run inside the company network; nothing goes out.">
           <svg class="diagram diagram--lg" viewBox="-1 9 302 282" role="img" aria-label="Hosted: devices exchange encrypted data through PageWatt, which cannot read it.">
@@ -124,9 +124,9 @@
           </svg>
       </figure>
       <div class="grid grid--3 mt-8">
-        <div class="card reveal"><span class="card__kicker">1 · Nothing to install</span><h3>Hosted, end-to-end encrypted</h3><p>PageWatt coordinates the queue but only relays data encrypted with your organization's own key, shared only among your enrolled devices. PageWatt can't read it. What we do see: task ids, sizes, timing, which devices worked.</p></div>
-        <div class="card reveal" style="--d:80"><span class="card__kicker">2 · Data stays on your network</span><h3>Hybrid</h3><p>Devices fetch inputs from, and post results to, internal addresses you control. Only task ids and status reach PageWatt; the content never crosses the internet. You run one small internal endpoint.</p></div>
-        <div class="card reveal" style="--d:160"><span class="card__kicker">3 · No connection to PageWatt</span><h3>Self-hosted or air-gapped</h3><p>The coordinator runs inside your network, and models load from an internal mirror instead of public CDNs. No connection to PageWatt at all.</p></div>
+        <div class="card reveal"><span class="card__kicker">Mode 1</span><h3>Hosted, end-to-end encrypted</h3><p>PageWatt coordinates the queue and relays data that has been encrypted with the organization's own key. The key is shared only among the enrolled devices, and PageWatt cannot read the data. PageWatt can see task identifiers, sizes, times and the devices that did the work. Nothing has to be installed.</p></div>
+        <div class="card reveal" style="--d:80"><span class="card__kicker">Mode 2</span><h3>Hybrid</h3><p>Devices retrieve inputs from internal addresses and send results to them. PageWatt receives only task identifiers and status, and the content does not pass through the internet. The organization operates a small internal endpoint.</p></div>
+        <div class="card reveal" style="--d:160"><span class="card__kicker">Mode 3</span><h3>Self-hosted or air-gapped</h3><p>The coordinator runs in the organization's network, and models are loaded from an internal server instead of public content delivery networks. There is no connection to PageWatt.</p></div>
       </div>
     </div>
   </section>
@@ -135,55 +135,55 @@
     <div class="wrap">
       <div class="section__head">
         <span class="eyebrow reveal">Privacy levels</span>
-        <h2 class="h2 reveal">Choose, per job, who may read the data.</h2>
-        <p class="lead reveal">Each job has one level, and the queue only leases it to devices allowed at that level. We never claim more privacy than a level gives.</p>
+        <h2 class="h2 reveal">Privacy level of a job</h2>
+        <p class="lead reveal">Each job has one privacy level, and the queue assigns it only to devices permitted at that level.</p>
       </div>
       <div class="table-wrap reveal">
         <table>
-          <thead><tr><th>Level</th><th>Who computes</th><th>What they can read</th><th>Good for</th></tr></thead>
+          <thead><tr><th>Level</th><th>Devices used</th><th>What they can read</th><th>Typical uses</th></tr></thead>
           <tbody>
-            <tr><td><b>Open</b></td><td>Any consenting browser</td><td>Everything, so public content only</td><td>Search, transcripts and alt text of public pages</td></tr>
-            <tr><td><b>Private fleet</b></td><td>Your organization's signed-in members and their overnight machines</td><td>Everything, but they are insiders who can already see it</td><td>Internal documents, meeting recordings you own, drafts, customer data staff already handle</td></tr>
-            <!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any consenting browser</td><td>Small pseudonymized fragments, never a whole document. Names, numbers and emails are replaced on your side and restored there.</td><td>Low-sensitivity business text: single fields, short tickets</td></tr><!--@endif-->
-            <!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any consenting browser</td><td>Nothing: homomorphic encryption</td><td>Tiny models only (classification, scoring). Far slower than plain work.</td></tr><!--@endif-->
+            <tr><td><b>Open</b></td><td>Any browser whose user has agreed</td><td>All of the content, which must therefore be public</td><td>Search, transcripts and alt text of public pages</td></tr>
+            <tr><td><b>Private fleet</b></td><td>Devices of the organization's signed-in members, including overnight machines</td><td>All of the content, which the members are already permitted to see</td><td>Internal documents, recordings of meetings, drafts, and customer data already handled by staff</td></tr>
+            <!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any browser whose user has agreed</td><td>Small pseudonymized fragments, never a complete document. Names, numbers and email addresses are replaced on the customer's side and restored there.</td><td>Business text of low sensitivity, such as single fields and short tickets</td></tr><!--@endif-->
+            <!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any browser whose user has agreed</td><td>None of the content, which is protected by homomorphic encryption</td><td>Very small models for classification and scoring. Processing is much slower than for unencrypted data.</td></tr><!--@endif-->
           </tbody>
         </table>
       </div>
-      <!--@if fragmented--><p class="note reveal"><span>Fragmented is <b>partial</b> privacy, not encryption: a fragment can still reveal something on its own. For anything sensitive, use the private fleet. Encrypted runs only the tiny models homomorphic encryption can handle today; it will not run a transcription or a summary.</span></p><!--@endif-->
+      <!--@if fragmented--><p class="note reveal"><span>Fragmentation gives <b>partial</b> privacy and is not a form of encryption, because a fragment can still reveal information. Sensitive data should be processed in a private fleet. The encrypted level is limited to the small models that homomorphic encryption can handle at present, and cannot be used for transcription or summarization.</span></p><!--@endif-->
     </div>
   </section>
 
 <!--@endif-->
   <section class="section" id="controls">
     <div class="wrap wrap--narrow">
-      <header class="paper__head"><span class="paper__n">3</span><h2 class="h2">Account controls on the hosted dashboard</h2>
-        <p class="lead">For teams that also use the hosted network, at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>.</p></header>
+      <header class="paper__head"><span class="paper__n">3</span><h2 class="h2">Account controls</h2>
+        <p class="lead">The following functions are available on the hosted dashboard at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>.</p></header>
       <dl class="paper__defs reveal">
-        <dt>Organizations and roles</dt><dd>Owner, admin, developer, billing and viewer, one permission check on every API route. Invitations by email, single use, valid 7 days. <a href="/docs/step-by-step/team/">Invite a team</a>.</dd>
-        <dt>Audit log</dt><dd>Who did what, to what, when, and the country of the request; IP addresses are never stored. Export as CSV.</dd>
-        <dt>Sessions</dt><dd>Every signed-in session with device and last activity; end any of them, or all others at once.</dd>
-        <dt>Two-factor authentication</dt><dd>Authenticator app (TOTP) with one-time recovery codes and optional 30-day trusted devices. Owners and admins can require it for every member, with a grace period. <a href="/docs/two-factor/">Two-factor guide</a>.</dd>
-        <dt>Kill switches</dt><dd>Pause, resume or cancel any job, any time. API keys per site, with a read or jobs role.</dd>
-        <dt>Export and deletion</dt><dd>All your data as JSON; an organization or an account deleted with a 30-day restore window. <a href="/docs/delete/">Deletion guide</a>.</dd>
-        <dt>Sign-in</dt><dd>Email link, GitHub or Google, plus two-factor authentication.</dd>
+        <dt>Organizations and roles</dt><dd>The roles are owner, admin, developer, billing and viewer, and permissions are checked on every API route. Invitations are sent by email, can be used once and expire after 7 days. See <a href="/docs/step-by-step/team/">Invite a team</a>.</dd>
+        <dt>Audit log</dt><dd>The log records each action with its author, object, time and the country of the request. IP addresses are not stored. The log can be exported as CSV.</dd>
+        <dt>Sessions</dt><dd>All signed-in sessions are listed with their device and last activity. They can be ended individually or all together.</dd>
+        <dt>Two-factor authentication</dt><dd>Two-factor authentication uses an authenticator app (TOTP), with one-time recovery codes and devices that can be trusted for 30 days. Owners and admins can make it compulsory for all members, with a period of notice. See the <a href="/docs/two-factor/">guide to two-factor authentication</a>.</dd>
+        <dt>Suspension of jobs</dt><dd>Any job can be paused, resumed or cancelled at any time. API keys are issued per site and have either a read role or a jobs role.</dd>
+        <dt>Export and deletion</dt><dd>All data can be downloaded as JSON. A deleted organization or account can be restored for 30 days. See the <a href="/docs/delete/">guide to deletion</a>.</dd>
+        <dt>Sign-in</dt><dd>Users sign in with an email link, GitHub or Google, and can add two-factor authentication.</dd>
       </dl>
     </div>
   </section>
 
   <section class="section section--sunken" id="security">
     <div class="wrap wrap--narrow">
-      <header class="paper__head"><span class="paper__n">4</span><h2 class="h2">Security review questions</h2></header>
+      <header class="paper__head"><span class="paper__n">4</span><h2 class="h2">Security questions</h2></header>
       <div class="faq reveal">
-        <details><summary>Does internal work go through the internet?</summary><div class="faq__a"><p>Not when you self-host. The coordinator, your inputs and results stay inside your network, and models can load from an internal mirror.<!--@if privateFleet--> On the hosted network, a private-fleet job relays data only encrypted with your organization's key, or keeps it on your network in hybrid mode.<!--@endif--></p></div></details>
-        <details><summary>What exactly runs on employee devices?</summary><div class="faq__a"><p>A small script (the runner, about 12 KB gzipped) and, after the employee says yes, an approved runtime (transformers.js on ONNX Runtime Web) with a model pinned by sha256. The runner refuses any model file that isn't listed in the job or doesn't match its hash.</p></div></details>
-<!--@if anyModel-->        <details><summary>Which models can we run?</summary><div class="faq__a"><p>Any public Hugging Face model an approved runtime reads: ONNX (transformers.js, every task), GGUF (llama.cpp, GPU or CPU) and reviewed MLC builds (WebLLM). Members' overnight machines and fleet devices take models up to 5 GB, so 7–8B chat models in 4-bit run on your own hardware. Models are pinned by sha256; repos that need their own code are refused. See <a href="/docs/models/">Use any Hugging Face model</a>.</p></div></details>
-<!--@else-->        <details><summary>Which models can we run?</summary><div class="faq__a"><p>Models the approved runtime (transformers.js, ONNX) reads, pinned by sha256: the transcription and embedding presets, or another model of a supported task named in the job. Repositories that need their own code are refused.</p></div></details>
-<!--@endif-->        <details><summary>Can a job ship its own code?</summary><div class="faq__a"><p>No. Jobs are declarative: they name an approved runtime and a hashed model, never JavaScript. A hashed model is data. A hashed program (for example a WASM module) runs only after review into the runtime registry.</p></div></details>
-        <details><summary>What can the sandbox reach on the network?</summary><div class="faq__a"><p>Work runs in a Web Worker with no network access except the job queue and the runtime's pinned model files (public CDNs such as Hugging Face and jsDelivr, or your internal mirror in self-hosted mode). It can't read the page, cookies or other tabs.</p></div></details>
-        <details><summary>Battery, heat and fan noise?</summary><div class="faq__a"><p>GPU work is capped at 30% by default and CPU work always at 30%. It stops when the tab is hidden and is off on battery-only phones by default. Overnight mode stops when the machine is unplugged.</p></div></details>
-        <details><summary>Is employee consent real?</summary><div class="faq__a"><p>Yes. Each device opts in with the employee's own click, shows a visible meter and a stop button, and can stop at any time. An organization can't switch it on remotely. We recommend you mention it in your IT policy too.</p></div></details>
-        <details><summary>Do you store employee personal data?</summary><div class="faq__a"><p>Members are identified by their verified email, as for any dashboard user. Devices are a random key kept in the browser; only a hash of it reaches the server. No analytics, no tracking.</p></div></details>
-        <details><summary>Can it be used for crypto mining?</summary><div class="faq__a"><p>No. No arbitrary code, a runtime registry, hashes for every file, and a sandbox with no network of its own. PageWatt has no token and never will.</p></div></details>
+        <details><summary>Does internal work pass through the internet?</summary><div class="faq__a"><p>In a self-hosted installation it does not. The coordinator, the inputs and the results stay in the organization's network, and models can be loaded from an internal server.<!--@if privateFleet--> On the hosted network, the data of a private-fleet job is either relayed in encrypted form, with the organization's key, or kept in the organization's network in hybrid mode.<!--@endif--></p></div></details>
+        <details><summary>What runs on employees' devices?</summary><div class="faq__a"><p>A small script (the runner, about 12 KB gzipped) runs in the page. After the employee has agreed, it loads an approved runtime (transformers.js on ONNX Runtime Web) and a model identified by its SHA-256 hash. The runner refuses model files that are not listed in the job or do not match their hash.</p></div></details>
+<!--@if anyModel-->        <details><summary>Which models can be used?</summary><div class="faq__a"><p>Any public Hugging Face model that an approved runtime can read may be used: ONNX models with transformers.js (all tasks), GGUF models with llama.cpp (on GPU or CPU) and reviewed MLC builds with WebLLM. Overnight machines and fleet devices accept models of up to 5 GB, which includes chat models with 7 to 8 billion parameters in 4-bit precision. Models are identified by their SHA-256 hash, and repositories that require their own code are refused. See <a href="/docs/models/">Hugging Face models</a>.</p></div></details>
+<!--@else-->        <details><summary>Which models can be used?</summary><div class="faq__a"><p>Models that the approved runtime (transformers.js, ONNX) can read may be used, identified by their SHA-256 hash. They include the transcription and embedding presets and other models for a supported task. Repositories that require their own code are refused.</p></div></details>
+<!--@endif-->        <details><summary>Can a job include its own code?</summary><div class="faq__a"><p>No. A job names an approved runtime and a model identified by its hash, and cannot contain JavaScript. Models are treated as data. Programs, such as WebAssembly modules, run only after they have been reviewed and added to the list of runtimes.</p></div></details>
+        <details><summary>Which network addresses can the sandbox reach?</summary><div class="faq__a"><p>The work runs in a Web Worker that can load only the files of the runtime and the model and the inputs of the job. The files come from public content delivery networks such as Hugging Face and jsDelivr, or from an internal server in a self-hosted installation. The worker cannot read the page, cookies or other tabs.</p></div></details>
+        <details><summary>What is the effect on battery, heat and noise?</summary><div class="faq__a"><p>GPU use is limited to 30% by default, and CPU use is always limited to 30%. Work stops when the tab is hidden, and is disabled by default on phones running on battery. Overnight mode stops when the machine is unplugged.</p></div></details>
+        <details><summary>How do employees give consent?</summary><div class="faq__a"><p>Each employee enables the device personally. A meter and a stop button are displayed, and the work can be stopped at any time. The organization cannot enable a device remotely. It is advisable to mention the system in the organization's IT policy.</p></div></details>
+        <details><summary>Is personal data about employees stored?</summary><div class="faq__a"><p>Members are identified by their verified email address, like other users of the dashboard. A device is identified by a random key kept in the browser, of which the server receives only a hash. No analytics or tracking is used.</p></div></details>
+        <details><summary>Can PageWatt be used for cryptocurrency mining?</summary><div class="faq__a"><p>No. Jobs cannot contain arbitrary code, runtimes are reviewed, every file is checked against its hash, and the sandbox has no network access of its own. PageWatt does not have a token.</p></div></details>
       </div>
     </div>
   </section>

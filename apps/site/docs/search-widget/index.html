@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Search widget · PageWatt docs</title>
-<meta name="description" content="Reference for &lt;pagewatt-search&gt;: attributes, catalog format, how queries are embedded locally.">
+<meta name="description" content="Reference for the &lt;pagewatt-search&gt; element: attributes, catalog format, processing of queries and styling.">
 <!--@head-->
 </head>
 <body>
@@ -14,30 +14,30 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Search widget</h1>
-<p class="lead"><code>&lt;pagewatt-search&gt;</code> is a drop-in search by meaning over an index your readers built. One script, one element.</p>
+<p class="lead">The <code>&lt;pagewatt-search&gt;</code> element adds semantic search to a page, using an index built by the site's readers. It requires one script and one element.</p>
 </header>
 <article class="prose">
-<h2>Install</h2>
+<h2>Installation</h2>
 <div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/search.js&quot; defer&gt;&lt;/script&gt;
 &lt;pagewatt-search site=&quot;your-site-id&quot; job=&quot;latest&quot;&gt;&lt;/pagewatt-search&gt;</code></pre></div>
 <h2>Attributes</h2>
 <div class="table-wrap"><table><thead><tr><th>Attribute</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>site</code></td><td>required</td><td>Your site id.</td></tr>
-<tr><td><code>job</code></td><td><code>latest</code></td><td>A job id, or <code>latest</code>: the site's newest finished search index, else the one being built.</td></tr>
-<tr><td><code>catalog</code></td><td>the job's catalog</td><td>URL of a JSON array <code>[{ref, title, url, text}]</code>, one entry per indexed passage. <code>ref</code> is the task ref (<code>&lt;article&gt;#&lt;n&gt;</code>).</td></tr>
-<tr><td><code>placeholder</code></td><td>"Search by meaning…"</td><td>Input placeholder.</td></tr>
-<tr><td><code>api</code></td><td><code>https://api.pagewatt.com</code></td><td>Platform URL, for a self-hosted coordinator.</td></tr>
+<tr><td><code>site</code></td><td>required</td><td>The site id</td></tr>
+<tr><td><code>job</code></td><td><code>latest</code></td><td>A job id, or <code>latest</code> for the most recent finished search index of the site or, if there is none, the one being built</td></tr>
+<tr><td><code>catalog</code></td><td>the job's catalog</td><td>URL of a JSON array <code>[{ref, title, url, text}]</code> with one entry per indexed passage. <code>ref</code> is the reference of the task (<code>&lt;article&gt;#&lt;n&gt;</code>)</td></tr>
+<tr><td><code>placeholder</code></td><td>"Search by meaning…"</td><td>Placeholder text of the input</td></tr>
+<tr><td><code>api</code></td><td><code>https://api.pagewatt.com</code></td><td>URL of the platform, for a self-hosted coordinator</td></tr>
 </tbody></table></div>
-<h2>How it searches</h2>
+<h2>Processing of a query</h2>
 <ul>
-<li>It loads the catalog and the vectors from <code>GET /v1/sites/:site/jobs/:id/catalog</code> and <code>/results</code>.</li>
-<li>On first focus it loads the job's own pinned model (CPU build) in the same sandboxed worker the runner uses, and embeds the query <strong>in the searcher's browser</strong>. The query is never sent to PageWatt.</li>
-<li>Until the model is ready, and for passages not indexed yet, keyword matching fills in.</li>
+<li>The widget loads the catalog and the vectors from <code>GET /v1/sites/:site/jobs/:id/catalog</code> and <code>/results</code>.</li>
+<li>When the input first receives the focus, the widget loads the model used by the job (CPU version) in the same kind of sandboxed worker as the runner. The query is converted to a vector <strong>in the searcher's browser</strong> and is not sent to PageWatt.</li>
+<li>Keyword matching is used until the model is ready, and for passages that have not been indexed yet.</li>
 </ul>
-<h2>Styling</h2>
-<p>The widget renders in a shadow root. With no styling from you it fits most pages on its own: it inherits your text color and font size, draws its borders and secondary text from that color, keeps the input background transparent, and picks link and focus colors for light or dark from the device setting (<code>prefers-color-scheme</code>).</p>
-<p>To match your site exactly, set any of these custom properties on the element or on a parent (for example <code>:root</code>):</p>
-<div class="table-wrap"><table><thead><tr><th>Property</th><th>Default</th><th>Used for</th></tr></thead><tbody>
+<h2>Appearance</h2>
+<p>The widget is displayed in a shadow root. By default, it inherits the text color and font size of the page, uses this color for its borders and secondary text, and has a transparent input background. The colors of links and of the focus outline depend on the light or dark setting of the device (<code>prefers-color-scheme</code>).</p>
+<p>The appearance can be changed by setting the following custom properties on the element or on a parent, such as <code>:root</code>:</p>
+<div class="table-wrap"><table><thead><tr><th>Property</th><th>Default</th><th>Use</th></tr></thead><tbody>
 <tr><td><code>--pagewatt-font</code></td><td>system font</td><td>All text.</td></tr>
 <tr><td><code>--pagewatt-text</code></td><td>inherited</td><td>Text color.</td></tr>
 <tr><td><code>--pagewatt-muted</code></td><td>text at 66%</td><td>Status line, placeholder, result kind.</td></tr>
@@ -48,9 +48,9 @@
 <tr><td><code>--pagewatt-bar</code></td><td>PageWatt blue (#2563eb)</td><td>The index progress bar.</td></tr>
 <tr><td><code>--pagewatt-radius</code></td><td><code>8px</code></td><td>Input corners.</td></tr>
 </tbody></table></div>
-<p>A site with its own dark mode switch can tie them to its theme:</p>
+<p>A site with its own dark mode can define the properties for each theme:</p>
 <div class="code"><div class="code__head"><span>css</span></div><pre><code>:root { --pagewatt-text: var(--my-text); --pagewatt-link: var(--my-link); --pagewatt-bg: var(--my-surface); }</code></pre></div>
-<p>The same properties style the consent banner and meter (see <a href="/docs/consent/">Consent</a>), so one rule covers both.</p>
+<p>The consent banner and the meter use the same properties (see <a href="/docs/consent/">Consent banner and meter</a>).</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/verify-receipt/"><small>Previous</small>Verify a receipt</a><a class="next" href="/docs/transcription/"><small>Next</small>Transcription</a></nav>
 </main>

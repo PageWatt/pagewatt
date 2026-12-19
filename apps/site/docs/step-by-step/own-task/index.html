@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Write my own task in plain words (step by step) · PageWatt docs</title>
-<meta name="description" content="Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.">
+<title>Create a custom prompt job (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide creates a job from a written description, such as &quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;, and applies it to every page of a site.">
 <meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,30 +39,30 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Write my own task in plain words</h1>
-<p class="lead">Describe a job in a sentence (&quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;) and run it on every page.</p>
+<h1>Create a custom prompt job</h1>
+<p class="lead">This guide creates a job from a written description, such as &quot;rate how beginner-friendly each article is, 1 to 5, and say why&quot;, and applies it to every page of a site.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><span class="sbs-mut">Describe what you want</span><div class="sbs-row"><span class="sbs-in">Summarize each article in one sentence</span><span class="sbs-btn sbs-btn--p">Propose a job</span></div><span class="sbs-mut">Instruction · Output · Max tokens · Model</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Public pages only: anything a reader's browser processes, the reader can see</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>Requirements</b><ul><li>A verified site with the runner installed</li><li>Public pages, since readers can see the content processed by their browser</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site. In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
-<li><h3>Say what you want</h3><p>In <strong>Describe what you want</strong>, write one sentence: what to do with each page, and what should come out.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>rate how beginner-friendly each article is 1-5 and say why</code></pre></div><p>Press <strong>Propose a job</strong>.</p><p class="sbs-check">the Instruction box filled in, and an Output type picked for you. Nothing was sent anywhere: the proposal is made by simple rules in your browser.</p></li>
-<li><h3>Read the instruction</h3><p>The <strong>Instruction</strong> is what the model reads for each page. <code>{text}</code> is replaced by the page text, <code>{title}</code> by its title, <code>{url}</code> by its address. Change the words freely.</p></li>
-<li><h3>Pick the output</h3><p><strong>Output</strong>: <strong>Text</strong> (free text), <strong>One label from a list</strong> (pick from your labels), or <strong>JSON fields</strong> (a small form, like <code>{"score": 1-5, "why": "…"}</code>). Labels and JSON are checked strictly.</p></li>
-<li><h3>Pick the model</h3><p><strong>Model</strong>: the default runs Qwen2.5 0.5B (290 MB, about 14 tokens/s on an integrated laptop GPU) and, on readers' devices that fit it, Qwen2.5 1.5B (880 MB, about 7 tokens/s, better answers). The other choice runs the 1.5B only. Both are multilingual and run on WebLLM; each reader's browser downloads its model once.</p></li>
-<li><h3>Preview on 3 pages</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>, paste up to 3 page addresses, press <strong>Run preview</strong>.</p><p class="sbs-check">a table with each page, its result and how long it took. That is exactly what readers will produce.</p></li>
-<li><h3>Start it</h3><p>Press <strong>Start the prompt job</strong>. Tick <strong>Keep it running</strong> first if new pages should be processed automatically (see <a href="../keep-index-fresh/">Keep my site index up to date</a>).</p></li>
+<li><h3>Describe the task</h3><p>In <strong>Describe what you want</strong>, write a sentence that states what to do with each page and what the result should be.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>rate how beginner-friendly each article is 1-5 and say why</code></pre></div><p>Press <strong>Propose a job</strong>.</p><p class="sbs-check">the Instruction box is filled in and an Output type is selected. The proposal is made by simple rules in the browser, and the text is not sent to a server.</p></li>
+<li><h3>Check the instruction</h3><p>The <strong>Instruction</strong> is given to the model for each page. <code>{text}</code> is replaced by the text of the page, <code>{title}</code> by its title and <code>{url}</code> by its address. The instruction can be edited.</p></li>
+<li><h3>Choose the output</h3><p><strong>Output</strong> can be <strong>Text</strong> (free text), <strong>One label from a list</strong> or <strong>JSON fields</strong> (several values, such as <code>{"score": 1-5, "why": "…"}</code>). Labels and JSON fields are checked against the list or schema.</p></li>
+<li><h3>Choose the model</h3><p>By default, the job uses Qwen2.5 1.5B on devices that can run it (880 MB, about 7 tokens per second on an integrated laptop GPU) and Qwen2.5 0.5B on the others (290 MB, about 14 tokens per second). The larger model gives better answers, and the other option under <strong>Model</strong> uses it exclusively. Both models are multilingual and run on WebLLM. Each browser downloads its model once.</p></li>
+<li><h3>Preview on three pages</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>, enter up to three page addresses and press <strong>Run preview</strong>.</p><p class="sbs-check">a table shows each page, its result and the time taken. Readers' browsers use the same model and instruction.</p></li>
+<li><h3>Start the job</h3><p>To process new pages automatically, select <strong>Keep it running</strong> (see <a href="../keep-index-fresh/">Keep a search index up to date</a>). Then press <strong>Start the prompt job</strong>.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Results ramble or are wrong</strong></dt><dd>Make the instruction shorter and more exact, lower Max tokens, or switch to "One label from a list". Small models are good at drafts and labels, not facts.</dd><dt><strong>Never put private information in a prompt</strong></dt><dd>Prompts and results are public data: readers can see them.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Tag every article with a topic</a></li><!--@endif--><!--@if prompts--><li><a href="/docs/prompts/">Prompt jobs reference</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The results are too long or wrong</strong></dt><dd>Use a shorter and more precise instruction, reduce Max tokens or choose "One label from a list". Small models are suited to drafts and labels and are unreliable for factual questions.</dd><dt><strong>Private information in prompts</strong></dt><dd>Prompts and results can be seen by readers and must not contain private information.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Assign topics to pages</a></li><!--@endif--><!--@if prompts--><li><a href="/docs/prompts/">Prompt jobs reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Assign topics to pages</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Extract text from scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Transcribe a podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep a search index up to date</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

@@ -1,9 +1,8 @@
 # Encrypted jobs (FHE): research and measurements
 
 18 Dec 2026. Question: can a contributor's browser compute on data it cannot read, using real
-homomorphic encryption (FHE), and for which models? Short answer: **yes, for linear models and
-not much more.** It works today in Chrome, measured below. Compute is cheap; bandwidth and the
-narrow model class are the limits.
+homomorphic encryption (FHE), and for which models? Result: **this is possible for linear models**,
+and was measured in Chrome as described below. The main limits are bandwidth and the narrow class of models.
 
 ## 1. Options looked at
 
@@ -67,7 +66,7 @@ Embedding-sized items (384 dims, e.g. all-MiniLM-L6-v2, block 512, one linear he
 
 ## 4. What this means
 
-- **It works, honestly encrypted.** The contributor holds ciphertexts and a key that only rotates;
+- **Confidentiality.** The contributor holds ciphertexts and a key that only rotates;
   it cannot read inputs or scores. 128-bit security parameters, standard library.
 - **Only tiny models.** One multiplication depth: linear/logistic scoring, linear heads on
   embeddings, several heads = several jobs (or K ciphertexts). Trees, MLPs with real activations,
@@ -76,9 +75,9 @@ Embedding-sized items (384 dims, e.g. all-MiniLM-L6-v2, block 512, one linear he
 - **The customer still does the heavy part.** The embedding (or features) must be computed on the
   customer side, in clear, because that is the private step. So for embeddings the encrypted job
   only outsources the cheap head.
-- **Bandwidth, not compute, is the cost.** 0.2–0.5 ms of CPU per item vs 1.3–30 KB per item and a
+- **Bandwidth is the main cost.** 0.2–0.5 ms of CPU per item vs 1.3–30 KB per item and a
   0.6–3 MB key per contributor. Scoring in clear on the customer's own server would cost
-  microseconds. The honest use is not saving compute: it is running a **confidential scoring
+  microseconds. The method is therefore useful mainly for a **confidential scoring
   service with no trusted server** (e.g. score many private records against a model while no
   machine except the customer's ever sees the data).
 - **What is visible to the contributor:** the model (weights, bias, shape), parameter set, number

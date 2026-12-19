@@ -207,7 +207,7 @@ function graceBanner() {
   if (!me || me.twoFactor || !me.graceUntil || me.restricted || location.pathname === '/security') return;
   const b = document.createElement('div');
   b.id = 'grace'; b.className = 'notice';
-  b.innerHTML = `${esc(me.org.name)} requires two-factor authentication. <a href="/security" data-nav>Set it up</a> before ${esc(new Date(me.graceUntil).toLocaleDateString())}, or the dashboard locks until you do.`;
+  b.innerHTML = `${esc(me.org.name)} requires two-factor authentication. <a href="/security" data-nav>Set it up</a> before ${esc(new Date(me.graceUntil).toLocaleDateString())}. After that date, the dashboard is locked until it is set up.`;
   $app.prepend(b);
 }
 
@@ -231,7 +231,7 @@ async function loginPage() {
   $app.innerHTML = `
     <div class="card login">
       <h1>Log in to PageWatt</h1>
-      <p class="muted">For site owners: add your site, then let your readers build its search index instead of seeing ads.</p>
+      <p class="muted">The dashboard is used to add sites, create jobs, buy or sell computing capacity and manage an organization.</p>
       ${error ? `<div class="error">${esc(error)}</div>` : ''}
       ${p.email ? `<form class="row" id="email-form"><input type="email" name="email" placeholder="you@example.com" required autocomplete="email">
         <button class="primary">Email me a login link</button></form><div id="email-msg"></div>` : ''}
@@ -241,7 +241,7 @@ async function loginPage() {
         ${p.google ? '<a class="button" href="/api/auth/google/start">Continue with Google</a>' : ''}
       </div>
       ${!p.email && !p.github && !p.google ? '<div class="error">No login method is set up yet.</div>' : ''}
-      <p class="small muted">We keep only your email address, to recognize you. No password, no tracking.</p>
+      <p class="small muted">Only your email address is stored, to identify your account. No password is needed, and no tracking is used.</p>
     </div>`;
   const form = document.getElementById('email-form') as HTMLFormElement | null;
   if (form) form.onsubmit = async e => {
@@ -252,7 +252,7 @@ async function loginPage() {
     try {
       const r = await api<{ sent: boolean; devLink?: string }>('POST', '/auth/email', { email: (form.elements.namedItem('email') as HTMLInputElement).value });
       msg.innerHTML = r.sent
-        ? '<div class="notice">Check your inbox: the link works once, for 15 minutes.</div>'
+        ? '<div class="notice">A login link was sent to your email address. It can be used once and expires after 15 minutes.</div>'
         : `<div class="notice">Development mode, no email sent: <a href="${esc(r.devLink)}">open the login link</a>.</div>`;
     } catch (err) {
       msg.innerHTML = `<div class="error">${esc((err as Error).message)}</div>`;
@@ -315,7 +315,7 @@ async function sitePage(id: string) {
       <p class="muted small">Add this line to every page, before <code>&lt;/head&gt;</code>. Visitors see a consent banner;
       nothing runs unless they say yes. It shows only when there is work for your site.</p>
       <pre id="snippet">${esc(site.snippet)}</pre><button id="copy-snippet">Copy</button>
-      <p class="muted small">To match your site's look, or to offer "lend compute instead of ads", use the Banner card below: it gives you a customized snippet.</p>
+      <p class="muted small">To match your site's look, or to offer "lend compute instead of ads", use the Banner card below, which provides a customized snippet.</p>
     </div>
     ${bannerCard()}
     <div class="card${may('jobs.manage') ? '' : ' ro'}">
@@ -373,7 +373,7 @@ async function sitePage(id: string) {
           A small model runs in readers' browsers: good for drafts and bulk labelling, check before publishing.</p>
         </form>
       </div>` : ''}
-      <p class="small muted">Search index too: tick "keep it running" in a prompt job, or use the API (<code>watchHours</code>), to process new and changed pages automatically.</p>
+      <p class="small muted">To process new and changed pages automatically in a search index as well, tick "keep it running" in a prompt job, or use the API (<code>watchHours</code>), to process new and changed pages automatically.</p>
       <div class="work-panel" data-panel="images" hidden><h3>Alt text, OCR and image search <span class="muted small">(public images on your pages)</span></h3>
         <form id="new-images" style="margin-top:8px">
           <p class="small muted">PageWatt reads your sitemap's pages for images (https, up to 50 per page, 5,000 per job) and your consenting
@@ -389,7 +389,7 @@ async function sitePage(id: string) {
             <label><input type="checkbox" name="missing" checked> Only images with no alt attribute</label>
           </div>
           <p class="small muted">The Florence-2 model is a 219 MB download per reader (alt text and OCR share it); CLIP is 92 MB.
-          alt="" means decorative on purpose, so those images are left alone when the box is checked.</p>
+          An empty alt attribute (alt="") marks a decorative image, so these images are skipped when the box is checked.</p>
           <input type="url" name="sitemap" value="https://${esc(site.domain)}/sitemap.xml" required>
           <button class="primary">Describe the images</button>
         </form>
@@ -400,9 +400,9 @@ async function sitePage(id: string) {
     ${mk ? (may('site.manage') ? sellCard(ui(), mk) : '') + earningsCard(ui(), mk) : ''}
     <div class="card">
       <h2>3. Search box</h2>
-      ${searchJob ? `<p class="muted small">Put this where the search box should appear:</p>
+      ${searchJob ? `<p class="muted small">Add this code at the place where the search box should appear:</p>
         <pre id="widget">${esc(`<script src="https://cdn.pagewatt.com/search.js" defer></script>\n<pagewatt-search site="${id}" job="latest"></pagewatt-search>`)}</pre>
-        <p class="small muted"><code>job="latest"</code> always uses your newest finished search index, so a new index needs no change on your pages.</p>
+        <p class="small muted"><code>job="latest"</code> selects the most recent finished search index, so your pages do not have to be changed when a new index is created.</p>
         <button id="copy-widget">Copy</button>`
         : '<p class="muted small">Available once a search index job has started.</p>'}
     </div>
@@ -509,18 +509,18 @@ async function sitePage(id: string) {
     const job = jobs.find(j => j.id === b.dataset.job);
     if (b.dataset.act === 'speedrun' && mk && job) return void speedrunForm(ui(), document.getElementById('speedrun')!, id, job, mk, () => void route()).catch(err('job-msg'));
     if (b.dataset.act === 'speedrun-cancel') {
-      if (!confirm('Stop the speed-up bid? Work already accepted stays paid; nothing more is spent.')) return;
+      if (!confirm('Stop the speed-up bid? Work already accepted remains charged, and nothing more is spent.')) return;
       try { await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`); void route(); } catch (x) { err('job-msg')(x); }
       return;
     }
     const open = runs.get(b.dataset.job ?? '')?.state === 'open';
-    if (b.dataset.act === 'cancel' && !confirm(`Cancel this job? Results so far stay available; unspent credits come back.${open ? ' Its speed-up bid stops too.' : ''}`)) return;
-    if (b.dataset.act === 'pause' && open && !confirm('Pause this job? Its speed-up bid stops too (a paused job has no work to hand out).')) return;
+    if (b.dataset.act === 'cancel' && !confirm(`Cancel this job? The results obtained so far remain available, and unspent credits are returned.${open ? ' Its speed-up bid stops too.' : ''}`)) return;
+    if (b.dataset.act === 'pause' && open && !confirm('Pause this job? Its speed-up bid is also stopped, because a paused job has no work to assign.')) return;
     // A paused or cancelled job has no work for the market: its speed-up bid is stopped first.
     if ((b.dataset.act === 'cancel' || b.dataset.act === 'pause') && open) await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`).catch(() => null);
     if (b.dataset.act === 'fund') {
       const v = await dialog({ title: 'Get outside help', confirm: 'Set credits aside', esc, body: `
-        <p>Other sites' idle readers help with this job, paid with your credits. Unspent credits come back when the job ends.</p>
+        <p>Idle readers of other sites process part of this job in exchange for your credits. Unspent credits are returned when the job ends.</p>
         <label class="field">Credits to spend<input type="number" name="credits" min="0.001" step="any" value="60" required></label>
         <p class="small muted">Your balance: <b>${credits(cap?.balance ?? 0)}</b> credits. 1 credit = 1 reference second of GPU work; 60 credits = 1 reference minute.</p>` });
       if (!v) return;
@@ -540,7 +540,7 @@ async function sitePage(id: string) {
     const f = e.target as HTMLFormElement;
     try {
       const k = await api('POST', `/me/sites/${id}/api-keys`, { label: (f.elements.namedItem('label') as HTMLInputElement).value || 'API key', role: (f.elements.namedItem('role') as HTMLSelectElement).value });
-      msg('key-msg', `<div class="notice">Copy this key now: it won't be shown again.<pre>${esc(k.key)}</pre></div>`);
+      msg('key-msg', `<div class="notice">Copy this key now. It is displayed only once.<pre>${esc(k.key)}</pre></div>`);
     } catch (x) { err('key-msg')(x); }
   });
   document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach(b => b.onclick = async () => {
@@ -575,7 +575,7 @@ async function sitePage(id: string) {
     } catch (x) { err('share-msg')(x); }
   });
   document.querySelectorAll<HTMLButtonElement>('[data-unshare]').forEach(b => b.onclick = async () => {
-    if (!(await confirmDialog(ui(), 'Stop sharing?', `${esc(b.dataset.name)} loses access to ${esc(site.domain)} at once.`, 'Stop sharing'))) return;
+    if (!(await confirmDialog(ui(), 'Stop sharing?', `${esc(b.dataset.name)} immediately loses access to ${esc(site.domain)}.`, 'Stop sharing'))) return;
     try { await api('DELETE', `/me/sites/${id}/shares/${b.dataset.unshare}`); void route(); } catch (x) { err('share-msg')(x); }
   });
 
@@ -615,7 +615,7 @@ function verifyCard(site: any): string {
   return `
     <div class="card">
       <h2>Verify that you own ${esc(site.domain)}</h2>
-      <p class="muted small">Either way works. Only one is needed.</p>
+      <p class="muted small">Only one of the two methods is needed.</p>
       <ol class="steps">
         <li><b>DNS record</b> (recommended): add a <code>TXT</code> record named <code>${esc(site.verify.dns.name)}</code> with the value
           <pre>${esc(site.verify.dns.value)}</pre></li>
@@ -639,9 +639,9 @@ function capacityCard(cap: any, siteId = 'site'): string {
     <div class="card">
       <h2>Capacity and credits</h2>
       <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 reference second, a standard unit of GPU work; credits are not money and can't be transferred)</span></p>
-      <p class="muted small">When your own jobs are done, your readers' lent compute can:</p>
-      ${choice('bank', 'Bank it', "help other sites' jobs; you earn their credits, to spend on outside help for your own jobs.")}
-      ${choice('off', 'Stop', 'readers only ever work for this site (the default).')}
+      <p class="muted small">When your own jobs are finished, the computing power lent by your readers can be used as follows:</p>
+      ${choice('bank', 'Bank it', "it processes jobs for other sites, and you earn credits that can be spent on help for your own jobs.")}
+      ${choice('off', 'Stop', 'readers work only for this site (the default).')}
       <div id="idle-msg"></div>
       <p class="muted small">Readers are told about this in the consent banner before anything runs. The banner also tells them that
       1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>

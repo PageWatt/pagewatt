@@ -38,13 +38,13 @@ function render(m: Market) {
   const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
   const standing = bids.reduce((s, b) => s + (b.standing ?? 0), 0);
   $('[data-book]')!.innerHTML = bookChart(bids, asks)
-    + (waiting ? `<p class="market__note"><b>Why no trade right now?</b> The prices match: a buyer pays up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also needs readers online: the auction runs while readers of selling sites are on a page and lending. None are right now; trades resume when they are.</p>` : '')
-    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's, for work on public pages. Its budget renews each day, so the book always has a buyer.</p>` : '');
+    + (waiting ? `<p class="market__note"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}. A trade also requires readers of selling sites to be online and lending, and none are at the moment.</p>` : '')
+    + (standing ? `<p class="market__note">${standing === 1 ? 'One bid is a standing order' : `${standing} bids are standing orders`} placed by PageWatt and paid like any buyer's, for work on public pages. Its budget is renewed each day.</p>` : '');
 
   const trades = (m.trades ?? []).slice().sort((a, b) => b.hour - a.hour).slice(0, 20);
   $('[data-trades]')!.innerHTML = trades.map(t => `<tr><td>${new Date(t.hour).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
     <td>${task(t.market)}</td><td class="num">${t.referenceSeconds.toFixed(1)} s</td><td class="num">${usd(t.usd, 6)}</td><td class="num">${usd(t.usdPerHour)}</td></tr>`).join('')
-    || '<tr><td colspan="5" class="muted">No trade yet. Trades happen while readers of selling sites are online and lending, and bids are open.</td></tr>';
+    || '<tr><td colspan="5" class="muted">No trades have been recorded. Trades take place when bids are open and readers of selling sites are lending.</td></tr>';
 }
 
 export async function start() {

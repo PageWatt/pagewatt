@@ -1,15 +1,15 @@
 # Security
 
-PageWatt runs other people's AI jobs in visitors' browsers and on contributors' computers, so security
-reports matter a lot to us. Thank you for taking the time.
+PageWatt runs AI jobs submitted by third parties in visitors' browsers and on contributors' computers.
+This document explains how to report a security vulnerability.
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Use GitHub's private reporting instead:
-**Security → Report a vulnerability** on this repository. We answer within 3 working days and keep you
-informed until it is fixed. We are glad to credit you once a fix is out, if you want.
+Please **do not open a public issue**. Vulnerabilities can be reported privately through GitHub, under
+**Security → Report a vulnerability** on this repository. Reports are answered within 3 working days, and the
+reporter is informed of progress until the problem is fixed. Reporters are credited on request.
 
-Especially welcome:
+The following subjects are of particular interest:
 
 - A way to run code in a contributor's browser or computer other than an approved runtime and a
   hash-pinned model (the job spec must never ship arbitrary code).
@@ -22,5 +22,5 @@ Especially welcome:
 ## Scope
 
 The hosted service (`*.pagewatt.com`) and everything in this repository. Please test against your own
-accounts and sites only, don't degrade the service for others, and never touch other people's data.
-Payments run in Stripe test mode until launch: no real money is at stake.
+accounts and sites only, and do not disrupt the service or access other people's data.
+Payments are in Stripe test mode until launch.

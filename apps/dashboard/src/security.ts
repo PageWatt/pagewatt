@@ -10,7 +10,7 @@ const day = (t: number | null | undefined) => (t ? new Date(t).toLocaleDateStrin
 
 /** Recovery codes, with copy and download buttons. Shown once. */
 function codesHtml(ui: Ui, codes: string[]) {
-  return `<div class="notice"><b>Save these recovery codes now.</b> Each one logs you in once if you lose your phone. They are not shown again.</div>
+  return `<div class="notice"><b>Save these recovery codes now.</b> Each code can be used once to log in if your phone is lost. The codes are not displayed again.</div>
     <pre class="codes" id="codes">${codes.map(c => ui.esc(c)).join('\n')}</pre>
     <div class="row"><button id="codes-copy">Copy</button><button id="codes-dl">Download .txt</button></div>`;
 }
@@ -38,7 +38,7 @@ export async function securityPage(ui: Ui, me: { email: string; name?: string | 
   app.innerHTML = `
     <div class="page-head"><div class="crumbs">Account</div><h1>Your account</h1>
       <p class="muted">${esc(me.email)}. These settings follow you in every organization.</p></div>
-    ${s.restricted === 'enroll' ? `<div class="error"><b>Two-factor authentication required.</b> ${s.requiredBy.length ? `${s.requiredBy.map((o: any) => `"${esc(o.name)}"`).join(', ')} requires it for every member.` : 'An owner of your organization reset it.'} Set it up below to continue; until then the rest of the dashboard is locked.</div>`
+    ${s.restricted === 'enroll' ? `<div class="error"><b>Two-factor authentication required.</b> ${s.requiredBy.length ? `${s.requiredBy.map((o: any) => `"${esc(o.name)}"`).join(', ')} requires it for every member.` : 'An owner of your organization reset it.'} The rest of the dashboard is locked until it has been set up below.</div>`
       : !s.enabled && s.requiredBy.length ? `<div class="notice">${s.requiredBy.map((o: any) => `"${esc(o.name)}"`).join(', ')} requires two-factor authentication. Set it up before ${day(Math.min(...s.requiredBy.map((o: any) => o.graceUntil)))}.</div>` : ''}
     ${s.restricted === 'enroll' ? '' : `<div class="card">
       <h2>Name</h2>
@@ -52,7 +52,7 @@ export async function securityPage(ui: Ui, me: { email: string; name?: string | 
       <div id="tfa"></div>
     </div>
     ${s.enabled ? `<div class="card flush">
-      <div class="toolbar"><div><h2>Trusted devices</h2><p class="small muted">Devices where you chose "Trust this device for 30 days": they skip the code. Forget one if you lost it or used a shared computer.</p></div>
+      <div class="toolbar"><div><h2>Trusted devices</h2><p class="small muted">Devices on which "Trust this device for 30 days" was selected, where the code is not requested. Remove devices that have been lost or are shared.</p></div>
         ${s.trusted.length ? '<button class="danger" id="forget-all">Forget all</button>' : ''}</div>
       ${s.trusted.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Country</th><th>Trusted since</th><th>Until</th><th class="actions"></th></tr></thead><tbody>
         ${s.trusted.map((t: any) => `<tr><td><b>${esc(t.device ?? 'Unknown device')}</b></td><td>${esc(t.country ?? '—')}</td><td class="muted nowrap">${day(t.created)}</td><td class="muted nowrap">${day(t.expires)}</td>
@@ -60,13 +60,13 @@ export async function securityPage(ui: Ui, me: { email: string; name?: string | 
     </div>` : ''}
     <div class="card"><h2>Sessions</h2><p class="small muted">Where you are logged in, and "Log out other devices": <a href="/org/security" data-nav>Sessions</a>.</p></div>
     ${deleted.length ? `<div class="card"><h2>Organizations scheduled for deletion</h2>
-      <p class="small muted">You own these. They are erased on the date shown unless you restore them.</p>
+      <p class="small muted">The organizations below are erased on the date shown unless an owner restores them.</p>
       ${deleted.map(o => `<div class="danger-row"><div><b>${esc(o.name)}</b><p class="small muted">Erased after ${day(o.purgeAfter)}</p></div><button data-restore="${esc(o.id)}">Restore</button></div>`).join('')}</div>` : ''}
     <div class="card"><h2>Your data</h2>
-      <p class="small muted">Everything PageWatt holds about your account and your organizations (sites, jobs, money records, audit log where your role allows), as one JSON file.</p>
+      <p class="small muted">The data stored about your account and organizations (sites, jobs, financial records and, if your role permits, the audit log), as a JSON file.</p>
       <a class="button" href="/api/me/account/export" download>Download my data</a></div>
     <div class="card danger-zone"><h2>Danger zone</h2>
-      <div class="danger-row"><div><b>Delete my account</b><p class="small muted">You leave every organization. Your personal organization is deleted. You can come back by logging in within 30 days; after that it is erased.</p></div>
+      <div class="danger-row"><div><b>Delete my account</b><p class="small muted">You leave every organization. Your personal organization is deleted. The account can be restored by logging in within 30 days, after which it is erased.</p></div>
         <button class="danger" id="delete-account">Delete account…</button></div></div>`;
 
   const nameForm = document.getElementById('name-form') as HTMLFormElement | null;

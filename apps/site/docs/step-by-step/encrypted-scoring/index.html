@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Encrypted scoring (Node example) (step by step) · PageWatt docs</title>
-<meta name="description" content="Score your private rows with a simple model, where the computer doing the math never sees the data.">
+<title>Compute scores on encrypted data (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide applies a linear model to encrypted data in Node, so that the program performing the computation cannot read the data.">
 <meta name="pagewatt-feature" content="encrypted">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,42 +39,42 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Encrypted scoring (Node example)</h1>
-<p class="lead">Score your private rows with a simple model, where the computer doing the math never sees the data.</p>
+<h1>Compute scores on encrypted data</h1>
+<p class="lead">This guide applies a linear model to encrypted data in Node, so that the program performing the computation cannot read the data.</p>
 </header>
 <article class="prose">
 <p class="muted small">For developers.</p>
-<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Your rows (secret)</span><em aria-hidden="true">&rarr;</em><span>encryptRows</span><em aria-hidden="true">&rarr;</em><span>Browser computes on ciphertext</span><em aria-hidden="true">&rarr;</em><span>decryptScores</span><em aria-hidden="true">&rarr;</em><span>One score per row</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>You need</b><ul><li>Node 23.6 or later (runs TypeScript files directly)</li><li>The PageWatt repository (the <code>@pagewatt/fhe</code> package is not on npm yet)</li><li>A linear model: weights and a bias</li></ul></div></div>
-<p class="note">The library and the steps below run on your own machine.</p>
+<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Rows of data</span><em aria-hidden="true">&rarr;</em><span>encryptRows</span><em aria-hidden="true">&rarr;</em><span>Computation on ciphertexts</span><em aria-hidden="true">&rarr;</em><span>decryptScores</span><em aria-hidden="true">&rarr;</em><span>One score per row</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>Requirements</b><ul><li>Node 23.6 or later (runs TypeScript files directly)</li><li>The PageWatt repository (the <code>@pagewatt/fhe</code> package is not on npm yet)</li><li>A linear model: weights and a bias</li></ul></div></div>
+<p class="note">All steps of this example run on the user's own machine.</p>
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Get the code</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>git clone https://github.com/PageWatt/pagewatt &amp;&amp; cd pagewatt
+<li><h3>Download the code</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>git clone https://github.com/PageWatt/pagewatt &amp;&amp; cd pagewatt
 pnpm install</code></pre></div></li>
-<li><h3>Write the script</h3><p>Create <code>score.ts</code> at the repo root. It makes keys, encrypts 3 rows, scores them as a contributor would, and decrypts.</p><div class="code"><div class="code__head"><span>ts</span></div><pre><code>import { loadSeal, blockFor, generateKeys, encryptRows, prepareEvaluation, evaluateLinear, decryptScores, sigmoid } from './packages/fhe/src/index.ts';
+<li><h3>Write the script</h3><p>Create <code>score.ts</code> in the root folder of the repository. The script creates the keys, encrypts 3 rows, computes the scores in the same way as a contributor, and decrypts them.</p><div class="code"><div class="code__head"><span>ts</span></div><pre><code>import { loadSeal, blockFor, generateKeys, encryptRows, prepareEvaluation, evaluateLinear, decryptScores, sigmoid } from './packages/fhe/src/index.ts';
 
 const seal = await loadSeal();
 const model = { weights: [0.8, -1.2, 0.3], bias: 0.1 };
 const setup = { params: 'n8192' as const, block: blockFor(model.weights.length) };
 
-const keys = generateKeys(seal, setup);           // the secret key stays with you
+const keys = generateKeys(seal, setup);           // the secret key is not shared
 const rows = [[1, 0, 2], [0, 1, 1], [2, 2, 0]];
 const cipher = encryptRows(seal, keys, rows);     // what contributors receive
 
-// What a contributor's browser does: math on ciphertexts it cannot read.
+// Computation done by a contributor's browser, on ciphertexts it cannot read.
 const ev = prepareEvaluation(seal, setup, keys.evalKey, model);
 const results = cipher.map(c =&gt; evaluateLinear(seal, ev, c));
 
 const scores = decryptScores(seal, keys, results, rows.length);
 console.log(scores.map(s =&gt; sigmoid(s).toFixed(3)));</code></pre></div></li>
-<li><h3>Run it</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>node --experimental-wasm-exnref score.ts</code></pre></div><p>The flag turns on a WebAssembly feature the encryption library needs.</p><p class="sbs-check">[ '0.818', '0.310', '0.332' ]: one score per row. Compare with the plain formula: they match to about 4 decimals.</p></li>
+<li><h3>Run the script</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>node --experimental-wasm-exnref score.ts</code></pre></div><p>The flag enables a WebAssembly feature required by the encryption library.</p><p class="sbs-check">[ '0.818', '0.310', '0.332' ]is displayed, with one score per row. The values agree with the unencrypted computation to about 4 decimals.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Field name errors</strong></dt><dd>Check <code>packages/fhe/src/ckks.ts</code> for the exact <code>FheSetup</code> and <code>CustomerKeys</code> fields.</dd><dt><strong>Too slow</strong></dt><dd>Use the smaller n4096 parameters: faster, less precise.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if encrypted--><li><a href="/docs/encrypted-jobs/">What encrypted jobs can and cannot do</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>Errors about field names</strong></dt><dd>See <code>packages/fhe/src/ckks.ts</code> for the fields of <code>FheSetup</code> and <code>CustomerKeys</code>.</dd><dt><strong>The computation is slow</strong></dt><dd>The smaller n4096 parameters are faster but less precise.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if encrypted--><li><a href="/docs/encrypted-jobs/">Encrypted jobs</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/remove-my-data/"><small>Previous</small>Remove everything PageWatt stored on my computer</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/remove-my-data/"><small>Previous</small>Remove stored data from a computer</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

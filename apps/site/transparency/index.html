@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Costs and transparency · PageWatt</title>
-<meta name="description" content="Where PageWatt's money comes from: a share of contributed tasks and the market fee, both disclosed.">
+<meta name="description" content="How PageWatt is funded: a share of contributed tasks and a fee on market sales.">
 <!--@head-->
 </head>
 <body>
@@ -12,28 +12,28 @@
   <section class="page-hero">
     <div class="wrap wrap--narrow page-hero__inner">
       <span class="eyebrow reveal">Trust</span>
-      <h1 class="h1 reveal" style="--d:80">Costs and transparency.</h1>
-      <p class="lead reveal" style="--d:160">PageWatt has to pay for its servers without charging sites for their own traffic. Two disclosed sources.</p>
+      <h1 class="h1 reveal" style="--d:80">Costs and transparency</h1>
+      <p class="lead reveal" style="--d:160">PageWatt does not charge sites for work done by their own visitors. Its servers are funded from two sources, which are described on this page.</p>
     </div>
   </section>
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
-<h2>How PageWatt is funded</h2>
+<h2>Funding</h2>
 <div class="grid grid--2">
-<div class="card"><span class="card__kicker">Platform share</span><h3>1% of contributed tasks</h3><p>Used for PageWatt's own public-data jobs. Disclosed in the consent banner before anything runs, and per site in the dashboard.</p></div>
-<div class="card"><span class="card__kicker">Market fee</span><h3>0.1% of each sale</h3><p>Of settled market value, by default, kept from the seller's payout. No fee on own traffic or exchange credits.</p></div>
+<div class="card"><span class="card__kicker">Platform share</span><h3>1% of contributed tasks</h3><p>One task in a hundred is used for PageWatt's own jobs on public data. This is stated in the consent banner before any work starts, and in the dashboard for each site.</p></div>
+<div class="card"><span class="card__kicker">Market fee</span><h3>0.1% of each sale</h3><p>The fee is calculated on the settled value of a sale and deducted from the seller's payout. The rate shown is the default. No fee applies to a site's own traffic or to exchange credits.</p></div>
 </div>
-<p>If the share earns more than it costs, the rate goes down.</p>
-<h2>Live numbers</h2>
+<p>If the share produces more than the servers cost, its rate is to be reduced.</p>
+<h2>Published data</h2>
 <ul>
-<li>The order book, last clearing prices and 24-hour volume: <a href="/market/">pagewatt.com/market</a> and <code>GET https://api.pagewatt.com/v1/market</code>.</li>
-<li>Job progress is public per job: <code>GET /v1/sites/:site/jobs/:id</code>.</li>
+<li>The order book, recent clearing prices and the volume of the last 24 hours are published on the <a href="/market/">market page</a> and through <code>GET https://api.pagewatt.com/v1/market</code>.</li>
+<li>The progress of each job is public and can be read through <code>GET /v1/sites/:site/jobs/:id</code>.</li>
 </ul>
 <h2>Principles</h2>
 <ul>
-<li>Own-traffic use is free.</li>
-<li>Credits are non-transferable and never cash.</li>
-<li>PageWatt never holds money: charges and payouts go through Stripe Connect.</li>
+<li>Use with a site's own traffic is free.</li>
+<li>Credits cannot be transferred or exchanged for money.</li>
+<li>PageWatt does not hold funds. Charges and payouts are made through Stripe Connect.</li>
 </ul>
     </article>
   </div>

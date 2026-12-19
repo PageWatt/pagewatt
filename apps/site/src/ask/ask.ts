@@ -403,15 +403,15 @@ class ChatApp {
     const other = m && LLMS.find(x => llmMB(x) < llmMB(m));
     const starting = e.state === 'loading';
     return `<div class="chat__welcome">
-      <h2>AskBot: ask the PageWatt docs, answered on your device</h2>
+      <h2>AskBot · PageWatt</h2>
       <div class="chat__local">
-        <p><b>AskBot runs entirely on your device.</b> Nothing you type is sent anywhere: no server sees your questions or the answers. It is PageWatt's own idea applied to its docs: AI work done in the browser that opted in.</p>
+        <p><b>AskBot runs in the browser.</b> Questions and answers are not sent to a server. As in a PageWatt job, the AI models run on the user's own device.</p>
         <ul>
           <li><b>Fetched once:</b> the docs index from pagewatt.com (already loaded), the model files from Hugging Face, the runtimes (transformers.js${m ? ', WebLLM' : ''}) from jsDelivr. Every file is checked against its pinned hash.</li>
           <li><b>Never uploaded:</b> questions, answers and conversation history. History is stored only in this browser; rename or delete it from the conversation list.</li>
         </ul>
       </div>
-      <p>Answers come from PageWatt's documentation, step-by-step guides and specification, with links to the passages used. Each question is answered on its own.</p>
+      <p>Answers come from PageWatt's documentation, step-by-step guides and specification, with links to the passages used. Each question is answered independently of earlier ones.</p>
       <div class="chat__start">
         <p>Until you start the local assistant, questions are matched by words against the docs index, in this page.</p>
         <p class="chat__size">${m
@@ -426,7 +426,7 @@ class ChatApp {
       </div>
       <details class="chat__how"><summary>How it works</summary>
         <p>The documentation index (every page cut into short passages, each with a vector computed when the site was built) comes from pagewatt.com when this page opens. MiniLM turns your question into a vector in the PageWatt sandbox, and the closest passages are picked by meaning and by words. ${m ? `${esc(m.name)} reads the five closest and writes a short answer that cites them, on your GPU through WebLLM ${'0.2.89'}.` : ''}</p>
-        <p>Model files are pinned to fixed revisions and checked against their sha256 before they run, as for any PageWatt job (see <a href="/security/">Security model</a>). <b>Unload</b> frees memory and GPU; to delete the files, use your browser's site data settings. Small models make mistakes: check the linked passages for anything that matters.</p>
+        <p>Model files are pinned to fixed revisions and checked against their sha256 before they run, as for any PageWatt job (see <a href="/security/">Security model</a>). <b>Unload</b> frees memory and GPU; to delete the files, use your browser's site data settings. Small models make mistakes: important answers should be checked against the linked passages.</p>
       </details>
     </div>`;
   }
@@ -509,7 +509,7 @@ class ChatApp {
       const { hits, byMeaning } = await this.engine.search(q);
       const e = this.engine;
       if (!hits.length) {
-        answer = { role: 'assistant', kind: 'unknown', text: "I don't know: the documentation doesn't cover this, or the question uses words it doesn't. Try other words, or browse the docs.", sources: [{ title: 'Documentation', section: '', url: '/docs/' }] };
+        answer = { role: 'assistant', kind: 'unknown', text: "No answer was found in the documentation. The question may use different terms, or the documentation may not cover the subject.", sources: [{ title: 'Documentation', section: '', url: '/docs/' }] };
       } else if (!e.model) {
         answer = { role: 'assistant', kind: 'passages', text: byMeaning ? 'The closest passages by meaning:' : e.state === 'idle' ? 'Passages that match your words (start the local assistant for answers by meaning):' : 'Passages that match your words:', sources: hits.map(h => e.source(h, true)) };
       } else {
@@ -524,7 +524,7 @@ class ChatApp {
           else throw err;
         }
         answer = /^\s*I don['’]t know\b/i.test(text) || !text.trim()
-          ? { role: 'assistant', kind: 'passages', text: "I don't know: the passages I found don't answer this. The closest ones:", sources: hits.map(h => e.source(h, true)) }
+          ? { role: 'assistant', kind: 'passages', text: "The passages found do not answer this question. The closest ones are:", sources: hits.map(h => e.source(h, true)) }
           : { role: 'assistant', kind: 'answer', text, sources, model: e.model?.name ?? '' };
       }
     } catch (err) {

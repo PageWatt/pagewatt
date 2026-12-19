@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Prompts over pages · PageWatt docs</title>
-<meta name="description" content="Write your own task: one instruction run by a small AI model on every public page of your site. Templates, output modes, recipes, models, verification and limits.">
+<meta name="description" content="How to apply a written instruction to every public page of a site with a small AI model: templates, output modes, models, verification, limitations and prices.">
 <meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 </head>
@@ -15,11 +15,11 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Prompts over pages</h1>
-<p class="lead">Write what you want in plain language. PageWatt turns it into a job that a small AI model runs on every public page of your site, in your readers' browsers, one page at a time.</p>
+<p class="lead">A prompt job applies a written instruction to every public page of a site. A small AI model processes the pages one at a time in the browsers of readers who have agreed.</p>
 </header>
 <article class="prose">
-<h2>What you can ask</h2>
-<p>Anything a small model can do with one page of text in front of it. Some examples:</p>
+<h2>Examples</h2>
+<p>Prompts are suited to tasks that a small model can perform with the text of one page. Examples are:</p>
 <ul>
 <li>"Summarize this page in two sentences."</li>
 <li>"Write a meta description under 160 characters."</li>
@@ -29,49 +29,49 @@
 <li>"Write three questions a reader might ask, answered from the page."</li>
 <li>"Translate this text into French." (drafts, to be reviewed)</li>
 </ul>
-<p>Built-in templates cover summary, meta description, FAQ, classify, tags, extract and translation drafts. Your organization can save its own as <strong>recipes</strong> and start a job from one in one click.</p>
+<p>Templates are available for summaries, meta descriptions, questions and answers, classification, tags, data extraction and translation drafts. An organization can save its own instructions as <strong>recipes</strong> and create jobs from them.</p>
 
-<h2>Write your own task</h2>
+<h2>Creating a prompt job</h2>
 <ol class="steps">
-<li><h3>Describe it</h3><p>Dashboard → your site → <strong>Run a prompt over your pages</strong> → <strong>Describe what you want</strong>. PageWatt proposes a job: the instruction, the output mode and, when needed, the labels or the JSON fields. The proposal is made by simple rules in your browser, not by an AI service: nothing you type is sent anywhere until you save or launch.</p></li>
-<li><h3>Check and edit</h3><p>Edit the instruction. Use <code>{text}</code> where the page text goes, and optionally <code>{title}</code> and <code>{url}</code>. If you leave out <code>{text}</code>, the page's title and text are added after your instruction.</p></li>
-<li><h3>Preview on 3 pages</h3><p>Paste up to three public page URLs and run the preview. It runs the real job in <em>your</em> browser, with the same sandbox and model your readers will use (first time: a 290 MB download for the default model, 880 MB for the 1.5B, then cached; needs WebGPU with 16-bit math, in Chrome or Edge).</p></li>
-<li><h3>Launch</h3><p>Pick the sitemap and start. Tick <strong>Keep it running</strong> to process new and changed pages automatically (<a href="/docs/perpetual-jobs/">perpetual jobs</a>). Results download as JSON or JSONL from the job.</p></li>
+<li><h3>Describe the task</h3><p>In the dashboard, open the site and choose <strong>Run a prompt over your pages</strong> → <strong>Describe what you want</strong>. PageWatt proposes an instruction, an output mode and, if needed, labels or JSON fields. The proposal is produced by simple rules in the browser, without an AI service, and the text is not sent until the job is saved or started.</p></li>
+<li><h3>Check and edit</h3><p>The instruction can be edited. <code>{text}</code> marks the position of the page text, and <code>{title}</code> and <code>{url}</code> can also be used. If <code>{text}</code> is missing, the title and text of the page are added after the instruction.</p></li>
+<li><h3>Preview on 3 pages</h3><p>Enter up to three public page URLs and run the preview. It processes the job in the user's <em>own</em> browser, with the same sandbox and model that readers will use. The first preview downloads the model (290 MB for the default model, 880 MB for the 1.5B model). It requires WebGPU with 16-bit arithmetic, in Chrome or Edge.</p></li>
+<li><h3>Start the job</h3><p>Select the sitemap and start the job. With <strong>Keep it running</strong>, new and changed pages are processed automatically (see <a href="/docs/perpetual-jobs/">Perpetual jobs</a>). The results can be downloaded from the job as JSON or JSONL.</p></li>
 </ol>
 
 <h2>Output modes</h2>
-<div class="table-wrap"><table><thead><tr><th>Mode</th><th>Result</th><th>Checked how</th></tr></thead><tbody>
-<tr><td><code>text</code></td><td>Free text (summary, description, translation draft)</td><td>Must not be empty. Duplicates agree when their word error rate is at most 0.25, or when both open with the same words (at least 8, and 30% of the shorter answer).</td></tr>
-<tr><td><code>label</code></td><td>Exactly one of your labels (2 to 50)</td><td>"Science." or "Label: science" map to <code>science</code>; anything else is refused. Duplicates must be identical.</td></tr>
-<tr><td><code>json</code></td><td>An object matching your schema</td><td>Strict schema check in the browser and again on the platform. Duplicates: same fields, same values.</td></tr>
+<div class="table-wrap"><table><thead><tr><th>Mode</th><th>Result</th><th>Verification</th></tr></thead><tbody>
+<tr><td><code>text</code></td><td>Free text (summary, description, translation draft)</td><td>The result must not be empty. Duplicates agree when their word error rate is at most 0.25, or when both begin with the same words (at least 8, and 30% of the shorter answer).</td></tr>
+<tr><td><code>label</code></td><td>Exactly one of the specified labels (2 to 50)</td><td>"Science." and "Label: science" are read as <code>science</code>, and other answers are refused. Duplicates must be identical.</td></tr>
+<tr><td><code>json</code></td><td>An object that matches the schema</td><td>The schema is checked in the browser and again on the platform. Duplicates must have the same fields and values.</td></tr>
 </tbody></table></div>
-<p>The JSON schema is a small subset: a flat object whose fields are strings, numbers, integers, booleans or lists of those, with <code>enum</code>, <code>maxLength</code>, <code>maxItems</code> and <code>required</code>. Fields that are not in the schema are refused.</p>
+<p>A limited form of JSON schema is supported. It describes a flat object whose fields are strings, numbers, integers, booleans or lists of these, with <code>enum</code>, <code>maxLength</code>, <code>maxItems</code> and <code>required</code>. Fields that are not in the schema are refused.</p>
 
 <h2>Models</h2>
-<p>Prompt jobs run on <a href="/docs/models/">WebLLM</a> (<code>webllm@0.2</code>), with the MLC builds of Qwen2.5 Instruct: 4-bit weights, 16-bit math, GPU only. A device needs WebGPU with 16-bit math (<code>shader-f16</code>); others skip the job.</p>
-<div class="table-wrap"><table><thead><tr><th>Model</th><th>Download</th><th>Speed, integrated laptop GPU</th><th>Runs on</th></tr></thead><tbody>
+<p>Prompt jobs use <a href="/docs/models/">WebLLM</a> (<code>webllm@0.2</code>) with the MLC builds of Qwen2.5 Instruct, which have 4-bit weights, use 16-bit arithmetic and run only on a GPU. Devices without WebGPU support for 16-bit arithmetic (<code>shader-f16</code>) do not receive these jobs.</p>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>Download</th><th>Speed, integrated laptop GPU</th><th>Devices</th></tr></thead><tbody>
 <tr><td>Qwen2.5 0.5B Instruct</td><td>290 MB</td><td>about 14 tokens/s; a page classified in 0.6 s</td><td>Any reader's GPU with 16-bit math (within the default 320 MB download budget)</td></tr>
 <tr><td>Qwen2.5 1.5B Instruct</td><td>880 MB</td><td>about 7 tokens/s; a two-sentence summary in 13 s</td><td>Devices with an 8 GB memory class whose owner allows a download of 880 MB or more, the overnight app, private fleets</td></tr>
 </tbody></table></div>
-<p>Both models are multilingual (French included). Speeds were measured on 18 December 2026 on an Intel Iris Xe laptop in Chrome; the job bench in the repository (<code>bench/</code>) measures any other device.</p>
-<p>The model choice in a job:</p>
+<p>Both models are multilingual and support French, among other languages. The speeds were measured on 18 December 2026 on an Intel Iris Xe laptop in Chrome. The benchmark in the repository (<code>bench/</code>) can be used to measure other devices.</p>
+<p>The model is selected in the job:</p>
 <ul>
-<li><code>qwen2.5-0.5b</code> (default): a model ladder. Each device runs the best rung it fits: the 1.5B model where it fits, the 0.5B everywhere else. A duplicate check compares two results of the same model.</li>
-<li><code>qwen2.5-1.5b</code>: the 1.5B model only. Better summaries and labels; fewer devices can take the work.</li>
-<li>Any public Hugging Face chat model, through the <a href="/docs/models/">model picker</a>: MLC builds on WebLLM, GGUF on wllama, or ONNX on transformers.js in <code>q4</code>, <code>q8</code> or <code>fp16</code>. ONNX decoder models in <code>q4f16</code> are refused: on an Intel Iris Xe GPU, Qwen2.5 0.5B in <code>q4f16</code> wrote repetition loops and nonsense for every prompt, while the <code>q4</code> file of the same model wrote correct text. Such output passes every format check, so it cannot be filtered out afterwards.</li>
+<li><code>qwen2.5-0.5b</code> (default) uses the 1.5B model on devices that can run it and the 0.5B model on the others. Duplicates are compared only between results of the same model.</li>
+<li><code>qwen2.5-1.5b</code> uses only the 1.5B model. Its summaries and labels are better, but fewer devices can do the work.</li>
+<li>Any public Hugging Face chat model can be chosen with the <a href="/docs/models/">model picker</a>: MLC builds on WebLLM, GGUF on wllama, or ONNX on transformers.js in <code>q4</code>, <code>q8</code> or <code>fp16</code>. ONNX decoder models in <code>q4f16</code> are refused. In tests on an Intel Iris Xe GPU, Qwen2.5 0.5B in <code>q4f16</code> produced repetitions and meaningless text for every prompt, while the <code>q4</code> version was correct. Such output passes the format checks and could not be filtered out afterwards.</li>
 </ul>
 
-<h2>Be honest about the limits</h2>
+<h2>Limitations</h2>
 <ul>
-<li><strong>Small models make mistakes.</strong> Expect wrong labels and clumsy sentences on a share of pages. Good for bulk drafts, tagging and sorting; check samples before you publish anything verbatim.</li>
-<li><strong>Verification catches cheating, not model errors.</strong> Two honest browsers running the same model usually give the same answer, right or wrong.</li>
-<li><strong>Public data only.</strong> Your instruction, the page text and the results are visible to the readers whose browsers do the work. Never put private information, customer data or secrets in a prompt.</li>
-<li><strong>No code.</strong> A prompt is data: a template, an output mode and a label list or schema. Jobs can't run scripts, call the network or use tools.</li>
-<li><strong>Greedy decoding only</strong> (temperature 0): the same page gives the same answer on the same kind of GPU, which is what makes results checkable. Two different GPUs can differ by a word or two; text checks allow for that.</li>
+<li><strong>Errors.</strong> Small models produce wrong labels and awkward sentences on some pages. They are suited to drafts, tagging and sorting in large quantities. Samples should be checked before the results are published.</li>
+<li><strong>Scope of verification.</strong> Verification detects falsified results but not the errors of a model. Two browsers running the same model usually give the same answer, whether it is right or wrong.</li>
+<li><strong>Public data only.</strong> The instruction, the text of the page and the results can be read by the readers whose browsers do the work. Prompts must not contain private information, customer data or secrets.</li>
+<li><strong>No code.</strong> A prompt consists of a template, an output mode, and a list of labels or a schema. It cannot run scripts, access the network or use tools.</li>
+<li><strong>Greedy decoding only</strong> (temperature 0). The same page gives the same answer on the same kind of GPU, which makes it possible to compare results. Different GPUs can differ by a word or two, and the comparison of texts allows for this.</li>
 </ul>
 
-<h2>Pricing</h2>
-<p>Work is counted in characters of page text read plus the answer length you allow (<code>max_new_tokens</code>): one written token costs about as much as reading 130 characters. A label (8 tokens) is much cheaper than a summary (160 tokens). Reference speeds, from the measured decode rates: 1,780 characters per second for the 0.5B model, 900 for the 1.5B; each task is priced with the model that ran it. Own traffic is free; outside capacity is paid in credits or on the market (1M characters per market unit).</p>
+<h2>Prices</h2>
+<p>Work is measured in characters of page text read, plus the maximum length of the answer (<code>max_new_tokens</code>). Writing one token costs about as much as reading 130 characters, so a label (8 tokens) is much cheaper than a summary (160 tokens). The reference speeds, derived from measurements, are 1,780 characters per second for the 0.5B model and 900 for the 1.5B model. Each task is priced according to the model that processed it. Work on a site's own traffic is free, and outside capacity is paid for in credits or on the market, where the unit is 1 million characters.</p>
 
 <h2>API</h2>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>GET  /v1/prompts                              built-in templates, models, pinned base specs
@@ -85,7 +85,7 @@ POST /v1/sites/:site/jobs/prompt
 
 GET    /v1/me/recipes            POST /v1/me/recipes { "draft": … }     DELETE /v1/me/recipes/:id
 GET    /v1/sites/:site/jobs/:id/results?format=jsonl</code></pre></div>
-<p>Buyers can use the same prompts in market orders: choose a "Prompt:" job in the buyer console, or put a <code>generate</code> job spec in a signed order (<a href="/docs/job-spec/">job spec</a>).</p>
+<p>Buyers can use the same prompts in market orders, by choosing a "Prompt:" job in the buyer console or by including a <code>generate</code> job spec in a signed order (see <a href="/docs/job-spec/">Job spec</a>).</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/perpetual-jobs/"><small>Next</small>Perpetual jobs</a></nav>
 </main>

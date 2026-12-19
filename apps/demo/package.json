@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "PageWatt demo site: Aesop's Fables, searchable by meaning, indexed by its readers.",
+  "description": "PageWatt demo site: Aesop's Fables, searchable by meaning, indexed in its readers' browsers.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.ts",

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Keep my site index up to date automatically (step by step) · PageWatt docs</title>
-<meta name="description" content="PageWatt checks your sitemap on a schedule and processes only new or changed pages. The search box uses the result by itself.">
+<title>Keep a search index up to date (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide sets up a job that checks the sitemap at regular intervals and processes only new or changed pages. The search box uses the updated index automatically.">
 <meta name="pagewatt-feature" content="perpetualJobs">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,30 +39,30 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Keep my site index up to date automatically</h1>
-<p class="lead">PageWatt checks your sitemap on a schedule and processes only new or changed pages. The search box uses the result by itself.</p>
+<h1>Keep a search index up to date</h1>
+<p class="lead">This guide sets up a job that checks the sitemap at regular intervals and processes only new or changed pages. The search box uses the updated index automatically.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
-<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Every 24 hours</span><em aria-hidden="true">&rarr;</em><span>PageWatt reads your sitemap again</span><em aria-hidden="true">&rarr;</em><span>New and changed pages only</span><em aria-hidden="true">&rarr;</em><span>Search box and results stay current</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>A verified site</li><li>A sitemap with <code>&lt;lastmod&gt;</code> dates (most blogs have them)</li><li>For the search index: an API key</li></ul></div></div>
-<p class="note">Prompt jobs (summaries, tags, your own task) have a dashboard checkbox. For the search index it is one API call.</p>
+<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Every 24 hours</span><em aria-hidden="true">&rarr;</em><span>PageWatt reads the sitemap</span><em aria-hidden="true">&rarr;</em><span>New and changed pages are processed</span><em aria-hidden="true">&rarr;</em><span>The index is updated</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>Requirements</b><ul><li>A verified site</li><li>A sitemap, preferably with <code>&lt;lastmod&gt;</code> dates</li><li>An API key, for the search index</li></ul></div></div>
+<p class="note">Prompt jobs, such as summaries and tags, have a setting in the dashboard. For the search index, an API call is needed.</p>
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Prompt jobs: tick the box</h3><p>Your site, <strong>2. Workload</strong>, <strong>Run a prompt</strong>. Before you press <strong>Start the prompt job</strong>, tick <strong>Keep it running</strong> and choose how often (every 6 to 720 hours; 24 is a good start).</p><p class="sbs-check">the job stays "running" after it catches up, and grows when you publish.</p></li>
-<li><h3>Search index: make an API key</h3><p>Your site page, <strong>API keys</strong>, label <code>index</code>, <strong>Create API key</strong>. Copy it: it is shown once.</p></li>
-<li><h3>Search index: one call</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
+<li><h3>Prompt jobs: select the option</h3><p>Open the site, <strong>2. Workload</strong> and <strong>Run a prompt</strong>. Before pressing <strong>Start the prompt job</strong>, select <strong>Keep it running</strong> and choose an interval between 6 and 720 hours.</p><p class="sbs-check">the job remains "running" after all pages have been processed, and new pages are added to it.</p></li>
+<li><h3>Search index: create an API key</h3><p>On the page of the site, open <strong>API keys</strong>, enter the label <code>index</code> and press <strong>Create API key</strong>. Copy the key, which is displayed only once.</p></li>
+<li><h3>Search index: create the job</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
   -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
-  -d '{&quot;watchHours&quot;: 24}'</code></pre></div><p class="sbs-check">a search-index job that stays running and picks up new pages.</p></li>
-<li><h3>Use &quot;latest&quot; in your search box</h3><p>The dashboard's search box snippet already says <code>job="latest"</code>, so nothing to change on your pages.</p></li>
-<li><h3>Optional: be told about each run</h3><p>Your site page, <strong>Webhook</strong>, paste a URL you own, press <strong>Set webhook</strong>, then <strong>Send a test</strong>.</p></li>
+  -d '{&quot;watchHours&quot;: 24}'</code></pre></div><p class="sbs-check">a search-index job remains active and processes new pages.</p></li>
+<li><h3>Check the search box</h3><p>The code provided by the dashboard contains <code>job="latest"</code>, which selects the most recent index. The pages do not have to be changed.</p></li>
+<li><h3>Set up notifications (optional)</h3><p>On the page of the site, under <strong>Webhook</strong>, enter a URL, press <strong>Set webhook</strong> and then <strong>Send a test</strong>. The webhook is called when the work is complete.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Pages are processed again every time</strong></dt><dd>Your sitemap has no lastmod dates, so PageWatt cannot tell what changed. Add them (most CMS plugins can).</dd><dt><strong>401 error</strong></dt><dd>The key is wrong or revoked. Keys only work on their own site.</dd></dl>
-<h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/search-box/">Back to the search box</a></li><!--@if perpetualJobs--><li><a href="/docs/perpetual-jobs/">Perpetual jobs reference</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>All pages are read again each time</strong></dt><dd>The sitemap has no lastmod dates, so PageWatt has to read each page to detect changes. Most CMS plugins for sitemaps can add these dates.</dd><dt><strong>Error 401</strong></dt><dd>The key is wrong or has been revoked. A key is valid only for the site on which it was created.</dd></dl>
+<h2>Related guides</h2>
+<ul><li><a href="/docs/step-by-step/search-box/">Add a search box to a site</a></li><!--@if perpetualJobs--><li><a href="/docs/perpetual-jobs/">Perpetual jobs reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/own-task/"><small>Previous</small>Write my own task in plain words</a><!--@else--><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Tag every article with a topic</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if prompts--><a class="prev" href="/docs/step-by-step/own-task/"><small>Previous</small>Create a custom prompt job</a><!--@else--><!--@if prompts--><a class="prev" href="/docs/step-by-step/tag-articles/"><small>Previous</small>Assign topics to pages</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Extract text from scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Transcribe a podcast</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

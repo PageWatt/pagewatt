@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "The public website at pagewatt.com: home, why page, explainers, docs and trust pages.",
+  "description": "The public website at pagewatt.com: home, background, explainers, docs and trust pages.",
   "type": "module",
   "scripts": {
     "dev": "vite",

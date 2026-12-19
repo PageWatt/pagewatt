@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Get the text of scanned pages (OCR) (step by step) · PageWatt docs</title>
-<meta name="description" content="The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.">
+<title>Extract text from scanned pages (OCR) (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide extracts the text of scanned pages, posters and other images of text on a site, so that it can be searched or read by screen readers.">
 <meta name="pagewatt-feature" content="images">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,28 +39,28 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Get the text of scanned pages (OCR)</h1>
-<p class="lead">The text inside scanned pages, posters and images of text on your site, so it can be searched and read aloud.</p>
+<h1>Extract text from scanned pages (OCR)</h1>
+<p class="lead">This guide extracts the text of scanned pages, posters and other images of text on a site, so that it can be searched or read by screen readers.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
-<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Scanned image on your page</span><em aria-hidden="true">&rarr;</em><span>Reader's browser reads the text (OCR)</span><em aria-hidden="true">&rarr;</em><span>Text per image, ready to publish or index</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>Scans published as images on your pages</li></ul></div></div>
+<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Scanned image on a page</span><em aria-hidden="true">&rarr;</em><span>Text recognition (OCR) in a reader's browser</span><em aria-hidden="true">&rarr;</em><span>Text for each image</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>Requirements</b><ul><li>A verified site with the runner installed</li><li>A sitemap</li><li>Scans published as images on the pages of the site</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong>. In <strong>2. Workload</strong>, press <strong>Alt text, OCR and image search</strong>.</p></li>
-<li><h3>Pick OCR</h3><p><strong>Job</strong>: <strong>OCR (text of scanned pages and images of text)</strong>.</p></li>
-<li><h3>Untick the box</h3><p>Untick <strong>Only images with no alt attribute</strong> so every scan is read, even ones with a short alt text.</p></li>
-<li><h3>Press Describe the images</h3><p class="sbs-check">a job in the Workload table.</p></li>
-<li><h3>Get the text</h3><p>Press <strong>Results</strong> or <strong>JSONL</strong> on the job: one line per image, with its address and its text.</p></li>
+<li><h3>Choose OCR</h3><p>Under <strong>Job</strong>, choose <strong>OCR (text of scanned pages and images of text)</strong>.</p></li>
+<li><h3>Remove the filter</h3><p>Clear <strong>Only images with no alt attribute</strong>, so that scans with a short alt text are also processed.</p></li>
+<li><h3>Press Describe the images</h3><p class="sbs-check">a job appears in the Workload table.</p></li>
+<li><h3>Download the text</h3><p>Press <strong>Results</strong> or <strong>JSONL</strong> on the job. The file contains one line per image, with its address and text.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Text is jumbled</strong></dt><dd>OCR works best on clean, straight scans at a readable size. Very small or handwritten text is hard.</dd><dt><strong>Scans are PDFs</strong></dt><dd>Only images on your pages are read today; publish page images (JPEG, PNG, WebP) alongside the PDF.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if images--><li><a href="/docs/step-by-step/alt-text/">Add alt text to my images</a></li><!--@endif--><li><a href="/docs/step-by-step/search-box/">Make the text searchable</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The text is disordered</strong></dt><dd>OCR works best on clean, straight scans with text of a readable size. Results are poor for handwriting and very small text.</dd><dt><strong>The scans are PDF files</strong></dt><dd>At present, only images on the pages of a site are read. Images of the pages (JPEG, PNG, WebP) can be published together with the PDF file.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if images--><li><a href="/docs/step-by-step/alt-text/">Add alt text to images</a></li><!--@endif--><li><a href="/docs/step-by-step/search-box/">Add a search box to a site</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Transcribe a podcast</a><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Assign topics to pages</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Create a custom prompt job</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep a search index up to date</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a><!--@endif--><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

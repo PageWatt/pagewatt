@@ -62,7 +62,7 @@ function view(t: Impact, mine: boolean): string {
       <div class="table-wrap"><table><tr><th>For</th><th class="num">Tasks</th><th class="num">Credits</th></tr>
         ${MODES.map(([m, label]) => `<tr><td>${label}</td><td class="num">${num(t.byMode[m]?.tasks ?? 0)}</td><td class="num">${credits(t.byMode[m]?.credits ?? 0)}</td></tr>`).join('')}
       </table></div>
-      <p class="small muted">1 credit = 1 reference second, a standard unit of GPU work. ${mine ? 'Your credits are a record of what you gave: they are not money, and they can never be sold or transferred.' : ''}</p>
+      <p class="small muted">1 credit = 1 reference second, a standard unit of GPU work. ${mine ? 'Credits are a record of the work done. They are not money and cannot be sold or transferred.' : ''}</p>
     </div>
     ${t.sites.length ? `<div class="card"><h2>Sites</h2><div class="table-wrap"><table><tr><th>Site</th><th class="num">Tasks</th></tr>
       ${t.sites.map(s => `<tr><td>${esc(s.domain)}</td><td class="num">${num(s.tasks)}</td></tr>`).join('')}</table></div></div>` : ''}
@@ -94,7 +94,7 @@ function drawCard(canvas: HTMLCanvasElement, t: Impact) {
     g.fillStyle = '#141413'; g.font = font(700, 72); g.fillText(n, x, y);
     g.fillStyle = '#6b6b66'; g.font = font(400, 28); g.fillText(l, x, y + 44);
   });
-  g.fillStyle = '#6b6b66'; g.font = font(400, 24); g.fillText('readerpower for the web · pagewatt.com', 70, 590);
+  g.fillStyle = '#6b6b66'; g.font = font(400, 24); g.fillText('AI work done in readers\' browsers · pagewatt.com', 70, 590);
 }
 
 function shareCard(t: Impact, mine: boolean): string {
@@ -108,7 +108,7 @@ function shareCard(t: Impact, mine: boolean): string {
         <h2 class="spaced">Public link</h2>
         ${link ? `<p>Anyone with this link sees the totals above (not your keys): <a href="${esc(link)}">${esc(link)}</a></p>
           <div class="row"><button id="copy">Copy link</button><button id="unshare" class="danger">Make private again</button></div>`
-        : `<p class="muted small">This page is private: only this browser can see it. A public link shows the totals and sites above, never your keys.</p>
+        : `<p class="muted small">This page is private and can be seen only in this browser. A public link shows the totals and sites above, but not your keys.</p>
           <div class="row"><button id="share" class="primary">Create a public link</button></div>`}
         <div id="share-msg"></div>` : ''}
     </div>`;
@@ -138,7 +138,7 @@ async function mine() {
   const t = await call<Impact>('POST', '/impact', { keys: k });
   app.innerHTML = `
     <h1>Your impact</h1>
-    <p class="muted">${t.since ? `Since ${esc(t.since)}, on ${num(t.days)} day${t.days === 1 ? '' : 's'}.` : 'Nothing recorded yet: work is counted as soon as your browser submits its first tasks.'}
+    <p class="muted">${t.since ? `Since ${esc(t.since)}, on ${num(t.days)} day${t.days === 1 ? '' : 's'}.` : 'No work has been recorded yet. It is counted when your browser submits its first tasks.'}
       Counting ${k.length} site key${k.length === 1 ? '' : 's'} from this browser. Private unless you share it.</p>
     ${view(t, true)}
     ${shareCard(t, true)}
@@ -175,7 +175,7 @@ async function shared(id: string) {
       It runs small AI jobs on public pages for the sites they read.</p>
       ${view(t, false)}
       ${shareCard(t, false)}
-      <p class="small muted">PageWatt is opt-in only: nothing runs without the reader's choice, a meter shows the work, and it stops when the tab is hidden.</p>`;
+      <p class="small muted">PageWatt runs only with the reader's consent. A meter shows the work, which stops when the tab is hidden.</p>`;
     wireCard(t);
   } catch (e) {
     app.innerHTML = `<h1>Not found</h1><p class="muted">${esc((e as Error).message)}</p>`;

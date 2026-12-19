@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tag every article with a topic (step by step) · PageWatt docs</title>
-<meta name="description" content="Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.">
+<title>Assign topics to pages (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide assigns each page of a site one topic from a given list, such as &quot;recipes&quot; or &quot;travel&quot;, using a small AI model in readers' browsers.">
 <meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,32 +39,32 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Tag every article with a topic</h1>
-<p class="lead">Each page gets one topic from your list (&quot;recipes&quot;, &quot;travel&quot;, &quot;politics&quot;), picked by a small AI model in readers' browsers.</p>
+<h1>Assign topics to pages</h1>
+<p class="lead">This guide assigns each page of a site one topic from a given list, such as &quot;recipes&quot; or &quot;travel&quot;, using a small AI model in readers' browsers.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Run a prompt over your pages</h4><div class="sbs-row"><span class="sbs-mut">Or start from</span><span class="sbs-in">Classify into your labels</span></div><div class="sbs-row"><span class="sbs-mut">Output: One label from a list</span></div><span class="sbs-in">recipes, travel, politics</span><div class="sbs-row"><span class="sbs-btn">Run preview</span><span class="sbs-btn sbs-btn--p">Start the prompt job</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>10 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>A short list of topics</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>10 minutes, then reader visits</div><div><b>Requirements</b><ul><li>A verified site with the runner installed</li><li>A sitemap</li><li>A short list of topics</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to your site.</p></li>
-<li><h3>Pick the prompt job</h3><p>In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
-<li><h3>Start from the template</h3><p>In <strong>Or start from</strong>, choose <strong>Classify into your labels</strong>.</p><p class="sbs-check">an instruction already written, and Output set to "One label from a list".</p></li>
-<li><h3>Type your topics</h3><p>In <strong>Labels (comma separated)</strong>, type 3 to 10 short topics:</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>recipes, travel, politics, science, sport</code></pre></div></li>
-<li><h3>Try it on 3 pages first</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>. Paste 1 to 3 of your article addresses, one per line. Press <strong>Run preview</strong>. The first time, your browser downloads the model (290 MB, then cached). Needs Chrome or Edge with WebGPU.</p><p class="sbs-check">a small table: each page and the topic picked.</p></li>
-<li><h3>Fix the list if needed</h3><p>Wrong topics? Make labels clearer ("home cooking" instead of "food") and preview again. Answers outside your list are never stored: they are retried.</p></li>
-<li><h3>Start it</h3><p>Check the sitemap address under the form, then press <strong>Start the prompt job</strong>.</p><p class="sbs-check">a job called topics in the Workload table.</p></li>
-<li><h3>Get the results</h3><p>When pages are done, press <strong>Results</strong> or <strong>JSONL</strong> on the job: one line per page, with its address and its topic.</p></li>
-<li><h3>Optional: save it</h3><p>Press <strong>Save as a recipe</strong>, give it a name. Your team can start the same job from <strong>Or start from</strong> → <strong>Your recipes</strong>.</p></li>
+<li><h3>Open the prompt form</h3><p>In <strong>2. Workload</strong>, press <strong>Run a prompt</strong>.</p></li>
+<li><h3>Choose the template</h3><p>In <strong>Or start from</strong>, choose <strong>Classify into your labels</strong>.</p><p class="sbs-check">an instruction is filled in, and Output is set to "One label from a list".</p></li>
+<li><h3>Enter the topics</h3><p>In <strong>Labels (comma separated)</strong>, enter 3 to 10 short topics:</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>recipes, travel, politics, science, sport</code></pre></div></li>
+<li><h3>Preview on three pages</h3><p>Open <strong>Preview on up to 3 pages, in this browser</strong>. Enter the addresses of one to three articles, one per line, and press <strong>Run preview</strong>. The first preview downloads the model (290 MB), which is then cached. Chrome or Edge with WebGPU is required.</p><p class="sbs-check">a table shows each page and the topic assigned to it.</p></li>
+<li><h3>Adjust the list</h3><p>If some topics are wrong, use more specific labels, such as "home cooking" in place of "food", and repeat the preview. Answers that are not in the list are not stored, and the task is repeated.</p></li>
+<li><h3>Start the job</h3><p>Check the address of the sitemap below the form, then press <strong>Start the prompt job</strong>.</p><p class="sbs-check">a job named topics appears in the Workload table.</p></li>
+<li><h3>Download the results</h3><p>When the work is done, press <strong>Results</strong> or <strong>JSONL</strong> on the job. The file contains one line per page, with its address and topic.</p></li>
+<li><h3>Save the recipe (optional)</h3><p>Press <strong>Save as a recipe</strong> and enter a name. Other members of the organization can then start the same job from <strong>Or start from</strong> → <strong>Your recipes</strong>.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Preview says no WebGPU</strong></dt><dd>Use a recent Chrome or Edge on a computer. Readers whose GPU lacks WebGPU or 16-bit math (shader-f16) skip this job.</dd><dt><strong>Some pages get odd topics</strong></dt><dd>Small models make mistakes. Check a sample before publishing tags on your site.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if prompts--><li><a href="/docs/step-by-step/own-task/">Write my own task in plain words</a></li><!--@endif--><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Tag new articles automatically</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The preview reports that WebGPU is missing</strong></dt><dd>Use a recent version of Chrome or Edge on a computer. Readers whose device does not support WebGPU with 16-bit arithmetic (shader-f16) do not receive this job.</dd><dt><strong>Some topics are wrong</strong></dt><dd>Small models make mistakes. Samples should be checked before the topics are published.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if prompts--><li><a href="/docs/step-by-step/own-task/">Create a custom prompt job</a></li><!--@endif--><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Process new pages automatically</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to my images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@endif--><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><!--@if images--><a class="prev" href="/docs/step-by-step/ocr/"><small>Previous</small>Extract text from scanned pages (OCR)</a><!--@else--><!--@if images--><a class="prev" href="/docs/step-by-step/alt-text/"><small>Previous</small>Add alt text to images</a><!--@else--><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Transcribe a podcast</a><!--@endif--><!--@endif--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Create a custom prompt job</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep a search index up to date</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

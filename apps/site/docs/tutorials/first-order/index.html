@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Place your first market order · PageWatt docs</title>
-<meta name="description" content="Tutorial: become a buyer, make a signing key, sign an order, pass review and follow fills and receipts.">
+<title>Place a market order · PageWatt docs</title>
+<meta name="description" content="Tutorial: how to create a buyer profile and a signing key, sign an order, and follow its review, execution and receipts.">
 <!--@head-->
 </head>
 <body>
@@ -13,22 +13,22 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
-<h1>Place your first market order</h1>
-<p class="lead">Buy batch work on public data. Your order is signed with your own key, checked automatically, reviewed once, then put on the public order book.</p>
+<h1>Place a market order</h1>
+<p class="lead">This tutorial explains how to order batch processing of public data on the market. The order is signed with the buyer's key, checked automatically, reviewed if necessary, and then added to the public order book.</p>
 </header>
 <article class="prose">
-<p><strong>Shortest path:</strong> the <code>pagewatt</code> library does the key, signing, slicing and results for you, in Python (<code>pip install pagewatt</code>) or JavaScript (<code>npm install pagewatt</code>). See <a href="/docs/orders/#from-python">From Python</a>. The steps below do the same by hand, with the repository's script.</p>
+<p><strong>Use of a library.</strong> The <code>pagewatt</code> library creates the key, signs the order, divides large batches and retrieves the results. It is available for Python (<code>pip install pagewatt</code>) and JavaScript (<code>npm install pagewatt</code>), as described under <a href="/docs/orders/#from-python">Python library</a>. The following steps show the same procedure with the script in the repository.</p>
 <ol class="steps">
-<li><h3>Become a buyer</h3>
-<p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> (same login as site owners) and create a buyer profile. Save a card on the Stripe-hosted page under Billing: verified work is charged in hourly batches.</p></li>
-<li><h3>Make a signing key</h3>
-<p>In the console (Signing keys), or on your machine with the command line from the repository:</p>
+<li><h3>Create a buyer profile</h3>
+<p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> and create a buyer profile. The login is the same as for site owners. Register a card on the Stripe page under Billing. Verified work is charged in hourly batches.</p></li>
+<li><h3>Create a signing key</h3>
+<p>The key can be created in the console, under Signing keys, or on the command line with the script in the repository:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts key my-laptop
 # Wrote pagewatt-buyer-key-&lt;kid&gt;.json (secret).
 # Register this public key in the dashboard: &lt;x&gt;</code></pre></div>
-<p>Register the printed public key. The private file never leaves your machine; it places orders in your name.</p></li>
+<p>Register the public key that is printed. The private key file remains on the buyer's machine and must be kept safe, since it can be used to place orders in the buyer's name.</p></li>
 <li><h3>Write the order</h3>
-<p>Start from a preset (<code>GET /v1/buy/presets</code> returns the embed and transcription job templates with their unit and last price). <code>job.source</code> lists up to 50 public https URLs; each input names the public page it comes from. For more, give the order a <code>from</code> (sitemap, URLs or list file) instead of inputs: see <a href="/docs/orders/">orders</a>.</p>
+<p>Templates for embedding and transcription jobs, with their unit and last price, are available from <code>GET /v1/buy/presets</code>. <code>job.source</code> lists up to 50 public https URLs, and each input names the public page from which it was taken. For a larger number of pages, the order can contain <code>from</code> (a sitemap, URLs or a list file) in place of the inputs (see <a href="/docs/orders/">Buyer orders and signing</a>).</p>
 <div class="code"><div class="code__head"><span>json</span></div><pre><code>{
   &quot;v&quot;: 1,
   &quot;job&quot;: {
@@ -48,16 +48,16 @@
   ],
   &quot;bid&quot;: { &quot;usdPerUnit&quot;: 0.02, &quot;budgetUsd&quot;: 5, &quot;deadline&quot;: &quot;2027-01-31T00:00:00Z&quot; }
 }</code></pre></div>
-<p>Price: <code>usdPerUnit</code> in the market's unit (here 1M tokens), or <code>usdPerHour</code> per reference hour.</p></li>
-<li><h3>Sign and send</h3>
+<p>The price is given as <code>usdPerUnit</code>, in the unit of the market (here 1 million tokens), or as <code>usdPerHour</code>, per reference hour.</p></li>
+<li><h3>Sign and send the order</h3>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts order order.json pagewatt-buyer-key-&lt;kid&gt;.json</code></pre></div>
-<p>The script adds <code>kid</code> and <code>created</code>, signs the exact text with Ed25519 and posts it to <code>POST /v1/buy/orders</code>. The console does the same in the browser from your key file.</p></li>
+<p>The script adds <code>kid</code> and <code>created</code>, signs the exact text with Ed25519 and sends it to <code>POST /v1/buy/orders</code>. The console performs the same steps in the browser with the key file.</p></li>
 <li><h3>Checks and review</h3>
-<p>Automated checks: approved runtime, hash-pinned model with a reference speed, public sources, three sample pages fetched anonymously (unreachable: refused; text not found: flagged), personal-data patterns flagged. A new buyer's first orders wait for review with the job created and paused. Approved, the bid joins the public book.</p></li>
-<li><h3>Follow fills</h3>
+<p>The platform checks that the runtime is approved, that the model is identified by its hash and has a reference speed, and that the sources are public. It retrieves three sample pages anonymously. The order is refused if they cannot be reached, and flagged if the text is not found or if it contains patterns of personal data. The first orders of a new buyer are held for review, with the job created but paused. After approval, the bid is added to the public order book.</p></li>
+<li><h3>Follow the execution</h3>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts status &lt;order-id&gt;
 # or: curl https://api.pagewatt.com/v1/buy/orders/&lt;order-id&gt;</code></pre></div>
-<p>State, spend against budget, tasks done, receipts and the results URL. Then <a href="/docs/tutorials/verify-receipt/">verify a receipt</a>.</p></li>
+<p>The order page shows the status, the amount spent in relation to the budget, the completed tasks, the receipts and the URL of the results. A separate tutorial explains how to <a href="/docs/tutorials/verify-receipt/">verify a receipt</a>.</p></li>
 </ol>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/alt-text/"><small>Previous</small>Add alt text to your images</a><a class="next" href="/docs/tutorials/verify-receipt/"><small>Next</small>Verify a receipt</a></nav>

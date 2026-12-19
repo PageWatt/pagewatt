@@ -2,11 +2,11 @@
 // The same words are on pagewatt.com/docs/glossary/. Keep both in step.
 
 export const GLOSSARY = {
-  'reference-hour': 'A standard unit of GPU work: what a typical laptop graphics chip (Intel Iris Xe class) does in one hour. Faster devices do more than one reference hour in an hour of real time. Prices for selling capacity are per reference hour.',
-  credit: '1 credit = 1 reference second, a standard unit of GPU work. Credits are earned when your readers help other sites and spent on outside help for your jobs. They are not money and cannot be transferred.',
-  'market-unit': 'What a market prices: 1M tokens for text embeddings (about 750,000 words), 1 hour of audio for transcription, 1M characters for other text tasks, 1,000 images for image tasks.',
-  'clearing-price': 'The single price at which the last auction matched buyers and sellers. Every seller is paid it, never less than their own lowest price; every buyer pays it, never more than their max price.',
-  'double-checked': 'Part of the work is done twice by different browsers, or checked against known answers, to catch wrong or fake results.'
+  'reference-hour': 'A standard unit of GPU work, equal to the work done by a typical laptop graphics processor in one hour. Faster devices complete more than one reference hour in an hour of real time. Prices for selling capacity are per reference hour.',
+  credit: 'One credit equals one reference second, a standard unit of GPU work. Credits are earned when your readers work for other sites and are spent on outside help for your jobs. They are not money and cannot be transferred.',
+  'market-unit': 'The quantity to which a market price refers: 1M tokens for text embeddings (about 750,000 words), 1 hour of audio for transcription, 1M characters for other text tasks, 1,000 images for image tasks.',
+  'clearing-price': 'The single price at which buyers and sellers traded in the last auction. It is never below a seller\'s lowest price or above a buyer\'s maximum price.',
+  'double-checked': 'Part of the work is done twice by different browsers, or checked against known answers, in order to detect wrong or falsified results.'
 } as const;
 export type Term = keyof typeof GLOSSARY;
 

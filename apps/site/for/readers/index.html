@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt for readers</title>
-<meta name="description" content="Support the sites you read without ads: lend a capped, visible slice of your browser's GPU, only when you say yes. No account, no personal data, stop with one click.">
+<title>Information for readers · PageWatt</title>
+<meta name="description" content="How PageWatt works for readers of a website: what runs in the browser after consent, how much it uses, which data is stored and how to stop it.">
 <!--@head-->
 </head>
 <body>
@@ -12,19 +12,19 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">For readers</span>
-      <h1 class="h1 reveal" style="--d:80">Support the sites you read with a little computing power, not your attention.</h1>
-      <p class="lead reveal" style="--d:160">When a site uses PageWatt, it asks you first. Say yes, and while you read, your browser does small AI jobs for that site. You see a meter the whole time and can stop with one click. Say no, and nothing runs.</p>
-      <p class="paper__links reveal" style="--d:240"><a href="https://demo.pagewatt.com/">Try it on the demo site</a><a href="https://impact.pagewatt.com/">Your impact</a><a href="/docs/wipe/">Remove your data</a></p>
+      <h1 class="h1 reveal" style="--d:80">PageWatt for readers</h1>
+      <p class="lead reveal" style="--d:160">A website that uses PageWatt asks its readers for permission to use part of their computer's processing power. If a reader agrees, the browser runs small AI jobs for the site while the page is being read. A meter is displayed during this time, with a button to stop. If the reader refuses, nothing runs.</p>
+      <p class="paper__links reveal" style="--d:240"><a href="https://demo.pagewatt.com/">Demonstration site</a><a href="https://impact.pagewatt.com/">Contribution page</a><a href="/docs/wipe/">Data removal</a></p>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">What you get</span><h2 class="h2 reveal">A fair way to pay.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Benefits</span><h2 class="h2 reveal">What readers receive</h2></div>
       <div class="grid grid--3">
-        <div class="card reveal"><h3>Fewer ads, or none</h3><p>That's the idea of the deal, and each site decides how it rewards readers who lend compute. PageWatt itself never shows ads.</p></div>
-        <div class="card reveal" style="--d:80"><h3>Useful work you can point to</h3><p>The search box on the site you read, transcripts of public recordings, alt text that makes images readable to everyone.</p></div>
-        <div class="card reveal" style="--d:160"><h3>A private impact page</h3><p>Tasks done, pages read without ads, sites helped. Private by default, tied to a random key in your browser. Share it only if you want.</p></div>
+        <div class="card reveal"><h3>Reduced advertising</h3><p>A site can hide advertisements for readers who lend computing power. Each site decides whether and how to do this. PageWatt itself does not display advertising.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Site features</h3><p>The work can provide a search function for the site, transcripts of public recordings, and text descriptions of images for people who use screen readers.</p></div>
+        <div class="card reveal" style="--d:160"><h3>Contribution page</h3><p>A personal page lists the tasks completed, the pages read without advertising and the sites helped. It is linked to a random key in the browser and is private unless the reader chooses to share it.</p></div>
       </div>
     </div>
   </section>
@@ -32,19 +32,19 @@
   <section class="section section--sunken">
     <div class="wrap split">
       <div class="split__sticky">
-        <span class="eyebrow reveal">What it costs you</span>
-        <h2 class="h2 reveal">A capped slice of a chip that was idle.</h2>
-        <p class="lead reveal">We would rather you know exactly what you are lending.</p>
+        <span class="eyebrow reveal">Resource use</span>
+        <h2 class="h2 reveal">Resources used on the device</h2>
+        <p class="lead reveal">The table lists what is used while a reader is lending.</p>
       </div>
       <div class="table-wrap reveal">
         <table class="compare">
           <tbody>
-            <tr><td>GPU</td><td>At most 30% by default, only while the tab is open and in view. Pauses when you switch tabs.</td></tr>
-            <tr><td>CPU</td><td>Used only when your browser has no WebGPU, and always capped at 30%.</td></tr>
-            <tr><td>Download</td><td>The AI model, once per site (browsers keep separate caches per site). The banner says how big, for example about 90 MB for search. Default limit 320 MB per model.</td></tr>
-            <tr><td>Battery</td><td>Work uses power. Phones are off by default.</td></tr>
-            <tr><td>Noise</td><td>GPU work is capped at 30%. CPU work at high load can be noisy, which is why it is capped too.</td></tr>
-            <tr><td>Data about you</td><td>None. You're a random key kept in your browser; our servers only see a hash of it.</td></tr>
+            <tr><td>GPU</td><td>At most 30% by default, and only while the tab is open and visible. Work pauses when the reader changes tabs.</td></tr>
+            <tr><td>CPU</td><td>Used only if the browser does not support WebGPU, and limited to 30%.</td></tr>
+            <tr><td>Download</td><td>The AI model is downloaded once per site, because browsers keep a separate cache for each site. The banner states the size, which is about 90 MB for search. The default limit is 320 MB per model.</td></tr>
+            <tr><td>Battery</td><td>The work uses power. Phones are excluded by default.</td></tr>
+            <tr><td>Noise</td><td>Sustained CPU work can make a fan audible. Both GPU and CPU use are limited to 30%.</td></tr>
+            <tr><td>Personal data</td><td>None is collected. The browser is identified by a random key stored on the device, and PageWatt's servers receive only a hash of it.</td></tr>
           </tbody>
         </table>
       </div>
@@ -53,13 +53,13 @@
 
   <section class="section">
     <div class="wrap split">
-      <div class="split__sticky"><span class="eyebrow reveal">What you control</span><h2 class="h2 reveal">Everything, from one small meter.</h2></div>
+      <div class="split__sticky"><span class="eyebrow reveal">Controls</span><h2 class="h2 reveal">Controls available to readers</h2></div>
       <ul class="list-check reveal">
-        <li><b>Yes or no, per site.</b> Your answer is remembered on that site only. "No thanks" stays until you choose otherwise.</li>
-        <li><b>What you agreed to.</b> The banner names the site's own jobs and, if the site allows it, other sites or paying customers. Your yes covers only what was named; anything new asks again.</li>
-        <li><b>Pause and Stop.</b> On the meter, always visible. Stop means "don't ask me again on this site".</li>
-        <li><b>Where it runs.</b> Only in a visible tab, never in the background, never on a phone unless you turn it on.</li>
-        <li><b>Your impact page.</b> Private by default; a public link can be made private again by anyone holding one of its keys.</li>
+        <li><b>Consent per site.</b> The answer applies only to the site where it was given. A refusal is remembered until the reader changes it.</li>
+        <li><b>Scope of consent.</b> The banner names the site's own jobs and, if the site allows it, work for other sites or paying customers. Consent covers only what was named, and the reader is asked again before anything else runs.</li>
+        <li><b>Pause and stop.</b> Both buttons are on the meter. After Stop, the site does not ask again.</li>
+        <li><b>Visibility.</b> Work runs only in a visible tab. It does not run on a phone unless the reader enables it.</li>
+        <li><b>Contribution page.</b> The page is private by default. A public link can be made private again by anyone who holds one of its keys.</li>
       </ul>
     </div>
   </section>
@@ -67,13 +67,13 @@
 
   <section class="section">
     <div class="wrap wrap--narrow">
-      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions readers ask.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Frequently asked questions</h2></div>
       <div class="faq reveal">
-        <details><summary>Is this crypto mining?</summary><div class="faq__a"><p>No. There is no coin, no token and no mining. Jobs can only run approved AI runtimes with models pinned by hash, in a sandbox with no network of its own. A hashed program that isn't a model must be reviewed before it can ever run.</p></div></details>
-        <details><summary>What content will my browser see?</summary><div class="faq__a"><p>Public content: the site's own pages and public recordings.<!--@if fragmented--> Some paying jobs are "fragmented": short pieces of text whose names, emails and numbers the customer replaced with placeholders such as [NAME_2].<!--@endif--> Private work never reaches readers. See <a href="/docs/privacy-levels/">privacy levels</a>.</p></div></details>
-        <details><summary>Can the site see my files or what I type?</summary><div class="faq__a"><p>No. The work runs in a sandboxed Web Worker that only receives public content to process. On a search page, your query is turned into numbers in your own browser and never sent to PageWatt.</p></div></details>
-        <details><summary>Do I earn money?</summary><div class="faq__a"><p>No, and that's deliberate. Contributor credits record what you did; they are non-transferable and never cash. When a site sells capacity, the site is paid, not individual readers.</p></div></details>
-        <details><summary>Why does it download a model?</summary><div class="faq__a"><p>The AI runs on your device, so it needs the model file. It comes from public CDNs (Hugging Face, jsDelivr), is checked file by file against its hash, and is cached. The banner shows the size before you agree.</p></div></details>
+        <details><summary>Is PageWatt a form of cryptocurrency mining?</summary><div class="faq__a"><p>No. PageWatt has no coin or token. Jobs can use only approved AI runtimes and models identified by their hash, in a sandbox without network access of its own. Any other program must be reviewed before it can run.</p></div></details>
+        <details><summary>Which content does the browser process?</summary><div class="faq__a"><p>It processes public content, such as the site's own pages and public recordings.<!--@if fragmented--> Some paid jobs are "fragmented". They consist of short pieces of text in which the customer has replaced names, email addresses and numbers with placeholders such as [NAME_2].<!--@endif--> Private work is not sent to readers. See <a href="/docs/privacy-levels/">privacy levels</a>.</p></div></details>
+        <details><summary>Can the site see the reader's files or typing?</summary><div class="faq__a"><p>No. The work runs in an isolated Web Worker that receives only the content to be processed. On a page with PageWatt search, the query is converted to numbers in the reader's own browser and is not sent to PageWatt.</p></div></details>
+        <details><summary>Are readers paid?</summary><div class="faq__a"><p>No. Contributor credits record the work done and cannot be transferred or exchanged for money. When a site sells capacity, the payment goes to the site.</p></div></details>
+        <details><summary>Why is a model downloaded?</summary><div class="faq__a"><p>The AI model runs on the reader's device and has to be present there. It is downloaded from a public content delivery network (Hugging Face or jsDelivr), each file is checked against its hash, and the files are cached. The size is shown before the reader agrees.</p></div></details>
       </div>
     </div>
   </section>

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tag and describe every page · PageWatt docs</title>
-<meta name="description" content="Tutorial: write meta descriptions and topic labels for every public page of your site with a prompt job, preview it, keep it running, download the results.">
+<title>Tag and describe pages · PageWatt docs</title>
+<meta name="description" content="Tutorial: how to write meta descriptions and topic labels for the public pages of a site with a prompt job, preview the results and download them.">
 <meta name="pagewatt-feature" content="prompts">
 <!--@head-->
 </head>
@@ -14,36 +14,36 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
-<h1>Tag and describe every page</h1>
-<p class="lead">In about 15 minutes: a prompt job that writes a meta description and a topic for each page of your site, keeps up with new pages, and gives you a JSONL file.</p>
+<h1>Tag and describe pages</h1>
+<p class="lead">This tutorial creates a prompt job that writes a meta description and a topic for each page of a site and also processes pages added later. The results are downloaded as a JSONL file. The setup takes about 15 minutes.</p>
 </header>
 <article class="prose">
-<h2>What you need</h2>
+<h2>Requirements</h2>
 <ul>
-<li>A verified site with the runner installed, and a sitemap of public pages.</li>
-<li>Chrome or Edge with WebGPU for the preview.</li>
+<li>A verified site with the runner installed and a sitemap of public pages</li>
+<li>Chrome or Edge with WebGPU, for the preview</li>
 </ul>
 <ol class="steps">
 <li><h3>Describe the task</h3>
-<p>Dashboard → your site → <strong>Run a prompt over your pages</strong>. In <strong>Describe what you want</strong>, type:</p>
+<p>In the dashboard, open the site and <strong>Run a prompt over your pages</strong>. Under <strong>Describe what you want</strong>, enter:</p>
 <blockquote>Extract fields with meta description and topic for each page as JSON</blockquote>
-<p>Press <strong>Propose a job</strong>. You get a JSON job with two text fields. Edit the instruction to be precise, for example: "Write a meta description under 160 characters and pick the topic: one of news, guide, opinion, product, other."</p>
-<p>To force the topic to your list, edit the schema so <code>topic</code> has an <code>enum</code>:</p>
+<p>Press <strong>Propose a job</strong>. The proposal is a JSON job with two text fields. The instruction can be made more precise, for example: "Write a meta description under 160 characters and pick the topic: one of news, guide, opinion, product, other."</p>
+<p>To restrict the topic to a fixed list, add an <code>enum</code> to <code>topic</code> in the schema:</p>
 <div class="code"><div class="code__head"><span>json</span></div><pre><code>{ &quot;type&quot;: &quot;object&quot;,
   &quot;properties&quot;: {
     &quot;meta_description&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;maxLength&quot;: 200 },
     &quot;topic&quot;: { &quot;type&quot;: &quot;string&quot;, &quot;enum&quot;: [&quot;news&quot;, &quot;guide&quot;, &quot;opinion&quot;, &quot;product&quot;, &quot;other&quot;] } },
   &quot;required&quot;: [&quot;meta_description&quot;, &quot;topic&quot;] }</code></pre></div></li>
 <li><h3>Preview on three pages</h3>
-<p>Open <strong>Preview on up to 3 pages</strong>, paste three of your URLs and run it. The first run downloads the model (Qwen2.5 0.5B on WebLLM, 290 MB, then cached; about 14 tokens/s on an integrated laptop GPU). Read the results: if the descriptions are too long or the topics wrong, sharpen the instruction and preview again.</p></li>
-<li><h3>Save it as a recipe</h3>
-<p><strong>Save as a recipe</strong> keeps it for your whole organization; next time, pick it under <strong>Or start from</strong>.</p></li>
-<li><h3>Launch and keep it running</h3>
-<p>Tick <strong>Keep it running</strong> (every 24 hours) and press <strong>Start the prompt job</strong>. Readers' browsers and the overnight app do the work; devices that fit it run the 1.5B model (880 MB, about 7 tokens/s).</p></li>
+<p>Open <strong>Preview on up to 3 pages</strong>, enter three URLs of the site and run the preview. The first run downloads the model (Qwen2.5 0.5B on WebLLM, 290 MB), which is then cached. Its speed is about 14 tokens per second on an integrated laptop GPU. If the descriptions are too long or the topics are wrong, change the instruction and repeat the preview.</p></li>
+<li><h3>Save the recipe</h3>
+<p><strong>Save as a recipe</strong> makes the job available to the whole organization under <strong>Or start from</strong>.</p></li>
+<li><h3>Start the job</h3>
+<p>Select <strong>Keep it running</strong> (every 24 hours) and press <strong>Start the prompt job</strong>. The work is done by readers' browsers and the overnight app. Devices that are able to do so use the 1.5B model (880 MB, about 7 tokens per second).</p></li>
 <li><h3>Download the results</h3>
-<p>In the jobs table, click <strong>JSONL</strong>. Each line is <code>{"seq", "ref": "page URL#piece", "output": {"meta_description", "topic"}, "verified"}</code>. When a page changes, a newer line for the same <code>ref</code> appears: keep the one with the highest <code>seq</code>.</p></li>
+<p>In the table of jobs, click <strong>JSONL</strong>. Each line has the form <code>{"seq", "ref": "page URL#piece", "output": {"meta_description", "topic"}, "verified"}</code>. When a page has changed, a new line with the same <code>ref</code> is added, and the line with the highest <code>seq</code> is the current one.</p></li>
 </ol>
-<p>Review before publishing: the model is small and will get some pages wrong. Only public pages, never private data in the prompt. More in <a href="/docs/prompts/">Prompts over pages</a>.</p>
+<p>The results should be reviewed before publication, because a small model makes errors on some pages. The prompt and the pages must not contain private data. See <a href="/docs/prompts/">Prompts over pages</a> for further information.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/podcast/"><small>Previous</small>Transcribe your podcast</a><a class="next" href="/docs/tutorials/first-order/"><small>Next</small>Place your first market order</a></nav>
 </main>

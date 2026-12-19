@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt worker for your computer · PageWatt</title>
-<meta name="description" content="The PageWatt desktop worker: a tiny background program for Windows and Linux that does open AI tasks with your computer's GPU, within limits you set on the dashboard. No install, no browser tab to keep open.">
+<title>Desktop worker · PageWatt</title>
+<meta name="description" content="The PageWatt desktop worker is a small background program for Windows and Linux that processes open AI tasks with the computer's GPU, within limits set on the dashboard.">
 <!--@head-->
 </head>
 <body>
@@ -12,8 +12,8 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">Download</span>
-      <h1 class="h1 reveal" style="--d:80">PageWatt for your computer.</h1>
-      <p class="lead reveal" style="--d:160">For people who want to do more than lend a browser tab. A tiny program runs in the background and does open AI tasks with your computer's graphics chip: other sites' search indexes, transcripts, alt text, and buyers' jobs on public data. You set how much and when, on the dashboard.</p>
+      <h1 class="h1 reveal" style="--d:80">Desktop worker</h1>
+      <p class="lead reveal" style="--d:160">The desktop worker is a small program that runs in the background and processes open AI tasks with the computer's graphics processor, without a browser tab being open. The tasks include search indexes, transcripts and image descriptions for other sites, and buyers' jobs on public data. The amount of work and the hours are set on the dashboard.</p>
     </div>
   </section>
 
@@ -23,53 +23,53 @@
         <div class="card download">
           <span class="card__kicker">Windows 10 and 11</span>
           <h3>pagewatt-worker.exe</h3>
-          <p>One file, about 26 KB. No install, no admin rights. It uses the Microsoft Edge that comes with Windows, without opening a window, and puts an icon next to the clock.</p>
+          <p>The program is a single file of about 26 KB, which requires no installation or administrator rights. It uses the copy of Microsoft Edge included with Windows, without opening a window, and displays an icon in the notification area.</p>
           <p><a class="btn btn--primary" href="/downloads/pagewatt-worker.exe" download>Download for Windows</a></p>
           <p class="download__sum">SHA-256 <code><!--sha:pagewatt-worker.exe-->0bae06f5b7e2a7fea801b26109953cf0e81e79bd88b98923f3118c992d8cecc4<!--/sha--></code></p>
         </div>
         <div class="card download">
           <span class="card__kicker">Linux</span>
           <h3>pagewatt-worker</h3>
-          <p>One Python 3 script, about 11 KB. It uses your Google Chrome, Chromium or Microsoft Edge, without opening a window, and runs in a terminal or at login.</p>
+          <p>The worker is a Python 3 script of about 11 KB. It uses Google Chrome, Chromium or Microsoft Edge without opening a window, and can be started from a terminal or at login.</p>
           <p><a class="btn btn--primary" href="/downloads/pagewatt-worker" download>Download for Linux</a></p>
           <p class="download__sum">SHA-256 <code><!--sha:pagewatt-worker-->bc91e63dab49442ffb85b7b4a32f99f32391fb9f879b8b500a2487dc4605e7ff<!--/sha--></code></p>
         </div>
       </div>
-      <p class="download__note">macOS: not yet. You need a free PageWatt account (the dashboard signs you in by email, GitHub or Google). Checksums: <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+      <p class="download__note">A version for macOS is not available yet. The program requires a free PageWatt account, which is created on the dashboard by email, GitHub or Google. Checksums are listed in <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
     </div>
   </section>
 
   <section class="section section--sunken">
     <div class="wrap split">
-      <div class="split__sticky"><span class="eyebrow reveal">Three steps</span><h2 class="h2 reveal">Start it, connect it, set its limits.</h2></div>
+      <div class="split__sticky"><span class="eyebrow reveal">Three steps</span><h2 class="h2 reveal">Installation</h2></div>
       <ol class="dl-steps reveal">
-        <li><b>Run it.</b> Windows: double-click the file. Linux: <code>chmod +x pagewatt-worker &amp;&amp; ./pagewatt-worker</code>.</li>
-        <li><b>Connect it.</b> Your browser opens a page of the dashboard: check the computer's name and click <b>Connect</b>. It works for your account (or the organization you chose) from then on, and remembers it.</li>
-        <li><b>Set its limits</b> on the dashboard's <a href="https://dashboard.pagewatt.com/computers">Computers</a> page: what work it takes, its GPU share (5% to 100%), only while you're away, only on mains power, only at night. You see there whether it's online and what it's doing, and you can pause or remove it.</li>
+        <li><b>Start the program.</b> On Windows, double-click the file. On Linux, run <code>chmod +x pagewatt-worker &amp;&amp; ./pagewatt-worker</code>.</li>
+        <li><b>Connect it to an account.</b> A page of the dashboard opens in the browser. Check the name of the computer and click <b>Connect</b>. The computer then works for the account or the organization that was selected, and remains connected.</li>
+        <li><b>Set the limits.</b> The <a href="https://dashboard.pagewatt.com/computers">Computers</a> page of the dashboard sets the kinds of work accepted, the share of the GPU (5% to 100%), and whether the worker runs only while the computer is unused, on mains power or at night. It also shows the status of the computer, which can be paused or removed there.</li>
       </ol>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">Honest about it</span><h2 class="h2 reveal">What it does, and what it never does.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Behavior</span><h2 class="h2 reveal">Functions and restrictions</h2></div>
       <div class="grid grid--2">
         <div class="card reveal">
-          <h3>It does</h3>
+          <h3>Functions</h3>
           <ul class="list-check">
-            <li>Run PageWatt tasks: approved AI models, each file pinned by its hash, in a sandbox with no other network access.</li>
-            <li>Work only on public content, or on your own organization's private jobs if you tick them.</li>
-            <li>Rest between tasks to stay within your GPU share, and pause while you use the computer (by default after 3 minutes away).</li>
-            <li>Send its computer name, so you recognize it on the dashboard, and a status once a minute.</li>
+            <li>Runs PageWatt tasks with approved AI models, whose files are checked against their hashes, in a sandbox without other network access.</li>
+            <li>Processes public content, and the private jobs of the user's own organization if this is enabled.</li>
+            <li>Rests between tasks to stay within the GPU limit, and pauses while the computer is in use. By default, work starts after 3 minutes without activity.</li>
+            <li>Sends the name of the computer, so that it can be recognized on the dashboard, and a status message once a minute.</li>
           </ul>
         </div>
         <div class="card reveal" style="--d:80">
-          <h3>It never does</h3>
+          <h3>Restrictions</h3>
           <ul class="list-check list-check--no">
-            <li>Mine cryptocurrency, or run code other than PageWatt's reviewed runtimes.</li>
-            <li>Read your files, your browsing or your other browser profiles: it has its own empty profile.</li>
-            <li>Install anything or run as administrator. "Start with Windows" is a menu option, off until you tick it.</li>
-            <li>Keep working after you quit it: closing its icon stops everything it started.</li>
+            <li>Does not mine cryptocurrency or run code other than the runtimes reviewed by PageWatt.</li>
+            <li>Does not read files, browsing data or other browser profiles. It uses a separate, empty profile.</li>
+            <li>Does not install software or run as administrator. The menu option "Start with Windows" is off by default.</li>
+            <li>Stops all of its processes when it is closed.</li>
           </ul>
         </div>
       </div>
@@ -78,24 +78,24 @@
 
   <section class="section section--sunken">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">What you get</span><h2 class="h2 reveal">Your choice, per computer.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Compensation</span><h2 class="h2 reveal">Types of work</h2></div>
       <div class="grid grid--3">
-        <div class="card reveal"><h3>Exchange credits</h3><p>Other sites' jobs pay credits to a site of yours, to spend on its own jobs: search, transcripts, alt text. Non-transferable, never cash.</p></div>
-        <div class="card reveal" style="--d:80"><h3>Market earnings</h3><p>If you sell capacity, buyers' jobs pay you at the market price, through Stripe. Real money is off until our legal check. Prices are small: think cents per night on a laptop, not an income.</p></div>
-        <div class="card reveal" style="--d:160"><h3>Your organization's work</h3><p>Companies run their own private jobs on their members' computers overnight, for free. Data stays with the people who can already see it.</p></div>
+        <div class="card reveal"><h3>Exchange</h3><p>Jobs for other sites earn credits for a site owned by the user, which can be spent on that site's own jobs. Credits cannot be transferred or exchanged for money.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Market</h3><p>Users who sell capacity are paid the market price for buyers' jobs, through Stripe. Payments are in test mode until a legal review has been completed. The amounts are small, in the order of a few cents per night for a laptop.</p></div>
+        <div class="card reveal" style="--d:160"><h3>Own organization</h3><p>An organization can process its private jobs on its members' computers overnight at no charge. The data remains with people who already have access to it.</p></div>
       </div>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap split">
-      <div class="split__sticky"><span class="eyebrow reveal">Good to know</span><h2 class="h2 reveal">Questions.</h2></div>
+      <div class="split__sticky"><span class="eyebrow reveal">Support</span><h2 class="h2 reveal">Frequently asked questions</h2></div>
       <div class="faq reveal">
-        <details><summary>Windows says "Windows protected your PC"</summary><p>The program isn't code-signed yet, so SmartScreen doesn't know it. Click <b>More info</b>, then <b>Run anyway</b>. It will be signed through SignPath's free open-source signing when the source code is public. Until then, check the SHA-256 above, or build it yourself from <code>apps/desktop</code> with <code>node apps/desktop/build.mjs</code>.</p></details>
-        <details><summary>How do I pause, stop or remove it?</summary><p>Right-click its icon next to the clock: <b>Pause for 1 hour</b>, <b>Sign out</b> or <b>Quit</b>. Or pause and remove it from the dashboard's Computers page, from any device. To remove it completely, quit it, delete the file and the folder <code>%LOCALAPPDATA%\PageWatt\Worker</code> (Linux: <code>~/.local/share/pagewatt/worker</code>).</p></details>
-        <details><summary>Will it slow my computer down?</summary><p>By default it works only after 3 minutes without keyboard or mouse, uses the GPU 30% of the time, pauses for full-screen games and presentations, and waits for the charger on laptops. All of it is adjustable per computer.</p></details>
-        <details><summary>What does it download?</summary><p>The AI models its tasks need, once, from public model hosts (Hugging Face, jsDelivr), kept in its own profile. Small tasks use models of 30 to 300 MB; you can allow larger ones for your own organization's jobs.</p></details>
-        <details><summary>Linux: no idle detection?</summary><p>On X11 it reads idle time with <code>xprintidle</code> if installed. On Wayland it can't tell, so set its hours on the dashboard instead. Options: <code>--status</code>, <code>--pause 60</code>, <code>--resume</code>, <code>--sign-out</code>, <code>--autostart on</code>.</p></details>
+        <details><summary>Why does Windows display "Windows protected your PC"?</summary><p>The program does not have a code signature yet and is therefore unknown to SmartScreen. To start it, click <b>More info</b> and then <b>Run anyway</b>. It is due to be signed through SignPath's program for open-source software once the source code is public. Until then, the file can be checked against the SHA-256 value above or built from <code>apps/desktop</code> with <code>node apps/desktop/build.mjs</code>.</p></details>
+        <details><summary>How is the program paused, stopped or removed?</summary><p>Right-click the icon in the notification area and choose <b>Pause for 1 hour</b>, <b>Sign out</b> or <b>Quit</b>. The program can also be paused or removed from the Computers page of the dashboard, on any device. To delete it completely, quit the program, then delete the file and the folder <code>%LOCALAPPDATA%\PageWatt\Worker</code> (on Linux, <code>~/.local/share/pagewatt/worker</code>).</p></details>
+        <details><summary>Does it slow the computer down?</summary><p>By default, the program works only after 3 minutes without keyboard or mouse activity and uses the GPU 30% of the time. It pauses during full-screen games and presentations, and on laptops it waits until the charger is connected. These settings can be changed for each computer.</p></details>
+        <details><summary>What does the program download?</summary><p>It downloads the AI models required by its tasks from public hosts (Hugging Face, jsDelivr) and keeps them in its own profile, so that each model is downloaded once. Models for small tasks are between 30 and 300 MB. Larger models can be allowed for the jobs of the user's own organization.</p></details>
+        <details><summary>Is idle time detected on Linux?</summary><p>On X11, idle time is read with <code>xprintidle</code> if it is installed. It cannot be read on Wayland, where working hours can be set on the dashboard instead. The available options are <code>--status</code>, <code>--pause 60</code>, <code>--resume</code>, <code>--sign-out</code> and <code>--autostart on</code>.</p></details>
       </div>
     </div>
   </section>

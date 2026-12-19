@@ -120,7 +120,7 @@ export async function wireComposer(ui: ComposerUi, p: string, opts: { market?: b
     const act = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]')?.dataset.act;
     if (act === 'propose') {
       const d = el('describe').value.trim();
-      if (d) { fill(proposeDraft(d)); out('msg', '<div class="notice small">Proposed below: check the instruction and output, then preview.</div>'); }
+      if (d) { fill(proposeDraft(d)); out('msg', '<div class="notice small">A proposal is shown below. Check the instruction and the output before running the preview.</div>'); }
     }
     if (act === 'save') {
       const v = await dialog({ title: 'Save as a recipe', confirm: 'Save', esc, body: `

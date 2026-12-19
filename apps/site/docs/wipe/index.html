@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Remove everything PageWatt stored · PageWatt docs</title>
-<meta name="description" content="What PageWatt stores in your browser and on its servers, and how to remove it: Manage downloads to pick models and jobs, one click on PageWatt's sites, the Remove PageWatt data button on other websites, and by hand in Chrome, Edge, Firefox and Safari.">
+<title>Data removal · PageWatt docs</title>
+<meta name="description" content="The data that PageWatt stores in the browser and on its servers, and how to remove it with the Manage downloads panel, the removal buttons or the settings of Chrome, Edge, Firefox and Safari.">
 <!--@head-->
 </head>
 <body>
@@ -13,58 +13,58 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
-<h1>Remove everything PageWatt stored</h1>
-<p class="lead">PageWatt keeps very little: a choice, a random key, a short list of the jobs it worked on and the AI models it downloaded. Here is all of it, where it lives, and how to remove some or all of it, in a few clicks or by hand.</p>
+<h1>Data removal</h1>
+<p class="lead">PageWatt stores the reader's choice, a random key, a list of recent jobs and the downloaded AI models in the browser. This page describes the stored data and the ways to remove all or part of it.</p>
 </header>
 <article class="prose">
-<h2>First, one thing to know</h2>
-<p><strong>Your browser keeps a separate box for each website.</strong> When you lend compute while reading <code>example.org</code>, PageWatt runs inside <code>example.org</code>'s page, so everything it stores goes into <code>example.org</code>'s box. pagewatt.com can't open another website's box, so it can't empty it for you. That is a browser safety rule, and a good one.</p>
-<p>So there are two places to clean: <a href="#pagewatt-sites">PageWatt's own sites</a> (one click each) and <a href="#other-sites">each website where you lent compute</a> (one click on that website).</p>
+<h2>Separate storage for each website</h2>
+<p><strong>Browsers keep the data of each website separate.</strong> When a reader lends computing power on <code>example.org</code>, PageWatt runs in a page of <code>example.org</code>, and the data is stored for that site. For security reasons, a website cannot access the storage of another. pagewatt.com therefore cannot delete data stored for <code>example.org</code>.</p>
+<p>As a result, data has to be removed in two places: on <a href="#pagewatt-sites">PageWatt's own sites</a> and on <a href="#other-sites">each website where computing power was lent</a>.</p>
 
-<h2>What PageWatt stores</h2>
+<h2>Stored data</h2>
 <div class="table-wrap"><table>
-<tr><th>Item</th><th>Where</th><th>Size</th><th>Why</th><th>How long</th></tr>
-<tr><td>Your answer (<code>pagewatt:consent</code>)</td><td>Local storage of the website you read</td><td>A few bytes</td><td>So the banner doesn't ask on every page</td><td>Until removed (a "no" is forgotten after 30 days)</td></tr>
-<tr><td>Random contributor key (<code>pagewatt:key</code>)</td><td>Same</td><td>24 characters</td><td>Groups your work for the Impact page. Not linked to you</td><td>Until removed</td></tr>
-<tr><td>Jobs this browser worked on (<code>pagewatt:jobs</code>): name, kind, tasks done, last used, the model it used</td><td>Same</td><td>Under 10 KB (the 50 most recent jobs)</td><td>The Jobs list in <a href="#manage">Manage downloads</a></td><td>Until removed</td></tr>
-<tr><td>Counters and speed (<code>pagewatt:done</code>, <code>:since</code>, <code>:rates</code>, <code>:cached</code>)</td><td>Same</td><td>Under 1 KB</td><td>The meter's task count; sizing work to your device</td><td>Until removed</td></tr>
-<tr><td><code>pagewatt_lend</code> cookie</td><td>Cookie of the website you read (never sent to PageWatt)</td><td>1 byte</td><td>Lets the site hide ads while you lend</td><td>180 days, or until you press Stop</td></tr>
-<tr><td>Downloaded AI models (<code>pagewatt-files</code>)</td><td>Cache storage of the website you read</td><td>20 to 320 MB per model</td><td>So a model downloads only once</td><td>Until removed, or the browser clears it when space runs low</td></tr>
-<tr><td>Impact keys (<code>pagewatt:impact-keys</code>)</td><td>impact.pagewatt.com local storage</td><td>Under 1 KB</td><td>Shows the work of all your keys together</td><td>Until removed</td></tr>
+<tr><th>Item</th><th>Where</th><th>Size</th><th>Purpose</th><th>Duration</th></tr>
+<tr><td>Your answer (<code>pagewatt:consent</code>)</td><td>Local storage of the website visited</td><td>A few bytes</td><td>Prevents the banner from appearing on every page</td><td>Until removed (a refusal is stored for 30 days)</td></tr>
+<tr><td>Random contributor key (<code>pagewatt:key</code>)</td><td>Same</td><td>24 characters</td><td>Groups the work shown on the contribution page. Not linked to a person</td><td>Until removed</td></tr>
+<tr><td>Jobs this browser worked on (<code>pagewatt:jobs</code>): name, kind, tasks done, last used, the model it used</td><td>Same</td><td>Under 10 KB (the 50 most recent jobs)</td><td>List of jobs in <a href="#manage">Manage downloads</a></td><td>Until removed</td></tr>
+<tr><td>Counters and speed (<code>pagewatt:done</code>, <code>:since</code>, <code>:rates</code>, <code>:cached</code>)</td><td>Same</td><td>Under 1 KB</td><td>Task count shown by the meter, and adjustment of the work to the device</td><td>Until removed</td></tr>
+<tr><td><code>pagewatt_lend</code> cookie</td><td>Cookie of the website visited (not sent to PageWatt)</td><td>1 byte</td><td>Allows the site to hide advertisements while the reader is lending</td><td>180 days, or until Stop is pressed</td></tr>
+<tr><td>Downloaded AI models (<code>pagewatt-files</code>)</td><td>Cache storage of the website visited</td><td>20 to 320 MB per model</td><td>Avoids repeated downloads of the same model</td><td>Until removed, or deleted by the browser when space is low</td></tr>
+<tr><td>Impact keys (<code>pagewatt:impact-keys</code>)</td><td>Local storage of impact.pagewatt.com</td><td>Under 1 KB</td><td>Shows the work of several keys together</td><td>Until removed</td></tr>
 <tr><td>Overnight settings, key, offline app files</td><td>overnight.pagewatt.com (local storage, cache, service worker)</td><td>Up to a few hundred MB with models</td><td>Overnight mode</td><td>Until removed</td></tr>
-<!--@if privateFleet--><tr><td>Private fleet device key and pairing (if you enrolled the device in your organization's fleet)</td><td>dashboard.pagewatt.com and overnight.pagewatt.com: IndexedDB <code>pagewatt-fleet</code> (device key pair, private half never exported); overnight also keeps a pairing secret in localStorage (<code>pagewatt:fleet-paired</code>)</td><td>Under 1 KB</td><td>Proves the device belongs to your organization's private fleet and lets it decrypt that fleet's work</td><td>Until removed; then sign in with your organization again. Also remove the device on the dashboard's Private fleet page.</td></tr><!--@endif-->
+<!--@if privateFleet--><tr><td>Device key and pairing for a private fleet (on enrolled devices only)</td><td>dashboard.pagewatt.com and overnight.pagewatt.com: IndexedDB <code>pagewatt-fleet</code> (the key pair of the device, whose private half cannot be exported). overnight.pagewatt.com also stores a pairing secret in local storage (<code>pagewatt:fleet-paired</code>)</td><td>Under 1 KB</td><td>Identifies the device as part of the organization's private fleet and allows it to decrypt the fleet's work</td><td>Until removed, after which the device has to sign in with the organization again. The device should also be removed on the Private fleet page of the dashboard.</td></tr><!--@endif-->
 <tr><td>Login (<code>__Host-pw_session</code>), banner drafts (<code>pagewatt-banner:*</code>)</td><td>dashboard.pagewatt.com</td><td>Under 1 KB</td><td>Keeps site owners and buyers logged in</td><td>30 days</td></tr>
 <tr><td>Theme choice (<code>pw-theme</code>)</td><td>Each PageWatt site</td><td>A few bytes</td><td>Light, dark or system</td><td>Until removed</td></tr>
 </table></div>
-<p>PageWatt never touches the website's own storage: the remove buttons delete only names that start with <code>pagewatt</code>.</p>
+<p>PageWatt does not change other data of the website. The removal buttons delete only entries whose names start with <code>pagewatt</code>.</p>
 
-<h2 id="manage">See and pick what to delete: Manage downloads</h2>
-<p>To keep some things and delete others, open the list of what PageWatt stored on a website:</p>
+<h2 id="manage">Removing selected data</h2>
+<p>The Manage downloads panel lists the data that PageWatt has stored on a website and allows parts of it to be deleted:</p>
 <ol>
-<li>Open that website.</li>
-<li>Click the text of the PageWatt meter to open it (or look at the banner's small print), then click <strong>Manage downloads</strong>. On <a href="https://overnight.pagewatt.com/">overnight mode</a> and on the dashboard's <strong>Private fleet</strong> page, the same button is on the page.</li>
+<li>Open the website.</li>
+<li>Click the text of the PageWatt meter to expand it, or look at the small print of the banner, then click <strong>Manage downloads</strong>. On <a href="https://overnight.pagewatt.com/">overnight mode</a> and on the <strong>Private fleet</strong> page of the dashboard, the button is on the page itself.</li>
 <li>A panel titled <strong>PageWatt data on</strong> <em>the website's name</em> opens, with two columns:
 <ul>
-<li><strong>Models</strong>: each AI model downloaded for that website, with its runtime (transformers.js, wllama or WebLLM), its number of files, its size on disk and when it was last used. Files of one model are grouped together, wherever the browser keeps them (cache storage, or IndexedDB for WebLLM). The AI runtime itself (the engine shared by several models) has its own row.</li>
-<li><strong>Jobs</strong>: each job this browser worked on for that website (its name, kind, who it was for, tasks done, last used) with its speed measurements; then other local data: a fragmented job's name-restore key, a private fleet device key, and your answer to the banner with the random key and counters.</li>
+<li><strong>Models</strong> lists each AI model downloaded for the website, with its runtime (transformers.js, wllama or WebLLM), number of files, size and date of last use. The files of a model are grouped together, whether they are in cache storage or, for WebLLM, in IndexedDB. The AI runtimes, which several models can share, have their own rows.</li>
+<li><strong>Jobs</strong> lists each job on which the browser has worked for the website, with its name, kind, beneficiary, number of tasks, date of last use and speed measurements. Other local data follows: the key used to restore names in a fragmented job, the device key of a private fleet, and the answer to the banner with the random key and counters.</li>
 </ul></li>
-<li>Tick one or several rows, or <strong>Select all</strong> in a column, or <strong>Select everything</strong>. Press <strong>Delete selected</strong>. The panel says what will go and asks you to confirm, right there. Then it shows how much space came back.</li>
+<li>Select one or more rows, <strong>Select all</strong> in a column, or <strong>Select everything</strong>, and press <strong>Delete selected</strong>. The panel states what will be deleted and asks for confirmation. It then shows the amount of space that was freed.</li>
 </ol>
-<p>A deleted model downloads again the next time a job needs it (and only if you still lend compute). <strong>Delete everything</strong> in the panel does the same as the button below: PageWatt stops and every trace of it on that website is removed.</p>
-<p><strong>Why one website at a time?</strong> Browsers keep each website's storage apart: a page can see and delete only its own website's data. So the panel on <code>example.org</code> lists only what PageWatt stored for <code>example.org</code>, and the same model downloaded on two websites is stored, and deleted, twice. To clear everything on one of PageWatt's own sites at once, use its <a href="#pagewatt-sites">Remove all my data page</a>, which also sends the browser's <code>Clear-Site-Data</code> header.</p>
-<p>Websites can open the panel from their own button: load <code>https://cdn.pagewatt.com/manage.js</code> as a module and call <code>openManager()</code>.</p>
+<p>A deleted model is downloaded again if a later job needs it and the reader is still lending. <strong>Delete everything</strong> has the same effect as the button described below: PageWatt stops, and all of its data on the website is removed.</p>
+<p><strong>Scope of the panel.</strong> Because browsers separate the storage of websites, the panel on <code>example.org</code> lists only the data stored for <code>example.org</code>. A model downloaded on two websites is stored twice and has to be deleted twice. On PageWatt's own sites, all data can be removed at once with the <a href="#pagewatt-sites">Remove all my data page</a>, which also sends the <code>Clear-Site-Data</code> header to the browser.</p>
+<p>Websites can open the panel from a button of their own by loading <code>https://cdn.pagewatt.com/manage.js</code> as a module and calling <code>openManager()</code>.</p>
 
-<h2 id="other-sites">Remove it from a website where you lent compute</h2>
+<h2 id="other-sites">Removing all data from a website</h2>
 <ol>
-<li>Open that website.</li>
-<li>If the PageWatt meter is at the bottom of the page, click its text to open it. If the banner is showing instead, look at its small print.</li>
+<li>Open the website.</li>
+<li>If the PageWatt meter is displayed at the bottom of the page, click its text to expand it. If the banner is displayed, look at its small print.</li>
 <li>Click <strong>Remove PageWatt data from this site</strong>, then <strong>OK</strong>.</li>
-<li>PageWatt stops, deletes everything in the table above for that website, asks PageWatt's server to forget that key's statistics, and tells you how much space came back.</li>
+<li>PageWatt stops, deletes the data listed above for that website, requests the deletion of the key's statistics from the server, and displays the amount of space that was freed.</li>
 </ol>
-<p>Websites can offer the same thing on their own button: <code>PageWatt.wipe()</code> (it returns <code>{ removed, freedBytes }</code>).</p>
+<p>Websites can provide the same function with a button of their own that calls <code>PageWatt.wipe()</code>, which returns <code>{ removed, freedBytes }</code>.</p>
 
-<h2 id="pagewatt-sites">Remove it from PageWatt's own sites</h2>
-<p>Each one has a <strong>Remove all my data</strong> page. Open it, press the button, done. It also sends the <code>Clear-Site-Data</code> header, which tells the browser to empty that site's box completely, cookies included.</p>
+<h2 id="pagewatt-sites">Removing data from PageWatt's own sites</h2>
+<p>Each site has a <strong>Remove all my data</strong> page with a button. It also sends the <code>Clear-Site-Data</code> header, which instructs the browser to delete all data of that site, including cookies.</p>
 <ul>
 <li><a href="/wipe">pagewatt.com/wipe</a></li>
 <li><a href="https://impact.pagewatt.com/wipe">impact.pagewatt.com/wipe</a></li>
@@ -73,23 +73,23 @@
 <li><a href="https://demo.pagewatt.com/wipe">demo.pagewatt.com/wipe</a> and <a href="https://tales.pagewatt.com/wipe">tales.pagewatt.com/wipe</a></li>
 </ul>
 
-<h2>By hand, in your browser</h2>
-<p>This removes everything the website stored, not only PageWatt's part (you may be logged out of it).</p>
+<h2>Removing data with the browser's settings</h2>
+<p>This method removes all data stored by the website, including data that does not belong to PageWatt. The user may be logged out of the website.</p>
 <h3>Chrome</h3>
-<ol><li>Open the website, click the icon left of the address, then <strong>Site settings</strong>.</li><li>Click <strong>Delete data</strong>.</li><li>To see every site at once: open <code>chrome://settings/content/all</code>, search the site, click the bin icon.</li></ol>
+<ol><li>Open the website, click the icon left of the address, then <strong>Site settings</strong>.</li><li>Click <strong>Delete data</strong>.</li><li>To display all sites, open <code>chrome://settings/content/all</code>, search for the site and click the bin icon.</li></ol>
 <h3>Edge</h3>
-<ol><li>Open <code>edge://settings/siteData</code> (Cookies and site data → See all cookies and site data).</li><li>Search the site and click the bin icon.</li></ol>
+<ol><li>Open <code>edge://settings/siteData</code> (Cookies and site data → See all cookies and site data).</li><li>Search for the site and click the bin icon.</li></ol>
 <h3>Firefox</h3>
-<ol><li>Open the website, click the padlock left of the address.</li><li>Click <strong>Clear cookies and site data…</strong>, then <strong>Remove</strong>.</li><li>Or: Settings → Privacy &amp; Security → Cookies and Site Data → <strong>Manage Data…</strong>.</li></ol>
+<ol><li>Open the website and click the padlock left of the address.</li><li>Click <strong>Clear cookies and site data…</strong>, then <strong>Remove</strong>.</li><li>Alternatively, open Settings → Privacy &amp; Security → Cookies and Site Data → <strong>Manage Data…</strong>.</li></ol>
 <h3>Safari</h3>
-<ol><li>Safari → Settings → Privacy → <strong>Manage Website Data…</strong></li><li>Search the site, select it, <strong>Remove</strong>.</li><li>On iPhone or iPad: Settings → Apps → Safari → Advanced → Website Data.</li></ol>
-<p>To find every site where PageWatt ran, look for the <code>pagewatt_lend</code> cookie or a large "cache storage" entry in that list.</p>
+<ol><li>Safari → Settings → Privacy → <strong>Manage Website Data…</strong></li><li>Search for the site, select it and click <strong>Remove</strong>.</li><li>On an iPhone or iPad, open Settings → Apps → Safari → Advanced → Website Data.</li></ol>
+<p>Sites on which PageWatt has run can be recognized in this list by the <code>pagewatt_lend</code> cookie or a large "cache storage" entry.</p>
 
-<h2>What PageWatt's servers keep</h2>
+<h2>Data on PageWatt's servers</h2>
 <ul>
-<li><strong>Per contributor:</strong> only the SHA-256 hash of the random key, with daily totals per website and kind of work (tasks, credits, seconds, visits). No IP address, no name, no email, nothing that points to you.</li>
-<li><strong>Deleting it:</strong> the remove button on a website does this for you. Programs can call <code>DELETE https://api.pagewatt.com/v1/contributors/&lt;key&gt;</code>: holding the key is the proof, nothing else is needed. It removes that key's daily totals and its public impact page, if any. The credits the website already earned stay with the website: they are its, not yours.</li>
-<li><strong>Site owners and buyers</strong> have accounts (email, organizations, billing on Stripe). Deleting those is done from the dashboard settings, not here.</li>
+<li><strong>Contributors.</strong> The servers store only the SHA-256 hash of the random key, with daily totals per website and kind of work (tasks, credits, seconds, visits). They do not store an IP address, a name or an email address.</li>
+<li><strong>Deletion.</strong> The removal button on a website also deletes this data. Programs can call <code>DELETE https://api.pagewatt.com/v1/contributors/&lt;key&gt;</code>, for which possession of the key is sufficient. The request removes the daily totals of the key and its public contribution page, if there is one. Credits already earned by a website belong to the website and are not affected.</li>
+<li><strong>Site owners and buyers</strong> have accounts with an email address, organizations and billing through Stripe. These are deleted in the settings of the dashboard.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/ads-off/"><small>Previous</small>Lend compute instead of ads</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>

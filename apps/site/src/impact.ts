@@ -15,7 +15,7 @@ interface Network {
 
 const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [
   ['own', 'Own sites', "Work for the site the reader was on: its search index, transcripts, alt text."],
-  ['exchange', 'Exchange', 'Idle capacity lent to another site for credits.'],
+  ['exchange', 'Exchange', 'Idle capacity used by another site in exchange for credits.'],
   ['market', 'Market', 'Capacity sold to a buyer, at the market price.'],
   ['platform', 'Platform share', "1 task in 100, for PageWatt's own public-data jobs."]
 ];

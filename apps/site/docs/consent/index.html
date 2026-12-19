@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Consent banner and meter · PageWatt docs</title>
-<meta name="description" content="The exact wording of PageWatt&#x27;s consent banner and meter, what a stored consent covers, and the rules the runner follows.">
+<meta name="description" content="The text of the PageWatt consent banner and meter, the scope of a stored consent and the rules applied by the runner.">
 <!--@head-->
 </head>
 <body>
@@ -14,10 +14,10 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Consent banner and meter</h1>
-<p class="lead">Every user-facing string must be honest and plain: what runs and why. This is what your readers see.</p>
+<p class="lead">Before any work starts, the runner displays a banner that states what will run and for what purpose. This page gives the text shown to readers and describes the meter.</p>
 </header>
 <article class="prose">
-<h2>The banner</h2>
+<h2>Banner</h2>
 <div class="figure" style="margin-top:var(--pw-space-4)">
 <div style="max-width:30rem;display:grid;gap:.6rem;font-size:.95rem">
 <span class="small muted"><strong>PageWatt</strong></span>
@@ -33,25 +33,25 @@
 <div class="actions"><span class="btn btn--primary btn--sm">Lend compute</span><span class="btn btn--sm">No thanks</span></div>
 <p class="small muted">Model: Xenova/all-MiniLM-L6-v2. Only public content is processed. Powered by PageWatt.</p>
 </div></div>
-<p>The parts in bold and the list of destinations are filled from what would actually run: the site's own jobs, and where its idle capacity may go (other sites, or "paying customers' jobs on public data (this site is paid)" when the site sells). The banner only appears if this device can run something.</p>
-<h2>What a yes covers</h2>
+<p>The parts in bold and the list of destinations depend on the work that is available, which includes the site's own jobs and the possible uses of its idle capacity (other sites, or "paying customers' jobs on public data (this site is paid)" if the site sells capacity). The banner appears only if the device can run some of this work.</p>
+<h2>Scope of consent</h2>
 <ul>
-<li>The answer is stored in the site's local storage: <code>yes:own,exchange</code> lists exactly what the reader was told about.</li>
-<li>A yes also sets one first-party preference cookie on the site's own domain, <code>pagewatt_lend=1</code>, so the site can skip ads on the next page load. It holds only the choice (no identifier), is never sent to PageWatt, and is removed by <strong>Stop</strong> or <strong>No thanks</strong>. See <a href="/docs/ads-off/">Lend compute instead of ads</a>.</li>
-<li>If the site later adds a new kind of destination, the reader is asked again.</li>
-<li><strong>No thanks</strong> is stored too, and nothing runs.</li>
-<li>Sites can add a "Lend compute" link calling <code>PageWatt.start()</code>, and <code>PageWatt.stop()</code>. <code>PageWatt.state()</code> and the <code>pagewatt:lend</code> / <code>pagewatt:stop</code> events tell the page what the reader chose.</li>
+<li>The answer is stored in the local storage of the site. The value <code>yes:own,exchange</code>, for example, lists the uses that were named in the banner.</li>
+<li>Consent also sets a preference cookie on the site's own domain, <code>pagewatt_lend=1</code>, which allows the site to omit advertisements from the next page. It contains only the choice, without an identifier, and is not sent to PageWatt. It is removed by <strong>Stop</strong> or <strong>No thanks</strong>. See <a href="/docs/ads-off/">Hiding ads for readers who lend</a>.</li>
+<li>If the site later adds a new use, the reader is asked again.</li>
+<li><strong>No thanks</strong> is also stored, and no work runs.</li>
+<li>Sites can add a "Lend compute" link that calls <code>PageWatt.start()</code>, and a link that calls <code>PageWatt.stop()</code>. The page can read the reader's choice from <code>PageWatt.state()</code> and from the events <code>pagewatt:lend</code> and <code>pagewatt:stop</code>.</li>
 </ul>
-<h2>The meter</h2>
-<p>Visible the whole time consent is on: a status dot (pulsing while computing), what is running ("Working: search index", "Helping another site", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private impact page, <strong>Pause</strong>, and <strong>Stop</strong> ("stop and don't ask again on this site"). Opened, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Remove your data</a>).</p>
+<h2>Meter</h2>
+<p>The meter is visible for as long as consent is active. It contains a status dot that pulses during computation, a description of the current work ("Working: search index", "Helping another site", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private contribution page, and the buttons <strong>Pause</strong> and <strong>Stop</strong> ("stop and don't ask again on this site"). When expanded, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>).</p>
 <h2>Colors</h2>
-<p>The banner and the meter are light or dark following the device setting (<code>prefers-color-scheme</code>). A site can match its own theme by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (progress and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. Or use the dashboard's <strong>Banner</strong> card, which also sets position, size, theme, language (English, French) and the heading: see <a href="/docs/banner/">Customize the banner</a>. Only the look, the heading and a choice of honest button labels change: the explanation, the buttons and the meter are always there.</p>
-<h2>Rules the runner enforces</h2>
+<p>The banner and the meter use light or dark colors according to the setting of the device (<code>prefers-color-scheme</code>). A site can change them by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (the progress bar and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. The <strong>Banner</strong> card of the dashboard also sets the position, size, theme, language (English, French) and heading, as described in <a href="/docs/banner/">Banner customization</a>. The explanation, the buttons and the meter cannot be removed.</p>
+<h2>Rules applied by the runner</h2>
 <ul>
-<li>Runs only while the tab is visible; pauses when hidden.</li>
-<li>GPU cap 30% by default (<code>data-cap</code>, 5 to 100); CPU fallback at most 30%.</li>
-<li>Off on phones by default.</li>
-<li>Model download within the site's budget (320 MB per model by default) and the device's memory class.</li>
+<li>Work runs only while the tab is visible and pauses when it is hidden.</li>
+<li>GPU use is limited to 30% by default (<code>data-cap</code>, from 5 to 100). Work on the CPU is limited to 30%.</li>
+<li>Phones are excluded by default.</li>
+<li>Models must be within the download limit of the site (320 MB per model by default) and suited to the memory class of the device.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/mediawiki/"><small>Previous</small>MediaWiki extension</a><a class="next" href="/docs/banner/"><small>Next</small>Customize the banner</a></nav>

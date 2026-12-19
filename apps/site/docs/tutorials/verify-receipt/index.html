@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Verify a receipt · PageWatt docs</title>
-<meta name="description" content="Tutorial: check PageWatt&#x27;s signed hourly receipts against the published Ed25519 public key, with a short Node script.">
+<meta name="description" content="Tutorial: how to check PageWatt&#x27;s signed hourly receipts with the published Ed25519 public key and a short Node script.">
 <!--@head-->
 </head>
 <body>
@@ -14,17 +14,17 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
 <h1>Verify a receipt</h1>
-<p class="lead">Every hour of trading between a bid and a seller ends in a receipt signed by the platform. You don't have to trust our numbers: check them.</p>
+<p class="lead">Each hour of trading between a bid and a seller is recorded in a receipt signed by the platform. This tutorial explains how buyers and sellers can verify a receipt independently of PageWatt.</p>
 </header>
 <article class="prose">
-<h2>Get receipts and the key</h2>
+<h2>Obtaining the receipts and the key</h2>
 <ul>
-<li><strong>Sellers:</strong> dashboard → your site → Earnings → <strong>Download as JSON</strong>.</li>
+<li><strong>Sellers:</strong> in the dashboard, open the site and Earnings, then press <strong>Download as JSON</strong>.</li>
 <li><strong>Buyers:</strong> <code>GET /v1/buy/orders/:id</code> (field <code>receipts</code>) or <code>GET /v1/market/bids/:id</code>.</li>
 <li><strong>Public key:</strong> <code>GET https://api.pagewatt.com/v1/market/key</code> (a JWK, <code>OKP</code> / <code>Ed25519</code>).</li>
 </ul>
-<h2>The script</h2>
-<p>Node 22 or later (WebCrypto Ed25519, global <code>fetch</code>). No dependencies.</p>
+<h2>Verification script</h2>
+<p>The script requires Node 22 or later (for WebCrypto Ed25519 and the global <code>fetch</code>) and has no dependencies.</p>
 <div class="code"><div class="code__head"><span>js</span></div><pre><code>// verify-receipt.mjs: node verify-receipt.mjs receipts.json
 // receipts.json: [{ &quot;receipt&quot;: {...}, &quot;signature&quot;: &quot;...&quot; }, ...]
 // (the dashboard&#x27;s &quot;Download as JSON&quot;, or &quot;receipts&quot; from GET /v1/buy/orders/:id)
@@ -45,13 +45,13 @@ for (const { receipt, signature } of JSON.parse(readFileSync(process.argv[2], &#
     `$${(receipt.amount / 1e9).toFixed(6)} (fee $${(receipt.fee / 1e9).toFixed(6)}), ${receipt.work / 1000} reference s`);
 }</code></pre></div>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>node verify-receipt.mjs pagewatt-receipts-your-site.json</code></pre></div>
-<h2>What a valid receipt proves</h2>
+<h2>Meaning of a valid receipt</h2>
 <ul>
-<li>The platform committed to exactly this market, hour, bid, buyer, seller, amount of accepted work, amount paid and fee.</li>
-<li>Change one digit and verification fails.</li>
-<li>The buyer's charges and the seller's earnings are sums of these receipts: in the 24-hour market simulation, charges equalled fills equalled receipts to the nano-dollar.</li>
+<li>A valid signature shows that the platform issued the receipt with exactly these values for the market, the hour, the bid, the buyer, the seller, the accepted work, the amount paid and the fee.</li>
+<li>If any value is changed, the verification fails.</li>
+<li>The buyer's charges and the seller's earnings are sums of these receipts. In a simulation of 24 hours of trading, the totals of charges, executed orders and receipts were identical to the nano-dollar.</li>
 </ul>
-<p>Units: <code>work</code> in thousandths of a reference second, <code>amount</code> and <code>fee</code> in nano-dollars, <code>hour</code> in Unix seconds. See <a href="/docs/receipts/">Receipts</a>.</p>
+<p><code>work</code> is given in thousandths of a reference second, <code>amount</code> and <code>fee</code> in nano-dollars, and <code>hour</code> in Unix seconds. See <a href="/docs/receipts/">Receipts</a>.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/tutorials/first-order/"><small>Previous</small>Place your first market order</a><a class="next" href="/docs/search-widget/"><small>Next</small>Search widget</a></nav>
 </main>

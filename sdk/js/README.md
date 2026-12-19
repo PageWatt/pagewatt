@@ -1,8 +1,8 @@
 # pagewatt (JavaScript)
 
-Send batches of AI work (embeddings, transcription, alt text, AI-written fields…) to the
-[PageWatt](https://pagewatt.com) market, and get the results back. No dependencies; Node 20+, Deno, Bun or browsers.
-Only public content: every input comes from a public https page.
+Client library for buying batch AI processing (embeddings, transcription, alt text, text generation) on the
+[PageWatt](https://pagewatt.com) market. It has no dependencies and runs in Node 20 or later, Deno, Bun and browsers.
+Only public content is accepted: each input refers to a public https page.
 
 ```js
 import { Client, Key, presetJob } from 'pagewatt';

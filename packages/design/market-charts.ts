@@ -18,7 +18,7 @@ function niceTop(max: number): number {
 export function priceChart(trades: Trade[], now = Date.now()): string {
   const from = now - 7 * 86400_000;
   const pts = trades.filter(t => t.hour >= from && t.usdPerHour > 0).sort((a, b) => a.hour - b.hour);
-  if (!pts.length) return '<p class="muted small">No trade in the last 7 days yet: the chart fills in as readers of selling sites lend while bids are open.</p>';
+  if (!pts.length) return '<p class="muted small">There were no trades in the last 7 days.</p>';
   // The plot area is stretched to the box (lines only, non-scaling strokes); every label is plain HTML text
   // placed in percent of that area, so nothing is distorted at any width.
   const top = niceTop(Math.max(...pts.map(p => p.usdPerHour)));
@@ -49,7 +49,7 @@ interface Level { usdPerHour: number; orders?: number; sellers?: number }
 
 /** The order book as a ladder: each price level once, bids extend left (blue), asks right (gray). */
 export function bookChart(bids: Level[], asks: Level[]): string {
-  if (!bids.length && !asks.length) return '<p class="muted small">The book is empty.</p>';
+  if (!bids.length && !asks.length) return '<p class="muted small">The order book is empty.</p>';
   const prices = [...new Set([...bids, ...asks].map(l => l.usdPerHour))].sort((a, b) => b - a);
   const max = Math.max(1, ...bids.map(b => b.orders ?? 0), ...asks.map(a => a.sellers ?? 0));
   const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
@@ -66,5 +66,5 @@ export function bookChart(bids: Level[], asks: Level[]): string {
     <div class="ladder-head"><span><i class="key bid"></i>Bids: buyers pay up to</span><span>Price per reference hour</span><span><i class="key ask"></i>Asks: sites sell from</span></div>
     ${rows}
   </div>
-  ${bestBid >= bestAsk ? `<p class="small muted ladder-note">Shaded rows: a buyer would pay at least what a site asks. Those prices trade as soon as a reader of a selling site is online and lends.</p>` : ''}`;
+  ${bestBid >= bestAsk ? `<p class="small muted ladder-note">In the shaded rows, buyers offer at least the price asked by a site. Trades at these prices take place when a reader of a selling site is lending.</p>` : ''}`;
 }

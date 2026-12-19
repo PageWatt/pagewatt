@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Receipts · PageWatt docs</title>
-<meta name="description" content="PageWatt work receipts: fields, units, when they are signed, how to verify them, and how charges and payouts derive from them.">
+<meta name="description" content="The receipts issued by PageWatt for work traded on the market: fields, units, signature, verification, and their use in charges and payouts.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
 <h1>Receipts</h1>
-<p class="lead">One receipt per hour for each bid and seller that traded, signed with Ed25519. Charges and payouts are sums of receipts.</p>
+<p class="lead">A receipt records one hour of trading between a bid and a seller. It is signed with Ed25519. Charges and payouts are calculated as sums of receipts.</p>
 </header>
 <article class="prose">
 <h2>Fields (v2)</h2>
@@ -29,19 +29,19 @@
   amount: number;   // paid by the buyer, nano-dollars
   fee: number;      // platform fee, nano-dollars (the seller gets amount - fee)
 }</code></pre></div>
-<p>Each part of the hour is priced at its own auction's clearing price; the average price is <code>amount ÷ work</code>.</p>
-<h2>Signing</h2>
+<p>The work done in an hour may be priced in several auctions, each at its own clearing price. The average price is <code>amount ÷ work</code>.</p>
+<h2>Signature</h2>
 <ul>
-<li>The signed bytes are <code>JSON.stringify({v, hour, market, bid, buyer, seller, work, amount, fee})</code>, fields in that order.</li>
-<li>A receipt is written once the hour's leases can no longer settle (about 1 hour 4 minutes after the hour starts) and signed by the market's hourly alarm. Until then its <code>signature</code> is <code>null</code>.</li>
-<li>Public key: <code>GET /v1/market/key</code>. Verify with <code>verifyReceipt</code> from <code>@pagewatt/spec</code>, or the <a href="/docs/tutorials/verify-receipt/">stand-alone script</a>.</li>
+<li>The signature covers <code>JSON.stringify({v, hour, market, bid, buyer, seller, work, amount, fee})</code>, with the fields in this order.</li>
+<li>A receipt is written when all assignments of the hour have been settled, about 1 hour and 4 minutes after the start of the hour, and is signed by an hourly process of the market. Until then, its <code>signature</code> is <code>null</code>.</li>
+<li>The public key is available at <code>GET /v1/market/key</code>. Receipts can be verified with <code>verifyReceipt</code> from <code>@pagewatt/spec</code> or with the <a href="/docs/tutorials/verify-receipt/">stand-alone script</a>.</li>
 </ul>
-<h2>From receipts to money</h2>
+<h2>Charges and payouts</h2>
 <ul>
-<li><strong>Buyers</strong> are charged hourly from imported receipts, capped by the order's budget. Invoices and saved payment methods live on Stripe's side.</li>
-<li><strong>Sellers</strong> are paid weekly through Stripe Connect, amount minus fee, after the dispute window. They follow payouts in Stripe's Express dashboard.</li>
-<li>Payment is only for verified work; rejected tasks are re-queued at no charge.</li>
-<li>All amounts are integers (nano-dollars, millicredits) so sums are exact.</li>
+<li><strong>Buyers</strong> are charged every hour on the basis of receipts, up to the budget of the order. Stripe manages invoices and saved payment methods.</li>
+<li><strong>Sellers</strong> are paid weekly through Stripe Connect, after the dispute period. They receive the amount less the fee, and can follow payouts in the Stripe Express dashboard.</li>
+<li>Only verified work is paid for. Rejected tasks return to the queue at no charge.</li>
+<li>All amounts are integers (nano-dollars, millicredits), so that sums are exact.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/orders/"><small>Previous</small>Buyer orders and signing</a></nav>

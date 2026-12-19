@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Add a search box to your site in 10 minutes · PageWatt docs</title>
-<meta name="description" content="Tutorial: a search by meaning for your site, with an index built by your own readers.">
+<title>Add a search box to a site · PageWatt docs</title>
+<meta name="description" content="Tutorial: how to add semantic search to a site, with an index built by its readers' browsers.">
 <!--@head-->
 </head>
 <body>
@@ -13,32 +13,32 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Tutorials</span></nav>
-<h1>Add a search box to your site in 10 minutes</h1>
-<p class="lead">A search box that finds passages by meaning, not just keywords. Your readers build the index; the query is embedded in the searcher's own browser.</p>
+<h1>Add a search box to a site</h1>
+<p class="lead">This tutorial adds a search box that finds passages by their meaning as well as by keywords. The index is built by the browsers of the site's readers, and queries are processed in the browser of the person searching. The setup takes about ten minutes.</p>
 </header>
 <article class="prose">
-<div class="note"><p>You need a verified site with the runner on its pages. If not yet, do steps 1 to 3 of the <a href="/docs/quick-start/">quick start</a> first.</p></div>
+<div class="note"><p>A verified site with the runner on its pages is required. This is described in steps 1 to 3 of the <a href="/docs/quick-start/">quick start</a>.</p></div>
 <ol class="steps">
-<li><h3>Start the index (1 minute)</h3>
-<p>Dashboard → your site → <strong>2. Workload</strong> → <strong>Build a search index from this sitemap</strong>. Leave the default <code>https://your-domain/sitemap.xml</code> or give another sitemap on your domain. Or with an API key:</p>
+<li><h3>Start the index</h3>
+<p>In the dashboard, open the site and <strong>2. Workload</strong>, then press <strong>Build a search index from this sitemap</strong>. The default address is <code>https://your-domain/sitemap.xml</code>, and another sitemap on the same domain can be entered. With an API key:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
   -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
   -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;, &quot;name&quot;: &quot;search-index&quot;}&#x27;</code></pre></div>
-<p>The job starts as <code>preparing</code> while the platform reads pages (up to 1,000, the main text only), then becomes <code>active</code>.</p></li>
-<li><h3>Let readers build it</h3>
-<p>Every reader who says yes embeds a few passages per lease with MiniLM (about 90 MB on GPU, 24 MB on CPU, downloaded once per site). Watch <em>tasks done</em> and <em>verified</em> climb in the Workload tab. Short of readers? Set credits aside with <strong>Get outside help</strong>, or speed it up with a cash bid.</p></li>
-<li><h3>Add the search box (2 minutes)</h3>
-<p>On your search page:</p>
+<p>The status of the job is <code>preparing</code> while the platform reads the main text of up to 1,000 pages, and then <code>active</code>.</p></li>
+<li><h3>Wait for the index</h3>
+<p>Each reader who agrees processes a few passages at a time with the MiniLM model, which is downloaded once per site (about 90 MB on GPU, 24 MB on CPU). The Workload tab shows the number of <em>tasks done</em> and <em>verified</em>. If there are few readers, credits can be reserved with <strong>Get outside help</strong>, or a paid bid can be placed on the market.</p></li>
+<li><h3>Add the search box</h3>
+<p>Add the following code to the search page:</p>
 <div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/search.js&quot; defer&gt;&lt;/script&gt;
 &lt;pagewatt-search site=&quot;your-site-id&quot; job=&quot;latest&quot;&gt;&lt;/pagewatt-search&gt;</code></pre></div>
-<p><code>job="latest"</code> always uses your newest finished index (or the one being built), so re-indexing later needs no page change.</p></li>
-<li><h3>Try it</h3>
-<p>Type a question, not a keyword: "a story about patience". Until the model has loaded in the searcher's browser (on first focus), and for passages not indexed yet, keyword matching fills in.</p></li>
+<p>With <code>job="latest"</code>, the widget uses the most recent finished index, or the one being built. The page does not have to be changed when a new index is created.</p></li>
+<li><h3>Test the search</h3>
+<p>Enter a phrase that describes a topic, such as "a story about patience". Keyword matching is used until the model has loaded in the browser, which begins when the search box is first selected, and for passages that have not been indexed yet.</p></li>
 </ol>
-<h2>Keep it fresh</h2>
-<p>After many changes, start a new sitemap job. The widget keeps using the current index until the new one is finished, then switches.</p>
-<h2>See it live</h2>
-<p><a href="https://demo.pagewatt.com/">demo.pagewatt.com</a>: 284 fables, 339 passages, indexed entirely by readers' browsers.</p>
+<h2>Updating the index</h2>
+<p>After extensive changes to the site, start a new sitemap job. The widget continues to use the current index until the new one is finished.</p>
+<h2>Example</h2>
+<p>The demonstration site <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a> contains 284 fables, divided into 339 passages, which were indexed entirely by readers' browsers.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/quick-start/"><small>Previous</small>Quick start</a><a class="next" href="/docs/tutorials/podcast/"><small>Next</small>Transcribe your podcast</a></nav>
 </main>

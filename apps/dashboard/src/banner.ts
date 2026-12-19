@@ -19,7 +19,7 @@ export function bannerCard(): string {
   const color = (name: string, label: string) =>
     `<label>${label} <span class="row"><input type="color" data-pick="${name}"><input type="text" name="${name}" placeholder="default" size="12" class="mono"></span></label>`;
   return `<details class="card collapsible" id="banner-card">
-    <summary><h2>Banner</h2><span class="muted small">Colors, position, language and wording of the consent banner. Optional: the default works as is.</span></summary>
+    <summary><h2>Banner</h2><span class="muted small">Colors, position, language and wording of the consent banner. These settings are optional.</span></summary>
     <p class="muted small">Match the consent banner and meter to your site. The settings travel in the snippet, so the
     banner renders without any extra request. The consent explanation itself stays PageWatt's reviewed wording.</p>
     <form id="banner-form" class="banner-form">
@@ -44,14 +44,14 @@ export function bannerCard(): string {
     </form>
     <div class="row" style="margin:10px 0"><b>Preview</b>
       <button type="button" data-view="banner">Banner</button><button type="button" data-view="meter">Meter</button>
-      <span class="muted small">Drawn by the real runner. Nothing runs here.</span></div>
+      <span class="muted small">The preview is drawn by the runner, without running any work.</span></div>
     <div id="banner-preview" style="position:relative;height:440px;overflow:hidden;transform:translateZ(0);contain:paint;isolation:isolate;z-index:0;border:1px solid var(--border, #d6d6d1);border-radius:8px;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(127,127,127,.12) 22px 23px)"></div>
     <p id="banner-errors" class="small"></p>
     <h3>Your snippet</h3>
     <pre id="banner-snippet"></pre><button id="copy-banner">Copy</button>
     <div id="ads-kit" hidden>
       <h3>Hide ads for lenders</h3>
-      <p class="muted small">1. Put this in <code>&lt;head&gt;</code>, before your ad code: it hides ads on the first paint for returning lenders.</p>
+      <p class="muted small">1. Put this in <code>&lt;head&gt;</code>, before your ad code. It prevents ads from appearing briefly for returning lenders.</p>
       <pre id="ads-inline">${esc(INLINE_SNIPPET)}</pre><button id="copy-inline">Copy</button>
       <p class="muted small">2. Hide ad slots with CSS, or gate your ad script. Full examples (AdSense, Ad Manager, PHP, Node, WordPress):
       <a href="https://pagewatt.com/docs/ads-off/" target="_blank" rel="noopener">Lend compute instead of ads</a>.</p>

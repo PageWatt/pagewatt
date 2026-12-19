@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Documentation · PageWatt docs</title>
-<meta name="description" content="PageWatt documentation: quick start, tutorials, guides, the job spec, the API, buyer orders and receipts.">
+<meta name="description" content="PageWatt documentation: installation, tutorials, guides, the job spec, the API, orders and receipts.">
 <!--@head-->
 </head>
 <body>
@@ -14,38 +14,38 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>PageWatt documentation</h1>
-<p class="lead">Everything to add PageWatt to a website or run it inside an organization, run jobs, buy compute and check the receipts. Start with the quick start; the reference pages are for when you write code.</p>
+<p class="lead">This documentation covers the installation of PageWatt on a website or within an organization, the creation of jobs, the purchase of computing capacity and the verification of receipts.</p>
 </header>
 <article class="prose">
 <div class="grid grid--2" style="margin-top:0">
-  <a class="card card--link" href="/docs/quick-start/"><span class="card__kicker">Start here</span><h3>Quick start</h3><p>Script tag, domain verification, first search index. Under ten minutes.</p><span class="link-arrow">Quick start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-  <a class="card card--link" href="/how-it-works/"><span class="card__kicker">Concepts</span><h3>How it works</h3><p>Runner, sandbox, leases, verification, credits, auction, receipts.</p><span class="link-arrow">The protocol <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-  <a class="card card--link" href="/docs/job-spec/"><span class="card__kicker">Reference</span><h3>Job spec</h3><p>Every field of a declarative job, runtimes, tasks, presets and work units.</p><span class="link-arrow">Job spec <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-  <a class="card card--link" href="/docs/api/"><span class="card__kicker">Reference</span><h3>API</h3><p>Every route of api.pagewatt.com: runner, jobs, market, buyers, money, impact.</p><span class="link-arrow">API reference <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/docs/quick-start/"><span class="card__kicker">Start here</span><h3>Quick start</h3><p>Adding the script to a site, verifying the domain and building a search index. It takes about ten minutes.</p><span class="link-arrow">Quick start <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/how-it-works/"><span class="card__kicker">Concepts</span><h3>How it works</h3><p>The runner, the sandbox, the assignment and verification of tasks, credits, the auction and receipts.</p><span class="link-arrow">The protocol <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/docs/job-spec/"><span class="card__kicker">Reference</span><h3>Job spec</h3><p>The fields of a job, and the supported runtimes, tasks, presets and units of work.</p><span class="link-arrow">Job spec <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+  <a class="card card--link" href="/docs/api/"><span class="card__kicker">Reference</span><h3>API</h3><p>The routes of api.pagewatt.com for the runner, jobs, the market, buyers, payments and contributions.</p><span class="link-arrow">API reference <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
 </div>
-<!--@if whitepaper--><p>The protocol in one document: <a href="/pagewatt-whitepaper.pdf">the PageWatt whitepaper (PDF)</a>, with definitions, message formats, the verification analysis, the threat model and the auction.</p>
+<!--@if whitepaper--><p>The <a href="/pagewatt-whitepaper.pdf">PageWatt whitepaper (PDF)</a> describes the protocol in a single document, with definitions, message formats, the analysis of verification, the threat model and the auction.</p>
 <!--@endif-->
 <h2>Step by step</h2>
-<p>New here? <a href="/docs/step-by-step/">Step by step</a>: real goals ("add a search box to my blog", "get paid"), one action per step, the exact button to press and what you should see after.</p><!--@if ask-->
-<p>Looking for something specific? <a href="/ask/">AskBot</a>: a question box that answers from these pages, with links, using small models that run in your browser.</p><!--@endif-->
+<p>The <a href="/docs/step-by-step/">step-by-step guides</a> describe common procedures, such as adding a search box to a blog or receiving payments. Each step names the button to press and the expected result.</p><!--@if ask-->
+<p><a href="/ask/">AskBot</a> answers questions from these pages and links to the passages used. It runs small models in the browser.</p><!--@endif-->
 <h2>Tutorials</h2>
 <ul>
-  <li><a href="/docs/tutorials/search-box/">Add a search box to your site in 10 minutes</a>: a search by meaning, built by your readers.</li>
-  <li><a href="/docs/tutorials/podcast/">Transcribe your podcast</a>: English, Chinese, Hindi, Spanish, French, Arabic and more (any Whisper language), 30-second windows, text per episode.</li>
-  <li><a href="/docs/tutorials/first-order/">Place your first market order</a>: a signing key, a signed order, review, fills.</li>
-  <li><a href="/docs/tutorials/verify-receipt/">Verify a receipt</a>: check a signed hourly receipt against the published key.</li>
+  <li><a href="/docs/tutorials/search-box/">Add a search box to a site</a>: semantic search with an index built by the site's readers.</li>
+  <li><a href="/docs/tutorials/podcast/">Transcribe a podcast</a>: transcripts of each episode in English, Chinese, Hindi, Spanish, French, Arabic and other languages supported by Whisper.</li>
+  <li><a href="/docs/tutorials/first-order/">Place a market order</a>: creating a signing key, signing an order, review and execution.</li>
+  <li><a href="/docs/tutorials/verify-receipt/">Verify a receipt</a>: checking a signed hourly receipt with the published key.</li>
 </ul>
 <h2>Guides</h2>
 <ul>
-  <li><a href="/docs/search-widget/">Search widget</a>: search by meaning over your site, built by your readers.</li>
-  <li><a href="/docs/transcription/">Transcription</a>: 17 measured languages and any other Whisper language, text, subtitles and JSON.</li><!--@if prompts-->
-  <li><a href="/docs/prompts/">Prompts over pages</a>: summaries, labels and fields from your own instructions.</li><!--@endif--><!--@if images-->
-  <li><a href="/docs/images/">Alt text and OCR</a>: descriptions and text of the images on your pages.</li><!--@endif--><!--@if anyModel-->
-  <li><a href="/docs/models/">Use any Hugging Face model</a>.</li><!--@endif-->
-  <li><a href="/docs/consent/">Consent banner and meter</a>, <a href="/docs/banner/">customizing the banner</a> and <a href="/docs/ads-off/">lending compute instead of ads</a>.</li>
+  <li><a href="/docs/search-widget/">Search widget</a>: the search box and its settings.</li>
+  <li><a href="/docs/transcription/">Transcription</a>: languages, accuracy, and output as text, subtitles and JSON.</li><!--@if prompts-->
+  <li><a href="/docs/prompts/">Prompts over pages</a>: summaries, labels and data fields produced from written instructions.</li><!--@endif--><!--@if images-->
+  <li><a href="/docs/images/">Alt text and OCR</a>: descriptions of images and the text they contain.</li><!--@endif--><!--@if anyModel-->
+  <li><a href="/docs/models/">Hugging Face models</a>: the use of models other than the presets.</li><!--@endif-->
+  <li><a href="/docs/consent/">Consent banner and meter</a>, <a href="/docs/banner/">banner customization</a> and <a href="/docs/ads-off/">hiding ads for readers who lend</a>.</li>
   <li><a href="/docs/mediawiki/">MediaWiki extension</a>.</li>
   <li><a href="/docs/privacy-levels/">Privacy levels</a> and <a href="/docs/self-hosting/">self-hosting</a>.</li>
-  <li>Accounts: <a href="/docs/two-factor/">two-factor authentication</a>, <a href="/docs/delete/">deleting an account or organization</a>, <a href="/docs/wipe/">removing local data</a>.</li>
+  <li>Accounts: <a href="/docs/two-factor/">two-factor authentication</a>, <a href="/docs/delete/">deletion of an account or organization</a> and <a href="/docs/wipe/">removal of local data</a>.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="next" href="/docs/quick-start/"><small>Next</small>Quick start</a></nav>

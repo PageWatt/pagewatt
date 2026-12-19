@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pagewatt"
 version = "0.2.0"
-description = "Send batches of AI work (embeddings, transcription, alt text…) to the PageWatt market and get the results back."
+description = "Client library for buying batch AI processing (embeddings, transcription, alt text) on the PageWatt market."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.9"

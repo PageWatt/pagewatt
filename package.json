@@ -3,7 +3,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "PageWatt: readerpower for your website.",
+  "description": "PageWatt: a protocol for running AI jobs in web browsers.",
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=22"

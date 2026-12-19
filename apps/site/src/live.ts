@@ -93,16 +93,16 @@ async function live() {
     getJson('/v1/market').then((m: { fee: number; interval: number; usdPerReferenceHour: number | null; markets: unknown[]; book: { bids: unknown[]; asks: unknown[] }; last24h: { referenceHours: number; usd: number } }) => {
       put('market.fee', `${fmt(m.fee * 100, m.fee * 100 % 1 ? 1 : 0)}%`);
       put('market.price', m.usdPerReferenceHour === null ? 'No trade yet' : `${usd(m.usdPerReferenceHour)}`);
-      put('market.price.note', m.usdPerReferenceHour === null ? 'Last clearing price: none recorded yet. The auction only runs when there are bids and idle readers.' : 'Last clearing price, per reference GPU-hour.');
+      put('market.price.note', m.usdPerReferenceHour === null ? 'Last clearing price: none recorded yet. An auction takes place only when there are bids and idle readers.' : 'Last clearing price, per reference GPU-hour.');
       put('market.day', `${usd(m.last24h.usd)}`);
       put('market.day.note', `${fmt(m.last24h.referenceHours, 2)} reference hours traded in the last 24 hours. ${m.markets.length} open market${m.markets.length === 1 ? '' : 's'}, ${m.book.bids.length} bid level${m.book.bids.length === 1 ? '' : 's'}.`);
     }),
     getJson('/v1/network').then((n: { total: { tasks: number; byPurpose: Record<'own' | 'exchange' | 'market', { tasks: number }> }; sites: { contributing30Days: number } }) => {
       const p = n.total.byPurpose;
       put('net.market', fmt(p.market?.tasks ?? 0));
-      put('net.market.note', `tasks done for buyers through the market; ${fmt(p.own?.tasks ?? 0)} for sites' own jobs and ${fmt(p.exchange?.tasks ?? 0)} for other sites through the exchange.`);
+      put('net.market.note', `tasks completed for buyers through the market; ${fmt(p.own?.tasks ?? 0)} for sites' own jobs and ${fmt(p.exchange?.tasks ?? 0)} for other sites through the exchange.`);
       put('net.tasks', fmt(n.total.tasks));
-      put('net.note', `tasks done by readers' browsers for sites and buyers; ${fmt(n.sites.contributing30Days)} site${n.sites.contributing30Days === 1 ? '' : 's'} with readers lending in the last 30 days.`);
+      put('net.note', `tasks completed by readers' browsers for sites and buyers; ${fmt(n.sites.contributing30Days)} site${n.sites.contributing30Days === 1 ? '' : 's'} with readers lending in the last 30 days.`);
     })
   ]);
   const ok = results.filter(r => r.status === 'fulfilled').length;

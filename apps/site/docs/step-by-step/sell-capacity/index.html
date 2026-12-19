@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Sell my site's spare capacity (step by step) · PageWatt docs</title>
-<meta name="description" content="When your own jobs are done, readers who agreed work for paying buyers, and you earn the price.">
+<title>Sell spare capacity (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide explains how a site can sell the capacity of its consenting readers when its own jobs are finished.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,28 +38,28 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Sell my site's spare capacity</h1>
-<p class="lead">When your own jobs are done, readers who agreed work for paying buyers, and you earn the price.</p>
+<h1>Sell spare capacity</h1>
+<p class="lead">This guide explains how a site can sell the capacity of its consenting readers when its own jobs are finished.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Sell idle capacity</h4><span><span class="sbs-pill">not selling</span></span><div class="sbs-row"><span class="sbs-mut">Lowest price</span><span class="sbs-in">0.04</span><span class="sbs-mut">USD per reference hour</span><span class="sbs-btn sbs-btn--p">Start selling</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Owner or admin role</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>Requirements</b><ul><li>A verified site with the runner installed</li><li>Owner or admin role</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open your site</h3><p><a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> on the site.</p></li>
-<li><h3>Find the card</h3><p>Scroll to <strong>Sell idle capacity</strong>. It shows the last price the market cleared at.</p></li>
-<li><h3>Set your lowest price</h3><p>Type the least you accept, in dollars per <em>reference hour</em> (one hour of work on a common laptop graphics chip). You are paid the market price, never less than yours.</p></li>
-<li><h3>Press Start selling</h3><p class="sbs-check">the badge "selling" and your price.</p></li>
-<li><h3>Pick what happens to leftovers</h3><p>In <strong>Capacity and credits</strong>: <strong>Bank it</strong> (earn credits for your own jobs later), or turn it off.</p></li>
+<li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong> next to the site.</p></li>
+<li><h3>Find the card for sales</h3><p>Scroll to <strong>Sell idle capacity</strong>, which also shows the last clearing price of the market.</p></li>
+<li><h3>Set the reserve price</h3><p>Enter the lowest acceptable price, in dollars per <em>reference hour</em> (the work done by a typical laptop graphics processor in one hour). Sales are made at the market price, which is never below this value.</p></li>
+<li><h3>Press Start selling</h3><p class="sbs-check">the badge "selling" and the price are displayed.</p></li>
+<li><h3>Choose the use of unsold capacity</h3><p>Under <strong>Capacity and credits</strong>, choose <strong>Bank it</strong> to earn credits for later jobs, or turn this use off.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Earnings stay at zero</strong></dt><dd>No buyer bid at your price, or few readers said yes. Lower the price or check the Market page.</dd></dl>
-<h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/get-paid/">Get paid with Stripe</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The earnings remain at zero</strong></dt><dd>Either no buyer has bid at this price or few readers have agreed. The Market page shows the current bids.</dd></dl>
+<h2>Related guides</h2>
+<ul><li><a href="/docs/step-by-step/get-paid/">Set up payouts</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/buy-compute/"><small>Previous</small>Buy compute for a public dataset</a><a class="next" href="/docs/step-by-step/get-paid/"><small>Next</small>Get paid (Stripe payouts)</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/buy-compute/"><small>Previous</small>Process a public dataset</a><a class="next" href="/docs/step-by-step/get-paid/"><small>Next</small>Set up payouts</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

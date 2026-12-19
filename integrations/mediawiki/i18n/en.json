@@ -2,12 +2,12 @@
 	"@metadata": {
 		"authors": [ "PageWatt" ]
 	},
-	"pagewatt-desc": "Lets readers support the wiki by lending a capped slice of their browser's GPU instead of seeing ads, with a search index built by readers",
+	"pagewatt-desc": "Allows readers to lend a limited part of their browser's GPU instead of seeing ads, and adds a semantic search index built by readers",
 	"pagewatt-lend": "Lend compute",
-	"pagewatt-lend-title": "Support this wiki with a small, capped slice of your computer's graphics chip (PageWatt). You choose; you can stop at any time.",
+	"pagewatt-lend-title": "Lend a limited part of your computer's graphics chip to this wiki (PageWatt). It can be stopped at any time.",
 	"pagewattsearch": "Search by meaning",
 	"pagewattsitemap": "PageWatt sitemap",
-	"pagewatt-search-intro": "Search this wiki by meaning, not just by words. The search index is built by this wiki's readers, who lend a slice of their computer while they read. Your query stays in your browser.",
+	"pagewatt-search-intro": "This page searches the wiki by meaning. The search index is built by readers who lend part of their computer's processing power. Queries are processed in your browser.",
 	"pagewatt-search-off": "Search by meaning is not set up on this wiki.",
 	"pagewatt-search-placeholder": "Search by meaning, e.g. “how the first lighthouse was lit”"
 }

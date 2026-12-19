@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Verify a receipt (step by step) · PageWatt docs</title>
-<meta name="description" content="Proof, checked on your own computer, that the hours you paid or earned are what PageWatt signed.">
+<meta name="description" content="This guide explains how to check on a computer that a receipt was signed by PageWatt and has not been changed.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,25 +39,25 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Verify a receipt</h1>
-<p class="lead">Proof, checked on your own computer, that the hours you paid or earned are what PageWatt signed.</p>
+<p class="lead">This guide explains how to check on a computer that a receipt was signed by PageWatt and has not been changed.</p>
 </header>
 <article class="prose">
 <p class="muted small">For buyers.</p>
-<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Download receipts</span><em aria-hidden="true">&rarr;</em><span>Fetch PageWatt's public key</span><em aria-hidden="true">&rarr;</em><span>node verify-receipt.mjs</span><em aria-hidden="true">&rarr;</em><span>"valid" per hour</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>Node 22 or later</li><li>Some receipts (sellers: your site, Earnings; buyers: an order)</li></ul></div></div>
+<figure class="sbs-shot"><div class="sbs-shot__body"><div class="sbs-flow"><span>Download receipts</span><em aria-hidden="true">&rarr;</em><span>Fetch PageWatt's public key</span><em aria-hidden="true">&rarr;</em><span>node verify-receipt.mjs</span><em aria-hidden="true">&rarr;</em><span>Result for each hour</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>Requirements</b><ul><li>Node 22 or later</li><li>One or more receipts</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Get your receipts</h3><p>Seller: your site page, <strong>Earnings</strong>, press <strong>Download as JSON</strong>. Buyer: open the order and download its receipts.</p></li>
-<li><h3>Save the checker</h3><p>Copy the script from the <a href="/docs/tutorials/verify-receipt/">receipt tutorial</a> into a file named <code>verify-receipt.mjs</code>, in the same folder.</p></li>
-<li><h3>Run it</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>node verify-receipt.mjs pagewatt-receipts-your-site.json</code></pre></div><p class="sbs-check">one line per hour, each ending with "valid" and an amount.</p></li>
+<li><h3>Download the receipts</h3><p>Sellers open the page of the site and <strong>Earnings</strong>, then press <strong>Download as JSON</strong>. Buyers open the order and download its receipts.</p></li>
+<li><h3>Save the script</h3><p>Copy the script from the <a href="/docs/tutorials/verify-receipt/">receipt tutorial</a> into a file named <code>verify-receipt.mjs</code>, in the same folder.</p></li>
+<li><h3>Run the script</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>node verify-receipt.mjs pagewatt-receipts-your-site.json</code></pre></div><p class="sbs-check">one line is displayed per hour, ending with "valid" and an amount.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>INVALID</strong></dt><dd>The file was edited, or it is not from PageWatt. Download it again. If it stays invalid, do not trust it.</dd><dt><strong>"not signed yet"</strong></dt><dd>The current hour is signed when it closes.</dd></dl>
-<h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/buy-compute/">Buy compute</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>"INVALID"</strong></dt><dd>The file has been changed or was not issued by PageWatt. Download it again. If the result is the same, the receipt should not be relied upon.</dd><dt><strong>"not signed yet"</strong></dt><dd>Receipts are signed after the end of the hour.</dd></dl>
+<h2>Related guides</h2>
+<ul><li><a href="/docs/step-by-step/buy-compute/">Process a public dataset</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/ad-free-option/"><small>Previous</small>Give my readers an ad-free option by lending compute</a><a class="next" href="/docs/step-by-step/mediawiki/"><small>Next</small>Install on MediaWiki</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/ad-free-option/"><small>Previous</small>Offer an ad-free option</a><a class="next" href="/docs/step-by-step/mediawiki/"><small>Next</small>Install the MediaWiki extension</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

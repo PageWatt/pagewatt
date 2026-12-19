@@ -36,8 +36,8 @@ png(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
   <g transform="translate(110 160) scale(${s})">${path}</g>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#1d2430">
     <text x="440" y="285" font-size="104" font-weight="700">PageWatt</text>
-    <text x="444" y="360" font-size="42" fill="#3a4352">Readerpower for your website</text>
-    <text x="444" y="425" font-size="30" fill="#5a6474">Readers lend a slice of their browser</text>
+    <text x="444" y="360" font-size="42" fill="#3a4352">AI jobs in web browsers, with consent</text>
+    <text x="444" y="425" font-size="30" fill="#5a6474">Readers can lend part of their GPU</text>
     <text x="444" y="465" font-size="30" fill="#5a6474">instead of seeing ads.</text>
   </g>
 </svg>`, 'og-image.png');

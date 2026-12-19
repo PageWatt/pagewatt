@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Lend compute instead of ads · PageWatt docs</title>
-<meta name="description" content="Hide ads for visitors who lend compute: PageWatt.state(), pagewatt events, the html.pagewatt-lending class and the pagewatt_lend preference cookie, with CSS, AdSense, PHP, Node and WordPress examples.">
+<title>Hiding ads for readers who lend · PageWatt docs</title>
+<meta name="description" content="How a site can detect visitors who lend computing power and hide advertisements for them, with a CSS class, JavaScript events and a cookie. Examples for AdSense, PHP, Node and WordPress.">
 <!--@head-->
 </head>
 <body>
@@ -13,22 +13,22 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
-<h1>Lend compute instead of ads</h1>
-<p class="lead">When a visitor chooses to lend compute, the runner tells your page, so you can stop showing them ads. Four hooks, use whichever fits your stack.</p>
+<h1>Hiding ads for readers who lend</h1>
+<p class="lead">When a visitor agrees to lend computing power, the runner informs the page, which can then hide its advertisements. The information is available as a CSS class, through JavaScript, and as a cookie for use on the server.</p>
 </header>
 <article class="prose">
-<h2>The deal, precisely</h2>
-<p><strong>"Lending" means the visitor said yes on this device, and this device can do the work.</strong> Treat that choice as the deal. Work itself runs only when it can: while the tab is in view, not paused, and when there is work. On a phone, or a browser without WebGPU or WASM support, the banner never shows and <code>lending</code> stays <code>false</code>. If you want to be stricter, read <code>mode</code>.</p>
+<h2>Definition of lending</h2>
+<p><strong>A visitor is considered to be lending after agreeing on a device that is able to do the work.</strong> This status does not depend on whether a task is running at a given moment, since work takes place only while the tab is visible, the meter is not paused and tasks are available. On phones, and in browsers without WebGPU or WASM support, the banner is not shown and <code>lending</code> remains <code>false</code>. Sites that need a stricter condition can use <code>mode</code>.</p>
 <div class="table-wrap"><table>
 <tr><th>Field</th><th>Meaning</th></tr>
-<tr><td><code>lending</code></td><td><code>true</code> from the yes (or a returning lender's page load) until <strong>Stop</strong></td></tr>
-<tr><td><code>since</code></td><td>When they chose to lend (ms since 1970), or <code>null</code></td></tr>
-<tr><td><code>mode</code></td><td><code>active</code> (working now), <code>idle</code> (lending, nothing runs right now: hidden tab, resting under the cap, no work), <code>paused</code> (the visitor pressed Pause), <code>off</code></td></tr>
+<tr><td><code>lending</code></td><td><code>true</code> from the moment of consent, or from the loading of the page for a returning visitor, until <strong>Stop</strong> is pressed</td></tr>
+<tr><td><code>since</code></td><td>The time of consent in milliseconds since 1970, or <code>null</code></td></tr>
+<tr><td><code>mode</code></td><td><code>active</code> (a task is running), <code>idle</code> (lending, but nothing is running because the tab is hidden, the runner is resting or no work is available), <code>paused</code> (the visitor pressed Pause), <code>off</code></td></tr>
 </table></div>
 <h2>1. CSS class</h2>
-<p>The runner adds <code>pagewatt-lending</code> to <code>&lt;html&gt;</code>. Hide ad slots with pure CSS:</p>
+<p>The runner adds the class <code>pagewatt-lending</code> to the <code>&lt;html&gt;</code> element. Advertisements can be hidden with CSS:</p>
 <pre><code>.pagewatt-lending .ad-slot { display: none; }</code></pre>
-<p>To avoid a flash of ads before the runner loads, put this in <code>&lt;head&gt;</code>, before your ad code (the dashboard's Banner card gives it to you, under 300 bytes):</p>
+<p>Advertisements may appear briefly before the runner has loaded. To prevent this, place the following code in <code>&lt;head&gt;</code>, before the advertising code. It is also provided by the Banner card of the dashboard and is less than 300 bytes long:</p>
 <pre><code>&lt;script&gt;/(^|; )pagewatt_lend=1/.test(document.cookie)&amp;&amp;document.documentElement.classList.add("pagewatt-lending")&lt;/script&gt;</code></pre>
 <h2>2. JavaScript</h2>
 <pre><code>PageWatt.state()   // { lending: true, since: 1766012345678, mode: "active" }
@@ -37,8 +37,8 @@ document.addEventListener('pagewatt:ready', e =&gt; console.log(e.detail)); // o
 document.addEventListener('pagewatt:lend',  e =&gt; hideAds());             // the visitor said yes
 document.addEventListener('pagewatt:stop',  e =&gt; showAds());             // the visitor pressed Stop or No thanks
 document.addEventListener('pagewatt:status', e =&gt; e.detail.mode);        // mode changes while lending</code></pre>
-<p>Every event's <code>detail</code> is the same object as <code>PageWatt.state()</code>.</p>
-<h3>Gate Google AdSense or Ad Manager</h3>
+<p>The <code>detail</code> property of each event is the same object as the one returned by <code>PageWatt.state()</code>.</p>
+<h3>Google AdSense and Ad Manager</h3>
 <pre><code>&lt;!-- In place of the plain AdSense tag --&gt;
 &lt;script&gt;
   function loadAds() {
@@ -59,8 +59,8 @@ googletag.cmd.push(() =&gt; {
   if (!document.documentElement.classList.contains('pagewatt-lending')) googletag.pubads().refresh();
 });
 document.addEventListener('pagewatt:stop', () =&gt; googletag.cmd.push(() =&gt; googletag.pubads().refresh()));</code></pre>
-<h2>3. Server side: the cookie</h2>
-<p>On a yes the runner sets <code>pagewatt_lend=1</code> on your own domain (<code>Path=/</code>, <code>SameSite=Lax</code>, <code>Secure</code> on HTTPS, 180 days). <strong>Stop</strong> and <strong>No thanks</strong> remove it. Your server can skip rendering ads on the next page load:</p>
+<h2>3. Cookie for use on the server</h2>
+<p>When a visitor agrees, the runner sets the cookie <code>pagewatt_lend=1</code> on the site's own domain (<code>Path=/</code>, <code>SameSite=Lax</code>, <code>Secure</code> on HTTPS, 180 days). <strong>Stop</strong> and <strong>No thanks</strong> remove it. The server can omit advertisements from the next page:</p>
 <pre><code>&lt;?php // PHP
 $lending = ($_COOKIE['pagewatt_lend'] ?? '') === '1';
 if (!$lending) include 'ads.php';</code></pre>
@@ -70,15 +70,15 @@ res.render('article', { showAds: !lending });</code></pre>
 <pre><code>// WordPress (functions.php): wrap your ad blocks
 function mysite_show_ads() { return ($_COOKIE['pagewatt_lend'] ?? '') !== '1'; }
 // in a template: if (mysite_show_ads()) { dynamic_sidebar('ads'); }</code></pre>
-<div class="note"><p><strong>Page caches.</strong> If a CDN or a WordPress cache serves the same HTML to everyone, either vary the cache on the <code>pagewatt_lend</code> cookie or use the CSS class instead: it works on cached pages.</p></div>
-<h2>4. Your own "Lend compute" link</h2>
+<div class="note"><p><strong>Page caches.</strong> If a content delivery network or a WordPress cache sends the same HTML to all visitors, the cache can be varied on the <code>pagewatt_lend</code> cookie. The CSS class can be used instead, as it also works on cached pages.</p></div>
+<h2>4. Custom "Lend compute" link</h2>
 <pre><code>&lt;a href="#" onclick="PageWatt.start(); return false"&gt;Hide ads: lend compute instead&lt;/a&gt;</code></pre>
 <h2>Privacy and cookie banners</h2>
 <ul>
-<li>The cookie holds only the visitor's choice, the value <code>1</code>. No identifier, no tracking, nothing about the visitor.</li>
-<li>It is first-party, on your domain. PageWatt never receives it (the runner talks to PageWatt without cookies).</li>
-<li>It stores a setting the visitor asked for, so it is usually classed as a <strong>functional (strictly necessary) preference</strong>, like a language or theme choice. List it in your cookie policy: name <code>pagewatt_lend</code>, purpose "remembers that you chose to lend compute instead of seeing ads", duration 180 days, first party. Check with your own adviser for your jurisdiction.</li>
-<li>The runner's own memory of the answer (and the random contributor key) stays in local storage, as before.</li>
+<li>The cookie contains only the visitor's choice, as the value <code>1</code>. It does not contain an identifier and is not used for tracking.</li>
+<li>It is a first-party cookie on the site's own domain. PageWatt does not receive it, because the runner sends its requests without cookies.</li>
+<li>The cookie stores a setting requested by the visitor and is usually classified as a <strong>functional (strictly necessary) preference</strong>, like the choice of a language or theme. It can be listed in a cookie policy with the name <code>pagewatt_lend</code>, the purpose "remembers that you chose to lend compute instead of seeing ads", a duration of 180 days and the type first party. The rules vary between jurisdictions, and legal advice may be needed.</li>
+<li>The runner also stores the answer and the random contributor key in local storage.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/banner/"><small>Previous</small>Customize the banner</a><a class="next" href="/docs/self-hosting/"><small>Next</small>Self-hosting</a></nav>

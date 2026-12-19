@@ -49,26 +49,26 @@
 
 \begin{abstract}
 \noindent
-Web browsers can now run small machine-learning models on the device's graphics processor, and most of that capacity is idle while people read. We describe PageWatt, a protocol that lets a website or an organization borrow this capacity openly. A job is a declarative document that names an approved runtime and a model whose every file is pinned by its SHA-256 hash; it carries no code. A runner embedded in a web page asks the person first, shows a meter while it works, stops when the tab is hidden, and executes tasks in a sandboxed worker that can reach nothing except the job's pinned files. A coordinator cuts jobs into small tasks, leases each device only as much work as it can finish in a few seconds with models it can hold, and checks results with duplicates, hidden known answers and, for transcription, a weighted vote. Every job declares a privacy level, which decides whose browsers may see its data. Work is measured in seconds on a reference device; surplus capacity is exchanged between sites or sold in a uniform-price batch auction whose trades are recorded in signed hourly receipts. We give the message formats, the verification analysis, the threat model, and the limits of each guarantee.
+Web browsers can now run small machine-learning models on the device's graphics processor, and most of that capacity is idle while people read. This paper describes PageWatt, a protocol that allows a website or an organization to use this capacity with the consent of the device's user. A job is a declarative document that names an approved runtime and a model whose every file is pinned by its SHA-256 hash; it contains no code. A runner embedded in a web page asks for consent, displays a meter while it works, stops when the tab is hidden, and executes tasks in a sandboxed worker that can reach nothing except the job's pinned files. A coordinator cuts jobs into small tasks, leases each device only as much work as it can finish in a few seconds with models it can hold, and checks results with duplicates, hidden known answers and, for transcription, a weighted vote. Every job declares a privacy level, which decides whose browsers may see its data. Work is measured in seconds on a reference device; surplus capacity is exchanged between sites or sold in a uniform-price batch auction whose trades are recorded in signed hourly receipts. The paper gives the message formats, the analysis of verification, the threat model and the limits of each guarantee.
 \end{abstract}
 
 % ---------------------------------------------------------------------------
 \section{Introduction}
 
-Two facts motivate this work. First, every mainstream browser now exposes the device's GPU to web pages through WebGPU~\cite{webgpu}, and inference engines compiled for the web~\cite{ort,transformersjs,webllm} run transformer models of tens to hundreds of megabytes on it with nothing to install. Small embedding and speech-recognition models run at useful speed on the integrated GPU of an ordinary laptop, well inside a 30\% duty cycle. While a person reads an article, that GPU is mostly idle. Second, websites have a steady supply of small AI chores that they rarely fund: a search index that understands meaning, transcripts of their recordings, descriptions of their images. These chores split naturally into many small, independent pieces.
+PageWatt is based on two observations. First, the mainstream browsers now expose the device's GPU to web pages through WebGPU~\cite{webgpu}, and inference engines compiled for the web~\cite{ort,transformersjs,webllm} run transformer models of tens to hundreds of megabytes on it without any installation. Small embedding and speech-recognition models run at useful speed on the integrated GPU of an ordinary laptop, well inside a 30\% duty cycle. While a person reads an article, that GPU is mostly idle. Second, many websites have small tasks for AI models that they rarely fund, such as building a semantic search index, transcribing recordings and describing images. These tasks can be divided into many small, independent pieces.
 
-Browser compute has a poor history. In the late 2010s several initiatives ran cryptocurrency mining in visitors' tabs, often without asking; they were blocked by antivirus vendors and abandoned. Volunteer computing~\cite{boinc} showed the opposite pattern: people lend machines willingly to work they understand, under rules they can see. PageWatt takes the second path and adds the constraints of the open web: contributors are anonymous, sessions last minutes, devices vary by orders of magnitude, and anything sent to a browser can be read by its owner.
+Computing in the browser has been misused in the past. In the late 2010s several initiatives ran cryptocurrency mining in visitors' tabs, often without asking; they were blocked by antivirus vendors and abandoned. Volunteer computing~\cite{boinc} has shown that people are willing to lend their machines for work that they understand, under rules that are visible to them. PageWatt follows this second model under the constraints of the open web: contributors are anonymous, sessions last minutes, devices vary by orders of magnitude, and anything sent to a browser can be read by its owner.
 
-The design rests on five rules, enforced in code rather than policy:
+The design follows five rules, which are enforced by the software:
 \begin{enumerate}
   \item \emph{Opt-in only.} No task runs without an explicit choice; a meter stays visible; work stops when the tab is hidden.
-  \item \emph{Data, not code.} A job names a reviewed runtime and hash-pinned model files. It cannot ship a program.
-  \item \emph{A contributor only sees what it may see.} Each job declares a privacy level that decides whose browsers may lease it.
-  \item \emph{Checked results.} Results are compared across independent browsers and against hidden known answers.
-  \item \emph{No token.} Contributor credits are non-transferable and have no cash value. Money, where it moves, moves through a payment processor.
+  \item \emph{Declarative jobs.} A job names a reviewed runtime and hash-pinned model files. It cannot ship a program.
+  \item \emph{Controlled access to data.} Each job declares a privacy level that decides whose browsers may lease it.
+  \item \emph{Verification of results.} Results are compared across independent browsers and against hidden known answers.
+  \item \emph{No token.} Contributor credits are non-transferable and have no cash value. Payments are made through a payment processor.
 \end{enumerate}
 
-Section~\ref{sec:model} fixes the vocabulary. Sections~\ref{sec:jobs}--\ref{sec:verify} describe jobs, consent, work distribution and verification. Section~\ref{sec:privacy} gives the threat model and the privacy levels. Sections~\ref{sec:accounting} and~\ref{sec:market} cover accounting and the market, Section~\ref{sec:deploy} deployment, and Section~\ref{sec:limits} the limitations. The protocol version described is 0.1, with job specification \texttt{pagewatt/job@0.2}. A reference implementation exists; we mention it only where it fixes a constant.
+Section~\ref{sec:model} fixes the vocabulary. Sections~\ref{sec:jobs}--\ref{sec:verify} describe jobs, consent, work distribution and verification. Section~\ref{sec:privacy} gives the threat model and the privacy levels. Sections~\ref{sec:accounting} and~\ref{sec:market} cover accounting and the market, Section~\ref{sec:deploy} deployment, and Section~\ref{sec:limits} the limitations. The protocol version described is 0.1, with job specification \texttt{pagewatt/job@0.2}. A reference implementation exists; it is mentioned only where it determines a constant.
 
 % ---------------------------------------------------------------------------
 \section{Model and definitions}\label{sec:model}
@@ -134,7 +134,7 @@ Figure~\ref{fig:arch} shows the components. Only the page talks to the coordinat
 \end{figure}
 
 % ---------------------------------------------------------------------------
-\section{Jobs are declarative}\label{sec:jobs}
+\section{Declarative jobs}\label{sec:jobs}
 
 \subsection{The job document}
 
@@ -183,9 +183,9 @@ Field & Meaning \\
 \end{verbatim}
 }
 
-Jobs are \emph{task-agnostic}: any task the runtime supports may run with any model whose files are pinned. A \emph{preset} names a tested default (model, chunking, work unit, quality check); it is a convenience, not a restriction.
+Jobs are \emph{task-agnostic}: any task the runtime supports may run with any model whose files are pinned. A \emph{preset} names a tested default (model, chunking, work unit, quality check); its use is optional.
 
-\subsection{What a hash allows}
+\subsection{Models and programs}
 
 A hash identifies bytes; it says nothing about behavior. The protocol therefore treats the two kinds of hashed artifact differently. A hashed \emph{model} runs without review, because it is data interpreted by a reviewed runtime: the worst a malicious model can do is produce wrong outputs or consume its budgeted resources. A hashed \emph{program} (a WebAssembly module, a compiled GPU kernel library) can do anything its host allows, so it runs only after review into the runtime registry. Where a runtime requires compiled per-model libraries (as MLC-compiled language models~\cite{webllm,tvm} do), only libraries on a reviewed, hash-pinned list may load. Repositories that require their own code to load a model are refused.
 
@@ -337,7 +337,7 @@ Figure~\ref{fig:states} gives the life of a task. A submission is \emph{accepted
 % ---------------------------------------------------------------------------
 \section{Verification}\label{sec:verify}
 
-On the open network, confidentiality is protected by restricting data to public content (Section~\ref{sec:privacy}). The main risk is integrity: a contributor returning cheap or poisoned outputs, for example rigged embeddings that push a page up a search index. Verification is designed to catch cheating; it does not catch model error, since two honest browsers running the same model reproduce the same wrong answer.
+On the open network, confidentiality is protected by restricting data to public content (Section~\ref{sec:privacy}). The main risk is integrity: a contributor returning cheap or poisoned outputs, for example rigged embeddings that push a page up a search index. Verification is designed to detect falsified results. It does not detect the errors of a model, since two honest browsers running the same model reproduce the same wrong answer.
 
 \subsection{Agreement}
 
@@ -405,7 +405,7 @@ Because a ban returns all of the key's unconfirmed results to the queue, the fal
 
 \subsection{Crowd voting}\label{sec:crowd}
 
-For transcription the coordinator can do better than catch cheaters, because redundant compute is cheap. A job with $\texttt{crowd}=c$ sends each audio window to $c$ browsers, preferably running different models of the ladder, and combines their transcripts by a weighted word-level vote in the manner of ROVER~\cite{rover}:
+For transcription, redundant computation can also be used to improve the quality of the results. A job with $\texttt{crowd}=c$ sends each audio window to $c$ browsers, preferably running different models of the ladder, and combines their transcripts by a weighted word-level vote in the manner of ROVER~\cite{rover}:
 
 \begin{algo}{Weighted transcript vote}\label{alg:rover}
 \kw{input}: transcripts $y_1,\dots,y_c$ with model weights $w_1,\dots,w_c\in(0,1]$\\
@@ -451,7 +451,7 @@ Curious coordinator & Sees what passes through it; signs receipts. & Stores $\Ha
 
 \subsection{Levels}
 
-Every job declares one privacy level, and a lease filter $\fn{canLease}(\ell, request)$ admits a lease only to browsers allowed at level $\ell$. The levels are stated as guarantees and non-guarantees.
+Every job declares one privacy level, and a lease filter $\fn{canLease}(\ell, request)$ admits a lease only to browsers allowed at level $\ell$. For each level, the guarantees and their limits are stated.
 
 \paragraph{Open.} \emph{Who leases:} any consenting browser, including through the exchange and the market. \emph{Inputs:} public content only; the coordinator refuses sources that require authentication and scans samples for personal-data patterns. \emph{Guarantee:} none of confidentiality, by design; nothing non-public is sent. \emph{Non-guarantee:} everything a task contains is readable by its contributor.
 
@@ -491,7 +491,7 @@ When a site's own queue is empty, its owner's idle choice decides where its read
 % ---------------------------------------------------------------------------
 \section{The market}\label{sec:market}
 
-\subsection{One good}
+\subsection{Common unit}
 
 Work on different models is not interchangeable, so each (task, model) pair is a market with its own unit: $10^6$ tokens for embeddings, one hour of audio, $10^6$ characters of text, $10^3$ images. Because every tradable model has a reference speed, all markets reduce to one good: reference seconds. A bid of $\pi_u$ dollars per market unit on model $m$ is a price per reference hour
 \begin{equation}
@@ -560,7 +560,7 @@ signature = Ed25519.sign(sk, UTF8(JSON.stringify(
 
 \noindent The fields are serialized in that order, so any party can rebuild the signed bytes. The public key is published. Charges to buyers and payouts to sellers are sums of receipts.
 
-\subsection{Money}
+\subsection{Payments}
 
 The coordinator does not take custody of funds. Buyers keep a payment method with a payment processor; accepted work is charged hourly from receipts, capped by the order's budget, once the unbilled total reaches the processor's minimum. Sellers are organizations with connected accounts at the same processor; they are paid weekly for the part of their sales that buyers paid, net of the fee, after a seven-day dispute window. A buyer may contest a charge within that window; refunds go back through the processor. Reconciliation checks that no payer is charged more than its receipts and no payee receives more than was paid in, net of fees. Anonymous readers never receive money.
 
@@ -586,12 +586,12 @@ A reference implementation of version 0.1 exists. The runner is a small script (
 \section{Limitations and open problems}\label{sec:limits}
 
 \begin{enumerate}\setlength{\itemsep}{1pt}
-  \item \textbf{Verification catches cheating, not error.} Agreement between honest browsers confirms the computation, not the answer. Small models make mistakes; outputs intended for publication need human review.
+  \item \textbf{Scope of verification.} Agreement between honest browsers confirms that a computation was performed correctly, but not that the answer is right. Small models make mistakes, and outputs intended for publication need human review.
   \item \textbf{Free identities.} Contributor keys cost nothing. The protocol bounds damage per key and labels unconfirmed work but does not prevent a determined adversary from cycling keys.
   \item \textbf{Collusion and bootstrapped known answers.} An adversary with a large share of a job's capacity can produce agreeing wrong pairs, and known answers derived from agreeing duplicates inherit that exposure.
   \item \textbf{Nondeterminism.} Builds and GPUs differ numerically, so most outputs can only be compared within one backend and one model, and tolerances for some output kinds are provisional.
-  \item \textbf{The coordinator is trusted.} It enforces consent scope and privacy levels, and it signs receipts. Receipts make its statements non-repudiable; they do not prove that the work was done. Self-hosting removes the operator from that position but not the coordinator.
-  \item \textbf{Privacy levels are uneven.} Fragmentation leaks what its heuristics miss and is not encryption. Homomorphic evaluation is limited to depth-one linear scoring. Private fleets trust their members.
+  \item \textbf{Trust in the coordinator.} It enforces consent scope and privacy levels, and it signs receipts. Receipts make its statements non-repudiable; they do not prove that the work was done. Self-hosting removes the operator from that position but not the coordinator.
+  \item \textbf{Differences between privacy levels.} Fragmentation leaks what its heuristics miss and is not encryption. Homomorphic evaluation is limited to depth-one linear scoring. Private fleets trust their members.
   \item \textbf{Device and energy cost.} Work uses power and, on battery, charge. The cap bounds the share of time, not the energy. Model downloads repeat per site until a shared cache exists.
   \item \textbf{Economics.} The value of one visit's work is modest and depends strongly on the task. Reference speeds come from a small number of devices and will be revised.
   \item \textbf{Legal.} Payouts to sites and organizations raise money-transmission and tax questions. The reference deployment keeps its payment path in test mode until they are settled.
@@ -600,7 +600,7 @@ A reference implementation of version 0.1 exists. The runner is a small script (
 % ---------------------------------------------------------------------------
 \section{Conclusion}
 
-PageWatt borrows idle browser compute under rules a person can see: nothing runs without consent, jobs are data rather than code, the data a browser receives is fixed by a declared privacy level, results are checked across independent browsers, and work is accounted in a single unit that settles into signed receipts. None of these mechanisms is new on its own; the contribution is to combine them so that a website or an organization can use its own readers' and members' idle hardware without asking them to trust more than they can check.
+PageWatt is a protocol for using idle computing capacity in browsers with the consent of their users. Jobs are declarative, a declared privacy level determines which browsers may receive the data, results are compared across independent browsers, and work is measured in a single unit and recorded in signed receipts. These mechanisms have been used individually in earlier systems. PageWatt combines them so that websites and organizations can use the idle hardware of their readers and members.
 
 % ---------------------------------------------------------------------------
 \begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}

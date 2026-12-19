@@ -97,7 +97,7 @@ export function bindSell(ui: Ui, site: string, m: SiteMarket, reload: () => void
   };
   const stop = document.getElementById('sell-stop');
   if (stop) stop.onclick = async () => {
-    if (!confirm('Stop selling? Your readers stop working on paying customers\' jobs; earnings so far stay.')) return;
+    if (!confirm('Stop selling? Your readers will no longer process paying customers\' jobs. Existing earnings are not affected.')) return;
     try { await ui.api('PUT', `/me/sites/${site}/sell`, { usdPerHour: null }); reload(); }
     catch (x) { msg(`<div class="error">${ui.esc((x as Error).message)}</div>`); }
   };

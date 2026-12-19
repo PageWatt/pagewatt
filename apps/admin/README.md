@@ -1,6 +1,6 @@
 # PageWatt admin console (admin.pagewatt.com)
 
-the platform admin's console (SPEC.md §9): live numbers, network, work and quality, market, money, review queue,
+The console of the platform administrator: live figures, network, work and quality, market, money, review queue,
 kill switches, alerts, audit log and history. A Worker serves the pages and forwards `/api/x` to the
 platform's `/v1/admin/x` over a service binding, adding the admin token itself: the browser never sees it.
 

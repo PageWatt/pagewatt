@@ -1,8 +1,7 @@
 # @pagewatt/design
 
 PageWatt's design tokens as CSS custom properties, shared by every web app (first user: `apps/site`,
-pagewatt.com). No components and no element styles: just variables, so any app can adopt them one
-property at a time.
+pagewatt.com). The token file contains only variables, so an app can adopt them one property at a time.
 
 ## Use
 

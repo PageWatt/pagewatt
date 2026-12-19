@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Privacy levels · PageWatt docs</title>
-<meta name="description" content="Every PageWatt job has a privacy level: who runs the work, what it may contain, and the honest limits of each.">
+<meta name="description" content="The four privacy levels of PageWatt jobs: the devices that can process them, the content they may contain and their limitations.">
 <!--@head-->
 </head>
 <body>
@@ -14,86 +14,86 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Privacy levels</h1>
-<p class="lead">Every job has a privacy level, which decides whose browsers may run it. Public pages run on anyone's browser; internal documents never leave people who may already see them.</p>
+<p class="lead">Each job has a privacy level, which determines the browsers that may process it. Jobs on public pages can run in any browser whose user has agreed, while internal documents are processed only by people who are already permitted to see them.</p>
 </header>
 <article class="prose">
-<p>Anything sent to a browser can be read by the person using it. So the real question is always <em>whose</em> browser. The level answers it.</p>
+<p>This distinction is necessary because the user of a browser can read anything that is sent to it.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Level</th><th>Who runs it</th><th>What it may contain</th><th>Honest limits</th></tr>
-<tr><td><b>Open</b> (default)</td><td>Any visitor who agreed, on any site; the market</td><td>Public content only: pages, audio, images anyone can already read</td><td>Contributors can read every input. Never for anything that is not already public.</td></tr>
-<!--@if privateFleet--><tr><td><b>Private fleet</b></td><td>Only your organization's members, on devices they enrolled themselves</td><td>Any content those members may see</td><td>Members can read what their device processes (they are insiders). Throughput is your own devices'. Never on the market.</td></tr><!--@endif-->
-<!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any visitor who agreed; the market</td><td>Text you pseudonymized on your side, cut into small shuffled fragments</td><td>Partial privacy, <b>not encryption</b>. Words around placeholders stay readable; detection misses some names. For low-sensitivity text.</td></tr><!--@endif-->
-<!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any visitor who agreed, whose browser can run the encryption runtime</td><td>Numbers you encrypted on your side (CKKS homomorphic encryption): contributors compute scores without reading inputs or results</td><td>Small linear models only (classification, scoring). Contributors see the model weights and item counts. See <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr><!--@endif-->
+<tr><th>Level</th><th>Devices</th><th>Permitted content</th><th>Limitations</th></tr>
+<tr><td><b>Open</b> (default)</td><td>Any visitor who has agreed, on any site, including work from the market</td><td>Public content only, such as pages, audio and images that anyone can access</td><td>Contributors can read all inputs. The level is not suitable for content that is not already public.</td></tr>
+<!--@if privateFleet--><tr><td><b>Private fleet</b></td><td>Only members of the organization, on devices that they have enrolled</td><td>Any content those members may see</td><td>Members can read the data processed on their device. Capacity is limited to the organization's own devices. The jobs do not enter the market.</td></tr><!--@endif-->
+<!--@if fragmented--><tr><td><b>Fragmented</b></td><td>Any visitor who has agreed, including work from the market</td><td>Text that the customer has pseudonymized and divided into small fragments in mixed order</td><td>Partial privacy, <b>not encryption</b>. The words around a placeholder remain readable, and some names are not detected. The level is intended for text of low sensitivity.</td></tr><!--@endif-->
+<!--@if encrypted--><tr><td><b>Encrypted</b></td><td>Any visitor who has agreed and whose browser supports the encryption runtime</td><td>Numbers that the customer has encrypted (CKKS homomorphic encryption). Contributors compute scores without being able to read the inputs or the results.</td><td>Only small linear models for classification and scoring. Contributors can see the weights of the model and the number of items. See <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</td></tr><!--@endif-->
 </table></div>
 
-<p>In the job spec it is one field, <code>privacy</code> (see the <a href="/docs/job-spec/">job spec</a>). Jobs without it are open.</p>
-<h2 id="self-hosted">Private content: self-host</h2>
-<p>Content that is not public never goes to the open network. Run the coordinator inside your own network (see <a href="/docs/self-hosting/">Self-hosting</a>) and point your colleagues' browsers at it: tasks, inputs and results then stay within your deployment, and models can load from an internal mirror (<code>data-model-mirror</code>, <code>data-runtime-mirror</code>), every file still checked against its pinned sha256. The people whose browsers process a task can read it, so enroll only those who may already see the data.</p>
+<p>The level is set in the <code>privacy</code> field of the <a href="/docs/job-spec/">job spec</a>. Jobs without this field are open.</p>
+<h2 id="self-hosted">Private content on a self-hosted coordinator</h2>
+<p>Content that is not public is not sent to the open network. An organization can run the coordinator in its own network (see <a href="/docs/self-hosting/">Self-hosting</a>) and direct its members' browsers to it. Tasks, inputs and results then remain within the installation. Models can be loaded from an internal server (<code>data-model-mirror</code>, <code>data-runtime-mirror</code>), and each file is still checked against its SHA-256 hash. The people whose browsers process a task can read it, so only those who are permitted to see the data should be enrolled.</p>
 
 <!--@if privateFleet--><h2 id="private-fleet">Private fleet</h2>
-<p>For a company intranet, a newsroom's drafts, a support inbox: work that must stay inside the organization, run on the laptops it already has. No ads, no market, no earnings: the point is savings on AI work you would otherwise pay a cloud for. Own-fleet work is free.</p>
-<h3>Who contributes</h3>
+<p>A private fleet processes work that must remain within an organization, such as the documents of a company intranet, the drafts of a newsroom or the messages of a support team. The work runs on the organization's existing computers, is not connected to advertising or the market, and is free of charge.</p>
+<h3>Participating devices</h3>
 <ul>
-<li>Members of the organization, logged into the dashboard, who open <b>Private fleet</b> and choose "Enroll this device", then tick the consent box and start. The meter is visible, work stops when the tab is hidden, the usage cap and battery rules are the same as everywhere.</li>
-<li>Overnight: the same page has an overnight option (only while charging, screen kept on). Or use the <a href="https://overnight.pagewatt.com">overnight app</a> on a device you leave charging: choose <b>Sign in with your organization</b>, confirm in the dashboard, and that device then works only for your organization. An admin approves it like any other device; removing it in the dashboard signs it out.</li>
-<li>Anonymous visitors and other organizations' members never get private tasks. The platform checks a <b>fleet token</b> on every lease: short-lived (15 minutes), signed by the platform, issued from the member's dashboard session to one enrolled device, and bound to that device's local key.</li>
+<li>Members of the organization log in to the dashboard, open <b>Private fleet</b>, choose "Enroll this device", tick the consent box and start the work. The meter, the usage limit, the battery rules and the pause when the tab is hidden are the same as on public websites.</li>
+<li>The same page has an overnight option, which works only while the device is charging and keeps the screen on. The <a href="https://overnight.pagewatt.com">overnight app</a> can also be used on a device that is left charging. After choosing <b>Sign in with your organization</b> and confirming in the dashboard, the device works only for that organization. An administrator approves it like any other device, and removing it in the dashboard signs it out.</li>
+<li>Anonymous visitors and members of other organizations do not receive private tasks. The platform checks a <b>fleet token</b> for each assignment of work. The token is signed by the platform, is valid for 15 minutes, is issued from a member's dashboard session to one enrolled device, and is bound to the local key of that device.</li>
 </ul>
-<h3>Three ways your data can travel</h3>
-<p>The control plane (who works on what) always runs on PageWatt. The data plane is your choice:</p>
+<h3>Transmission of data</h3>
+<p>In the first two modes, PageWatt coordinates the assignment of tasks. The modes differ in the way the data itself is transmitted:</p>
 <ol>
-<li><b>Hosted, end-to-end encrypted</b> (<code>"fleet": {"data": "e2e"}</code>, the default). Your organization has one data key (AES-GCM 256), made in an admin's browser. Each enrolled device has its own key pair made in the member's browser; the data key is wrapped for each device there (ECDH P-256 + HKDF + AES-KW). Inputs are encrypted before they leave your side, decrypted only in an enrolled member's browser, and results are encrypted back. PageWatt stores and relays ciphertext and task ids only, and refuses plaintext inputs and results. Removing a device makes a key rotation due: a new key version is wrapped for the remaining devices only.</li>
-<li><b>Hybrid</b> (<code>"fleet": {"data": "hybrid", "results_url": "…"}</code>). Tasks carry only URLs: intranet pages, or pre-signed links to your storage. Devices fetch them with their own credentials (your network, your login) and post results to your own endpoint. PageWatt only sees task ids and an acknowledgment. Your endpoints must allow requests from the page the device works in (CORS with credentials), see below.</li>
-<li><b>Self-hosted</b>: run the platform inside your network (see <a href="/docs/self-hosting/">Self-hosting</a>) and point devices at it. For air-gapped sites, mirror the models and the runtime internally: <code>data-model-mirror</code> and <code>data-runtime-mirror</code> on the runner script. Every file is still checked against its pinned sha256, so a mirror can't change what runs.</li>
+<li><b>Hosted with end-to-end encryption</b> (<code>"fleet": {"data": "e2e"}</code>, the default). The organization has one data key (AES-GCM 256), created in the browser of an administrator. Each enrolled device has a key pair created in the member's browser, and the data key is wrapped for each device (ECDH P-256 + HKDF + AES-KW). Inputs are encrypted before they leave the customer, are decrypted only in the browser of an enrolled member, and the results are encrypted before they are returned. PageWatt stores and relays only ciphertext and task identifiers, and refuses unencrypted inputs and results. After a device has been removed, the key is replaced, and the new version is wrapped only for the remaining devices.</li>
+<li><b>Hybrid</b> (<code>"fleet": {"data": "hybrid", "results_url": "…"}</code>). Tasks contain only URLs, which refer to intranet pages or are pre-signed links to the organization's storage. Devices retrieve them with their own network access and login, and send the results to an endpoint of the organization. PageWatt receives only task identifiers and an acknowledgment. The endpoints must allow requests from the page in which the device works (CORS with credentials), as described below.</li>
+<li><b>Self-hosted.</b> The platform runs in the organization's network (see <a href="/docs/self-hosting/">Self-hosting</a>). On networks without internet access, the models and the runtime can be loaded from internal servers with <code>data-model-mirror</code> and <code>data-runtime-mirror</code> on the runner script. Each file is checked against its SHA-256 hash, so that a mirror cannot alter it.</li>
 </ol>
-<h3>What it protects, and what it doesn't</h3>
+<h3>Access to private data</h3>
 <div class="table-wrap"><table>
-<tr><th>Who</th><th>Can they read private inputs?</th></tr>
-<tr><td>Anonymous visitors, other organizations, buyers</td><td>No: they are never leased private work.</td></tr>
-<tr><td>PageWatt (e2e mode)</td><td>No: it stores ciphertext and wrapped keys only. It could stop serving work, not read it.</td></tr>
-<tr><td>PageWatt (hybrid mode)</td><td>No: it never receives the content, only URLs and acks. The URLs themselves are visible to it.</td></tr>
-<tr><td>An enrolled member's device</td><td><b>Yes</b>, what it processes. Members are insiders; approve devices accordingly.</td></tr>
-<tr><td>A removed device</td><td>Old ciphertext it already had, yes; new work after the key rotation, no.</td></tr>
+<tr><th>Party</th><th>Access to private inputs</th></tr>
+<tr><td>Anonymous visitors, other organizations, buyers</td><td>No. They are not assigned private work.</td></tr>
+<tr><td>PageWatt (e2e mode)</td><td>No. It stores only ciphertext and wrapped keys. It could interrupt the service but could not read the data.</td></tr>
+<tr><td>PageWatt (hybrid mode)</td><td>No. It receives only URLs and acknowledgments and not the content. The URLs themselves are visible to it.</td></tr>
+<tr><td>An enrolled member's device</td><td><b>Yes</b>, for the data that it processes. This should be considered when devices are approved.</td></tr>
+<tr><td>A removed device</td><td>It can read data that it had already received, but not new work after the key has been replaced.</td></tr>
 </table></div>
-<p>Results are not cross-checked by duplicates (the platform can't compare ciphertext). Your members are trusted; spot-check results on your side if needed.</p>
-<h3>When there is no private work</h3>
-<p>By default fleet devices stay idle. An admin may choose to <b>sell</b> idle time on the market (open-level public jobs only, earnings to the organization through Stripe payouts). A device never mixes contexts: the runner drops private inputs and restarts its sandbox before it runs open work.</p>
+<p>By default, results are not verified by duplicates, because the platform cannot compare encrypted data. The organization can check samples itself.</p>
+<h3>Idle fleet devices</h3>
+<p>By default, fleet devices remain idle when there is no private work. An administrator can choose to <b>sell</b> the idle time on the market. The devices then process only open jobs on public data, and the earnings are paid to the organization through Stripe. Private and public work are kept separate: the runner discards private inputs and restarts its sandbox before it processes open work.</p>
 
-<h3 id="cors">Hybrid mode: CORS on your endpoints</h3>
-<p>Devices fetch inputs and post results from the browser page they work in, so your intranet answers a cross-origin request with the member's own login (cookies or single sign-on). Allow exactly these origins, never <code>*</code>:</p>
+<h3 id="cors">CORS settings for the hybrid mode</h3>
+<p>Devices retrieve inputs and send results from a browser page, so the intranet has to answer cross-origin requests that use the member's own login (cookies or single sign-on). Only the following origins should be allowed, and <code>*</code> should not be used:</p>
 <div class="code"><div class="code__head"><span>http</span></div><pre><code>Access-Control-Allow-Origin: https://dashboard.pagewatt.com
 Access-Control-Allow-Credentials: true
 Access-Control-Allow-Methods: GET, POST, OPTIONS
 Access-Control-Allow-Headers: content-type
 Vary: Origin</code></pre></div>
-<p>Echo the request's <code>Origin</code> when it is <code>https://dashboard.pagewatt.com</code> or <code>https://overnight.pagewatt.com</code> (paired overnight devices), and answer the <code>OPTIONS</code> preflight of the results endpoint the same way. Your session cookie needs <code>SameSite=None; Secure</code> to travel on these requests. Self-hosting? Use your own dashboard's origin instead.</p>
+<p>The server returns the <code>Origin</code> of the request if it is <code>https://dashboard.pagewatt.com</code> or <code>https://overnight.pagewatt.com</code> (for overnight devices), and answers the <code>OPTIONS</code> preflight request of the results endpoint in the same way. The session cookie must have <code>SameSite=None; Secure</code> to be sent with these requests. In a self-hosted installation, the origin of its own dashboard is used instead.</p>
 
 <h3 id="duplicate-check">Optional duplicate check</h3>
-<p>PageWatt can't compare encrypted results, so private-fleet work is not double-checked by default: your members are trusted. To check anyway, tick <b>Duplicate check</b> when you create an end-to-end job (or set <code>"fleet": {"data": "e2e", "duplicate_check": 0.1}</code>): 1 task in 10 runs on two different devices, and <b>Check duplicates</b> on the Private fleet page decrypts both results in your browser and shows how many agree. It needs at least two active devices; with one, the doubled tasks wait.</p>
+<p>PageWatt cannot compare encrypted results, so private-fleet work is not checked by default. A check can be enabled with <b>Duplicate check</b> when an end-to-end job is created, or with <code>"fleet": {"data": "e2e", "duplicate_check": 0.1}</code>. One task in ten is then processed by two different devices. <b>Check duplicates</b> on the Private fleet page decrypts both results in the browser and shows how many agree. At least two active devices are needed; with only one, the duplicated tasks remain in the queue.</p>
 
 <!--@endif--><!--@if fragmented--><h2 id="fragmented">Fragmented</h2>
-<p>For text that is not secret but should not travel in one piece with names attached: support tickets to label, old newsletters to index. The customer-side library <code>@pagewatt/fragment</code> (Node and browsers; the dashboard uses it when you upload) does four things, all on your machine:</p>
+<p>The fragmented level is intended for text that is not secret but should not be sent as a whole together with names, such as support tickets to be labelled or old newsletters to be indexed. The library <code>@pagewatt/fragment</code> runs on the customer's side (in Node and browsers, and in the dashboard during an upload) and performs four operations:</p>
 <ol>
-<li>Replaces emails, phone numbers, IBANs, card numbers, URLs, numbers and names with placeholders such as <code>[NAME_2]</code>. Names are found by heuristics (capitalized words, titles, company suffixes) <b>plus your own list</b> of names to hide.</li>
-<li>Cuts each document into small fragments (400 characters by default).</li>
-<li>Interleaves fragments of all documents, so one browser's lease rarely holds two pieces of the same document.</li>
-<li>Keeps the mapping, which never leaves your side, and restores results afterwards.</li>
+<li>It replaces email addresses, telephone numbers, IBANs, card numbers, URLs, numbers and names with placeholders such as <code>[NAME_2]</code>. Names are found by heuristics (capitalized words, titles, company suffixes) <b>and with a list</b> supplied by the customer.</li>
+<li>It divides each document into small fragments (400 characters by default).</li>
+<li>It mixes the fragments of all documents, so that one browser rarely receives two pieces of the same document.</li>
+<li>It keeps the table of replacements on the customer's side and uses it to restore the results.</li>
 </ol>
 <div class="code"><div class="code__head"><span>ts</span></div><pre><code>import { fragmentDocs, restore } from '@pagewatt/fragment';
 const { inputs, key } = fragmentDocs(docs, { maxChars: 400, entities: ['Acme', 'Project Bluebird'] });
 // send inputs with "privacy": "fragmented"; keep key
 const restored = restore(key, results);</code></pre></div>
-<p>The platform refuses fragments longer than the job's <code>fragment.max_chars</code>, fragments with URLs, and fragments where its personal data patterns still find an email, phone, card or IBAN.</p>
-<h3>Measured</h3>
+<p>The platform refuses fragments that are longer than the job's <code>fragment.max_chars</code>, contain URLs, or match its patterns for email addresses, telephone numbers, card numbers or IBANs.</p>
+<h3>Measurements</h3>
 <ul>
-<li><b>Leakage</b>, on a 32-sentence test corpus of invented business text in English and French with 70 annotated sensitive values: <b>10% survive</b> with heuristics alone (7 of 70: all person names, mostly a single first name at the start of a sentence or written in lowercase); <b>1.4%</b> with the entity list (one product code). Emails, phones, IBANs, cards and organizations: 0 survived.</li>
-<li><b>Quality cost</b> on search (MiniLM embeddings): a pseudonymized sentence keeps a cosine of 0.63 with its original on average; for 18 topic queries without names, the top result is the same document in 89% of cases (mean reciprocal rank 0.93). Searching by a person's or company's name no longer works, by design.</li>
-<li>Tasks that need the whole document (summaries, translation of long text) lose context at fragment boundaries. Labels, embeddings and short-text tasks suffer least.</li>
+<li><b>Remaining sensitive values.</b> The test used 32 invented business sentences in English and French with 70 annotated sensitive values. With heuristics alone, <b>10% remained</b> (7 of 70, all of them names of people, mostly a single first name at the start of a sentence or written in lowercase). With the list of names, <b>1.4%</b> remained (one product code). No email addresses, telephone numbers, IBANs, card numbers or organizations remained.</li>
+<li><b>Effect on search</b> (MiniLM embeddings). A pseudonymized sentence has an average cosine similarity of 0.63 with its original. For 18 queries on topics without names, the first result is the same document in 89% of cases (mean reciprocal rank 0.93). Searching for the name of a person or company is no longer possible.</li>
+<li>Tasks that need the whole document, such as summaries or the translation of long texts, lose context at the boundaries of fragments. Labels, embeddings and tasks on short texts are least affected.</li>
 </ul>
-<p>Use it for low-sensitivity text. For anything confidential, keep it inside your own deployment.</p><!--@endif-->
+<p>Confidential text should be processed within the organization's own installation.</p><!--@endif-->
 
-<h2 id="market">On the market</h2>
-<p>Buyer orders are <b>open</b> (public pages)<!--@if fragmented--> or <b>fragmented</b> (fragments with opaque refs instead of page URLs; priced by their characters, placeholders included)<!--@endif-->. Private content is never sold.<!--@if providers--> Capacity providers' devices (see <a href="/for/providers/">For providers</a>) and fleets selling idle time take open-level work only.<!--@endif--></p>
+<h2 id="market">Privacy levels on the market</h2>
+<p>Buyers' orders are <b>open</b> (public pages)<!--@if fragmented--> or <b>fragmented</b> (fragments with opaque identifiers in place of page URLs, priced by their number of characters, including placeholders)<!--@endif-->. Private content is not traded.<!--@if providers--> The devices of capacity providers (see <a href="/for/providers/">For providers</a>) and of fleets that sell idle time receive only open work.<!--@endif--></p>
 </article>
 </main>
 </div>

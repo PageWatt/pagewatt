@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Self-hosting · PageWatt docs</title>
-<meta name="description" content="Run your own PageWatt coordinator: on your Cloudflare account, or inside your own network with workerd and internal model mirrors.">
+<meta name="description" content="Installation of the PageWatt coordinator on a Cloudflare account or inside a private network, with workerd and internal model mirrors.">
 <!--@head-->
 </head>
 <body>
@@ -14,34 +14,34 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Self-hosting</h1>
-<p class="lead">The coordinator is one Worker with a Durable Object per site queue. Run it on your own Cloudflare account, or inside your own network for an organization whose data must stay there. A self-hosted coordinator runs your own jobs on your own visitors or colleagues: no exchange, no market, no accounts.</p>
+<p class="lead">The coordinator is a Cloudflare Worker with one Durable Object per site queue. It can be installed on a Cloudflare account, or inside the network of an organization whose data must remain there. A self-hosted coordinator processes the owner's jobs on the devices of its own visitors or staff. It does not include the exchange, the market or user accounts.</p>
 </header>
 <article class="prose">
-<h2>What you run</h2>
+<h2>Components</h2>
 <ul>
-<li>The platform Worker with its per-site queue Durable Object (jobs, tasks, leases, results, strikes, webhook), from <code>apps/platform</code> in the PageWatt repository.</li>
-<li>No D1 database: accounts, the ledger and the market are off; an admin token manages jobs.</li>
-<li>The runner and widget still come from <code>cdn.pagewatt.com</code>, or build them from <code>packages/runner</code> and <code>packages/widgets</code>.</li>
+<li>The platform Worker and its queue Durable Object, which handle jobs, tasks, assignments, results, strikes and the webhook. The code is in <code>apps/platform</code> in the PageWatt repository.</li>
+<li>No D1 database is needed for this configuration, since accounts, the credits ledger and the market are disabled. Jobs are managed with an administrator token.</li>
+<li>The runner and the search widget are loaded from <code>cdn.pagewatt.com</code> or built from <code>packages/runner</code> and <code>packages/widgets</code>.</li>
 </ul>
-<h2>Steps</h2>
+<h2>Installation</h2>
 <ol class="steps">
-<li><h3>Prepare the config</h3><p>In <code>apps/platform/wrangler.jsonc</code>, remove the <code>routes</code> and <code>d1_databases</code> entries.</p></li>
+<li><h3>Prepare the configuration</h3><p>In <code>apps/platform/wrangler.jsonc</code>, remove the <code>routes</code> and <code>d1_databases</code> entries.</p></li>
 <li><h3>Deploy</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>npx wrangler deploy
 npx wrangler secret put ADMIN_TOKEN</code></pre></div></li>
-<li><h3>Point the runner at it</h3><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;my-site&quot; data-api=&quot;https://your-worker.workers.dev&quot; defer&gt;&lt;/script&gt;</code></pre></div></li>
-<li><h3>Create jobs with the token</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://your-worker.workers.dev/v1/sites/my-site/jobs/from-sitemap \
+<li><h3>Configure the runner</h3><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;my-site&quot; data-api=&quot;https://your-worker.workers.dev&quot; defer&gt;&lt;/script&gt;</code></pre></div></li>
+<li><h3>Create jobs</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://your-worker.workers.dev/v1/sites/my-site/jobs/from-sitemap \
   -H &quot;Authorization: Bearer $ADMIN_TOKEN&quot; -H &quot;content-type: application/json&quot; \
   -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;}&#x27;</code></pre></div></li>
 </ol>
-<h2 id="inside-your-network">Inside an organization's network</h2>
-<p>When the data must not cross the internet at all, run the platform inside your network. It is a plain Cloudflare Worker with Durable Objects and D1, and the same code runs on <code>workerd</code>, Cloudflare's open-source runtime:</p>
+<h2 id="inside-your-network">Installation in a private network</h2>
+<p>If the data must not pass through the internet, the platform can run inside the organization's network. It is a Cloudflare Worker with Durable Objects and D1, and the same code runs on <code>workerd</code>, the open-source runtime published by Cloudflare:</p>
 <ul>
-<li><code>wrangler dev --local</code> (Miniflare) runs the Worker, Durable Objects (SQLite on disk) and D1 (SQLite) on one machine. Fine for a team; back up the <code>.wrangler/state</code> folder.</li>
-<li>For a service, run <code>workerd</code> in a container behind your reverse proxy, with persistent storage for Durable Objects and D1. Apply <code>apps/platform/migrations</code> in order.<!--@if privateFleet--> Set <code>FLEET_SECRET</code> (any long random string) to turn the private fleet on.<!--@endif--></li>
-<li>Point the runner at it with <code>data-api</code>. Models and the runtime normally load from Hugging Face and jsDelivr; for air-gapped sites, copy the pinned files to an internal server and add <code>data-model-mirror="https://models.intranet/"</code> (same paths as <code>huggingface.co/</code>) and <code>data-runtime-mirror="https://cdn.intranet/transformers/"</code>. Every file is still checked against its sha256 before it runs.</li>
+<li><code>wrangler dev --local</code> (Miniflare) runs the Worker, the Durable Objects (SQLite on disk) and D1 (SQLite) on one machine. This is sufficient for a small team. The <code>.wrangler/state</code> folder should be backed up.</li>
+<li>For a permanent service, <code>workerd</code> runs in a container behind a reverse proxy, with persistent storage for the Durable Objects and D1. The files in <code>apps/platform/migrations</code> are applied in order.<!--@if privateFleet--> The private fleet is enabled by setting <code>FLEET_SECRET</code> to a long random string.<!--@endif--></li>
+<li>The runner is directed to the coordinator with <code>data-api</code>. Models and the runtime are normally loaded from Hugging Face and jsDelivr. On networks without internet access, the files can be copied to an internal server and referenced with <code>data-model-mirror="https://models.intranet/"</code> (same paths as <code>huggingface.co/</code>) and <code>data-runtime-mirror="https://cdn.intranet/transformers/"</code>. Each file is still checked against its SHA-256 hash before use.</li>
 </ul>
-<p>There is no packaged image: you run the Worker yourself, and manage jobs through the API with the admin token. Stripe, the market and the email login are not part of a self-hosted coordinator; the hosted dashboard stays on pagewatt.com.<!--@if privateFleet--> The hosted <a href="/docs/privacy-levels/#private-fleet">end-to-end encrypted mode</a> needs no installation.<!--@endif--></p>
-<h2>Run locally</h2>
+<p>No packaged image is provided. The organization runs the Worker itself and manages jobs through the API with the administrator token. Stripe, the market, email login and the hosted dashboard are not part of a self-hosted coordinator.<!--@if privateFleet--> The hosted <a href="/docs/privacy-levels/#private-fleet">end-to-end encrypted mode</a> does not require an installation.<!--@endif--></p>
+<h2>Local development</h2>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>echo &quot;ADMIN_TOKEN=&lt;any long random string&gt;&quot; &gt; apps/platform/.dev.vars
 pnpm --filter @pagewatt/platform dev        # http://localhost:8787</code></pre></div>
 </article>

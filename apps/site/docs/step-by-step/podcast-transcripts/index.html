@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Get transcripts of my podcast (step by step) · PageWatt docs</title>
-<meta name="description" content="The text of every episode, in your podcast's language, written by your listeners' browsers.">
+<title>Transcribe a podcast (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide creates transcripts of the episodes of a podcast, in the language of the podcast, using the browsers of the site's visitors.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,29 +38,29 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Get transcripts of my podcast</h1>
-<p class="lead">The text of every episode, in your podcast's language, written by your listeners' browsers.</p>
+<h1>Transcribe a podcast</h1>
+<p class="lead">This guide creates transcripts of the episodes of a podcast, in the language of the podcast, using the browsers of the site's visitors.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Transcribe audio</h4><div class="sbs-row"><span class="sbs-mut">◉ My podcast feed (RSS)</span><span class="sbs-mut">○ A list of MP3 files</span></div><span class="sbs-in">https://mypodcast.com/feed.xml</span><div class="sbs-row"><span class="sbs-mut">Language: English (Moonshine tiny, 80 MB)</span><span class="sbs-btn sbs-btn--p">Transcribe</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site (steps 1 to 5 of <a href="../search-box/">the search box walkthrough</a>)</li><li>Your podcast feed on your own domain, or MP3 files on your domain</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>Requirements</b><ul><li>A verified site (steps 1 to 5 of <a href="../search-box/">Add a search box to a site</a>)</li><li>A podcast feed or MP3 files on the verified domain</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, in your sites list, press <strong>Open</strong>.</p></li>
-<li><h3>Pick the audio job</h3><p>In <strong>2. Workload</strong>, press <strong>Transcribe audio</strong>.</p></li>
-<li><h3>Say where the episodes are</h3><p>Leave <strong>My podcast feed (RSS)</strong> selected and paste your feed address. The audio can live on your podcast host: the feed, on your verified domain, proves the episodes are yours. Pick how many of the newest <strong>Episodes</strong> to do.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://mypodcast.com/feed.xml</code></pre></div><p>No feed? Choose <strong>A list of MP3 files</strong>: one MP3 per line on your domain, then, after a space, the page where the episode is published.</p></li>
-<li><h3>Pick the language</h3><p><strong>Language</strong>: the menu lists the measured languages first, each with its quality: English (small, fast model), then Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Italian, Korean, Turkish and Vietnamese (Whisper small, bigger and slower). Quality per language: <a href="/docs/transcription/#languages">Transcription guide</a>.</p><p>Other languages: choose <strong>Other language (code)</strong> and type the language's Whisper code (for example <code>pl</code> for Polish, <code>nl</code> for Dutch). Any language Whisper supports works; quality not measured yet.</p></li>
-<li><h3>Press Transcribe</h3><p>Press <strong>Transcribe</strong>. Long files are cut into 30-second pieces; each reader only downloads their piece.</p><p class="sbs-check">a new job in the Workload table.</p></li>
-<li><h3>Get the text</h3><p>When pieces are done, press <strong>Transcript</strong> on the job. Or open this address (replace the two ids):</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript</code></pre></div><p class="sbs-check">the text of each episode, in order.</p></li>
+<li><h3>Open the transcription form</h3><p>In <strong>2. Workload</strong>, press <strong>Transcribe audio</strong>.</p></li>
+<li><h3>Enter the source of the episodes</h3><p>Leave <strong>My podcast feed (RSS)</strong> selected and enter the address of the feed. The feed must be on the verified domain, which shows that the episodes belong to the site. The audio itself may be stored by a podcast host. <strong>Episodes</strong> sets how many of the most recent episodes are transcribed.</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://mypodcast.com/feed.xml</code></pre></div><p>If there is no feed, choose <strong>A list of MP3 files</strong>. Enter one MP3 file on the domain per line, followed by a space and the page on which the episode is published.</p></li>
+<li><h3>Choose the language</h3><p>The <strong>Language</strong> menu first lists the languages whose quality has been measured, with their rating. These are English (which uses a smaller and faster model), Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Italian, Korean, Turkish and Vietnamese (which use Whisper small). The <a href="/docs/transcription/#languages">transcription guide</a> gives the error rates.</p><p>For another language, choose <strong>Other language (code)</strong> and enter its Whisper code, for example <code>pl</code> for Polish or <code>nl</code> for Dutch. The quality for these languages has not been measured yet.</p></li>
+<li><h3>Press Transcribe</h3><p>Press <strong>Transcribe</strong>. Long files are divided into pieces of 30 seconds, and each reader downloads only the piece to be transcribed.</p><p class="sbs-check">a new job appears in the Workload table.</p></li>
+<li><h3>Retrieve the text</h3><p>When the work is done, press <strong>Transcript</strong> on the job. The text is also available at the following address, in which the two ids have to be replaced:</p><div class="code"><div class="code__head"><span>text</span></div><pre><code>https://api.pagewatt.com/v1/sites/your-site-id/jobs/your-job-id/transcript</code></pre></div><p class="sbs-check">the text of each episode is displayed in order.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>"feed: an https URL on …"</strong></dt><dd>The feed itself must be on your verified domain. If only your podcast host serves the feed, publish a copy of it on your own domain (many hosts and CMS plugins can), or use the MP3 list.</dd><dt><strong>"no episode audio is on a public https address"</strong></dt><dd>Audio must be plain https on a public host (no IP addresses, no passwords, no custom ports).</dd><dt><strong>Languages other than English are slow</strong></dt><dd>Whisper small is 300 MB and about a third as fast as the English model; readers on phones skip it. Use Speed up (paid) or Get outside help.</dd><dt><strong>The transcript is poor</strong></dt><dd>Some languages are only drafts (see the quality column in the menu). Review before publishing.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Tag every episode page with a topic</a></li><!--@endif--><li><a href="/docs/step-by-step/buy-compute/">Pay for faster work</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>"feed: an https URL on …"</strong></dt><dd>The feed must be on the verified domain. If it is served only by a podcast host, publish a copy on the domain, which many hosts and CMS plugins support, or use the list of MP3 files.</dd><dt><strong>"no episode audio is on a public https address"</strong></dt><dd>The audio must be available over https on a public host, without an IP address, a password or a non-standard port.</dd><dt><strong>Transcription in languages other than English is slow</strong></dt><dd>Whisper small has a size of 300 MB and is about a third as fast as the English model. Speed up (paid) or Get outside help provides additional capacity.</dd><dt><strong>The transcript contains many errors</strong></dt><dd>The quality varies between languages, as shown in the menu. Transcripts should be reviewed before publication.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if prompts--><li><a href="/docs/step-by-step/tag-articles/">Assign topics to pages</a></li><!--@endif--><li><a href="/docs/step-by-step/buy-compute/">Buy computing capacity</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/search-box/"><small>Previous</small>Add a search box to my blog</a><!--@if images--><a class="next" href="/docs/step-by-step/alt-text/"><small>Next</small>Add alt text to my images</a><!--@else--><!--@if images--><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/search-box/"><small>Previous</small>Add a search box to a site</a><!--@if images--><a class="next" href="/docs/step-by-step/alt-text/"><small>Next</small>Add alt text to images</a><!--@else--><!--@if images--><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Extract text from scanned pages (OCR)</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Assign topics to pages</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Create a custom prompt job</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep a search index up to date</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

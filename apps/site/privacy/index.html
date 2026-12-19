@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Privacy · PageWatt</title>
-<meta name="description" content="What PageWatt stores and what it never collects: readers are a random local key, no visitor personal data, no cookies beyond the consent choice, no trackers.">
+<meta name="description" content="The data that PageWatt stores about readers, site owners and buyers, where it is kept and how it can be deleted.">
 <!--@head-->
 </head>
 <body>
@@ -12,43 +12,43 @@
   <section class="page-hero">
     <div class="wrap wrap--narrow page-hero__inner">
       <span class="eyebrow reveal">Trust</span>
-      <h1 class="h1 reveal" style="--d:80">Privacy: we built it so we know almost nothing.</h1>
-      <p class="lead reveal" style="--d:160">Readers are not users. They have no account and are known only by a random key their own browser made. Here is everything that is stored, by whom, and why.</p>
+      <h1 class="h1 reveal" style="--d:80">Privacy</h1>
+      <p class="lead reveal" style="--d:160">Readers of websites that use PageWatt do not have accounts and are identified only by a random key created in their own browser. This page lists the data that is stored, where it is stored and for what purpose.</p>
     </div>
   </section>
   <div class="wrap wrap--narrow" data-doc>
     <article class="prose" style="padding: var(--pw-space-8) 0 var(--pw-space-24)">
-<div class="note"><p>A plain-language description of what the system stores.</p></div>
+<div class="note"><p>This page is a description of the system in plain language.</p></div>
 <h2>Readers (contributors)</h2>
 <ul>
-<li><strong>A random key</strong>, made in the browser and kept in that site's local storage. The platform never stores it: contributions are recorded under its <strong>SHA-256 hash</strong>, per day, site and kind of work.</li>
-<li><strong>Remove it all:</strong> see <a href="/docs/wipe/">Remove everything PageWatt stored</a> (one click per site, or by hand).</li>
-<li><strong>The consent answer</strong>, in the site's local storage (for example <code>yes:own,exchange</code>, or <code>no</code> with a date). No cookie.</li>
-<li><strong>A coarse device profile</strong> sent with each work request: available backends (GPU or CPU), a memory class, whether the GPU does 16-bit math, the cap, and measured speed per model. No fingerprint, nothing that identifies you.</li>
-<li><strong>Nothing about what you read</strong> beyond the site you are on, and no personal data. What readers' browsers process is public content<!--@if fragmented-->, or pseudonymized fragments<!--@endif--> (<a href="/docs/privacy-levels/">privacy levels</a>).</li>
-<li><strong>Search queries</strong> typed in <code>&lt;pagewatt-search&gt;</code> are embedded in your browser and never sent to PageWatt.</li>
-<li><strong>Impact page:</strong> the meter's Impact link carries your key in the URL fragment, which browsers never send to servers. The impact page keeps keys in its own local storage. A public page is opt-in and can be made private again.</li>
+<li><strong>Random key.</strong> The key is created in the browser and kept in the local storage of the site. The platform does not store it. Contributions are recorded under its <strong>SHA-256 hash</strong>, by day, site and kind of work.</li>
+<li><strong>Removal.</strong> The data can be removed with one click per site, or by hand, as described under <a href="/docs/wipe/">data removal</a>.</li>
+<li><strong>Consent.</strong> The answer is kept in the local storage of the site, for example as <code>yes:own,exchange</code>, or as <code>no</code> with a date. If the reader agrees, a cookie on the site's own domain also records this choice (see <a href="/docs/ads-off/">Hiding ads for readers who lend</a>). It is not sent to PageWatt.</li>
+<li><strong>Device profile.</strong> Each request for work includes the available backends (GPU or CPU), an approximate memory class, support for 16-bit GPU arithmetic, the usage limit and the measured speed for each model. The profile does not include information intended to identify the device.</li>
+<li><strong>Reading activity.</strong> PageWatt records the site on which the work was done, but no other information about what was read, and no personal data. Browsers process public content<!--@if fragmented--> or pseudonymized fragments<!--@endif--> (see <a href="/docs/privacy-levels/">privacy levels</a>).</li>
+<li><strong>Search queries.</strong> Queries entered in <code>&lt;pagewatt-search&gt;</code> are processed in the browser and are not sent to PageWatt.</li>
+<li><strong>Contribution page.</strong> The Impact link of the meter carries the key in the fragment of the URL, which browsers do not send to servers. The page stores keys in its own local storage. A public version is created only at the reader's request and can be made private again.</li>
 </ul>
 <h2>Site owners and buyers</h2>
 <ul>
-<li><strong>Account:</strong> only your verified email (from the email link, GitHub or Google), and a session cookie for the dashboard. Sessions keep a device label (such as "Chrome on Windows") and a country, never an IP address.</li>
-<li><strong>Two-factor authentication</strong> (if you turn it on): your authenticator secret, encrypted; your recovery codes, hashed; and, if you choose "Trust this device", a random cookie on that device, stored hashed on our side.</li>
-<li><strong>Sites:</strong> domain, verification state, idle choice, reserve price; API keys stored hashed; your webhook URL and secret.</li>
-<!--@if privateFleet--><li><strong>Private fleet:</strong> your enrolled devices (the name you typed, a public key, a hash of the runner's local key), and your organization's data key <em>wrapped</em> for each device, which PageWatt can't open. Private inputs and results are stored as ciphertext (end-to-end mode) or not at all (hybrid mode: only URLs and acknowledgments).</li><!--@endif-->
-<li><strong>Buyers:</strong> buyer name, registered <em>public</em> signing keys, orders with their signature and the results of automated checks.</li>
-<li><strong>Payments:</strong> handled by Stripe. Cards, bank details, invoices and payouts live on Stripe's side; PageWatt keeps Stripe ids, amounts and receipts, never card or bank numbers.</li>
+<li><strong>Account.</strong> PageWatt stores the verified email address (from the email link, GitHub or Google) and uses a session cookie for the dashboard. A session records a device label, such as "Chrome on Windows", and a country. IP addresses are not stored.</li>
+<li><strong>Two-factor authentication.</strong> If it is enabled, the authenticator secret is stored in encrypted form and the recovery codes are stored as hashes. If the option "Trust this device" is selected, a random cookie is placed on the device and its hash is stored by PageWatt.</li>
+<li><strong>Sites.</strong> The stored data are the domain, its verification status, the setting for idle capacity, the reserve price, hashes of the API keys, and the webhook URL and secret.</li>
+<!--@if privateFleet--><li><strong>Private fleet.</strong> For each enrolled device, PageWatt stores the name entered by the user, a public key and a hash of the runner's local key. It also stores the organization's data key, <em>wrapped</em> for each device, which PageWatt cannot open. Private inputs and results are stored in encrypted form in the end-to-end mode. In the hybrid mode they are not stored, and PageWatt keeps only URLs and acknowledgments.</li><!--@endif-->
+<li><strong>Buyers.</strong> The stored data are the buyer's name, the registered <em>public</em> signing keys, and the orders with their signatures and the results of automatic checks.</li>
+<li><strong>Payments.</strong> Payments are handled by Stripe, which stores cards, bank details, invoices and payouts. PageWatt stores Stripe identifiers, amounts and receipts, and does not store card or bank numbers.</li>
 </ul>
-<h2>Your data: download and delete</h2>
+<h2>Download and deletion of data</h2>
 <ul>
-<li><strong>Download:</strong> Account security → <em>Download my data</em> gives one JSON file with your account, your organizations, their sites, jobs, money records and audit log (as far as your role allows).</li>
-<li><strong>Delete:</strong> you can delete your account, and an owner can delete an organization (<a href="/docs/delete/">how</a>). For 30 days it is only disabled and can be restored (log in again, or an owner restores the organization). Then it is erased: your email, sessions, two-factor secrets and recovery codes, the organization's sites and their jobs and results, API keys, recipes, invitations, members, audit log, and the card saved at Stripe.</li>
-<li><strong>What stays, and why:</strong> records of money that moved (usage, charges, payouts, disputes, orders) stay for accounting and tax law, with your name and email replaced by an anonymous id such as <code>deleted-3f9a…</code>. Signed market receipts stay as signed (they name site and organization ids, never people). Stripe keeps its own records of payments and of your Connect account as the law requires it to; we ask Stripe to close the Connect account.</li>
-<li>Deletion waits while money is still in flight (an unpaid bill, a charge or payout in progress, an open dispute, earnings not paid out yet): the dashboard says what blocks and how to resolve it.</li>
+<li><strong>Download.</strong> <em>Download my data</em>, under Account security, provides a JSON file with the account, its organizations, and their sites, jobs, financial records and audit log, to the extent permitted by the user's role.</li>
+<li><strong>Deletion.</strong> Users can delete their account, and owners can delete an organization (see the <a href="/docs/delete/">guide to deletion</a>). For 30 days the data is only disabled, and can be restored by logging in again or, for an organization, by an owner. It is then erased. This applies to the email address, sessions, two-factor secrets and recovery codes, and to the organization's sites, jobs, results, API keys, recipes, invitations, members, audit log and the card saved at Stripe.</li>
+<li><strong>Records that are kept.</strong> Records of payments (usage, charges, payouts, disputes, orders) are kept for accounting and tax purposes, with the name and email address replaced by an anonymous identifier such as <code>deleted-3f9a…</code>. Signed market receipts are kept unchanged. They contain the identifiers of sites and organizations, but no names of people. Stripe keeps its own records of payments and of the Connect account as required by law, and PageWatt asks Stripe to close the Connect account.</li>
+<li>An account or organization cannot be deleted while a payment is pending, such as an unpaid bill, a charge or payout in progress, an open dispute, or earnings that have not been paid out. The dashboard shows the reason and how to resolve it.</li>
 </ul>
 <h2>This website</h2>
-<p>pagewatt.com has no cookies, no analytics, no trackers and no third-party fonts or scripts. The only thing it stores is your theme choice (light, dark or system) in local storage. Live numbers on the home page are public reads from api.pagewatt.com.</p>
-<h2>Where data lives</h2>
-<p>The platform runs on Cloudflare (Workers, Durable Objects, D1). Models are downloaded by readers' browsers directly from Hugging Face and jsDelivr. Payments go through Stripe. Login emails are sent through Resend.</p>
+<p>pagewatt.com does not use cookies, analytics, trackers, or fonts and scripts from third parties. It stores the choice of color theme (light, dark or system) in local storage. The live figures on the home page are public data read from api.pagewatt.com.</p>
+<h2>Location of data</h2>
+<p>The platform runs on Cloudflare (Workers, Durable Objects, D1). Readers' browsers download models directly from Hugging Face and jsDelivr. Payments are made through Stripe, and login emails are sent through Resend.</p>
     </article>
   </div>
 </main>

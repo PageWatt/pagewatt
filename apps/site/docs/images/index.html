@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Alt text and OCR · PageWatt docs</title>
-<meta name="description" content="Image presets: alt text (short and detailed), OCR of scanned pages and image embeddings. Models, sizes, CORS, verification, exports and honest limits.">
+<meta name="description" content="The image presets of PageWatt: alt text, text recognition and image embeddings, with models, download sizes, CORS requirements, verification, exports and limitations.">
 <meta name="pagewatt-feature" content="images">
 <!--@head-->
 </head>
@@ -15,38 +15,38 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Alt text and OCR</h1>
-<p class="lead">Three presets for public images: alt text for accessibility and search engines, OCR for scanned pages, and image embeddings for "similar images". Your readers' browsers do the work; you review and apply the results.</p>
+<p class="lead">PageWatt has three presets for public images. They produce alt text for accessibility and search engines, extract the text of scanned pages (OCR), and compute image embeddings for finding similar images. The work is done by readers' browsers, and the site owner reviews and applies the results.</p>
 </header>
 <article class="prose">
 <h2>Presets</h2>
-<div class="table-wrap"><table><thead><tr><th>Preset</th><th>What you get</th><th>Model</th><th>Download per reader (GPU / CPU)</th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>Preset</th><th>Output</th><th>Model</th><th>Download per reader (GPU / CPU)</th></tr></thead><tbody>
 <tr><td><code>alt-text</code> (short)</td><td>One line per image, for the <code>alt</code> attribute</td><td>Florence-2 base, task <code>&lt;CAPTION&gt;</code></td><td>219 MB / 279 MB</td></tr>
 <tr><td><code>alt-text</code> (detailed)</td><td>A paragraph per image, for long descriptions and figure captions</td><td>Florence-2 base, task <code>&lt;MORE_DETAILED_CAPTION&gt;</code></td><td>same model</td></tr>
 <tr><td><code>ocr</code></td><td>The text of a scanned page or an image of text</td><td>Florence-2 base, task <code>&lt;OCR&gt;</code></td><td>same model</td></tr>
 <tr><td><code>image-embed</code></td><td>512 numbers per image, for visual search</td><td>CLIP ViT-B/32, image tower</td><td>92 MB / 92 MB</td></tr>
 </tbody></table></div>
-<p>Florence-2 is one model for captions and OCR, so a reader who downloaded it for one job doesn't download it again for the other. On the GPU it runs 4-bit graphs with 8-bit word embeddings, so it needs no 16-bit GPU math. All files are pinned by sha256 like every PageWatt model.</p>
+<p>Florence-2 is used for both captions and OCR, so a reader who has downloaded it for one job does not need to download it again for the other. On the GPU, it uses 4-bit graphs with 8-bit word embeddings and does not require 16-bit GPU arithmetic. As for all PageWatt models, the files are checked against their SHA-256 hashes.</p>
 
-<h2>Where the images come from</h2>
+<h2>Sources of images</h2>
 <ul>
-<li><strong>Your sitemap.</strong> PageWatt reads each page and takes its <code>&lt;img&gt;</code> (the <code>src</code>, or the largest <code>srcset</code> candidate): https only, public hosts only, no <code>data:</code> URLs, no SVG, nothing marked smaller than 48 px, at most 50 images per page and 5,000 per job. An image shown on several pages is described once. Images may be on another host (a CDN), as long as your page shows them.</li>
-<li><strong>A list.</strong> Image URLs on your verified domain (or its subdomains), each with the public page that shows it.</li>
-<li><strong>Only what is missing.</strong> By default an alt-text job takes only images with no <code>alt</code> attribute at all. <code>alt=""</code> is the correct way to mark a decorative image, so those are left alone.</li>
+<li><strong>Sitemap.</strong> PageWatt reads each page and collects its <code>&lt;img&gt;</code> elements (the <code>src</code> attribute, or the largest <code>srcset</code> candidate). It accepts only https URLs on public hosts, and excludes <code>data:</code> URLs, SVG files and images marked as smaller than 48 px. The limits are 50 images per page and 5,000 per job. An image that appears on several pages is described once. Images may be stored on another host, such as a content delivery network, if they are displayed on the site's page.</li>
+<li><strong>List.</strong> The job can contain image URLs on the verified domain or its subdomains, each with the public page on which the image appears.</li>
+<li><strong>Selection.</strong> By default, an alt text job includes only images without an <code>alt</code> attribute. Images with <code>alt=""</code> are left unchanged, since this is the correct way to mark a decorative image.</li>
 </ul>
 
-<h2>CORS: images are read by the reader's browser</h2>
-<p>PageWatt never downloads your images to its servers. Each reader's browser fetches the images of its task directly, without cookies, and only those URLs. A browser can only read an image from another origin if the image's server says so with <code>Access-Control-Allow-Origin</code>. Most CDNs and Wikimedia do; many web servers don't by default.</p>
-<p>An image a browser can't read (no CORS header, 404, not an image, over 10 MB, can't be decoded) is reported as <em>skipped</em> with the reason. After five browsers report it, it is given up, so the job can finish. Skipped images cost nothing and are listed in the export.</p>
+<h2>Cross-origin access (CORS)</h2>
+<p>PageWatt does not download images to its servers. The reader's browser retrieves the images of its tasks directly, without cookies. A browser can read an image from another origin only if the server of the image allows it with the <code>Access-Control-Allow-Origin</code> header. Most content delivery networks and Wikimedia send this header, but many web servers do not by default.</p>
+<p>An image that cannot be read is reported as <em>skipped</em>, with the reason. This applies to images without a CORS header, missing files, files that are not images or cannot be decoded, and files over 10 MB. After five browsers have reported the same image, no further attempts are made, so that the job can finish. Skipped images are not charged and are listed in the export.</p>
 <div class="code"><div class="code__head"><span>nginx</span></div><pre><code>location ~* \.(jpe?g|png|webp|gif|avif)$ {
   add_header Access-Control-Allow-Origin *;
 }</code></pre></div>
-<p>Why not proxy the images through PageWatt? On the Cloudflare free plan every proxied image is a Worker request (100,000 a day for the whole platform) and its bytes go through PageWatt's account; a site with 5,000 images and duplicate checks would use a noticeable share of the day for one job, and PageWatt would be fetching and passing on content it is meant never to touch. So there is no proxy: fixing CORS on your own images is a one-line change.</p>
+<p>Images are not relayed through PageWatt's servers, because each image would count as a request to the platform and its content would pass through PageWatt's account. Access to a site's own images can be enabled by adding one line to the configuration of its web server.</p>
 
 <h2>Verification</h2>
 <ul>
-<li>Some tasks run twice on different browsers (and every task of a new contributor). Two captions agree when their content words overlap: distance below 0.35 for short captions, 0.5 for detailed ones. Two OCR results agree when their character error rate is below 15%. Two image embeddings agree within 0.05 of cosine distance, across GPU and CPU.</li>
-<li>Captions and OCR are only compared between browsers on the same backend (GPU with GPU, CPU with CPU), since the 4-bit and 8-bit builds legitimately word things differently.</li>
-<li>Known answers grow from results two independent browsers agreed on, and are mixed unseen into later work.</li>
+<li>Some tasks, and all tasks of a new contributor, are processed by two different browsers. Two captions are considered to agree when the distance between their content words is below 0.35 for short captions or 0.5 for detailed ones. Two OCR results agree when their character error rate is below 15%. Two image embeddings agree when their cosine distance is at most 0.05, including between GPU and CPU.</li>
+<li>Captions and OCR results are compared only between browsers of the same type (GPU or CPU), because the 4-bit and 8-bit versions of the model can word the same description differently.</li>
+<li>Results on which two independent browsers agreed are later used as known answers and mixed with other tasks.</li>
 </ul>
 
 <h2>Results and exports</h2>
@@ -57,7 +57,7 @@
 
 GET /v1/sites/:site/jobs/:id/alt-text        image URL → text, JSON (alt-text and ocr jobs, public)
 GET /v1/sites/:site/jobs/:id/results.jsonl   every result, one JSON object per line (public)</code></pre></div>
-<p>The alt-text export:</p>
+<p>The alt text export has the following format:</p>
 <div class="code"><div class="code__head"><span>json</span></div><pre><code>{
   &quot;job&quot;: &quot;…&quot;, &quot;variant&quot;: &quot;short&quot;, &quot;model&quot;: &quot;onnx-community/Florence-2-base-ft&quot;,
   &quot;note&quot;: &quot;Machine-written drafts: review before publishing…&quot;,
@@ -70,19 +70,19 @@ GET /v1/sites/:site/jobs/:id/results.jsonl   every result, one JSON object per l
   },
   &quot;skipped&quot;: { &quot;https://cdn.example.net/boat.webp&quot;: &quot;the image server does not allow cross-origin reads (CORS) or is unreachable&quot; }
 }</code></pre></div>
-<p><code>previous</code> is the alt attribute the image had when its page was read (<code>null</code>: none). <code>verified</code> means two browsers agreed. How to apply it: see the <a href="/docs/tutorials/alt-text/">tutorial</a>.</p>
-<p>For image embeddings, <code>results.jsonl</code> has one vector per image (<code>ref</code> is the image URL for sitemap jobs). The widgets package's <code>similar</code> module loads it and returns the closest images to a given one; no model runs in the reader's browser for that. Text-to-image search ("photos of a harbor") would need CLIP's text tower (about 64 MB) in the searcher's browser; it is not built yet.</p>
+<p><code>previous</code> is the alt attribute that the image had when its page was read (<code>null</code> if there was none). <code>verified</code> means that two browsers agreed. The <a href="/docs/tutorials/alt-text/">tutorial</a> explains how to apply the export.</p>
+<p>For image embeddings, <code>results.jsonl</code> contains one vector per image, and <code>ref</code> is the image URL for sitemap jobs. The <code>similar</code> module of the widgets package loads this file and returns the images closest to a given one, without running a model in the reader's browser. Searching for images with text would require the text part of CLIP (about 64 MB) in the searcher's browser and has not been implemented.</p>
 
-<h2>Honest limits</h2>
+<h2>Limitations</h2>
 <ul>
-<li><strong>Alt text is a draft.</strong> Florence-2 describes what it sees, not why the image is on your page ("a man at a desk", not "our new director"). It can be wrong about text, people and counts. Review before publishing; a human-written alt is always better when you have one.</li>
-<li><strong>No people identification.</strong> The model doesn't name people and PageWatt doesn't ask it to. Jobs only process images that are already public.</li>
-<li><strong>English only.</strong> Captions are written in English. OCR reads Latin-script printed text best; handwriting, columns, tables and small print on a full page come out poorly, since the model looks at a 768 × 768 version of the page. Expect to proofread.</li>
-<li><strong>Big download.</strong> 219 MB is over the default per-site budget on small devices (the runner skips devices that can't hold it); readers see the size in the banner before anything downloads.</li>
-<li><strong>Own traffic.</strong> These presets run on your own traffic. Buying outside capacity and trading need a measured reference speed.</li>
+<li><strong>Alt text is a draft.</strong> Florence-2 describes the visible content of an image but not its purpose on the page. It may write "a man at a desk" where "our new director" would be appropriate, and can make mistakes about text, people and numbers of objects. The results should be reviewed before publication, and an existing description written by a person is generally preferable.</li>
+<li><strong>People are not identified.</strong> The model does not name people, and PageWatt does not ask it to. Jobs process only images that are already public.</li>
+<li><strong>Languages.</strong> Captions are written in English. OCR works best on printed text in Latin script. Results are poor for handwriting, columns, tables and small print, because the model uses a version of the page reduced to 768 × 768 pixels. Proofreading is usually necessary.</li>
+<li><strong>Download size.</strong> The GPU version of the model is 219 MB, which is above the default limit for small devices. The runner skips devices that cannot hold it, and the banner states the size before the download.</li>
+<li><strong>Availability.</strong> These presets run on a site's own traffic. The use of outside capacity and trading on the market require a measured reference speed.</li>
 </ul>
 <h2>MediaWiki</h2>
-<p>Wikis can build the job from <code>Special:PageWattSitemap</code> like a search index (choose <em>Alt text</em> in the dashboard and paste the same sitemap URL). Uploaded files are served from the wiki's own domain, so CORS usually needs the header above on <code>/images/</code>. Applying the export is manual for now: paste each alt into the file's <code>|alt=</code> parameter (<code>[[File:Harbor.jpg|thumb|alt=A harbor with fishing boats at dusk.]]</code>).</p>
+<p>On a wiki, the job can be created from <code>Special:PageWattSitemap</code> in the same way as a search index, by choosing <em>Alt text</em> in the dashboard and entering the same sitemap URL. Uploaded files are served from the wiki's own domain, and the CORS header described above usually has to be added for <code>/images/</code>. The export is applied by hand at present, by adding each text to the <code>|alt=</code> parameter of the file (<code>[[File:Harbor.jpg|thumb|alt=A harbor with fishing boats at dusk.]]</code>).</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/transcription/"><small>Previous</small>Transcription</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>
 </main>

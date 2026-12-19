@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>MediaWiki extension · PageWatt docs</title>
-<meta name="description" content="Install the PageWatt MediaWiki extension: runner on article views, Lend compute footer link, sitemap and search special pages.">
+<meta name="description" content="Installation and settings of the PageWatt extension for MediaWiki.">
 <!--@head-->
 </head>
 <body>
@@ -14,36 +14,36 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>MediaWiki extension</h1>
-<p class="lead">For public wikis on MediaWiki 1.41 or later: readers build a search by meaning while they read.</p>
+<p class="lead">The PageWatt extension is intended for public wikis running MediaWiki 1.41 or later. It adds the runner to articles, and readers who agree build a semantic search index of the wiki.</p>
 </header>
 <article class="prose">
-<h2>What it adds</h2>
+<h2>Features</h2>
 <ul>
-<li>The runner on public article views (consent first, meter, Pause and Stop; off on phones by default).</li>
-<li><strong>Lend compute</strong> in the footer, so readers who said no can change their mind.</li>
-<li><code>Special:PageWattSitemap</code>: the 1,000 most recently changed public articles.</li>
-<li><code>Special:PageWattSearch</code>: search by meaning with <code>&lt;pagewatt-search job="latest"&gt;</code>.</li>
+<li>The runner is added to public article views, with the consent banner, the meter and the pause and stop buttons. It is off on phones by default.</li>
+<li>A <strong>Lend compute</strong> link in the footer allows readers who refused to change their choice.</li>
+<li><code>Special:PageWattSitemap</code> lists the 1,000 most recently changed public articles.</li>
+<li><code>Special:PageWattSearch</code> provides semantic search with <code>&lt;pagewatt-search job="latest"&gt;</code>.</li>
 </ul>
-<p>Only public wikis: if anonymous users can't read the wiki, the extension does nothing, and pages hidden from anonymous readers are never listed or given the runner. The wiki must be served over https.</p>
-<h2>Install</h2>
+<p>The extension has no effect on wikis that anonymous users cannot read. Pages hidden from anonymous readers are not listed and do not receive the runner. The wiki must be served over https.</p>
+<h2>Installation</h2>
 <ol class="steps">
-<li><h3>Copy the extension</h3><p>Copy <code>integrations/mediawiki</code> into your wiki as <code>extensions/PageWatt</code>.</p></li>
-<li><h3>Add and verify the wiki</h3><p>At <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, add the wiki's domain and verify it. Note the site id.</p></li>
-<li><h3>Enable it</h3><div class="code"><div class="code__head"><span>php</span></div><pre><code>wfLoadExtension( &#x27;PageWatt&#x27; );
+<li><h3>Copy the extension</h3><p>Copy <code>integrations/mediawiki</code> to <code>extensions/PageWatt</code> in the wiki's directory.</p></li>
+<li><h3>Add and verify the wiki</h3><p>Add the domain of the wiki at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> and verify it. The site id shown there is needed in the next step.</p></li>
+<li><h3>Enable the extension</h3><div class="code"><div class="code__head"><span>php</span></div><pre><code>wfLoadExtension( &#x27;PageWatt&#x27; );
 $wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
-<li><h3>Build the index</h3><p>In the dashboard, open the wiki's site, put this address in the sitemap field and press <strong>Build a search index from this sitemap</strong>: <code>https://your.wiki/index.php?title=Special:PageWattSitemap</code>.</p></li>
-<li><h3>Link the search</h3><p>Edit <code>MediaWiki:Sidebar</code> and add <code>** Special:PageWattSearch|Search by meaning</code>.</p></li>
+<li><h3>Build the index</h3><p>Open the site of the wiki in the dashboard, enter the following address in the sitemap field and press <strong>Build a search index from this sitemap</strong>: <code>https://your.wiki/index.php?title=Special:PageWattSitemap</code>.</p></li>
+<li><h3>Add a link to the search</h3><p>Edit <code>MediaWiki:Sidebar</code> and add <code>** Special:PageWattSearch|Search by meaning</code>.</p></li>
 </ol>
 <h2>Settings</h2>
 <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>$wgPageWattSiteId</code></td><td><code>''</code></td><td>Site id. Empty: the extension does nothing.</td></tr>
-<tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Largest share of a reader's GPU, percent (5–100). CPU always capped at 30%.</td></tr>
-<tr><td><code>$wgPageWattSearchJob</code></td><td><code>'latest'</code></td><td>Index used by the search page.</td></tr>
-<tr><td><code>$wgPageWattFooterLink</code></td><td><code>true</code></td><td>Show Lend compute in the footer.</td></tr>
-<tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Change only for a self-hosted coordinator.</td></tr>
-<tr><td><code>$wgPageWattCdn</code></td><td><code>https://cdn.pagewatt.com</code></td><td>Where runner.js and search.js come from.</td></tr>
+<tr><td><code>$wgPageWattSiteId</code></td><td><code>''</code></td><td>Site id. If it is empty, the extension has no effect.</td></tr>
+<tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Maximum share of a reader's GPU, in percent (5–100). CPU use is always limited to 30%.</td></tr>
+<tr><td><code>$wgPageWattSearchJob</code></td><td><code>'latest'</code></td><td>Index used by the search page</td></tr>
+<tr><td><code>$wgPageWattFooterLink</code></td><td><code>true</code></td><td>Display of the Lend compute link in the footer</td></tr>
+<tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Address of the coordinator, to be changed only for a self-hosted installation</td></tr>
+<tr><td><code>$wgPageWattCdn</code></td><td><code>https://cdn.pagewatt.com</code></td><td>Address from which runner.js and search.js are loaded</td></tr>
 </tbody></table></div>
-<p>To refresh after many edits, run the sitemap job again; the search page switches when the new index is finished. The crawler reads an article's text only (no edit links, references, contents box or navboxes).</p>
+<p>To update the index after many edits, run the sitemap job again. The search page uses the new index once it is complete. The crawler reads only the text of an article and leaves out edit links, references, the table of contents and navigation boxes.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/images/"><small>Previous</small>Alt text and OCR</a><a class="next" href="/docs/consent/"><small>Next</small>Consent banner and meter</a></nav>
 </main>

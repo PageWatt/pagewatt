@@ -1,23 +1,21 @@
 # PageWatt for MediaWiki
 
-A MediaWiki extension that lets a public wiki's readers support it by lending a small, capped slice
-of their browser's GPU instead of seeing ads. The first job is a **search by meaning** for the wiki,
-built by its own readers' browsers.
+This extension adds PageWatt to a public wiki. Readers who agree lend a limited part of their browser's
+GPU, which is used to build a **semantic search index** of the wiki.
 
-What it does:
+Features:
 
-- Adds the PageWatt runner to article pages. Each reader is asked first (consent banner); nothing runs
-  without a yes. A meter with Pause and Stop stays on screen while work may run, and work stops when
-  the tab is hidden. Off on phones by default.
-- Adds **Lend compute** to the footer, so readers who said no can change their mind.
+- The PageWatt runner is added to article pages. A banner asks each reader for consent before any work
+  starts. A meter with pause and stop buttons remains on screen, and work stops when the tab is hidden.
+  The runner is off on phones by default.
+- A **Lend compute** link in the footer allows readers who refused to change their choice.
 - **Special:PageWattSitemap**: an XML sitemap of the wiki's 1,000 most recently changed public
   articles, for PageWatt's "search index from sitemap" job.
-- **Special:PageWattSearch**: search by meaning, with the index the readers built. The query is
-  embedded in the reader's browser; nothing typed there is sent to PageWatt.
+- **Special:PageWattSearch**: semantic search with this index. Queries are processed in the reader's
+  browser and are not sent to PageWatt.
 
-Only **public** wikis get any of this: if anonymous users can't read the wiki, the extension does
-nothing, and pages hidden from anonymous readers are never listed or given the runner. PageWatt jobs
-only ever process content that anyone can already read.
+The extension works only on **public** wikis. It has no effect if anonymous users cannot read the wiki,
+and pages hidden from anonymous readers are not listed and do not receive the runner.
 
 ## Requirements
 
@@ -57,5 +55,5 @@ current index until the new one is finished, then switches to it.
 | `$wgPageWattApi` | `https://api.pagewatt.com` | Platform API (change only for a self-hosted collector). |
 | `$wgPageWattCdn` | `https://cdn.pagewatt.com` | Where `runner.js` and `search.js` come from. |
 
-When the wiki has no work left, its readers' spare capacity goes where you choose in the dashboard
-(Capacity tab): other sites' jobs (your wiki earns credits), or nowhere.
+The Capacity tab of the dashboard determines the use of spare capacity when the wiki has no work of its
+own. It can be used for other sites in exchange for credits, or left unused.

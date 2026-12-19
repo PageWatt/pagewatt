@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Glossary · PageWatt docs</title>
-<meta name="description" content="PageWatt's words and units in plain language: reference hour, credit, market unit, clearing price, double-checked, and more.">
+<meta name="description" content="Definitions of the terms and units used by PageWatt, including reference hour, credit, market unit and clearing price.">
 <!--@head-->
 </head>
 <body>
@@ -14,33 +14,33 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a></nav>
 <h1>Glossary</h1>
-<p class="lead">The words and units you meet in the dashboard, in plain language. In the dashboard, hover or tab to an underlined word to see the same explanation.</p>
+<p class="lead">This page defines the terms and units used on the dashboard. The same definitions are displayed there when the pointer or the keyboard focus is on an underlined word.</p>
 </header>
 <article class="prose">
 <h2 id="reference-hour">Reference hour</h2>
-<p>A standard unit of GPU work: what a typical integrated laptop graphics chip does in one hour. It lets everyone price the same amount of work whatever the device: a fast desktop GPU does several reference hours in one hour of real time, an old laptop less than one. Prices for selling capacity, and the market's headline price, are in dollars per reference hour.</p>
+<p>A standard unit of GPU work, equal to the work done by a typical integrated laptop graphics processor in one hour. It allows the same amount of work to be priced identically on different devices. A fast desktop GPU completes several reference hours in one hour, and an old laptop less than one. Prices for selling capacity and the main market price are stated in dollars per reference hour.</p>
 <h2 id="credit">Credit</h2>
-<p>1 credit = 1 reference second of GPU work (so 3,600 credits = 1 reference hour). Your site earns credits when its readers help other sites ("Bank it"), and spends them on outside help for its own jobs ("Get outside help"). Credits are not money: they cannot be bought, sold, cashed out or transferred.</p>
+<p>One credit equals one reference second of GPU work, so that 3,600 credits equal one reference hour. A site earns credits when its readers process work for other sites ("Bank it") and spends them on help for its own jobs ("Get outside help"). Credits cannot be bought, sold, transferred or exchanged for money.</p>
 <h2 id="market-unit">Market unit</h2>
-<p>What a buyer's price counts, per kind of job:</p>
-<div class="table-wrap"><table><thead><tr><th>Job</th><th>Unit</th><th>Roughly</th></tr></thead><tbody>
+<p>The quantity to which a buyer's price refers. It depends on the kind of job:</p>
+<div class="table-wrap"><table><thead><tr><th>Job</th><th>Unit</th><th>Approximate equivalent</th></tr></thead><tbody>
 <tr><td>Text embeddings (search index)</td><td>1M tokens</td><td>about 750,000 English words</td></tr>
 <tr><td>Transcription</td><td>1 hour of audio</td><td>one long podcast episode</td></tr>
 <!--@if prompts--><tr><td>Other text tasks (prompts, labels)</td><td>1M characters</td><td>about 170,000 words</td></tr><!--@endif-->
 <!--@if images--><tr><td>Image tasks (alt text, OCR)</td><td>1,000 images</td><td></td></tr><!--@endif-->
 <!--@if encrypted--><tr><td>Encrypted scoring</td><td>1,000 items</td><td></td></tr><!--@endif-->
 </tbody></table></div>
-<p>The dashboard converts between dollars per unit and dollars per reference hour using each model's measured speed.</p>
+<p>The dashboard converts between dollars per unit and dollars per reference hour using the measured speed of each model.</p>
 <h2 id="clearing-price">Clearing price</h2>
-<p>The single price at which an auction matched buyers and sellers (auctions run at most every 10 seconds). Every seller is paid it, never less than their own lowest price. Every buyer pays it, never more than their max price.</p>
+<p>The single price at which buyers and sellers trade in an auction. Auctions are held at most every 10 seconds. The price received by a seller is never below the seller's minimum, and the price paid by a buyer is never above the buyer's maximum.</p>
 <h2 id="double-checked">Double-checked</h2>
-<p>Part of the work is done twice by different browsers and compared, or mixed with tasks whose answer is already known, to catch wrong or fake results. "Verified" in the job table counts tasks that passed.</p>
+<p>Describes work of which a part is processed twice by different browsers and compared, or mixed with tasks whose answer is already known, in order to detect wrong or falsified results. The "Verified" column of the job table counts the tasks that passed.</p>
 <h2 id="receipt-units">Receipt units</h2>
-<p>Signed receipts use whole numbers so nothing is lost to rounding: <code>work</code> in thousandths of a reference second, <code>amount</code> and <code>fee</code> in nano-dollars (billionths of a dollar), <code>hour</code> in Unix seconds. See <a href="/docs/receipts/">Receipts</a>.</p>
+<p>Signed receipts use whole numbers to avoid rounding errors. The unit of <code>work</code> is a thousandth of a reference second, <code>amount</code> and <code>fee</code> are in nano-dollars (billionths of a dollar), and <code>hour</code> is in Unix seconds. See <a href="/docs/receipts/">Receipts</a>.</p>
 <h2 id="lease">Lease</h2>
-<p>A small batch of tasks handed to one browser, sized to what that device can finish quickly. If the browser leaves, the lease expires and the tasks go to someone else.</p>
+<p>A group of tasks assigned to one browser, sized according to the speed of the device. If the browser does not return them, the lease expires and the tasks are assigned to another browser.</p>
 <h2 id="runner">Runner</h2>
-<p>The script on your pages (<code>runner.js</code>): it shows the consent banner, the meter, and runs tasks in a sandbox only after a yes.</p>
+<p>The script placed on a site's pages (<code>runner.js</code>). It displays the consent banner and the meter, and runs tasks in a sandbox after the visitor has agreed.</p>
 </article>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>

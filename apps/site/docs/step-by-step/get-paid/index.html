@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Get paid (Stripe payouts) (step by step) · PageWatt docs</title>
-<meta name="description" content="Money from sold capacity lands in your bank every Monday, through Stripe.">
+<title>Set up payouts (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide sets up weekly payments for sold capacity to a bank account, through Stripe.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,28 +38,28 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Get paid (Stripe payouts)</h1>
-<p class="lead">Money from sold capacity lands in your bank every Monday, through Stripe.</p>
+<h1>Set up payouts</h1>
+<p class="lead">This guide sets up weekly payments for sold capacity to a bank account, through Stripe.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/billing"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/billing</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Getting paid</h4><div class="sbs-row"><span class="sbs-mut">Country</span><span class="sbs-in">France</span><span class="sbs-btn sbs-btn--p">Set up payouts with Stripe</span></div><span class="sbs-mut">Earned · Paid by buyers · Ready to send · Sent</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>You need</b><ul><li>Selling switched on</li><li>Your bank details and ID, for Stripe</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>Requirements</b><ul><li>A site that sells capacity</li><li>Bank details and proof of identity, for Stripe</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open Billing</h3><p>Top menu, <strong>Billing</strong>.</p></li>
-<li><h3>Pick your country</h3><p>In <strong>Getting paid</strong>, choose your <strong>Country</strong>.</p></li>
-<li><h3>Press Set up payouts with Stripe</h3><p>Stripe opens. Fill in who you are and your bank. PageWatt never holds your money: Stripe does.</p></li>
-<li><h3>Come back</h3><p>Stripe sends you back to Billing.</p><p class="sbs-check">"payouts on" and Open your Stripe dashboard. If it says "setup not finished", press Continue setup.</p></li>
-<li><h3>Wait for Monday</h3><p>Payouts go out every Monday, for work buyers have paid and that is past the dispute window.</p></li>
+<li><h3>Open Billing</h3><p>In the top menu, press <strong>Billing</strong>.</p></li>
+<li><h3>Choose the country</h3><p>Under <strong>Getting paid</strong>, choose the <strong>Country</strong>.</p></li>
+<li><h3>Press Set up payouts with Stripe</h3><p>A page of Stripe opens, which asks for personal and bank details. The funds are held by Stripe and not by PageWatt.</p></li>
+<li><h3>Return to the dashboard</h3><p>After the last step, Stripe returns to the Billing page.</p><p class="sbs-check">"payouts on" and a link to the Stripe dashboard are displayed. If the status is "setup not finished", press Continue setup.</p></li>
+<li><h3>Wait for the payout</h3><p>Payouts are made every Monday for work that buyers have paid for and whose dispute period has ended.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>"Ready to send" stays at zero</strong></dt><dd>Buyers are charged hourly; money waits out the dispute window before it is sent.</dd></dl>
-<h2>Next</h2>
-<ul><li><a href="/docs/step-by-step/verify-receipt/">Check your receipts</a></li></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>"Ready to send" remains at zero</strong></dt><dd>Buyers are charged hourly, and the amounts become available after the dispute period.</dd></dl>
+<h2>Related guides</h2>
+<ul><li><a href="/docs/step-by-step/verify-receipt/">Verify a receipt</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/sell-capacity/"><small>Previous</small>Sell my site's spare capacity</a><a class="next" href="/docs/step-by-step/team/"><small>Next</small>Invite my team and share a site</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/sell-capacity/"><small>Previous</small>Sell spare capacity</a><a class="next" href="/docs/step-by-step/team/"><small>Next</small>Invite members and share a site</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

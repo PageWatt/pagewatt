@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt for site owners</title>
-<meta name="description" content="Add one script tag. Readers who say yes build AI features for your own site: search by meaning, transcripts. Free on your own traffic; bank or sell the rest.">
+<title>Information for site owners · PageWatt</title>
+<meta name="description" content="How a website can use PageWatt: search, transcripts and image descriptions produced by consenting readers' browsers, with costs, settings and installation.">
 <!--@head-->
 </head>
 <body>
@@ -12,26 +12,26 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">For site owners</span>
-      <h1 class="h1 reveal" style="--d:80">AI features for a website, built by its readers.</h1>
-      <p class="lead reveal" style="--d:160">Paste one script tag. Readers who say yes lend a capped slice of their browser's GPU while they read, in place of advertising, and the site gets the finished work: a search box that understands meaning, transcripts of its audio<!--@if prompts-->, summaries, tags and fields from its own instructions (<a href="/docs/prompts/">prompts over pages</a>)<!--@endif-->.</p>
-      <p class="paper__links reveal" style="--d:240"><a href="/docs/quick-start/">Quick start</a><a href="/docs/tutorials/search-box/">Search box tutorial</a><a href="https://demo.pagewatt.com/">Demo site</a></p>
+      <h1 class="h1 reveal" style="--d:80">PageWatt for site owners</h1>
+      <p class="lead reveal" style="--d:160">A website adds PageWatt with one script tag. Readers who agree lend part of their graphics processor while they read, in place of advertising. The site receives the results, such as a semantic search index and transcripts of its audio<!--@if prompts-->, or summaries, tags and data fields produced from the owner's own instructions (<a href="/docs/prompts/">prompts over pages</a>)<!--@endif-->.</p>
+      <p class="paper__links reveal" style="--d:240"><a href="/docs/quick-start/">Quick start</a><a href="/docs/tutorials/search-box/">Search box tutorial</a><a href="https://demo.pagewatt.com/">Demonstration site</a></p>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
       <div class="section__head">
-        <span class="eyebrow reveal">What you get</span>
-        <h2 class="h2 reveal">Work done on your own public pages.</h2>
+        <span class="eyebrow reveal">Features</span>
+        <h2 class="h2 reveal">Work that can be done for a site</h2>
       </div>
       <div class="grid grid--3">
-        <div class="card reveal"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></span><h3>Search by meaning</h3><p>Build a search index from your sitemap, then drop in <code>&lt;pagewatt-search&gt;</code>. Queries are embedded in the reader's browser; nothing typed is sent to PageWatt.</p></div>
-        <div class="card reveal" style="--d:80"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><h3>Transcripts</h3><p><!--@if crowdTranscription-->Draft or crowd-verified transcripts<!--@else-->Transcripts<!--@endif--> of your public audio, in English, Chinese, Hindi, Spanish, French, Arabic and 11 other measured languages (or any Whisper language), as text, subtitles (SRT, WebVTT) or JSON with a confidence per word. Podcast feeds are read directly. <a href="/docs/transcription/">Transcription guide</a>.</p></div>
-<!--@if images-->        <div class="card reveal" style="--d:120"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg></span><h3>Alt text and OCR</h3><p>Draft alt text for the images on your pages that have none (short or detailed), text from scanned pages, and image embeddings for "similar images". Exported as image URL &rarr; alt text, ready to review and apply. <a href="/docs/images/">Guide</a></p></div>
-<!--@endif--><!--@if anyModel-->        <div class="card reveal" style="--d:160"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg></span><h3>Any runtime task</h3><p>Jobs are task-agnostic: classification, image labels, captions, summaries, with any hash-pinned model the runtime can run. Presets are tested defaults, not limits.</p></div>
-<!--@endif-->        <div class="card reveal"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Live progress</h3><p>Pages read, tasks done and verified, credits spent on outside help: per job, in the dashboard Workload tab.</p></div>
-        <div class="card reveal" style="--d:80"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9h8M8 13h5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg></span><h3>API and webhooks</h3><p>Create jobs with an API key, read results page by page, receive a signed <code>job.done</code> webhook when work finishes.</p></div>
-        <div class="card reveal" style="--d:160"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Verified results</h3><p>Duplicates and known answers catch bad results; cheating browsers are banned and their work is redone.</p></div>
+        <div class="card reveal"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></span><h3>Semantic search</h3><p>An index is built from the sitemap, and the <code>&lt;pagewatt-search&gt;</code> element adds a search box to the site. Queries are processed in the reader's browser and are not sent to PageWatt.</p></div>
+        <div class="card reveal" style="--d:80"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><h3>Transcripts</h3><p><!--@if crowdTranscription-->Draft or crowd-verified transcripts<!--@else-->Transcripts<!--@endif--> can be made of public audio. Quality has been measured for English, Chinese, Hindi, Spanish, French, Arabic and 11 other languages, and other languages supported by Whisper can be used. The output is text, subtitles (SRT, WebVTT) or JSON with a confidence value for each word. Podcast feeds can be read directly. See the <a href="/docs/transcription/">transcription guide</a>.</p></div>
+<!--@if images-->        <div class="card reveal" style="--d:120"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg></span><h3>Image descriptions and text recognition</h3><p>PageWatt can draft short or detailed alt text for images that have none, extract text from scanned pages, and compute image embeddings for finding similar images. The drafts are exported as a list of image URLs and descriptions for review. See the <a href="/docs/images/">guide to images</a>.</p></div>
+<!--@endif--><!--@if anyModel-->        <div class="card reveal" style="--d:160"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="18" cy="16" r="3"/></svg></span><h3>Other tasks</h3><p>Any task supported by an approved runtime can be used, such as classification, image labelling or summarization, with a model identified by its hash. Presets with tested settings are provided for common tasks.</p></div>
+<!--@endif-->        <div class="card reveal"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Progress display</h3><p>The Workload tab of the dashboard shows, for each job, the pages read, the tasks completed and verified, and the credits spent on help from other sites.</p></div>
+        <div class="card reveal" style="--d:80"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9h8M8 13h5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg></span><h3>API and webhooks</h3><p>Jobs can be created with an API key. Results can be read in pages, and a signed <code>job.done</code> webhook is sent when a job ends.</p></div>
+        <div class="card reveal" style="--d:160"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Verification</h3><p>Duplicate tasks and tasks with known answers are used to detect false results. Browsers that return them are excluded, and their work is computed again.</p></div>
       </div>
     </div>
   </section>
@@ -39,20 +39,20 @@
   <section class="section section--sunken">
     <div class="wrap split">
       <div class="split__sticky">
-        <span class="eyebrow reveal">What it costs</span>
-        <h2 class="h2 reveal">Free on your own traffic.</h2>
-        <p class="lead reveal">Money only moves in the market, and only if you choose to buy or sell.</p>
+        <span class="eyebrow reveal">Costs</span>
+        <h2 class="h2 reveal">Cost of each mode</h2>
+        <p class="lead reveal">Work done by a site's own visitors is free. Money is involved only if the site buys or sells on the market.</p>
       </div>
       <div class="table-wrap reveal">
         <table>
-          <thead><tr><th>Mode</th><th>Who does the work</th><th>Cost</th></tr></thead>
+          <thead><tr><th>Mode</th><th>Who processes the work</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td><b>Own traffic</b></td><td>Your visitors</td><td>Free. No fee, ever.</td></tr>
-            <tr><td><b>Exchange</b></td><td>Other sites' idle visitors</td><td>Credits you banked. New verified sites get 3,600 welcome credits (one hour of reference work).</td></tr>
-            <tr><td><b>Speedrun</b></td><td>Any selling site's idle visitors, top priority</td><td>A cash bid in the live market, paid for verified work only, up to $100 open per site.</td></tr>
+            <tr><td><b>Own traffic</b></td><td>Your visitors</td><td>Free</td></tr>
+            <tr><td><b>Exchange</b></td><td>Idle visitors of other sites</td><td>Credits earned earlier. A newly verified site receives 3,600 credits, equal to one hour of reference work.</td></tr>
+            <tr><td><b>Speedrun</b></td><td>Idle visitors of any selling site, with the highest priority</td><td>A bid on the market, charged only for verified work, with at most $100 open per site.</td></tr>
           </tbody>
         </table>
-        <p class="small muted" style="padding: 0 1rem 1rem">Market fee: 0.1% of each sale by default. All costs: <a href="/transparency/">transparency</a>.</p>
+        <p class="small muted" style="padding: 0 1rem 1rem">The market fee is 0.1% of each sale by default. All costs are listed under <a href="/transparency/">costs and transparency</a>.</p>
       </div>
     </div>
   </section>
@@ -60,16 +60,16 @@
   <section class="section">
     <div class="wrap split">
       <div class="split__sticky">
-        <span class="eyebrow reveal">What you control</span>
-        <h2 class="h2 reveal">Your site, your rules.</h2>
+        <span class="eyebrow reveal">Settings</span>
+        <h2 class="h2 reveal">Settings available to site owners</h2>
       </div>
       <ul class="list-check reveal">
-        <li><b>What runs.</b> Pause, resume or cancel any job. Owner jobs may only name pages on your verified domain.</li>
-        <li><b>How hard.</b> The cap (<code>data-cap</code>, 30% by default). CPU work is always capped at 30%.</li>
-        <li><b>What idle capacity does.</b> Bank it as exchange credits, or turn it off.</li>
-        <li><b>Whether to sell.</b> Set a reserve price per reference hour. Your idle readers work for buyers only when a bid clears above it; what no one buys still goes to bank or off.</li>
-        <li><b>Earnings and proof.</b> Today, 7 days and all time; gross, fee, net; signed hourly receipts you can download and verify.</li>
-        <li><b>Payouts.</b> Through Stripe Connect, weekly, after a short dispute window. PageWatt never holds your money.</li>
+        <li><b>Jobs.</b> Any job can be paused, resumed or cancelled. Jobs may refer only to pages on the verified domain.</li>
+        <li><b>GPU limit.</b> The limit is set with <code>data-cap</code> and is 30% by default. CPU use is always limited to 30%.</li>
+        <li><b>Idle capacity.</b> It can be used for other sites in exchange for credits, or left unused.</li>
+        <li><b>Sale of capacity.</b> The owner can set a reserve price per reference hour. Idle readers then process buyers' work when the clearing price is at or above it. Capacity that is not sold follows the setting above.</li>
+        <li><b>Earnings.</b> The dashboard shows gross earnings, fees and net earnings for the current day, the last 7 days and all time. Signed hourly receipts can be downloaded and verified.</li>
+        <li><b>Payouts.</b> Payouts are made weekly through Stripe Connect, after a short period for disputes. PageWatt does not hold the funds.</li>
       </ul>
     </div>
   </section>
@@ -78,13 +78,13 @@
     <div class="wrap">
       <div class="section__head">
         <span class="eyebrow reveal">Set up</span>
-        <h2 class="h2 reveal">Four steps.</h2>
+        <h2 class="h2 reveal">Installation</h2>
       </div>
       <ol class="grid grid--4" style="list-style:none">
-        <li class="card reveal"><span class="card__kicker">Step 1</span><h3>Sign in</h3><p>Email link, GitHub or Google at dashboard.pagewatt.com. Only your verified email is kept.</p></li>
-        <li class="card reveal" style="--d:80"><span class="card__kicker">Step 2</span><h3>Verify your domain</h3><p>A DNS TXT record at <code>_pagewatt.yourdomain</code>, or a file at <code>/.well-known/pagewatt-verify.txt</code>.</p></li>
-        <li class="card reveal" style="--d:160"><span class="card__kicker">Step 3</span><h3>Paste the snippet</h3><p>One <code>&lt;script&gt;</code> tag on every page. On MediaWiki, use the extension.</p></li>
-        <li class="card reveal" style="--d:240"><span class="card__kicker">Step 4</span><h3>Create a job</h3><p>"Search index from sitemap" reads up to 1,000 pages. Readers who say yes start building it.</p></li>
+        <li class="card reveal"><span class="card__kicker">Step 1</span><h3>Sign in</h3><p>Sign-in at dashboard.pagewatt.com uses an email link, GitHub or Google. Only the verified email address is stored.</p></li>
+        <li class="card reveal" style="--d:80"><span class="card__kicker">Step 2</span><h3>Verify the domain</h3><p>Ownership is shown by a DNS TXT record at <code>_pagewatt.yourdomain</code> or a file at <code>/.well-known/pagewatt-verify.txt</code>.</p></li>
+        <li class="card reveal" style="--d:160"><span class="card__kicker">Step 3</span><h3>Add the script</h3><p>One <code>&lt;script&gt;</code> tag is added to each page. MediaWiki sites can use the extension.</p></li>
+        <li class="card reveal" style="--d:240"><span class="card__kicker">Step 4</span><h3>Create a job</h3><p>The job "Search index from sitemap" reads up to 1,000 pages. Consenting readers then build the index.</p></li>
       </ol>
       <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/docs/quick-start/">Read the quick start <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/mediawiki/">Running a wiki? <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/step-by-step/#owners">Step-by-step walkthroughs <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
     </div>
@@ -92,15 +92,15 @@
 
   <section class="section">
     <div class="wrap wrap--narrow">
-      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions site owners ask.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Frequently asked questions</h2></div>
       <div class="faq reveal">
-        <details><summary>Will it slow my pages down?</summary><div class="faq__a"><p>The runner is 11.9 KB gzipped and loads with <code>defer</code>. Models download from public CDNs (Hugging Face, jsDelivr), never from your server, and only after a reader says yes. Work runs in a Web Worker, off the page's main thread.</p></div></details>
-        <details><summary>What about content that isn't public?</summary><div class="faq__a"><p>Your readers' browsers only get public content. For drafts, member-only pages or internal documents, run your own coordinator inside your network: <a href="/for/enterprises/">PageWatt inside an organization</a>.<!--@if privateFleet--> On the hosted network, a private fleet sends them only to your own team's devices, end-to-end encrypted.<!--@endif--><!--@if fragmented--> Low-sensitivity text can go out <a href="/docs/privacy-levels/#fragmented">fragmented</a>.<!--@endif--></p></div></details>
-        <details><summary>Can I keep my ads?</summary><div class="faq__a"><p>Yes. PageWatt is a script tag, not an ad network. Many sites will start by offering it as an alternative for readers who block ads.</p></div></details>
-        <details><summary>What if few readers say yes?</summary><div class="faq__a"><p>Then less work gets done, and nothing else happens. You can borrow other sites' capacity with credits, or speed a job up with a cash bid.</p></div></details>
-        <details><summary>Can a reader tamper with my results?</summary><div class="faq__a"><p>They can try. About 5% of tasks go to two browsers and must agree; about 2% are known-answer tasks planted unseen. Two strikes and a browser key gets no more work, and every result it gave that no one confirmed goes back to the queue. Results are marked verified only when a duplicate confirmed them.</p></div></details>
-        <details><summary>Can I process private content?</summary><div class="faq__a"><p>No. Anything sent to a browser can be read by its owner, so jobs only process pages anyone can already read. Owner jobs may only name pages on your verified domain; buyer orders are checked for public reachability and personal-data patterns. For internal documents, see <a href="/for/enterprises/">PageWatt inside an organization</a>.</p></div></details>
-        <details><summary>Do I need an account to self-host?</summary><div class="faq__a"><p>No. The coordinator runs on your own Cloudflare account, own-traffic mode only, managed with an admin token. See <a href="/docs/self-hosting/">Self-hosting</a>.</p></div></details>
+        <details><summary>Does PageWatt slow pages down?</summary><div class="faq__a"><p>The runner is 11.9 KB gzipped and is loaded with <code>defer</code>. Models are downloaded from public content delivery networks (Hugging Face, jsDelivr) after a reader has agreed, and do not use the site's bandwidth. The work runs in a Web Worker, separate from the main thread of the page.</p></div></details>
+        <details><summary>Can content that is not public be processed?</summary><div class="faq__a"><p>Readers' browsers receive only public content. Drafts, pages for members and internal documents can be processed with a coordinator in the site's own network, as described in <a href="/for/enterprises/">PageWatt for organizations</a>.<!--@if privateFleet--> On the hosted network, a private fleet sends them only to the devices of the owner's team, with end-to-end encryption.<!--@endif--><!--@if fragmented--> Text of low sensitivity can be sent as <a href="/docs/privacy-levels/#fragmented">pseudonymized fragments</a>.<!--@endif--></p></div></details>
+        <details><summary>Can a site keep its advertisements?</summary><div class="faq__a"><p>Yes. PageWatt is independent of advertising. A site can, for example, offer it only to readers who use an ad blocker.</p></div></details>
+        <details><summary>What happens if few readers agree?</summary><div class="faq__a"><p>Jobs take longer to complete. A site can also use credits to obtain help from other sites, or place a paid bid on the market.</p></div></details>
+        <details><summary>Can a reader falsify results?</summary><div class="faq__a"><p>A reader can attempt to do so. About 5% of tasks are given to two browsers whose results must agree, and about 2% have a known answer. After two strikes a browser key receives no more work, and its unconfirmed results return to the queue. A result is marked as verified only if a duplicate has confirmed it.</p></div></details>
+        <details><summary>Can private content be processed on the open network?</summary><div class="faq__a"><p>No. The owner of a device can read anything sent to it, so these jobs use only pages that are already public. Site owners' jobs may refer only to pages on the verified domain. Buyers' orders are checked for public availability and for patterns of personal data. For internal documents, see <a href="/for/enterprises/">PageWatt for organizations</a>.</p></div></details>
+        <details><summary>Is an account needed for self-hosting?</summary><div class="faq__a"><p>No. The coordinator runs on the owner's Cloudflare account, processes only the work of its own sites, and is managed with an administrator token. See <a href="/docs/self-hosting/">Self-hosting</a>.</p></div></details>
       </div>
     </div>
   </section>

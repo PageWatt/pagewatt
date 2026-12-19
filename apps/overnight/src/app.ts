@@ -168,14 +168,14 @@ function renderCaps() {
   renderCapNote();
 }
 function renderCapNote() {
-  $('capnote').textContent = `Works at most ${cap}% of the time and rests the rest, so the device stays cool and quiet.` +
+  $('capnote').textContent = `Works at most ${cap}% of the time and rests otherwise, which limits heat and noise.` +
     (device.backends.includes('webgpu') ? '' : ' Without a graphics chip the cap is 30% at most.');
 }
 
 async function renderWork() {
   const p = paired();
   $('work').innerHTML = p
-    ? `<h2>What it works on</h2><p>${esc(p.org)}'s private jobs, on this device only while you lend it. Nothing for anonymous sites or other organizations.</p>`
+    ? `<h2>What it works on</h2><p>${esc(p.org)}'s private jobs, on this device only while you lend it. It does not work for other sites or organizations.</p>`
     : `<h2>What it works on</h2><p>Your organization's private jobs, once you sign in below. Without an organization, overnight mode does not run.</p>`;
 }
 

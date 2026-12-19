@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PageWatt for buyers: batch AI compute on public data</title>
-<meta name="description" content="Buy batch AI work on public data from readers' idle browsers: signed orders, a uniform-price batch auction, payment only for verified work, signed receipts.">
+<title>Information for buyers · PageWatt</title>
+<meta name="description" content="How to buy batch AI processing of public data on the PageWatt market: signed orders, the auction, prices, verification and receipts.">
 <!--@head-->
 </head>
 <body>
@@ -12,20 +12,20 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">For buyers</span>
-      <h1 class="h1 reveal" style="--d:80">Batch AI work on public data, priced by a fair auction.</h1>
-      <p class="lead reveal" style="--d:160">Embeddings and transcription<!--@if images-->, image presets<!--@endif--><!--@if prompts-->, prompts you write yourself over public pages (summaries, labels, JSON fields)<!--@endif--> run on the idle GPUs of readers who said yes. You sign an order, set a limit price and a budget, and pay only for verified work.</p>
-      <p class="paper__links reveal" style="--d:240"><a href="/market/">The live market</a><a href="/docs/orders/">Order format</a><a href="https://dashboard.pagewatt.com/buy">Buyer console</a></p>
+      <h1 class="h1 reveal" style="--d:80">PageWatt for buyers</h1>
+      <p class="lead reveal" style="--d:160">Buyers can order batch AI processing of public data, which is carried out by the browsers of consenting readers and by other lent devices. Available work includes embeddings and transcription<!--@if images-->, image processing<!--@endif--><!--@if prompts-->, and the application of a written prompt to public pages, for example to obtain summaries, labels or JSON fields<!--@endif-->. An order is signed by the buyer and states a maximum price and a budget. Only verified work is charged.</p>
+      <p class="paper__links reveal" style="--d:240"><a href="/market/">Live market</a><a href="/docs/orders/">Order format</a><a href="https://dashboard.pagewatt.com/buy">Buyer console</a></p>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">What you get</span><h2 class="h2 reveal">Cheap, verifiable, latency-tolerant compute.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">Features</span><h2 class="h2 reveal">What a buyer receives</h2></div>
       <div class="grid grid--3">
-        <div class="card reveal"><h3>Finished results</h3><p>Results per input, through the API, the <code>pagewatt</code> library (Python or JavaScript) or the buyer console, with progress and spend as they happen. OpenAI batch files convert both ways, and LiteLLM pipelines can call <code>pagewatt/…</code> models.</p></div>
-        <div class="card reveal" style="--d:80"><h3>Signed receipts</h3><p>One receipt per hour for each seller that worked on your order, signed with Ed25519. Verify it yourself against the published key.</p></div>
-<!--@if images-->        <div class="card reveal" style="--d:120"><h3>Image presets</h3><p>Alt text (short or detailed), OCR of scanned pages and CLIP image embeddings, priced per 1,000 images, on public image URLs whose servers allow cross-origin reads. Unreadable images are skipped with a reason, never charged. <a href="/docs/images/">Details</a></p></div>
-<!--@endif-->        <div class="card reveal" style="--d:160"><h3>Pay for verified work only</h3><p>Rejected tasks are re-queued at no charge. Duplicate checks are paid work too: you pay for the verification that protects you.</p></div>
+        <div class="card reveal"><h3>Results</h3><p>Results are available for each input through the API, the <code>pagewatt</code> library for Python or JavaScript, and the buyer console, which also shows progress and spending. Files in the OpenAI batch format can be converted in both directions, and LiteLLM programs can use <code>pagewatt/…</code> models.</p></div>
+        <div class="card reveal" style="--d:80"><h3>Receipts</h3><p>One receipt is issued per hour for each seller that worked on the order. Receipts are signed with Ed25519 and can be verified with a published key.</p></div>
+<!--@if images-->        <div class="card reveal" style="--d:120"><h3>Image presets</h3><p>The presets cover short and detailed alt text, text recognition on scanned pages, and CLIP image embeddings. They are priced per 1,000 images and apply to public image URLs whose servers allow cross-origin requests. Images that cannot be read are skipped, with a reason, and are not charged. See the <a href="/docs/images/">guide to images</a>.</p></div>
+<!--@endif-->        <div class="card reveal" style="--d:160"><h3>Charges</h3><p>Rejected tasks return to the queue at no charge. Duplicate tasks used for verification are charged as work.</p></div>
       </div>
     </div>
   </section>
@@ -34,9 +34,9 @@
     <div class="wrap split">
       <div class="split__sticky">
         <span class="eyebrow reveal">The auction</span>
-        <h2 class="h2 reveal">One price for everyone who trades.</h2>
-        <p class="lead reveal">At most every 10 seconds, while there are bids and idle readers, a sealed batch auction finds the price where the most work trades. Every winning bid pays that price, every winning seller receives it, minus the fee.</p>
-        <p class="small muted reveal">Why: fair, no sniping or bid shading, simple to explain. <a class="link-arrow" href="/how-it-works/#market">Details <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+        <h2 class="h2 reveal">Price formation</h2>
+        <p class="lead reveal">A sealed auction is held at most every 10 seconds when there are both bids and idle readers. It determines the price at which the most work is traded. All successful buyers pay this price, and sellers receive it less the fee.</p>
+        <p class="small muted reveal">A uniform price was chosen because it removes the incentive to bid below the value of the work. <a class="link-arrow" href="/how-it-works/#market">Further details <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
       </div>
       <figure class="figure figure--sm reveal" style="margin:0">
         <svg class="diagram diagram--wide draw" viewBox="0 0 480 300" role="img" aria-label="Demand falls and supply rises with price; they cross at the uniform clearing price.">
@@ -63,21 +63,21 @@
           <text x="102" y="30" class="t-small t-muted f" style="--d:400">bids (demand)</text>
           <text x="286" y="44" text-anchor="end" class="t-small t-muted f" style="--d:600">reserves (supply)</text>
         </svg>
-        <figcaption>Bids sorted high to low meet sellers' reserves sorted low to high. Illustration.</figcaption>
+        <figcaption>Bids, sorted from highest to lowest, are matched with sellers' reserve prices, sorted from lowest to highest. The figure is an illustration.</figcaption>
       </figure>
     </div>
   </section>
 
   <section class="section">
     <div class="wrap split">
-      <div class="split__sticky"><span class="eyebrow reveal">What it costs</span><h2 class="h2 reveal">Your limit price, never more.</h2></div>
+      <div class="split__sticky"><span class="eyebrow reveal">Costs</span><h2 class="h2 reveal">Prices, limits and payment</h2></div>
       <div class="stack-6 reveal">
         <ul class="list-check">
-          <li><b>Units.</b> One market per task and model. Prices per market unit: 1M tokens for embeddings, 1 hour of audio for transcription<!--@if crowdTranscription--> (crowd-verified transcription runs each piece three times and is priced at three times the work)<!--@endif-->, otherwise 1M characters, 1 hour of audio or 1,000 images. Behind the scenes every market trades the same thing: reference seconds, a standard unit of GPU work.</li>
-          <li><b>Limits.</b> New buyers: up to $100 open in total. Trusted buyers: up to $10,000 per order.</li>
-          <li><b>Charges.</b> Verified work is charged in hourly batches, capped by your order's budget. No large prepaid balance.</li>
-          <li><b>Invoices and cards on Stripe.</b> You save a card on a Stripe-hosted page; invoices and payment methods are handled on Stripe's side. PageWatt never sees card details.</li>
-          <li><b>Disputes.</b> Contest a batch within the window, with evidence. Refunds go back through Stripe.</li>
+          <li><b>Units.</b> Each combination of task and model has its own market. Prices are stated per 1 million tokens for embeddings and per hour of audio for transcription<!--@if crowdTranscription--> (crowd-verified transcription processes each piece three times and is priced accordingly)<!--@endif-->. Other tasks are priced per 1 million characters, per hour of audio or per 1,000 images. All markets are based on the reference second, a standard unit of GPU work.</li>
+          <li><b>Limits.</b> New buyers can have orders of up to $100 open in total. Trusted buyers can place orders of up to $10,000 each.</li>
+          <li><b>Charges.</b> Verified work is charged in hourly batches, up to the budget of the order. No prepaid balance is required.</li>
+          <li><b>Payment.</b> The card is registered on a page hosted by Stripe, which also manages invoices and payment methods. PageWatt does not receive card details.</li>
+          <li><b>Disputes.</b> A buyer can contest a batch within a set period by supplying evidence. Refunds are made through Stripe.</li>
         </ul>
       </div>
     </div>
@@ -85,12 +85,12 @@
 
   <section class="section section--sunken">
     <div class="wrap">
-      <div class="section__head"><span class="eyebrow reveal">How to buy</span><h2 class="h2 reveal">Signed orders, reviewed once.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">How to buy</span><h2 class="h2 reveal">Placing an order</h2></div>
       <ol class="grid grid--4" style="list-style:none">
-        <li class="card reveal"><span class="card__kicker">1</span><h3>Make a key</h3><p>An Ed25519 key, made in your browser or with <code>pip install pagewatt</code> / <code>npm install pagewatt</code>. Only the public half is registered.</p></li>
-        <li class="card reveal" style="--d:80"><span class="card__kicker">2</span><h3>Sign an order</h3><p>Job spec, bid, and public inputs: listed, or a sitemap, URL list or list file we read for you. Signed over the exact JSON text; the libraries slice big batches into orders.</p></li>
-        <li class="card reveal" style="--d:160"><span class="card__kicker">3</span><h3>Automated checks</h3><p>Approved runtime, pinned model, public https sources, sample pages fetched, personal-data patterns flagged.</p></li>
-        <li class="card reveal" style="--d:240"><span class="card__kicker">4</span><h3>Review, then trade</h3><p>First orders from a new buyer, or flagged ones, wait for review. Approved, the bid goes on the public book.</p></li>
+        <li class="card reveal"><span class="card__kicker">1</span><h3>Create a key</h3><p>An Ed25519 key is created in the browser or with the Python or JavaScript library (<code>pip install pagewatt</code>, <code>npm install pagewatt</code>). Only the public part is registered.</p></li>
+        <li class="card reveal" style="--d:80"><span class="card__kicker">2</span><h3>Sign the order</h3><p>The order contains a job spec, a bid and public inputs. The inputs can be listed or read from a sitemap, a list of URLs or a file. The signature covers the exact JSON text. The libraries divide large batches into several orders.</p></li>
+        <li class="card reveal" style="--d:160"><span class="card__kicker">3</span><h3>Automatic checks</h3><p>The platform checks the runtime, the model hashes and the public availability of the sources. It retrieves sample pages and flags patterns of personal data.</p></li>
+        <li class="card reveal" style="--d:240"><span class="card__kicker">4</span><h3>Review</h3><p>The first orders of a new buyer, and orders that were flagged, are reviewed by a person. The bid is then added to the public order book.</p></li>
       </ol>
       <div class="actions mt-8 reveal"><a class="btn btn--dark" href="/docs/tutorials/first-order/">Place your first order <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/orders/">Order format <span class="arrow" aria-hidden="true">&rarr;</span></a><a class="link-arrow" href="/docs/step-by-step/buy-compute/">Step by step: buy compute <span class="arrow" aria-hidden="true">&rarr;</span></a></div>
     </div>
@@ -98,14 +98,14 @@
 
   <section class="section">
     <div class="wrap wrap--narrow">
-      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Questions buyers ask.</h2></div>
+      <div class="section__head"><span class="eyebrow reveal">FAQ</span><h2 class="h2 reveal">Frequently asked questions</h2></div>
       <div class="faq reveal">
-        <details><summary>What can't I buy?</summary><div class="faq__a"><p>Anything on non-public data in clear, anything that needs login to fetch, and any code. Open orders name public https pages: listed inputs, or a source (sitemap, up to 20,000 URLs, or a list file) the platform reads as an anonymous visitor.<!--@if fragmented--> For text that isn't public but isn't sensitive, send <a href="/docs/privacy-levels/#fragmented">fragmented</a> orders: pseudonymized on your side, partial privacy, not encryption.<!--@endif--> Confidential work never belongs on the market: run it <a href="/for/enterprises/">inside your own organization</a>. Models must be pinned by hash and have a measured reference speed to be traded.</p></div></details>
-<!--@if anyModel-->        <details><summary>Can I use my own model?</summary><div class="faq__a"><p>Yes: any public Hugging Face model an approved runtime can read (ONNX, GGUF from 0.5B to 7–8B in 4-bit, or reviewed MLC builds), picked and pinned in the buyer console. Big models go only to overnight devices and fleets. A model nobody measured gets an estimated speed from its first 20 tasks before it can be traded, and non-commercial licenses are refused for paid work. See <a href="/docs/models/">Use any Hugging Face model</a>.</p></div></details>
-<!--@endif-->        <details><summary>How fast will my order fill?</summary><div class="faq__a"><p>It depends on the price you offer and how many selling sites have idle readers. Batch work, not real-time. Unfilled bids stay open until their budget, deadline or cancellation.</p></div></details>
-        <details><summary>How good is the output?</summary><div class="faq__a"><p>It's the output of small models, verified for honesty, not for model quality: two honest browsers running the same model reproduce the same wrong answer. Check sample results for new task and model pairs before relying on them.</p></div></details>
-        <details><summary>Can PageWatt place orders in my name?</summary><div class="faq__a"><p>No. Orders are authenticated by your own signing key; PageWatt only holds the public half. The same signed text can't be sent twice and orders older than 24 hours are refused.</p></div></details>
-        <details><summary>What is the fee?</summary><div class="faq__a"><p>0.1% of each sale by default, taken from the seller's side as the Stripe application fee. You pay the clearing price; sellers receive it minus the fee.</p></div></details>
+        <details><summary>Which kinds of work are excluded?</summary><div class="faq__a"><p>Orders cannot include unprotected data that is not public, pages that require a login, or code. Open orders refer to public https pages, either as listed inputs or through a source (a sitemap, up to 20,000 URLs, or a list file) that the platform reads without signing in.<!--@if fragmented--> Text that is not public but has low sensitivity can be sent as <a href="/docs/privacy-levels/#fragmented">fragments</a>, which the buyer pseudonymizes beforehand. This gives partial privacy and is not encryption.<!--@endif--> Confidential work should be processed <a href="/for/enterprises/">within the buyer's own organization</a>. Models must be identified by their hash and have a measured reference speed.</p></div></details>
+<!--@if anyModel-->        <details><summary>Can a buyer use another model?</summary><div class="faq__a"><p>Yes. Any public Hugging Face model that an approved runtime can read may be selected in the buyer console. This includes ONNX models, GGUF models from 0.5B to 7–8B parameters in 4-bit precision, and reviewed MLC builds. Large models are assigned only to overnight devices and fleets. The speed of a model that has not been measured is estimated from its first 20 tasks before it can be traded. Models with a non-commercial license are refused for paid work. See <a href="/docs/models/">Hugging Face models</a>.</p></div></details>
+<!--@endif-->        <details><summary>How long does an order take?</summary><div class="faq__a"><p>The time depends on the price offered and on the number of idle readers on selling sites. The service is intended for batch processing and is not suited to real-time use. Bids remain open until the budget is spent, the deadline is reached or the order is cancelled.</p></div></details>
+        <details><summary>How accurate are the results?</summary><div class="faq__a"><p>The results are those of small models. Verification detects falsified results but does not measure the quality of a model, since two browsers running the same model produce the same errors. Samples should be checked before a new combination of task and model is used on a large scale.</p></div></details>
+        <details><summary>Can PageWatt place orders on behalf of a buyer?</summary><div class="faq__a"><p>No. Orders are authenticated with the buyer's signing key, of which PageWatt holds only the public part. A signed order cannot be sent twice, and orders more than 24 hours old are refused.</p></div></details>
+        <details><summary>What is the fee?</summary><div class="faq__a"><p>The fee is 0.1% of each sale by default. It is deducted from the seller's share as a Stripe application fee. The buyer pays the clearing price.</p></div></details>
       </div>
     </div>
   </section>

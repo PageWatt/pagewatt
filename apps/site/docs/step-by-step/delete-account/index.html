@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Download my data, then delete my account or organization (step by step) · PageWatt docs</title>
-<meta name="description" content="A copy of everything PageWatt holds about you, then a clean exit. 30 days to change your mind.">
+<title>Delete an account or organization (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide explains how to download the data stored by PageWatt and delete an account or organization, which can be restored for 30 days.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,28 +38,28 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Download my data, then delete my account or organization</h1>
-<p class="lead">A copy of everything PageWatt holds about you, then a clean exit. 30 days to change your mind.</p>
+<h1>Delete an account or organization</h1>
+<p class="lead">This guide explains how to download the data stored by PageWatt and delete an account or organization, which can be restored for 30 days.</p>
 </header>
 <article class="prose">
 <p class="muted small">For organizations.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/security"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/security</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Danger zone</h4><div class="sbs-row"><span class="sbs-mut">Delete my account: you leave every organization.</span><span class="sbs-btn">Delete account…</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>Owner role (to delete an organization)</li><li>Your authenticator app, if 2FA is on</li></ul></div></div>
-<p>After 30 days everything is erased, except money records the law makes us keep, under an anonymous id. Details: <a href="/privacy/">privacy</a> and <a href="/docs/delete/">Delete your account or organization</a>.</p>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>Requirements</b><ul><li>Owner role, to delete an organization</li><li>The authenticator app, if two-factor authentication is on</li></ul></div></div>
+<p>After 30 days, the data is erased, except for financial records that must be kept by law, which are stored under an anonymous identifier. Further details are given under <a href="/privacy/">Privacy</a> and <a href="/docs/delete/">Account and organization deletion</a>.</p>
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Download your data first</h3><p>Click your email at the top right (<strong>Account security</strong>), press <strong>Download my data</strong>. You get one JSON file.</p></li>
-<li><h3>To delete an organization</h3><p><strong>Organization</strong> → <strong>Settings</strong> → <strong>Danger zone</strong> → <strong>Delete…</strong>. Type the organization's name exactly, and your 2FA code if asked.</p><p class="sbs-check">"Organization scheduled for deletion". Its sites stop at once.</p></li>
-<li><h3>If it says &quot;can't be deleted yet&quot;</h3><p>Money is still moving: a bill not charged yet, a payout not sent yet, an open dispute. The box says what and how to fix it. Most clear by themselves within the hour, payouts on Monday.</p></li>
-<li><h3>To delete your account</h3><p><strong>Account security</strong> → <strong>Danger zone</strong> → <strong>Delete account…</strong>. Type your email address. If you are the only owner of an organization with other people, first make someone else owner (or delete it).</p></li>
-<li><h3>Changed your mind?</h3><p>Account: just log in again within 30 days. Organization: <strong>Account security</strong> → <strong>Organizations scheduled for deletion</strong> → <strong>Restore</strong>.</p></li>
+<li><h3>Download the data</h3><p>Click the email address at the top right to open <strong>Account security</strong> and press <strong>Download my data</strong>. The data is provided as a JSON file.</p></li>
+<li><h3>Delete an organization</h3><p>Open <strong>Organization</strong> → <strong>Settings</strong> → <strong>Danger zone</strong> → <strong>Delete…</strong>. Enter the exact name of the organization and, if requested, a two-factor code.</p><p class="sbs-check">"Organization scheduled for deletion" is displayed. Its sites stop immediately.</p></li>
+<li><h3>Pending payments</h3><p>The message "can't be deleted yet" means that a payment is pending, such as a bill, a payout or an open dispute. The dashboard shows the reason and how to resolve it. Bills are usually charged within an hour, and payouts are made on Mondays.</p></li>
+<li><h3>Delete an account</h3><p>Open <strong>Account security</strong> → <strong>Danger zone</strong> → <strong>Delete account…</strong> and enter the email address. The only owner of an organization with other members must first appoint another owner or delete the organization.</p></li>
+<li><h3>Restore an account or organization</h3><p>An account is restored by logging in again within 30 days. An organization is restored under <strong>Account security</strong> → <strong>Organizations scheduled for deletion</strong> → <strong>Restore</strong>.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>"This account is protected by the platform"</strong></dt><dd>That account belongs to the platform operator and can't be deleted.</dd></dl>
-<h2>Next</h2>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>"This account is protected by the platform"</strong></dt><dd>The account belongs to the platform's operator and cannot be deleted.</dd></dl>
+<h2>Related guides</h2>
 <ul><li><a href="/docs/step-by-step/two-factor/">Turn on two-factor authentication</a></li></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/two-factor/"><small>Previous</small>Turn on two-factor authentication (and require it for my team)</a><a class="next" href="/docs/step-by-step/ad-free-option/"><small>Next</small>Give my readers an ad-free option by lending compute</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/two-factor/"><small>Previous</small>Turn on two-factor authentication</a><a class="next" href="/docs/step-by-step/ad-free-option/"><small>Next</small>Offer an ad-free option</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

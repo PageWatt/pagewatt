@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Job spec · PageWatt docs</title>
-<meta name="description" content="PageWatt job spec: fields, approved runtimes and tasks, model pinning, presets and work units.">
+<meta name="description" content="Reference for the PageWatt job spec: fields, approved runtimes and tasks, identification of models, presets and units of work.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
 <h1>Job spec</h1>
-<p class="lead">A job is a declarative document: an approved runtime, a task it supports, and a model whose every file is pinned by hash. No arbitrary code.</p>
+<p class="lead">A job spec is a JSON document that describes a job. It names an approved runtime, a task supported by the runtime, and a model whose files are each identified by a hash. It cannot contain code.</p>
 </header>
 <article class="prose">
 <h2>Example</h2>
@@ -75,36 +75,36 @@
   &quot;visibility&quot;: &quot;public-content-only&quot;
 }</code></pre></div>
 <h2>Fields</h2>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>spec</code></td><td>Always <code>pagewatt/job@0.2</code>: the version of the job format, so a coordinator knows how to read the job. It changes only if the format does.</td></tr>
-<tr><td><code>name</code></td><td>Your label.</td></tr>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody>
+<tr><td><code>spec</code></td><td>Version of the job format, which is always <code>pagewatt/job@0.2</code>. It allows a coordinator to determine how to read the job and changes only when the format does.</td></tr>
+<tr><td><code>name</code></td><td>Label chosen by the author of the job.</td></tr>
 <tr><td><code>runtime</code></td><td>On the approved list: <code>transformers.js@3</code> (ONNX, pinned to 3.8.1)<!--@if anyModel-->, <code>wllama@4</code> (GGUF via llama.cpp, 4.1.0, GPU or CPU, text-generation), <code>webllm@0.2</code> (MLC, 0.2.89, GPU, text-generation, reviewed model libraries only)<!--@endif-->. Every runtime file is hash-checked.</td></tr>
 <tr><td><code>task</code></td><td>A task the runtime supports (table below).</td></tr>
 <tr><td><code>preset</code></td><td>Optional: <code>embed</code>, <code>transcribe</code><!--@if prompts-->, <code>generate</code> (prompt over pages)<!--@endif--><!--@if images-->, <code>alt-text</code>, <code>ocr</code>, <code>image-embed</code><!--@endif-->. Its unit, prices and quality checks apply.</td></tr>
 <tr><td><code>model.id</code>, <code>source</code>, <code>revision</code></td><td>Hugging Face model and its 40-character commit.</td></tr>
-<tr><td><code>model.files</code></td><td>Every file the runtime may fetch, with its sha256. Anything not listed, or not matching, is refused.</td></tr>
-<tr><td><code>model.sha256</code></td><td>Hash of that list (one <code>sha256sum</code> line per file). Identifies the model and its market.</td></tr>
-<tr><td><code>model.dtype</code>, <code>model.bytes</code></td><td>Build and download size per backend (<code>webgpu</code>, <code>wasm</code>), so only devices that can hold it get it.</td></tr>
+<tr><td><code>model.files</code></td><td>All files that the runtime may load, with their SHA-256 hashes. Files that are not listed or do not match are refused.</td></tr>
+<tr><td><code>model.sha256</code></td><td>Hash of this list (one <code>sha256sum</code> line per file). It identifies the model and its market.</td></tr>
+<tr><td><code>model.dtype</code>, <code>model.bytes</code></td><td>Version and download size for each backend (<code>webgpu</code>, <code>wasm</code>), used to select devices that can hold the model.</td></tr>
 <tr><td><code>source</code></td><td><code>sitemap</code> (with <code>extract: "main-text"</code> for text tasks<!--@if images-->, or <code>"images"</code> for image tasks: every public https <code>&lt;img&gt;</code> of the pages<!--@endif-->), <code>urls</code> (with <code>extract</code>: main-text, audio or image), or <code>upload</code>. Open jobs: publicly reachable only.<!--@if privateFleet--> Private-fleet jobs: any http(s) URL your members' browsers can open, or uploads; never a sitemap.<!--@endif--></td></tr>
 <tr><td><code>chunking</code></td><td><code>{unit: tokens | characters | seconds, max}</code>.</td></tr>
 <tr><td><code>params</code></td><td>Strings, numbers, booleans and lists of strings only (e.g. <code>candidate_labels</code>).</td></tr>
 <tr><td><code>output</code></td><td><code>kind</code> (embedding, text, json, image, audio) and <code>max_bytes</code> (default 1,000,000, at most 10,000,000).</td></tr>
 <tr><td><code>verification</code></td><td><code>duplicate_rate</code> (about 0.05), <code>known_answer_rate</code> (about 0.02), <code>tolerance</code>.</td></tr>
 <tr><td><code>priority</code></td><td><code>low</code>, <code>normal</code>, <code>high</code>.</td></tr>
-<tr><td><code>modes</code></td><td>Who may work on it: <code>own</code>, <code>exchange</code>, <code>speedrun</code>, <code>market</code>.</td></tr>
+<tr><td><code>modes</code></td><td>Sources of capacity that may be used: <code>own</code>, <code>exchange</code>, <code>speedrun</code>, <code>market</code>.</td></tr>
 <tr><td><code>privacy</code></td><td><code>open</code> (default)<!--@if privateFleet-->, <code>private-fleet</code><!--@endif--><!--@if fragmented-->, <code>fragmented</code><!--@endif--><!--@if encrypted-->, <code>encrypted</code> (homomorphic encryption, runtime <code>fhe</code> and task <code>linear-score</code> only: see <a href="/docs/encrypted-jobs/">Encrypted jobs</a>)<!--@endif-->. See <a href="/docs/privacy-levels/">Privacy levels</a>.</td></tr>
 <tr><td><code>visibility</code></td><td>Matches the level: <code>public-content-only</code> (open)<!--@if privateFleet-->, <code>org-private</code> (private fleet)<!--@endif--><!--@if fragmented-->, <code>pseudonymized</code> (fragmented)<!--@endif--><!--@if encrypted-->, <code>encrypted</code><!--@endif-->.</td></tr>
 <!--@if privateFleet--><tr><td><code>fleet</code></td><td>Private-fleet jobs only: <code>{data: "e2e"}</code> (inputs are <code>pwenc:v1:…</code> ciphertext, results come back encrypted) or <code>{data: "hybrid", results_url}</code> (inputs are URLs; results go to your endpoint). <code>modes</code> must be <code>["own"]</code>.</td></tr><!--@endif-->
 <!--@if fragmented--><tr><td><code>fragment</code></td><td>Fragmented jobs only: <code>{format: "pagewatt/pseudo@1", max_chars}</code> (40 to 2000). <code>source.type</code> is <code>upload</code>; inputs are pseudonymized fragments from <code>@pagewatt/fragment</code>.</td></tr><!--@endif-->
 </tbody></table></div>
-<p>The JSON Schema ships in <code>@pagewatt/spec</code> (<code>schema/job-0.2.schema.json</code>); validation is strict: unknown runtimes, tasks and fields are rejected. Pin a model's files with <code>pnpm pin-model</code>.</p>
-<h2>What a hash allows</h2>
-<p>A hashed <strong>model</strong> runs without review: it is data, executed only by the approved runtime. A hashed <strong>program</strong> (a custom WASM module for science jobs) needs review before it joins the registry: a hash proves which code runs, not what it does.</p>
-<!--@if anyModel--><h2>Models from Hugging Face</h2>
-<p>Any public model an approved runtime can read: ONNX for <code>transformers.js@3</code>, GGUF for <code>wllama@4</code>, MLC for <code>webllm@0.2</code>. <code>model.dtype</code> is the quantization per backend: an ONNX dtype (<code>fp32</code>, <code>q8</code>, <code>q4f16</code>…; <code>q4f16</code> is refused for <code>text-generation</code>, whose output it broke on an Intel Iris Xe GPU), a GGUF name (<code>Q4_K_M</code>, <code>Q8_0</code>, <code>IQ4_XS</code>, <code>F16</code>…) or an MLC name (<code>q4f16_1</code>). <code>webllm@0.2</code> has a <code>webgpu</code> entry only. Get a pinned <code>model</code> block from <code>POST /v1/models/resolve</code> or the dashboard's model picker; see <a href="/docs/models/">Use any Hugging Face model</a> for sizes, who can run what, licenses and estimated prices. Repos that need their own code (<code>trust_remote_code</code>), gated and private repos are refused.</p><!--@endif-->
+<p>The JSON Schema is included in <code>@pagewatt/spec</code> (<code>schema/job-0.2.schema.json</code>). Validation is strict, and unknown runtimes, tasks and fields are rejected. The list of files of a model is created with <code>pnpm pin-model</code>.</p>
+<h2>Models and programs</h2>
+<p>A <strong>model</strong> identified by its hash runs without review, because it is data that is used only by the approved runtime. A <strong>program</strong>, such as a WASM module for scientific computing, must be reviewed before it is added to the list of runtimes, since a hash identifies the code but does not describe its behavior.</p>
+<!--@if anyModel--><h2>Hugging Face models</h2>
+<p>Any public model that an approved runtime can read may be used: ONNX for <code>transformers.js@3</code>, GGUF for <code>wllama@4</code> and MLC for <code>webllm@0.2</code>. <code>model.dtype</code> is the quantization for each backend. It is an ONNX type (<code>fp32</code>, <code>q8</code>, <code>q4f16</code> and others), a GGUF name (<code>Q4_K_M</code>, <code>Q8_0</code>, <code>IQ4_XS</code>, <code>F16</code> and others) or an MLC name (<code>q4f16_1</code>). The ONNX type <code>q4f16</code> is refused for <code>text-generation</code>, because it produced corrupted output on an Intel Iris Xe GPU. <code>webllm@0.2</code> has only a <code>webgpu</code> entry. A complete <code>model</code> block can be obtained from <code>POST /v1/models/resolve</code> or the model picker of the dashboard. Sizes, devices, licenses and estimated prices are described under <a href="/docs/models/">Hugging Face models</a>. Repositories that require their own code (<code>trust_remote_code</code>) and gated or private repositories are refused.</p><!--@endif-->
 <h2>Tasks of transformers.js@3</h2>
 <div class="table-wrap"><table><thead><tr><th>Task</th><th>Input</th><th>Output</th></tr></thead><tbody><tr><td><code>feature-extraction</code></td><td>text</td><td>embedding</td></tr><tr><td><code>text-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>token-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>zero-shot-classification</code></td><td>text</td><td>json</td></tr><tr><td><code>question-answering</code></td><td>text</td><td>json</td></tr><tr><td><code>fill-mask</code></td><td>text</td><td>json</td></tr><tr><td><code>summarization</code></td><td>text</td><td>text</td></tr><tr><td><code>translation</code></td><td>text</td><td>text</td></tr><tr><td><code>text2text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-generation</code></td><td>text</td><td>text</td></tr><tr><td><code>text-to-audio</code></td><td>text</td><td>audio</td></tr><tr><td><code>automatic-speech-recognition</code></td><td>audio</td><td>text</td></tr><tr><td><code>audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>zero-shot-audio-classification</code></td><td>audio</td><td>json</td></tr><tr><td><code>image-feature-extraction</code></td><td>image</td><td>embedding</td></tr><tr><td><code>image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-image-classification</code></td><td>image</td><td>json</td></tr><tr><td><code>object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>zero-shot-object-detection</code></td><td>image</td><td>json</td></tr><tr><td><code>image-segmentation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-text</code></td><td>image</td><td>text</td></tr><tr><td><code>image-text-to-text</code></td><td>image + <code>params.prompt</code></td><td>text</td></tr><tr><td><code>document-question-answering</code></td><td>image</td><td>json</td></tr><tr><td><code>depth-estimation</code></td><td>image</td><td>json</td></tr><tr><td><code>image-to-image</code></td><td>image</td><td>image</td></tr><tr><td><code>background-removal</code></td><td>image</td><td>image</td></tr></tbody></table></div>
-<h2>Presets and work units</h2>
+<h2>Presets and units of work</h2>
 <div class="table-wrap"><table><thead><tr><th>Preset or input</th><th>Task</th><th>Market unit</th></tr></thead><tbody>
 <tr><td><code>embed</code></td><td>feature-extraction</td><td>1M tokens</td></tr>
 <tr><td><code>transcribe</code></td><td>automatic-speech-recognition</td><td>1 hour of audio</td></tr>
@@ -117,23 +117,23 @@
 <tr><td>any image task</td><td>&mdash;</td><td>1,000 images</td></tr>
 </tbody></table></div>
 <!--@if prompts--><h2>Preset <code>generate</code> (prompt over pages)</h2>
-<p>A prompt template applied to every page. Guide: <a href="/docs/prompts/">Prompts over pages</a>.</p>
-<div class="table-wrap"><table><thead><tr><th>Param</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>prompt</code></td><td>Required. The instruction, at most 2,000 characters, with <code>{text}</code> and optionally <code>{title}</code>, <code>{url}</code>. No other slots.</td></tr>
+<p>This preset applies a prompt template to every page. See the guide <a href="/docs/prompts/">Prompts over pages</a>.</p>
+<div class="table-wrap"><table><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
+<tr><td><code>prompt</code></td><td>Required. The instruction, of at most 2,000 characters, with <code>{text}</code> and optionally <code>{title}</code> and <code>{url}</code>. Other placeholders are not supported.</td></tr>
 <tr><td><code>system</code></td><td>Optional system message, at most 1,000 characters.</td></tr>
 <tr><td><code>output</code></td><td><code>text</code>, <code>label</code> or <code>json</code>. <code>output.kind</code> is <code>json</code> for json, <code>text</code> otherwise.</td></tr>
 <tr><td><code>labels</code></td><td>Label mode: 2 to 50 distinct labels of at most 60 characters.</td></tr>
-<tr><td><code>schema</code></td><td>JSON mode: a JSON schema as a string. Flat object; fields string, number, integer, boolean or a list of those; <code>enum</code>, <code>maxLength</code>, <code>maxItems</code>, <code>required</code>.</td></tr>
+<tr><td><code>schema</code></td><td>JSON mode: a JSON schema as a string. It describes a flat object whose fields are strings, numbers, integers, booleans or lists of these, with <code>enum</code>, <code>maxLength</code>, <code>maxItems</code> and <code>required</code>.</td></tr>
 <tr><td><code>max_new_tokens</code></td><td>1 to 512 (defaults: text 160, label 12, json 200).</td></tr>
-<tr><td><code>do_sample</code></td><td>Only <code>false</code>. Decoding is always greedy so results can be compared. Any other param is refused.</td></tr>
+<tr><td><code>do_sample</code></td><td>Only <code>false</code> is accepted. Decoding is always greedy, so that results can be compared. Other parameters are refused.</td></tr>
 </tbody></table></div>
-<p>Inputs are the page text, or <code>{"text","title","url"}</code> (sitemap jobs fill it). Results: the text, the exact label, or the parsed object. Answers that do not fit are refused, never stored. Duplicate tolerance: identical labels and JSON fields (numbers within <code>verification.tolerance</code>), word error rate ≤ 0.25 for text unless <code>tolerance</code> says otherwise, or the same opening words (at least 8, and 30% of the shorter answer). Examples in <code>packages/spec/examples</code>: <code>generate-qwen2.5-0.5b</code>, <code>classify-qwen2.5-0.5b</code>, <code>extract-qwen2.5-0.5b</code> (<code>webllm@0.2</code>, Qwen2.5 0.5B with the 1.5B model in <code>alternates</code>), <code>generate-qwen2.5-1.5b</code>. With <code>alternates</code>, a duplicate is checked against a second result of the same model.</p><!--@endif-->
-<!--@if perpetualJobs--><h2>Watched sitemap jobs</h2>
-<p>Sitemap jobs created with <code>watchHours</code> (6 to 720) are checked again on that schedule: see <a href="/docs/perpetual-jobs/">Perpetual jobs</a>.</p><!--@endif-->
-<h2>Work units</h2>
-<p>Credits and the market measure work in <strong>reference seconds</strong>: the input units divided by the model's measured reference speed (MiniLM: 50,400 characters per second). Models without a reference speed run on own traffic but can't buy outside capacity or be traded.</p>
+<p>An input is the text of a page or an object <code>{"text","title","url"}</code>, which sitemap jobs create automatically. The result is the text, the exact label or the parsed object. Answers that do not match the required form are refused and not stored. Duplicates of labels and JSON fields must be identical, with numbers within <code>verification.tolerance</code>. Texts agree if their word error rate is at most 0.25, unless <code>tolerance</code> gives another value, or if they begin with the same words (at least 8, and 30% of the shorter answer). Examples are available in <code>packages/spec/examples</code>: <code>generate-qwen2.5-0.5b</code>, <code>classify-qwen2.5-0.5b</code>, <code>extract-qwen2.5-0.5b</code> (<code>webllm@0.2</code>, Qwen2.5 0.5B with the 1.5B model in <code>alternates</code>) and <code>generate-qwen2.5-1.5b</code>. With <code>alternates</code>, a duplicate is compared with a second result of the same model.</p><!--@endif-->
+<!--@if perpetualJobs--><h2>Recurring sitemap jobs</h2>
+<p>Sitemap jobs created with <code>watchHours</code> (6 to 720) are checked again at this interval (see <a href="/docs/perpetual-jobs/">Perpetual jobs</a>).</p><!--@endif-->
+<h2>Units of work</h2>
+<p>Credits and the market measure work in <strong>reference seconds</strong>, which are the units of input divided by the measured reference speed of the model (50,400 characters per second for MiniLM). Models without a reference speed can be used on a site's own traffic but cannot use outside capacity or be traded.</p>
 <!--@if encrypted--><h2>Encrypted jobs (runtime <code>fhe</code>)</h2>
-<p>A job with <code>privacy: "encrypted"</code> uses the <code>fhe</code> runtime (Microsoft SEAL CKKS via node-seal 7.1.0, every file hash-checked) and its only program, <code>linear-score</code>. Inputs are ciphertexts you make with your own keys; see the <a href="/docs/encrypted-jobs/">Encrypted jobs</a> guide.</p>
+<p>A job with <code>privacy: "encrypted"</code> uses the <code>fhe</code> runtime (Microsoft SEAL CKKS through node-seal 7.1.0, with every file checked against its hash) and its only program, <code>linear-score</code>. The inputs are ciphertexts created with the customer's own keys, as described in the guide <a href="/docs/encrypted-jobs/">Encrypted jobs</a>.</p>
 <div class="code"><div class="code__head"><span>json</span></div><pre><code>{
   &quot;spec&quot;: &quot;pagewatt/job@0.2&quot;,
   &quot;name&quot;: &quot;risk-score&quot;,
@@ -147,22 +147,22 @@
     &quot;model&quot;: { &quot;weights&quot;: [0.41, -0.12, &quot;&hellip;&quot;], &quot;bias&quot;: -0.3 }
   }
 }</code></pre></div>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>privacy</code></td><td><code>encrypted</code>. Required with runtime <code>fhe</code>.</td></tr>
 <tr><td><code>fhe.params</code></td><td><code>n8192</code> (default: 128 items of up to 32 features per ciphertext, scores precise to about 1e-6) or <code>n4096</code> (smaller, about 1e-2). Both 128-bit secure.</td></tr>
 <tr><td><code>fhe.block</code></td><td>Features per item, rounded up to a power of two (1 to 1024).</td></tr>
-<tr><td><code>fhe.eval_key_sha256</code></td><td>Hash of your evaluation key (rotation keys only; it cannot decrypt).</td></tr>
+<tr><td><code>fhe.eval_key_sha256</code></td><td>Hash of the customer's evaluation key, which allows rotations but cannot decrypt.</td></tr>
 <tr><td><code>fhe.model</code></td><td>Weights (at most <code>block</code>) and bias, <strong>in clear: contributors can read them</strong>.</td></tr>
 </tbody></table></div>
-<p>Unit: 1 encrypted item; market unit: 1,000 encrypted items. Credits per task: compute time per ciphertext (measured) times a bandwidth factor of 5, at least 0.1, plus 1 credit per contributor for the key download.</p><!--@endif-->
+<p>The unit of work is one encrypted item, and the market unit is 1,000 encrypted items. The credits for a task are the measured computing time per ciphertext multiplied by a bandwidth factor of 5, with a minimum of 0.1. One additional credit per contributor covers the download of the key.</p><!--@endif-->
 <h2>Verification tolerances</h2>
-<div class="table-wrap"><table><thead><tr><th>Output</th><th>Compared by</th><th class="num">Default tolerance</th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>Output</th><th>Measure</th><th class="num">Default tolerance</th></tr></thead><tbody>
 <tr><td>embedding</td><td>1 &minus; cosine similarity, across GPU and CPU</td><td class="num">0.05</td></tr>
 <tr><td>text (transcripts, other text)</td><td>word error rate, same backend only</td><td class="num">0.1</td></tr>
 <!--@if images--><tr><td>text, <code>ocr</code> preset</td><td>character error rate, same backend only</td><td class="num">0.15</td></tr>
 <tr><td>text, <code>alt-text</code> preset</td><td>1 &minus; word overlap (Dice, stop words ignored), same backend only</td><td class="num">0.35 short, 0.5 detailed</td></tr><!--@endif-->
 </tbody></table></div>
-<p>Set <code>verification.tolerance</code> to override.</p>
+<p>Another value can be set with <code>verification.tolerance</code>.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/self-hosting/"><small>Previous</small>Self-hosting</a><a class="next" href="/docs/api/"><small>Next</small>API reference</a></nav>
 </main>

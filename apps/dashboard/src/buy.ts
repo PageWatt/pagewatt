@@ -35,7 +35,7 @@ export async function buyPage(ui: Ui) {
         <p>Run AI jobs on <b>public content</b> (embeddings, transcription…) with the idle capacity of readers on sites that sell it.
         You bid a price; a batch auction every 10 seconds decides who works for whom. You pay only for accepted work, and every hour of it
         comes with a receipt signed by PageWatt.</p>
-        <div class="notice small"><b>Test mode.</b> No money moves yet: budgets are play money until payments are switched on (Stripe test mode first).</div>
+        <div class="notice small"><b>Test mode.</b> No real payments are made yet. Budgets are for testing until payments are enabled (first in Stripe test mode).</div>
         <p class="small muted">Rules: inputs must come from public pages anyone can open without logging in. No personal data. A new buyer's
         first orders are checked by a person before they run.</p>
         <form class="row" id="become"><input type="text" name="name" placeholder="Your name or organization" required maxlength="80"><button class="primary">Become a buyer</button></form>
@@ -53,11 +53,11 @@ export async function buyPage(ui: Ui) {
   const presets = (await api('GET', '/buy/presets')).presets as any[];
   app.innerHTML = `
     <h1>Buy compute <span class="badge ${me.buyer.state === 'trusted' ? 'ok' : 'warn'}">${me.buyer.state === 'trusted' ? 'Trusted buyer' : me.buyer.state === 'blocked' ? 'Blocked' : 'New buyer'}</span></h1>
-    ${me.buyer.state === 'trusted' || me.buyer.state === 'blocked' ? '' : `<p class="muted small">As a new buyer, each order waits for a quick check by a person before it runs: is the input really public, with no personal data? Nothing is spent while it waits. Once your account is marked as trusted, orders start at once.</p>`}
+    ${me.buyer.state === 'trusted' || me.buyer.state === 'blocked' ? '' : `<p class="muted small">The orders of a new buyer are reviewed by a person, who checks that the input is public and contains no personal data. Nothing is spent during the review. Once your account is marked as trusted, orders start immediately.</p>`}
     <ol class="steps">
-      <li class="${keys.length ? 'done' : 'now'}"><b>1. Create a signing key</b><span>A small file saved on your computer. It proves orders come from you.</span></li>
+      <li class="${keys.length ? 'done' : 'now'}"><b>1. Create a signing key</b><span>A small file saved on your computer, used to sign your orders.</span></li>
       <li class="${keys.length ? 'now' : ''}"><b>2. Place an order</b><span>Pick a task, upload public inputs, set a max price and a budget.</span></li>
-      <li><b>3. Watch it run</b><span>Readers' browsers do the work; you pay only for accepted results, with signed receipts.</span></li>
+      <li><b>3. Watch it run</b><span>Readers' browsers process the order. Only accepted results are charged, and receipts are signed.</span></li>
     </ol>
     <div class="notice small"><b>Test mode:</b> budgets are play money until payments are switched on.
       ${me.limits.maxOpenUsd ? `Until your account is trusted, open orders may total ${usd(me.limits.maxOpenUsd, 0)} (now ${usd(me.limits.openBudgetUsd)}).` : ''}</div>
@@ -106,7 +106,7 @@ export async function buyPage(ui: Ui) {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: `pagewatt-buyer-key-${kid}.json` });
       a.click();
       await buyPage(ui);
-      msg(`<div class="notice">Key <code>${esc(kid)}</code> created. Its private half was downloaded as <code>pagewatt-buyer-key-${esc(kid)}.json</code>: keep it safe, PageWatt has no copy.</div>`);
+      msg(`<div class="notice">Key <code>${esc(kid)}</code> created. The private key was downloaded as <code>pagewatt-buyer-key-${esc(kid)}.json</code>. Keep it safe, as PageWatt does not have a copy.</div>`);
     } catch (err) { msg(`<div class="error">${esc((err as Error).message.includes('Ed25519') ? 'This browser cannot make Ed25519 keys: use a recent Chrome, Edge, Firefox or Safari.' : (err as Error).message)}</div>`); }
   };
   const add = document.getElementById('add-key') as HTMLFormElement;
@@ -145,7 +145,7 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
         <div class="row"><label>Your signing key file <input type="file" name="key" accept=".json,application/json" required></label></div>
-        <p class="small muted">The <code>pagewatt-buyer-key-….json</code> file your browser saved when you clicked <b>Create a key</b> (see Signing keys below). It signs this order here, in your browser; it is never uploaded.</p>
+        <p class="small muted">The <code>pagewatt-buyer-key-….json</code> file your browser saved when you clicked <b>Create a key</b> (see Signing keys below). The order is signed in your browser, and the file is not uploaded.</p>
         <button class="primary">Sign and send</button>
       </form>
       <div id="order-msg"></div>
@@ -247,7 +247,7 @@ export async function orderPage(ui: Ui, id: string) {
   app.innerHTML = `
     <p class="small"><a href="/buy" data-nav>← Buy compute</a></p>
     <h1>${esc(o.name)} ${badge(o.state)}</h1>
-    ${o.state === 'review' ? '<div class="notice">A person checks this order before it runs (new buyer, or something was flagged). Its job waits, and nothing is spent.</div>' : ''}
+    ${o.state === 'review' ? '<div class="notice">This order is being reviewed by a person, because the buyer is new or the order was flagged. The job is paused, and nothing is spent.</div>' : ''}
     ${o.note ? `<div class="notice">Note from PageWatt: ${esc(o.note)}</div>` : ''}
     ${o.flags.length ? `<div class="notice small"><b>Flagged by the automated checks:</b><ul>${o.flags.map((f: string) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
     <div class="card">
@@ -269,7 +269,7 @@ export async function orderPage(ui: Ui, id: string) {
       ${o.receipts.length ? `<table><tr><th>Hour</th><th>Seller</th><th>Work</th><th>Paid</th><th>Signed</th></tr>
         ${o.receipts.map((r: any) => `<tr><td>${when(r.receipt.hour * 1000)}</td><td>${esc(r.receipt.seller)}</td><td>${(r.receipt.work / 1000).toFixed(1)} s</td>
           <td>${usd(r.receipt.amount / 1e9, 6)}</td><td>${r.signature ? 'yes' : 'soon'}</td></tr>`).join('')}</table>`
-        : '<p class="muted small">None yet: receipts are written about an hour after the work.</p>'}
+        : '<p class="muted small">There are no receipts yet. They are issued about an hour after the work.</p>'}
     </div>
     <div class="card">
       <h2>Automated checks</h2>
@@ -278,7 +278,7 @@ export async function orderPage(ui: Ui, id: string) {
     </div>`;
   const c = document.getElementById('cancel');
   if (c) c.onclick = async () => {
-    if (!confirm('Cancel this order? Work not done yet will not run, and nothing more is spent.')) return;
+    if (!confirm('Cancel this order? The remaining work will not be processed, and nothing more is spent.')) return;
     await api('POST', `/me/buyer/orders/${id}/cancel`); void orderPage(ui, id);
   };
 }
@@ -312,9 +312,9 @@ export async function marketPage(ui: Ui) {
     </div>
     <div class="card">
       <h2>Order book</h2>
-      <p class="small muted">Standing orders, aggregated by price, per reference hour; no identities.</p>
+      <p class="small muted">Open orders, grouped by price per reference hour. Participants are not identified.</p>
       ${bookChart(bids, asks)}
-      ${waiting ? `<div class="notice small"><b>Why no trade right now?</b> The prices match: a buyer pays up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
+      ${waiting ? `<div class="notice small"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
         A trade also needs readers online: the auction runs while readers of selling sites are on a page and lending. None are right now; trades resume when they are.</div>` : ''}
       <details><summary class="small">Show as a table</summary>
       <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
@@ -329,7 +329,7 @@ export async function marketPage(ui: Ui) {
           trades.map(t => [hour(t.hour), label(t.market), `${(t.referenceSeconds as number).toFixed(1)} s`, usd(t.usd, 4), usd(t.usdPerHour)]),
           trades.map(t => [new Date(t.hour).toISOString(), markets.get(t.market)?.model ?? t.market, t.referenceSeconds, t.usd, t.usdPerHour]), 'pagewatt-market-trades.csv')}
         <p class="small muted">Each row becomes a receipt signed by PageWatt once its hour closes.</p>`
-        : `<p class="small muted">No trade yet. Trades happen while readers of selling sites are online and lending, and bids are open.</p>`}
+        : `<p class="small muted">No trades have been recorded. Trades take place when bids are open and readers of selling sites are lending.</p>`}
       ${recent.length ? `<h3>Latest auctions</h3><table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
         ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
           <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}

@@ -44,7 +44,7 @@ const LEVELS: PrivacyLevel[] = ['open', 'private-fleet', 'fragmented', 'encrypte
 
 function levelsCard(esc: Ui['esc']) {
   return `<div class="card"><h2>Privacy levels</h2>
-    <p class="small muted">Every job picks one. You decide which work runs at which level.</p>
+    <p class="small muted">Each job has one level, chosen by its author.</p>
     <table><tr><th>Level</th><th>Who runs it</th><th>What it may contain</th><th>Limits</th></tr>
     ${LEVELS.map(l => `<tr><td><b>${esc(PRIVACY_INFO[l].label)}</b></td><td class="small">${esc(PRIVACY_INFO[l].who)}</td><td class="small">${esc(PRIVACY_INFO[l].what)}</td><td class="small">${esc(PRIVACY_INFO[l].limits)}</td></tr>`).join('')}
     </table></div>`;
@@ -64,27 +64,27 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     <h1>${provider ? 'Sell capacity' : 'Private fleet'}</h1>
     ${!f.enabled ? '<div class="error">The private fleet is not enabled on this platform (FLEET_SECRET is not set).</div>' : ''}
     <p class="muted">${provider
-      ? 'Offer your own devices on the market, with no website and no jobs of your own. They run open-level jobs only (public content), at your reserve price. Earnings go to your organization through Stripe payouts (see Billing).'
-      : "Your organization's members lend their own devices to its private jobs. Nothing leaves for anonymous visitors or other organizations. Free: it is your own traffic."}</p>
+      ? 'Devices can be offered on the market without a website or jobs of your own. They process only open jobs (public content) at your reserve price or above. Earnings are paid to your organization through Stripe (see Billing).'
+      : "Members of your organization lend their devices to its private jobs. This work is not sent to anonymous visitors or other organizations, and is free of charge."}</p>
     ${pair ? `<div class="card notice"><h2>Sign in the overnight app</h2>
       <p>The overnight app on <b>${esc(pair.label)}</b> asks to join ${esc(me.org.name)}'s private fleet as your device.
       It made its own key pair; only its public key comes here. An admin approves it like any other device.</p>
       <p><button class="primary" id="pair-yes">Enroll and sign it in</button> <button id="pair-no">Cancel</button></p><div id="pair-msg"></div></div>` : ''}
-    ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key so it can't read new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
+    ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key to prevent it from reading new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
     <div class="card">
       <h2>This device</h2>
       ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : provider ? '' : !f.keyVersion && can('fleet.admin')
-          ? '<span class="badge warn">no organization key yet</span></p><p class="small">Your organization has no private-fleet key yet. Create it on this device: it is made in this browser, and only wrapped copies leave it. <button id="makekey" class="primary">Create the organization key</button>'
+          ? '<span class="badge warn">no organization key yet</span></p><p class="small">Your organization does not have a private-fleet key yet. It is created in this browser, and only wrapped copies are sent to other devices. <button id="makekey" class="primary">Create the organization key</button>'
           : '<span class="badge warn">waiting for an admin to approve it</span></p><p class="small muted">An admin approves it under Devices below, from a device that already holds the organization key.'}</p>
-        <p class="small muted">${provider || f.idle === 'sell' ? 'It runs public-content market jobs when you start it.' : 'It runs your organization\'s private jobs when you start it, with the same rules as everywhere: a visible meter, stops when the tab is hidden, a usage cap.'}</p>
+        <p class="small muted">${provider || f.idle === 'sell' ? 'It runs public-content market jobs when you start it.' : 'It runs your organization\'s private jobs when you start it, with a visible meter and a usage limit. It stops when the tab is hidden.'}</p>
         <label class="small"><input type="checkbox" id="consent"> I agree to lend this device's ${'GPU'} (capped, stops when this tab is hidden) to ${provider ? 'paying buyers\' public-content jobs' : "my organization's private jobs"}.</label>
         <p><button class="primary" id="start" ${mine.approved || provider ? '' : 'disabled'}>Start lending this device</button>
           <label class="small"><input type="checkbox" id="overnight"> Overnight: only while charging, keep the screen on</label></p>
         <div id="meter" class="small"></div>`
-      : `<p class="small muted">Enroll this browser. It makes a key pair here; the private half never leaves this device.</p>
+      : `<p class="small muted">Enroll this browser. A key pair is created, and the private key remains on this device.</p>
         <form id="enroll"><input name="label" placeholder="Device name, e.g. Work laptop" required maxlength="60"> <button class="primary">Enroll this device</button></form>`}
       <div id="dev-msg"></div>
-      <p class="small muted">Device storage: AI models and job data this browser keeps for this dashboard. <button id="manage">Manage downloads</button></p>
+      <p class="small muted">AI models and job data stored in this browser for the dashboard. <button id="manage">Manage downloads</button></p>
     </div>
     <div class="card">
       <h2>Devices</h2>
@@ -95,12 +95,12 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
           ${d.mine || can('fleet.admin') ? `<button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No devices yet.</td></tr>'}
       </table>
-      <p class="small muted">Approving wraps the organization's key for that device, in your browser. PageWatt never sees the key.</p>
+      <p class="small muted">Approving wraps the organization's key for that device, in your browser. The key is not visible to PageWatt.</p>
     </div>
     <div class="card">
       <h2>${provider ? 'Selling' : 'When there is no private work'}</h2>
-      <p class="small muted">${provider ? 'Devices take open-level market work only: public content, never another organization\'s private or fragmented work.'
-        : 'Default: devices stay idle. You can also sell idle time on the market. A device never mixes the two: private inputs are cleared before open work runs.'}</p>
+      <p class="small muted">${provider ? 'Devices receive only open market work, which consists of public content.'
+        : 'By default, devices remain idle. Their idle time can also be sold on the market. Private inputs are cleared before a device processes open work.'}</p>
       ${can('fleet.admin') ? `<form id="idle">
         ${provider ? '' : `<label><input type="radio" name="idle" value="idle" ${f.idle === 'idle' ? 'checked' : ''}> Stay idle</label><br>`}
         <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.01" min="0.01" max="100" value="0.10" style="width:6em"> USD per reference hour</label><br>
@@ -177,7 +177,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     } catch (e) { msg('dev-msg')(e); }
   });
   app.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = async () => {
-    if (!confirm('Remove this device? It gets no more work. Then rotate the key.')) return;
+    if (!confirm('Remove this device? It receives no further work. The key should then be rotated.')) return;
     try { await api('DELETE', `/me/fleet/devices/${b.dataset.remove}`); ui.go(location.pathname); } catch (e) { msg('dev-msg')(e); }
   });
   document.getElementById('rotate')?.addEventListener('click', async () => {
@@ -232,7 +232,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
   const form = document.getElementById('job') as HTMLFormElement | null;
   const help: Record<string, string> = {
     e2e: 'Encrypted in this browser with your organization\'s key. PageWatt stores and relays only ciphertext; enrolled members\' devices decrypt it. Members can read what their device processes.',
-    hybrid: 'Tasks carry only your URLs. Devices fetch them with their own credentials inside your network and post results to your endpoint. PageWatt sees task ids and completion only.',
+    hybrid: 'Tasks carry only your URLs. Devices fetch them with their own credentials inside your network and post results to your endpoint. PageWatt receives only task ids and their completion.',
     fragmented: `${PRIVACY_INFO.fragmented.limits} The mapping that restores names stays in this browser (download it).`
   };
   const level = () => (form?.elements.namedItem('level') as HTMLSelectElement).value;

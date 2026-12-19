@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Invite my team and share a site (step by step) · PageWatt docs</title>
-<meta name="description" content="Colleagues log in with their own email, with a role; a partner organization can work on one site.">
+<title>Invite members and share a site (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide explains how to invite members with different roles to an organization and how to share a single site with another organization.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -23,7 +23,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -38,28 +38,28 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Invite my team and share a site</h1>
-<p class="lead">Colleagues log in with their own email, with a role; a partner organization can work on one site.</p>
+<h1>Invite members and share a site</h1>
+<p class="lead">This guide explains how to invite members with different roles to an organization and how to share a single site with another organization.</p>
 </header>
 <article class="prose">
 <p class="muted small">For organizations.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/org/members"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/org/members</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Invite a member</h4><span class="sbs-in">name@example.com</span><div class="sbs-row"><span class="sbs-mut">Role: Owner · Admin · Developer · Billing · Viewer</span><span class="sbs-btn sbs-btn--p">Send invitation</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>You need</b><ul><li>Owner or admin role</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>5 minutes</div><div><b>Requirements</b><ul><li>Owner or admin role</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open Organization</h3><p>Top menu, <strong>Organization</strong>. Tab <strong>Members</strong>.</p></li>
-<li><h3>Press Invite member</h3><p>Type the email. Pick a role: <em>Viewer</em> looks, <em>Developer</em> runs jobs and keys, <em>Billing</em> handles money, <em>Admin</em> does almost everything.</p></li>
-<li><h3>Press Send invitation</h3><p>If the dashboard says no email was sent, copy the link it shows and send it yourself. Links work once, for 7 days, only for that address.</p><p class="sbs-check">the person under "Pending invitations".</p></li>
-<li><h3>Share one site with another organization</h3><p>On your site page, find <strong>Sharing</strong>. Type one of: the other organization's ID (they press <strong>Copy</strong> next to it on their Organization page), the name of another organization <em>you</em> belong to, or the email of someone at the other organization. Pick <strong>Viewer</strong> or <strong>Developer</strong>, press <strong>Share</strong>.</p><p class="sbs-check">with an ID or your own organization's name: the organization in the list at once. With an email: a note that they can accept the offer.</p></li>
-<li><h3>They accept (email only)</h3><p>They log in with that email, choose the organization to add it to, open <strong>Organization</strong> → <strong>Shared sites</strong> and press <strong>Accept</strong>. For privacy, PageWatt never tells you whether the email has an account.</p></li>
+<li><h3>Open Organization</h3><p>In the top menu, press <strong>Organization</strong> and open the <strong>Members</strong> tab.</p></li>
+<li><h3>Press Invite member</h3><p>Enter the email address and choose a role. A <em>Viewer</em> can only read, a <em>Developer</em> manages jobs and keys, <em>Billing</em> manages payments, and an <em>Admin</em> has almost all permissions.</p></li>
+<li><h3>Press Send invitation</h3><p>If the dashboard reports that no email was sent, copy the link shown and send it by other means. A link is valid for 7 days, can be used once and applies only to that address.</p><p class="sbs-check">the person is listed under "Pending invitations".</p></li>
+<li><h3>Share one site with another organization</h3><p>On the page of the site, open <strong>Sharing</strong>. Enter the ID of the other organization (shown on its Organization page with a <strong>Copy</strong> button), the name of another organization of which <em>you</em> are a member, or the email address of a member of the other organization. Choose <strong>Viewer</strong> or <strong>Developer</strong> and press <strong>Share</strong>.</p><p class="sbs-check">if an ID or name was entered, the organization appears in the list. If an email address was entered, a message states that the offer can be accepted.</p></li>
+<li><h3>Acceptance (for email addresses)</h3><p>The recipient logs in with that address, selects the organization to which the site is to be added, opens <strong>Organization</strong> → <strong>Shared sites</strong> and presses <strong>Accept</strong>. For privacy reasons, PageWatt does not disclose whether an email address has an account.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>They see nothing</strong></dt><dd>They must log in with the exact invited email.</dd><dt><strong>"none of your organizations has this name"</strong></dt><dd>Names only find organizations you are a member of. For someone else's, use its ID or an email.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Automate jobs with API keys</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>The invitation is not visible to the recipient</strong></dt><dd>The recipient must log in with the email address that was invited.</dd><dt><strong>"none of your organizations has this name"</strong></dt><dd>Names can be used only for organizations of which you are a member. For others, use the ID or an email address.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if perpetualJobs--><li><a href="/docs/step-by-step/keep-index-fresh/">Keep a search index up to date</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/get-paid/"><small>Previous</small>Get paid (Stripe payouts)</a><a class="next" href="/docs/step-by-step/two-factor/"><small>Next</small>Turn on two-factor authentication (and require it for my team)</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/get-paid/"><small>Previous</small>Set up payouts</a><a class="next" href="/docs/step-by-step/two-factor/"><small>Next</small>Turn on two-factor authentication</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

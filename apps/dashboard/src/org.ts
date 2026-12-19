@@ -126,7 +126,7 @@ async function createOrg(ui: Ui) {
   const v = await dialog({
     title: 'Create an organization', confirm: 'Create', esc: ui.esc,
     body: `<label class="field">Name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Example Press"></label>
-      <p class="small muted">You become its owner. Then invite members, add sites and set up billing for it. Your personal organization stays as it is.</p>`
+      <p class="small muted">You become the owner of the new organization and can invite members, add sites and set up billing. Your personal organization is not affected.</p>`
   });
   if (!v) return;
   try { await ui.api('POST', '/me/orgs', { name: v.name }); toast(`Created ${v.name}.`); ui.go('/org'); } catch (e) { toast((e as Error).message, 'error'); }
@@ -248,11 +248,11 @@ export async function orgPage(ui: Ui, tab: string) {
       try { await api('PUT', `/me/org/members/${s.dataset.role}`, { role: s.value }); toast('Role changed.'); reload(); } catch (e) { s.value = m.role; fail(e); }
     });
     el.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = async () => {
-      if (!(await confirmDialog(ui, 'Remove member?', `${esc(b.dataset.email)} loses access to this organization's sites, keys and billing at once. Their own account stays.`, 'Remove member'))) return;
+      if (!(await confirmDialog(ui, 'Remove member?', `${esc(b.dataset.email)} immediately loses access to this organization's sites, keys and billing. The person's own account is not affected.`, 'Remove member'))) return;
       try { await api('DELETE', `/me/org/members/${b.dataset.remove}`); toast('Member removed.'); reload(); } catch (e) { fail(e); }
     });
     el.querySelectorAll<HTMLButtonElement>('[data-reset2fa]').forEach(b => b.onclick = async () => {
-      if (!(await confirmDialog(ui, 'Reset two-factor authentication?', `For someone who lost their phone and their recovery codes. ${esc(b.dataset.email)} is logged out everywhere and must set up an authenticator app again at their next login. Check it is really them first (call them).`, 'Reset 2FA'))) return;
+      if (!(await confirmDialog(ui, 'Reset two-factor authentication?', `For someone who lost their phone and their recovery codes. ${esc(b.dataset.email)} is logged out everywhere and must set up an authenticator app again at their next login. Verify the person's identity first, for example by telephone.`, 'Reset 2FA'))) return;
       try { await api('POST', `/me/org/members/${b.dataset.reset2fa}/2fa-reset`); toast('2FA reset. They set it up again at their next login.'); reload(); } catch (e) { fail(e); }
     });
     el.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach(b => b.onclick = async () => {
@@ -297,7 +297,7 @@ export async function orgPage(ui: Ui, tab: string) {
       try { await api('DELETE', `/me/org/shared/${b.dataset.drop}`); reload(); } catch (e) { fail(e); }
     });
     el.querySelectorAll<HTMLButtonElement>('[data-unshare]').forEach(b => b.onclick = async () => {
-      if (!(await confirmDialog(ui, 'Stop sharing?', `${esc(b.dataset.name)} loses access to ${esc(b.dataset.domain)} at once.`, 'Stop sharing'))) return;
+      if (!(await confirmDialog(ui, 'Stop sharing?', `${esc(b.dataset.name)} immediately loses access to ${esc(b.dataset.domain)}.`, 'Stop sharing'))) return;
       try { await api('DELETE', `/me/sites/${b.dataset.unshare}/shares/${b.dataset.org}`); reload(); } catch (e) { fail(e); }
     });
   }
@@ -315,7 +315,7 @@ export async function orgPage(ui: Ui, tab: string) {
           : empty('No API keys', may('keys.manage') || may('site.manage') ? 'Create one on a site\'s page, for scripts and CI.' : 'Your role can\'t see or manage API keys.')}
       </div>`;
     el.querySelectorAll<HTMLButtonElement>('[data-revoke-key]').forEach(b => b.onclick = async () => {
-      if (!(await confirmDialog(ui, 'Revoke API key?', `Scripts using “${esc(b.dataset.label)}” stop working at once.`, 'Revoke key'))) return;
+      if (!(await confirmDialog(ui, 'Revoke API key?', `Scripts using “${esc(b.dataset.label)}” stop working immediately.`, 'Revoke key'))) return;
       try { await api('DELETE', `/me/sites/${b.dataset.site}/api-keys/${b.dataset.revokeKey}`); reload(); } catch (e) { fail(e); }
     });
   }
@@ -323,7 +323,7 @@ export async function orgPage(ui: Ui, tab: string) {
   if (tab === 'audit') {
     el.innerHTML = `
       <div class="card flush">
-        <div class="toolbar"><div><h2>Audit log</h2><p class="small muted">What members did in this organization. Country comes from the request; IP addresses are never stored.</p></div>
+        <div class="toolbar"><div><h2>Audit log</h2><p class="small muted">Actions of members in this organization. The country is derived from the request, and IP addresses are not stored.</p></div>
           <a class="button" href="/api/me/org/audit.csv" download>Export CSV</a></div>
         ${table('<thead><tr><th>Time</th><th>Member</th><th>Action</th><th>Target</th><th>Detail</th><th>Country</th></tr></thead><tbody id="audit-rows"></tbody>')}
         <div class="pad" id="audit-more"></div>
@@ -359,7 +359,7 @@ export async function orgPage(ui: Ui, tab: string) {
           Owners and admins can require 2FA for every member in <a href="/org/settings" data-nav>Settings</a>. SAML or OIDC single sign-on is not available yet.</p>
       </div>`;
     document.getElementById('others')?.addEventListener('click', async () => {
-      if (!(await confirmDialog(ui, 'Log out other devices?', 'Every other session of your account ends now. This one stays.', 'Log out others'))) return;
+      if (!(await confirmDialog(ui, 'Log out other devices?', 'All other sessions of your account are ended.', 'Log out others'))) return;
       try { await api('DELETE', '/me/sessions'); toast('Other devices logged out.'); reload(); } catch (e) { fail(e); }
     });
     document.getElementById('everywhere')?.addEventListener('click', async () => {
@@ -384,7 +384,7 @@ export async function orgPage(ui: Ui, tab: string) {
       </div>
       <div class="card">
         <h2>New organization</h2>
-        <p class="small muted">For a company, a team or a client: its own members, sites, API keys and billing.</p>
+        <p class="small muted">An organization has its own members, sites, API keys and billing.</p>
         <button id="new-org">Create organization…</button>
       </div>
       ${may('org.edit') ? `<div class="card">
@@ -403,7 +403,7 @@ export async function orgPage(ui: Ui, tab: string) {
           ${others.length ? '<button class="danger" id="transfer">Transfer…</button>' : '<span class="small muted">Invite a member first.</span>'}</div>` : ''}
         <div class="danger-row"><div><b>Leave this organization</b><p class="small muted">You lose access to its sites, keys and billing. The last owner can't leave.</p></div>
           <button class="danger" id="leave">Leave…</button></div>
-        ${may('owners.manage') && !o.org.personal ? `<div class="danger-row"><div><b>Delete this organization</b><p class="small muted">Its sites stop at once, open orders and market bids are cancelled, and members lose access. Any owner can restore it for 30 days (Account security); then it is erased. Money records stay for accounting under an anonymous id.</p></div>
+        ${may('owners.manage') && !o.org.personal ? `<div class="danger-row"><div><b>Delete this organization</b><p class="small muted">Its sites stop immediately, open orders and market bids are cancelled, and members lose access. An owner can restore it for 30 days under Account security, after which it is erased. Financial records are kept for accounting under an anonymous id.</p></div>
           <button class="danger" id="delete-org">Delete…</button></div>` : ''}
       </div>`;
     document.getElementById('policy')?.addEventListener('submit', async e => {
@@ -447,7 +447,7 @@ export async function orgPage(ui: Ui, tab: string) {
       try { await api('POST', '/me/org/transfer', { member: v.member }); toast('Ownership transferred.'); ui.go('/org/members'); } catch (x) { fail(x); }
     });
     document.getElementById('leave')!.onclick = async () => {
-      if (!(await confirmDialog(ui, `Leave ${esc(o.org.name)}?`, 'You lose access at once. Someone with the admin or owner role must invite you to come back.', 'Leave organization'))) return;
+      if (!(await confirmDialog(ui, `Leave ${esc(o.org.name)}?`, 'You immediately lose access. To return, you must be invited by an admin or owner.', 'Leave organization'))) return;
       try { await api('POST', '/me/org/leave'); toast('You left the organization.'); ui.go('/'); } catch (x) { fail(x); }
     };
   }

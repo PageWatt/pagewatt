@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Customize the banner · PageWatt docs</title>
-<meta name="description" content="Match PageWatt's consent banner and meter to your site: colors, font, position, size, theme, language and heading, set as data attributes on the runner script.">
+<title>Banner customization · PageWatt docs</title>
+<meta name="description" content="Settings for the appearance of the PageWatt consent banner and meter: colors, font, position, size, theme, language and heading.">
 <!--@head-->
 </head>
 <body>
@@ -13,14 +13,14 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
-<h1>Customize the banner</h1>
-<p class="lead">Make the consent banner and the meter look like part of your site. The settings live in your snippet: no extra request, no server-side config.</p>
+<h1>Banner customization</h1>
+<p class="lead">The consent banner and the meter can be adapted to the appearance of a site. The settings are attributes of the script tag and require no additional request or configuration on a server.</p>
 </header>
 <article class="prose">
-<h2>The easy way: the dashboard</h2>
-<p>Open your site in the <a href="https://dashboard.pagewatt.com/">dashboard</a> and find the <strong>Banner</strong> card. Change colors, font and position; the preview is drawn by the real runner (nothing runs in it). Copy the snippet under the preview and put it on your pages in place of the plain one.</p>
+<h2>Settings on the dashboard</h2>
+<p>The <strong>Banner</strong> card on the site's page in the <a href="https://dashboard.pagewatt.com/">dashboard</a> sets the colors, font and position. The preview is drawn by the runner itself, without running any work. The snippet shown below the preview replaces the one already on the site.</p>
 <h2>Attributes</h2>
-<p>All are optional, on the runner's <code>&lt;script&gt;</code> tag. Invalid values are ignored and the default applies.</p>
+<p>All attributes are optional and are placed on the <code>&lt;script&gt;</code> tag of the runner. Invalid values are ignored, and the default is used.</p>
 <div class="table-wrap"><table>
 <tr><th>Attribute</th><th>Values</th><th>Default</th></tr>
 <tr><td><code>data-bg</code>, <code>data-text</code></td><td>Background and text color</td><td>light or dark theme colors</td></tr>
@@ -33,22 +33,22 @@
 <tr><td><code>data-theme</code></td><td><code>auto</code> (follows the device), <code>light</code>, <code>dark</code></td><td>auto</td></tr>
 <tr><td><code>data-logo</code></td><td><code>off</code> hides the PageWatt logo</td><td>shown</td></tr>
 <tr><td><code>data-lang</code></td><td><code>en</code>, <code>fr</code></td><td>the visitor's browser language (French if it starts with <code>fr</code>, else English)</td></tr>
-<tr><td><code>data-intro</code></td><td>Your heading, one line, up to 80 characters, plain text</td><td>"Support example.org without ads?"</td></tr>
+<tr><td><code>data-intro</code></td><td>Heading, on one line, up to 80 characters of plain text</td><td>"Support example.org without ads?"</td></tr>
 <tr><td><code>data-yes</code></td><td><code>lend</code> "Lend compute", <code>lend-ads</code> "Lend compute, hide ads", <code>support</code> "Support with compute"</td><td>lend</td></tr>
 <tr><td><code>data-no</code></td><td><code>no</code> "No thanks", <code>later</code> "Not now", <code>ads</code> "No, show ads"</td><td>no</td></tr>
-<tr><td><code>data-ads</code></td><td><code>1</code>: you hide ads for lenders. Heading and labels default to the ads wording.</td><td>off</td></tr>
+<tr><td><code>data-ads</code></td><td><code>1</code> indicates that the site hides advertisements for visitors who lend. The default heading and labels are changed accordingly.</td><td>off</td></tr>
 </table></div>
 <pre><code>&lt;script src="https://cdn.pagewatt.com/runner.js" data-site="YOUR-SITE-ID"
   data-bg="#0f172a" data-text="#e2e8f0" data-accent="#22c55e" data-font="Georgia, serif"
   data-radius="4" data-position="bottom" data-lang="fr" defer&gt;&lt;/script&gt;</code></pre>
-<h2>What you cannot change, and why</h2>
+<h2>Parts that cannot be changed</h2>
 <ul>
-<li>The explanation (what runs, the cap, the download size, the platform share, the meter and the stop button) is PageWatt's reviewed wording. Your heading sits above it; it does not replace it.</li>
-<li>Button labels are chosen from a short list, so "yes" always means lend compute and "no" always means no.</li>
-<li>Values are checked against strict patterns (colors: <code>#hex</code>, <code>rgb()</code>, <code>hsl()</code>, <code>oklch()</code> or a color name; fonts: a font-family list; no semicolons, braces or <code>url()</code>), so a snippet cannot inject CSS or HTML. The banner lives in a closed shadow root.</li>
+<li>The explanation uses a fixed text reviewed by PageWatt. It states what runs, the usage limit, the download size and the platform share, and mentions the meter and the stop button. A custom heading is placed above this text.</li>
+<li>Button labels are chosen from a short list, so that their meaning remains clear.</li>
+<li>Values are checked against fixed patterns, so that a snippet cannot insert CSS or HTML. Colors can be given as <code>#hex</code>, <code>rgb()</code>, <code>hsl()</code>, <code>oklch()</code> or a color name, and fonts as a font-family list. Semicolons, braces and <code>url()</code> are not accepted. The banner is placed in a closed shadow root.</li>
 </ul>
 <h2>CSS custom properties</h2>
-<p>You can also theme from your own stylesheet with <code>--pagewatt-*</code> properties on <code>:root</code>; see <a href="/docs/consent/">Consent banner and meter</a>. Snippet attributes win over them.</p>
+<p>The appearance can also be set in a style sheet with <code>--pagewatt-*</code> properties on <code>:root</code>, as described in <a href="/docs/consent/">Consent banner and meter</a>. Attributes on the script tag take precedence.</p>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/ads-off/"><small>Next</small>Lend compute instead of ads</a></nav>
 </main>

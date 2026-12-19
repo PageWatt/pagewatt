@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Live market · PageWatt</title>
-<meta name="description" content="The live PageWatt market: the clearing price of readers' idle browser capacity, the order book and recent trades. Public, no account needed.">
+<title>Market · PageWatt</title>
+<meta name="description" content="Live data from the PageWatt market: the clearing price of idle browser capacity, the order book and recent trades.">
 <!--@head-->
 </head>
 <body>
@@ -12,18 +12,18 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">Market</span>
-      <h1 class="h1 reveal" style="--d:80">The live market.</h1>
-      <p class="lead reveal" style="--d:160">Sites sell their readers' idle browser capacity to buyers running AI jobs on public content. A batch auction runs at most every <span data-f="interval">10</span> seconds; everyone in it pays the same clearing price.</p>
+      <h1 class="h1 reveal" style="--d:80">Market</h1>
+      <p class="lead reveal" style="--d:160">On the PageWatt market, sites sell their readers' idle browser capacity to buyers who run AI jobs on public content. An auction takes place at most every <span data-f="interval">10</span> seconds, and all participants trade at the same clearing price.</p>
       <p class="impact__status" data-market-status aria-live="polite">Reading api.pagewatt.com…</p>
     </div>
   </section>
 
   <div class="wrap" style="padding-bottom: var(--pw-space-24)">
     <div class="stats">
-      <div class="stat"><span class="stat__label">Last price</span><span class="stat__value" data-f="price">–</span><span class="stat__note">Per reference hour, a standard unit of GPU work: what a typical laptop graphics chip does in an hour.</span></div>
+      <div class="stat"><span class="stat__label">Last price</span><span class="stat__value" data-f="price">–</span><span class="stat__note">Per reference hour, a standard unit equal to the work done by a typical laptop graphics processor in one hour.</span></div>
       <div class="stat"><span class="stat__label">Last 24 hours</span><span class="stat__value" data-f="traded">–</span><span class="stat__note">Paid for <span data-f="hours">–</span> reference hours of verified work.</span></div>
       <div class="stat"><span class="stat__label">Open bids</span><span class="stat__value" data-f="bids">–</span><span class="stat__note">Buyers' orders waiting for capacity, in <span data-f="markets">–</span> markets.</span></div>
-      <div class="stat"><span class="stat__label">Fee</span><span class="stat__value" data-f="fee">–</span><span class="stat__note">Of each sale, kept by PageWatt. Payments run through Stripe.</span></div>
+      <div class="stat"><span class="stat__label">Fee</span><span class="stat__value" data-f="fee">–</span><span class="stat__note">Share of each sale kept by PageWatt. Payments are made through Stripe.</span></div>
     </div>
 
     <h2 class="h2 impact__h">Price, last 7 days</h2>
@@ -31,19 +31,19 @@
     <div class="table-wrap"><table><thead><tr><th>Market</th><th>Model</th><th class="num">Price per unit</th><th class="num">Open bids</th></tr></thead><tbody data-markets></tbody></table></div>
 
     <h2 class="h2 impact__h">Order book</h2>
-    <p class="market__lead">Standing orders, grouped by price per reference hour. No identities: only how many buyers and selling sites sit at each price.</p>
+    <p class="market__lead">Open orders, grouped by price per reference hour. Participants are not identified, and only the number of buyers and sites at each price is shown.</p>
     <div class="market__card" data-book></div>
 
     <h2 class="h2 impact__h">Recent trades</h2>
     <div class="table-wrap"><table><thead><tr><th>Hour</th><th>Market</th><th class="num">Work</th><th class="num">Paid</th><th class="num">Average price /h</th></tr></thead><tbody data-trades></tbody></table></div>
-    <p class="market__lead">Each hour of trades becomes a receipt signed by PageWatt: <a href="/docs/receipts/">how to check one</a>.</p>
+    <p class="market__lead">Each hour of trades is recorded in a receipt signed by PageWatt. The documentation explains <a href="/docs/receipts/">how to verify a receipt</a>.</p>
 
     <div class="grid grid--2 market__cta">
-      <a class="card card--link" href="https://dashboard.pagewatt.com/buy"><span class="card__kicker">Buyers</span><h3>Buy compute</h3><p>Run a job on public data with readers' idle capacity. You set the maximum price; you pay only for accepted work.</p><span class="link-arrow">Open the buyer console <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
-      <a class="card card--link" href="https://dashboard.pagewatt.com/sell-capacity"><span class="card__kicker">Sites and organizations</span><h3>Sell idle capacity</h3><p>Let your site's readers, or your own devices, work for buyers when you have nothing to run. Paid out with Stripe.</p><span class="link-arrow">Start selling <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+      <a class="card card--link" href="https://dashboard.pagewatt.com/buy"><span class="card__kicker">Buyers</span><h3>Buy compute</h3><p>Buyers can run a job on public data using readers' idle capacity. They set a maximum price and pay only for accepted work.</p><span class="link-arrow">Open the buyer console <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
+      <a class="card card--link" href="https://dashboard.pagewatt.com/sell-capacity"><span class="card__kicker">Sites and organizations</span><h3>Sell idle capacity</h3><p>Sites and organizations can let their readers or devices process buyers' work when they have no work of their own. Payments are made through Stripe.</p><span class="link-arrow">Start selling <span class="arrow" aria-hidden="true">&rarr;</span></span></a>
     </div>
 
-    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/market</code>, refreshed every 30 seconds while this page is open. Who buys and how: <a href="/for/buyers/">For buyers</a>. The whole network's numbers: <a href="/stats/">Stats</a>.</p>
+    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/market</code>, refreshed every 30 seconds while the page is open. See also <a href="/for/buyers/">information for buyers</a> and the <a href="/stats/">network statistics</a>.</p>
   </div>
 </main>
 <!--@footer-->

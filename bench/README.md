@@ -1,7 +1,7 @@
 # Job bench
 
 Measures any PageWatt job spec in a real browser: throughput, value per visit and a quality sample.
-Results feed the economics in `SPEC.md` and the M1 gate (pick the second recipe).
+Recorded results are in `RESULTS.md`.
 
 ```sh
 pnpm install

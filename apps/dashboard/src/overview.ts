@@ -60,9 +60,9 @@ export async function overviewPage(ui: Ui, name?: string | null) {
       ${o.sites.total ? `${int(o.sites.verified)} of ${int(o.sites.total)} site${o.sites.total > 1 ? 's' : ''} verified.` : ''}
       <span title="${esc(new Date(o.at).toISOString())}">Updated ${esc(new Date(o.at).toLocaleTimeString())}${o.cached ? ' (refreshes every minute)' : ''}.</span></p>
     <div class="ov-actions" aria-label="Start here">
-      <a class="action" href="/sites" data-nav><b>Run a task on my site</b><span>${o.sites.total ? 'Open a site, then <i>Workloads</i>: search index, transcripts, alt text…' : 'Add your site, verify it, then pick a task. Your readers do the work.'}</span><em>Sites →</em></a>
-      <a class="action" href="/buy" data-nav><b>Buy compute</b><span>Run a job on public data with readers' idle capacity. You set the max price; you pay for accepted work only.</span><em>Buy compute →</em></a>
-      <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Let a site's idle readers, or your own devices, work for buyers. Paid out with Stripe.</span><em>Sell capacity →</em></a>
+      <a class="action" href="/sites" data-nav><b>Run a task on my site</b><span>${o.sites.total ? 'Open a site, then <i>Workloads</i>: search index, transcripts, alt text…' : 'Add and verify a site, then choose a task to be processed by its readers.'}</span><em>Sites →</em></a>
+      <a class="action" href="/buy" data-nav><b>Buy compute</b><span>Run a job on public data with readers' idle capacity. You set the maximum price and pay only for accepted work.</span><em>Buy compute →</em></a>
+      <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Idle readers of a site, or your own devices, can process buyers' work. Payouts are made through Stripe.</span><em>Sell capacity →</em></a>
     </div>
     <div class="tiles ov-tiles">${tiles}</div>
     <div class="card">
@@ -92,13 +92,13 @@ export async function overviewPage(ui: Ui, name?: string | null) {
         ${o.events.length ? `<ul class="ov-events">${o.events.map(e => `<li>
             <span class="badge${e.level === 'ok' ? ' ok' : e.level === 'warn' ? ' warn' : ''}">${esc(e.kind)}</span>
             <div><div>${esc(e.title)}</div>${e.detail ? `<div class="small muted">${esc(e.detail)}</div>` : ''}<div class="small muted">${esc(when(e.at))}</div></div></li>`).join('')}</ul>`
-          : `<p class="muted">Nothing yet. Finished jobs and failed webhooks show here${o.permissions.money ? ', with charges and payouts' : ''}.</p>`}
+          : `<p class="muted">There are no events yet. Finished jobs and failed webhooks are listed here${o.permissions.money ? ', with charges and payouts' : ''}.</p>`}
         ${o.permissions.money ? '<p class="small"><a href="/billing" data-nav>Billing</a></p>' : ''}
       </div>
     </div>
     ${o.members ? `<div class="card">
       <h2>Members</h2>
-      <p class="small muted">What each member brought this organization. Spending is billed to the organization, not to members.</p>
+      <p class="small muted">Contribution of each member to this organization. Spending is billed to the organization, not to members.</p>
       <table><tr><th>Member</th><th>Role</th><th class="num">Sites added</th><th class="num">Devices online</th><th class="num">Fleet tasks, 24 h</th></tr>
         ${o.members.map(m => `<tr><td>${esc(m.email)}</td><td>${roleBadge(m.role)}</td><td class="num">${int(m.sitesAdded)}</td>
           <td class="num">${int(m.devicesOnline)} / ${int(m.devices)}</td><td class="num">${int(m.fleetTasks24h)}</td></tr>`).join('')}</table>

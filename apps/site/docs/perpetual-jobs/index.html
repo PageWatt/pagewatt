@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Perpetual jobs · PageWatt docs</title>
-<meta name="description" content="Jobs that keep running: PageWatt checks your sitemap again on a schedule and processes only new or changed pages.">
+<meta name="description" content="Jobs that check a sitemap at regular intervals and process only new or changed pages.">
 <meta name="pagewatt-feature" content="perpetualJobs">
 <!--@head-->
 </head>
@@ -15,28 +15,28 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
 <h1>Perpetual jobs</h1>
-<p class="lead">A site indexer that never goes stale: the job watches your sitemap and processes new and changed pages, until you cancel it.</p>
+<p class="lead">A perpetual job checks the sitemap of a site at regular intervals and processes new and changed pages until it is cancelled. It can be used, for example, to keep a search index up to date.</p>
 </header>
 <article class="prose">
-<h2>How it works</h2>
+<h2>Operation</h2>
 <ul>
-<li>Create a sitemap job (search index or prompt job) with <code>watchHours</code>, from 6 to 720.</li>
-<li>Every <code>watchHours</code>, PageWatt reads the sitemap again. New pages are read. Known pages are read again only if their <code>&lt;lastmod&gt;</code> changed, or if the sitemap gives none.</li>
-<li>A page whose extracted text is unchanged (same SHA-256) creates no work. A changed page gets new tasks; its new results replace the old ones (same <code>ref</code>, higher <code>seq</code>).</li>
-<li>A finished job with new work becomes active again, and your <code>job.done</code> webhook fires again when the new work is done.</li>
-<li>Checks happen on demand, when readers visit (at most every 10 minutes per site), not on a timer per job. A site with no visitors is checked at the next visit.</li>
+<li>A sitemap job (a search index or a prompt job) is created with <code>watchHours</code>, which can be set from 6 to 720.</li>
+<li>At this interval, PageWatt reads the sitemap again. New pages are processed. Known pages are read again only if their <code>&lt;lastmod&gt;</code> value has changed or if the sitemap does not give one.</li>
+<li>A page whose extracted text has the same SHA-256 hash as before creates no work. A page that has changed receives new tasks, and the new results replace the old ones (same <code>ref</code>, higher <code>seq</code>).</li>
+<li>A finished job becomes active again when there is new work, and the <code>job.done</code> webhook is sent again when this work is complete.</li>
+<li>Checks are triggered by visits, at most every 10 minutes per site. If a site has no visitors when a check is due, the check takes place at the next visit.</li>
 </ul>
-<h2>Start one</h2>
-<p>Dashboard: in <strong>Run a prompt over your pages</strong>, tick <strong>Keep it running</strong>. API:</p>
+<h2>Creating a perpetual job</h2>
+<p>In the dashboard, select <strong>Keep it running</strong> under <strong>Run a prompt over your pages</strong>. With the API:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://api.pagewatt.com/v1/sites/your-site-id/jobs/from-sitemap \
   -H &quot;Authorization: Bearer pw_...&quot; -H &quot;content-type: application/json&quot; \
   -d '{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;, &quot;watchHours&quot;: 24}'</code></pre></div>
-<p>The job status shows <code>watch: {everyHours, lastCheck}</code>. Cancel the job to stop watching.</p>
-<h2>Tips</h2>
+<p>The job status includes <code>watch: {everyHours, lastCheck}</code>. Checks end when the job is cancelled.</p>
+<h2>Notes</h2>
 <ul>
-<li>Keep <code>&lt;lastmod&gt;</code> accurate in your sitemap: unchanged pages are then not even downloaded.</li>
-<li>Pages that disappear from the sitemap keep their old results; filter them out with the sitemap if you need to.</li>
-<li>Up to 1,000 pages per job, on your verified domain only.</li>
+<li>If the <code>&lt;lastmod&gt;</code> values in the sitemap are accurate, unchanged pages are not downloaded.</li>
+<li>The results of pages that have been removed from the sitemap are kept. They can be filtered out by comparing them with the sitemap.</li>
+<li>A job can cover up to 1,000 pages, on the verified domain only.</li>
 </ul>
 </article>
 <nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/prompts/"><small>Previous</small>Prompts over pages</a><a class="next" href="/docs/mediawiki/"><small>Next</small>MediaWiki extension</a></nav>

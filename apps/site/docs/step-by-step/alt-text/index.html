@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Add alt text to my images (step by step) · PageWatt docs</title>
-<meta name="description" content="A one-line description for every image that has none, so screen readers (and search engines) know what it shows.">
+<title>Add alt text to images (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide creates one-line descriptions for the images of a site that have none, for use by screen readers and search engines.">
 <meta name="pagewatt-feature" content="images">
 <!--@head-->
 <style>
@@ -24,7 +24,7 @@
 .sbs-mut{color:var(--pw-text-muted);font-size:12px}
 .sbs-pill{display:inline-block;border-radius:var(--pw-radius-pill);padding:1px 8px;font-size:12px;font-weight:600;background:var(--pw-accent-soft);color:var(--pw-accent-text)}
 .sbs-check{border-left:3px solid var(--pw-ok);background:color-mix(in srgb,var(--pw-ok) 8%,transparent);padding:8px 12px;border-radius:0 var(--pw-radius-sm) var(--pw-radius-sm) 0;margin-top:8px}
-.sbs-check::before{content:"You should now see: ";font-weight:600}
+.sbs-check::before{content:"Expected result: ";font-weight:600}
 .sbs-flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
 .sbs-flow span{border:1px solid var(--pw-border);border-radius:var(--pw-radius-sm);padding:6px 10px;background:var(--pw-bg)}
 .sbs-flow em{font-style:normal;color:var(--pw-text-muted)}
@@ -39,29 +39,29 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Add alt text to my images</h1>
-<p class="lead">A one-line description for every image that has none, so screen readers (and search engines) know what it shows.</p>
+<h1>Add alt text to images</h1>
+<p class="lead">This guide creates one-line descriptions for the images of a site that have none, for use by screen readers and search engines.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/sites/your-site"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/sites/your-site</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Alt text, OCR and image search</h4><div class="sbs-row"><span class="sbs-mut">Job:</span><span class="sbs-in">Alt text, short (one line per image)</span></div><div class="sbs-row"><span class="sbs-mut">☑ Only images with no alt attribute</span><span class="sbs-btn sbs-btn--p">Describe the images</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>You need</b><ul><li>A verified site with the runner installed</li><li>Your sitemap</li><li>Images on https</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>5 minutes, then reader visits</div><div><b>Requirements</b><ul><li>A verified site with the runner installed</li><li>A sitemap</li><li>Images served over https</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open your site</h3><p>On <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>, press <strong>Open</strong>. In <strong>2. Workload</strong>, press <strong>Alt text, OCR and image search</strong>.</p></li>
-<li><h3>Pick the job</h3><p><strong>Job</strong>: <strong>Alt text, short (one line per image)</strong>. For long descriptions (charts, diagrams), choose the detailed one.</p></li>
-<li><h3>Leave the box ticked</h3><p><strong>Only images with no alt attribute</strong> skips images that already have alt text. Images with <code>alt=""</code> are decorative on purpose and are left alone.</p></li>
-<li><h3>Press Describe the images</h3><p>PageWatt reads your pages and lists their images (up to 50 per page, 5,000 per job).</p><p class="sbs-check">a job in the Workload table. Images on another host that blocks cross-origin reads are listed as skipped.</p></li>
-<li><h3>Get the alt text</h3><p>When images are done, press <strong>Alt text export</strong> on the job: image address → alt text.</p></li>
-<li><h3>Review, then apply</h3><p>Read them before publishing: small models can be wrong about details. Paste them into your CMS media library, or apply the export with a script.</p></li>
+<li><h3>Choose the job</h3><p>Under <strong>Job</strong>, choose <strong>Alt text, short (one line per image)</strong>. The detailed option gives longer descriptions, for example for charts and diagrams.</p></li>
+<li><h3>Keep the filter selected</h3><p><strong>Only images with no alt attribute</strong> excludes images that already have alt text. Images with <code>alt=""</code>, which marks decorative images, are also excluded.</p></li>
+<li><h3>Press Describe the images</h3><p>PageWatt reads the pages and lists their images, up to 50 per page and 5,000 per job.</p><p class="sbs-check">a job appears in the Workload table. Images on a host that does not allow cross-origin requests are listed as skipped.</p></li>
+<li><h3>Download the alt text</h3><p>When the work is done, press <strong>Alt text export</strong> on the job. The file lists the address and the alt text of each image.</p></li>
+<li><h3>Review and apply the results</h3><p>Review the descriptions before publication, since small models can be wrong about details. They can be entered in the media library of the CMS or applied with a script.</p></li>
 </ol>
-<h2>If something goes wrong</h2>
-<dl><dt><strong>Many images skipped</strong></dt><dd>Your image host does not allow cross-origin reads (CORS). Allow it for GET on images, or serve images from your own domain.</dd><dt><strong>Descriptions are vague</strong></dt><dd>Try the detailed job for complex images.</dd></dl>
-<h2>Next</h2>
-<ul><!--@if images--><li><a href="/docs/step-by-step/ocr/">Get the text of scanned pages</a></li><!--@endif--><!--@if images--><li><a href="/docs/images/">Images reference</a></li><!--@endif--></ul>
+<h2>Troubleshooting</h2>
+<dl><dt><strong>Many images are skipped</strong></dt><dd>The host of the images does not allow cross-origin requests (CORS). Enable them for GET requests on images, or serve the images from the domain of the site.</dd><dt><strong>The descriptions are too general</strong></dt><dd>The detailed option is more suitable for complex images.</dd></dl>
+<h2>Related guides</h2>
+<ul><!--@if images--><li><a href="/docs/step-by-step/ocr/">Extract text from scanned pages</a></li><!--@endif--><!--@if images--><li><a href="/docs/images/">Images reference</a></li><!--@endif--></ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Get transcripts of my podcast</a><!--@if images--><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Get the text of scanned pages (OCR)</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Tag every article with a topic</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Write my own task in plain words</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep my site index up to date automatically</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Buy compute for a public dataset</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/step-by-step/podcast-transcripts/"><small>Previous</small>Transcribe a podcast</a><!--@if images--><a class="next" href="/docs/step-by-step/ocr/"><small>Next</small>Extract text from scanned pages (OCR)</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/tag-articles/"><small>Next</small>Assign topics to pages</a><!--@else--><!--@if prompts--><a class="next" href="/docs/step-by-step/own-task/"><small>Next</small>Create a custom prompt job</a><!--@else--><!--@if perpetualJobs--><a class="next" href="/docs/step-by-step/keep-index-fresh/"><small>Next</small>Keep a search index up to date</a><!--@else--><a class="next" href="/docs/step-by-step/buy-compute/"><small>Next</small>Process a public dataset</a><!--@endif--><!--@endif--><!--@endif--><!--@endif--></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

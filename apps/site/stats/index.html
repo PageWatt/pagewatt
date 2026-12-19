@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Network stats · PageWatt</title>
-<meta name="description" content="What readers' browsers have done on the hosted PageWatt network: tasks, compute lent, and what the work was for.">
+<title>Network statistics · PageWatt</title>
+<meta name="description" content="Statistics of the hosted PageWatt network: tasks completed by consenting browsers, computing power lent and the purpose of the work.">
 <!--@head-->
 </head>
 <body>
@@ -12,17 +12,17 @@
   <section class="page-hero">
     <div class="wrap page-hero__inner">
       <span class="eyebrow reveal">Stats</span>
-      <h1 class="h1 reveal" style="--d:80">What readers' browsers have done.</h1>
-      <p class="lead reveal" style="--d:160">Every number below is work done by browsers whose readers said yes, on the hosted network at api.pagewatt.com. Counts only: no sites, no people.</p>
+      <h1 class="h1 reveal" style="--d:80">Network statistics</h1>
+      <p class="lead reveal" style="--d:160">This page shows the work done by the browsers of consenting readers on the hosted network at api.pagewatt.com. The figures are totals and do not identify sites or people.</p>
       <p class="impact__status" data-impact-status aria-live="polite">Reading api.pagewatt.com…</p>
     </div>
   </section>
 
   <div class="wrap" style="padding-bottom: var(--pw-space-24)">
     <div class="stats">
-      <div class="stat"><span class="stat__label">Tasks done</span><span class="stat__value" data-f="tasks">–</span><span class="stat__note">Since the network started. One task: one passage, one image, one audio segment.</span></div>
-      <div class="stat"><span class="stat__label">Compute lent</span><span class="stat__value"><span data-f="hours">–</span><small data-f="hoursUnit">ref. h</small></span><span class="stat__note">In reference hours, a standard unit of GPU work, so fast and slow devices add up fairly.</span></div>
-      <div class="stat"><span class="stat__label">For buyers</span><span class="stat__value" data-f="marketTasks">–</span><span class="stat__note">Tasks sold on the market, paid to the sites whose readers did them.</span></div>
+      <div class="stat"><span class="stat__label">Tasks done</span><span class="stat__value" data-f="tasks">–</span><span class="stat__note">Since the network started. A task is one passage, one image or one segment of audio.</span></div>
+      <div class="stat"><span class="stat__label">Compute lent</span><span class="stat__value"><span data-f="hours">–</span><small data-f="hoursUnit">ref. h</small></span><span class="stat__note">In reference hours, a standard unit of GPU work that allows devices of different speeds to be added together.</span></div>
+      <div class="stat"><span class="stat__label">For buyers</span><span class="stat__value" data-f="marketTasks">–</span><span class="stat__note">Tasks sold on the market, for which the sites of the readers involved were paid.</span></div>
       <div class="stat"><span class="stat__label">Last 30 days</span><span class="stat__value" data-f="contributors">–</span><span class="stat__note">Browsers that contributed, counted by their random local key, on <span data-f="sites">–</span> sites.</span></div>
     </div>
 
@@ -30,10 +30,10 @@
     <div class="impact__chart" data-chart role="img" aria-label="Tasks done per day over the last 30 days"></div>
     <details class="impact__table"><summary>Show as a table</summary><div class="table-wrap"><table><thead><tr><th>Day</th><th>Own sites</th><th>Exchange</th><th>Market</th><th>Platform</th></tr></thead><tbody data-days></tbody></table></div></details>
 
-    <h2 class="h2 impact__h">What the work was for</h2>
-    <div class="table-wrap"><table><thead><tr><th>Purpose</th><th>What it means</th><th class="num">Tasks</th><th class="num" data-unit>Reference hours</th></tr></thead><tbody data-purposes></tbody></table></div>
+    <h2 class="h2 impact__h">Work by purpose</h2>
+    <div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Description</th><th class="num">Tasks</th><th class="num" data-unit>Reference hours</th></tr></thead><tbody data-purposes></tbody></table></div>
 
-    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/network</code>, refreshed every 10 minutes. Your own contribution, from this browser: <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a>. How work is counted: <a href="/transparency/">Costs and transparency</a>.</p>
+    <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/network</code>, refreshed every 10 minutes. The contribution of this browser is shown at <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a>. The method of counting is described under <a href="/transparency/">costs and transparency</a>.</p>
   </div>
 </main>
 <!--@footer-->

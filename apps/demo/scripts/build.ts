@@ -59,7 +59,7 @@ ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-imag
 ${body}
 </main>
 <footer>
-<p>This site shows no ads. Its readers can choose to lend a small slice of their computer instead.</p>
+<p>This site shows no ads. Its readers can choose to lend part of their computer's processing power instead.</p>
 ${liveInFooter ? live : ''}
 <p><a href="/wipe">Remove all my data</a> · <a href="https://pagewatt.com">About PageWatt</a></p>
 <p>Text: <i>Aesop's Fables</i>, a new translation by V. S. Vernon Jones (1912). Public domain.</p>
@@ -78,9 +78,9 @@ for (const f of [...fables].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
 }
 writeFileSync(join(dist, 'index.html'), page("Aesop's Fables, searchable by meaning", `
 <section class="hero">
-<h1>This site has no ads. Its readers' browsers built its search engine.</h1>
-<p class="lede">Search ${fables.length} of Aesop's fables by meaning, not keywords. Visitors who chose to lend a slice of their
-computer computed the index; no server ran the AI.</p>
+<h1>This site has no ads. Its search index was built by the browsers of its readers.</h1>
+<p class="lede">Search ${fables.length} of Aesop's fables by meaning. The index was computed
+in the browsers of visitors who agreed to lend part of their computer's processing power.</p>
 ${env.job ? search : '<p><i>Search index job not created yet.</i></p>'}
 ${live}
 </section>

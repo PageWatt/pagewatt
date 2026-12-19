@@ -1,8 +1,8 @@
 # pagewatt (Python)
 
-Send batches of AI work (embeddings, transcription, alt text, AI-written fields…) to the
-[PageWatt](https://pagewatt.com) market, and get the results back. The work runs on the GPUs of
-website visitors who chose to lend them. Only public content: every input comes from a public https page.
+Client library for buying batch AI processing (embeddings, transcription, alt text, text generation) on the
+[PageWatt](https://pagewatt.com) market. The work is done by the browsers of website visitors who have agreed
+to lend their GPU. Only public content is accepted: each input refers to a public https page.
 
 ```sh
 pip install pagewatt                # add [fast] to sign with the `cryptography` package
@@ -30,8 +30,8 @@ order.download("results.jsonl")
 ```
 
 `order.status()` gives the state (review, live, rejected, cancelled, killed), spend and the hourly
-signed receipts. A new buyer's first orders wait for a person's review, and you need a saved payment
-method (Stripe test mode during the build).
+signed receipts. The first orders of a new buyer are reviewed by a person. A saved payment method is required
+(payments are currently in Stripe test mode).
 
 ## LiteLLM
 
@@ -45,8 +45,9 @@ r = litellm.embedding(model="pagewatt/embed", input=["text from a public page"],
                       api_key="buyer-key.json")             # or PAGEWATT_KEY_FILE
 ```
 
-Each call is one paid market order and returns when its results are in: minutes, not milliseconds (and a new
-buyer's first orders wait for review). Good for batch and background pipelines, not interactive chat.
+Each call places one paid market order and returns when its results are available, which usually takes minutes.
+The first orders of a new buyer are also held for review. The provider is intended for batch and background
+processing and is not suited to interactive chat.
 Options: `usd_per_hour` (default: last market price), `wait_seconds` (3600), `poll_seconds` (15), `job` (any job spec).
 
 No required dependencies: signing falls back to a pure-Python Ed25519 (RFC 8032) when
