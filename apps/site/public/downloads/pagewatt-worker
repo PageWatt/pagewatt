@@ -19,7 +19,7 @@ Python 3.8+ and no other dependency. Source: github.com/PageWatt/pagewatt (apps/
 import ctypes, glob, json, os, shutil, signal, socket, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PORT = 47213
 ORIGIN = "https://overnight.pagewatt.com"
 DASHBOARD = "https://dashboard.pagewatt.com/"
