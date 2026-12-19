@@ -3,7 +3,7 @@
   "name": "PageWatt",
   "version": "0.1.0",
   "description": "One choice for every website that uses PageWatt, and one shared copy of the AI models they download.",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAphBLSGUu02gZ2Wq84bvusAZKKsU1qSOYHJ2qYcX/IHXHIUetOodpERT2kqEp24yGnj7f98yJ6qEodQjR7zohc16A96uFXQojQ0DWD3osFZSRZnztDtWQLudiXdZ5PiD3X8wmq8C9nC9FdZgzVUNjzJWCR8p4cvfvhXGvXnFIcjB5Twlfuy1J1r2IpmJrGQ1UZfYBvcujoxADFhWrqCZNm6swge6X6XE2s9Av6bbBl8hsJe81+Um8SlesRiF1LfODa3NtzRwu5M+08zvZfJ0aVVmI38T2qzXyGWBuxlU2r/ccxC37oyVycm7AbFteytyJpC2YHTyNTAZ/oxm6qWhRtQIDAQAB",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoMsKJIjZR8moB4OdofRzumCFL7kh3XkMlt8fsnubqFX8E2USTDL8K0NsGY3WHHgl0uR3tlZUrg1U5kkvT++dGqBairnaVQfdGxf363qkAKKwLTVbkI5ZBlaSy0i4yhLYvh5lCOZ8a3vs9FayqSgefcF4jupA5lP/Qa15m9RzoakfCCxOM9JiMhrT2Qz8iAw5qeKIoMM+ufKmU6mwLpnWKCmrMFidgWR5G7WZaUucgVvyUpUDlBwaAt/+n4Dw/yynjW4OHNJnZ2gP4j/RYc48R9Tw4oOdhhbzXDd/qu0SpBb5DMJ5DzUFxxBMxEYiRrSsMtVyA7+bFIhn+QmqI+c1qwIDAQAB",
   "minimum_chrome_version": "120",
   "homepage_url": "https://pagewatt.com/docs/browser-extension/",
   "icons": {

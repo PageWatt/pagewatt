@@ -50,7 +50,7 @@ ${brandHead}<meta property="og:image" content="https://demo.pagewatt.com/og-imag
 <link rel="stylesheet" href="/style.css">
 <script src="/theme.js" defer></script>
 <script src="/demo.js" data-site="${env.runnerSite ?? env.site}" data-api="${env.api}" defer></script>
-<script src="${cdn}/runner.js" data-site="${env.runnerSite ?? env.site}" data-api="${env.api}" data-name="Aesop's Fables" data-position="center" defer></script>
+<script src="${cdn}/runner.js" data-site="${env.runnerSite ?? env.site}" data-api="${env.api}" data-name="Aesop's Fables" data-position="center" data-extension="haneomdpcjmeennofjdfndkllpnhncpf" defer></script>
 <script src="${cdn}/search.js" defer></script>
 </head>
 <body>

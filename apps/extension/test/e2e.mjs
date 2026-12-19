@@ -60,7 +60,9 @@ async function browser() {
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const run = async expression => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
       await until(`${url} loads`, () => run(`document.readyState === 'complete' && location.href !== 'about:blank'`).catch(() => false));
-      return { run, close: () => send('Target.closeTarget', { targetId }) };
+      // The runner pauses in a hidden tab, and the browser may put another tab (the welcome page) in front at any time.
+      const front = async () => { if (await run(`document.visibilityState`) === 'hidden') await send('Target.activateTarget', { targetId }); };
+      return { run, front, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() { await Promise.race([send('Browser.close').catch(() => {}), gone]); await gone; }
   };
@@ -90,7 +92,7 @@ try {
 
   const popup = await choose(b, { mode: 'all', market: false, cap: 20 });
   page = await b.open(A);
-  await until('work on the first site', () => submits.some(s => s.host === '127.0.0.1'));
+  await until('work on the first site', async () => { await page.front(); return submits.some(s => s.host === '127.0.0.1'); });
   check('"lend on every website": the first site works without asking', submits[0].results[0].output !== undefined);
   check('only the chosen kinds of work, within the chosen limit', leases[0].accept.join() === 'exchange,platform' && leases[0].device.cap === 20);
   check('the meter is visible', await page.run(`document.querySelector('pagewatt-ui').shadowRoot.querySelector('[data-a=stop]') !== null`));
@@ -105,7 +107,7 @@ try {
   cut = true; tunnels.forEach(t => t.destroy());
   page = await b.open(B);
   check('(control) Hugging Face can\'t be reached any more', await page.run(`fetch('https://huggingface.co/robots.txt', { mode: 'no-cors', cache: 'no-store' }).then(() => false, () => true)`) && refused > 0);
-  await until('work on the second site', () => submits.some(s => s.host === 'localhost'));
+  await until('work on the second site', async () => { await page.front(); return submits.some(s => s.host === 'localhost'); });
   const last = submits.find(s => s.host === 'localhost');
   check(`a second site runs the model with Hugging Face unreachable`, last.results[0].output !== undefined && await page.run(siteFiles) === 0);
   check('each site has its own contributor key', leases[0].contributor !== leases.find(l => l.host === 'localhost').contributor);
@@ -114,7 +116,7 @@ try {
   const of = host => leases.filter(l => l.host === host).length, stopped = of('localhost'), others = submits.length;
   page = await b.open(B);
   const other = await b.open(A); // meanwhile another site does work again: the extension is on, and time has passed
-  await until('work on the first site again', () => submits.length > others);
+  await until('work on the first site again', async () => { await other.front(); return submits.length > others; });
   check('a site where it was stopped stays stopped', of('localhost') === stopped && await page.run(`PageWatt.state().lending === false`));
   await page.run(`localStorage.clear()`);
   await page.close();
