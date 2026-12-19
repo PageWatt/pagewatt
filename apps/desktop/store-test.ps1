@@ -31,6 +31,7 @@ while ((Get-Date) -lt $end) {
   if ($info -and $log -match 'browser started' -and (Test-Path "$data\profile\Local State")) { break }
   Start-Sleep -Milliseconds 500
 }
+Write-Host "package family: $($package.PackageFamilyName)"
 Write-Host "info: $($info | ConvertTo-Json -Compress)"
 Write-Host "log: $log"
 if (-not $info) { throw 'the worker did not answer' }

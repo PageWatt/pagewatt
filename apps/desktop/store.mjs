@@ -6,6 +6,7 @@
 //   STORE_IDENTITY_NAME    Package/Identity/Name
 //   STORE_PUBLISHER        Package/Identity/Publisher (CN=…)
 //   STORE_PUBLISHER_NAME   Package/Properties/PublisherDisplayName
+// The displayed name must be the one reserved in the Store: PageWatt.
 // Without them, test values are used: such a package can't be submitted.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ writeFileSync(join(layout, 'AppxManifest.xml'), `<?xml version="1.0" encoding="u
   IgnorableNamespaces="uap uap5 rescap">
   <Identity Name="${xml(name)}" Publisher="${xml(publisher)}" Version="${version}" ProcessorArchitecture="neutral" />
   <Properties>
-    <DisplayName>PageWatt worker</DisplayName>
+    <DisplayName>PageWatt</DisplayName>
     <PublisherDisplayName>${xml(publisherName)}</PublisherDisplayName>
     <Logo>Assets\\StoreLogo.png</Logo>
   </Properties>
@@ -48,11 +49,11 @@ writeFileSync(join(layout, 'AppxManifest.xml'), `<?xml version="1.0" encoding="u
   <Resources><Resource Language="en-us" /></Resources>
   <Applications>
     <Application Id="Worker" Executable="pagewatt-worker.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="PageWatt worker" Description="Runs PageWatt AI tasks in the background, within limits set on the dashboard"
+      <uap:VisualElements DisplayName="PageWatt" Description="Runs PageWatt AI tasks in the background, within limits set on the dashboard"
         BackgroundColor="transparent" Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png" />
       <Extensions>
         <uap5:Extension Category="windows.startupTask" Executable="pagewatt-worker.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:StartupTask TaskId="PageWattWorker" Enabled="false" DisplayName="PageWatt worker" />
+          <uap5:StartupTask TaskId="PageWattWorker" Enabled="false" DisplayName="PageWatt" />
         </uap5:Extension>
       </Extensions>
     </Application>
