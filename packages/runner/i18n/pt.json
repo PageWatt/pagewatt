@@ -39,5 +39,6 @@
  "manage": "Gerenciar downloads",
  "wipe": "Apagar os dados da PageWatt deste site",
  "wipeConfirm": "Parar a PageWatt e apagar tudo o que ela guardou neste navegador para este site (sua escolha, a chave aleatória de colaborador, os modelos de IA baixados)? Os outros sites mantêm a cópia deles até você apagá-la lá.",
- "wiped": "A PageWatt parou e os dados dela para este site foram apagados."
+ "wiped": "A PageWatt parou e os dados dela para este site foram apagados.",
+ "minimize": "Minimizar"
 }

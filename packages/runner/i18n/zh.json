@@ -39,5 +39,6 @@
  "manage": "管理下载",
  "wipe": "删除本网站的 PageWatt 数据",
  "wipeConfirm": "停止 PageWatt，并删除它在此浏览器中为本网站保存的所有内容（您的选择、随机贡献者密钥、已下载的 AI 模型）？其他网站会保留各自的副本，直到您在那里删除。",
- "wiped": "PageWatt 已停止，其在本网站的数据已删除。"
+ "wiped": "PageWatt 已停止，其在本网站的数据已删除。",
+ "minimize": "最小化"
 }

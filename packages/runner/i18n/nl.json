@@ -39,5 +39,6 @@
  "manage": "Downloads beheren",
  "wipe": "PageWatt-gegevens van deze site verwijderen",
  "wipeConfirm": "PageWatt stoppen en alles verwijderen wat het in deze browser voor deze site heeft opgeslagen (je keuze, de willekeurige bijdragerssleutel, gedownloade AI-modellen)? Andere sites houden hun kopie tot je die daar verwijdert.",
- "wiped": "PageWatt is gestopt en de gegevens voor deze site zijn verwijderd."
+ "wiped": "PageWatt is gestopt en de gegevens voor deze site zijn verwijderd.",
+ "minimize": "Minimaliseren"
 }

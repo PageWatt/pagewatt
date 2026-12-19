@@ -39,5 +39,6 @@
  "manage": "Zarządzaj pobranymi",
  "wipe": "Usuń dane PageWatt z tej strony",
  "wipeConfirm": "Zatrzymać PageWatt i usunąć wszystko, co zapisał w tej przeglądarce dla tej strony (twój wybór, losowy klucz współtwórcy, pobrane modele AI)? Inne strony zachowują swoją kopię, dopóki jej tam nie usuniesz.",
- "wiped": "PageWatt został zatrzymany, a jego dane dla tej strony usunięte."
+ "wiped": "PageWatt został zatrzymany, a jego dane dla tej strony usunięte.",
+ "minimize": "Zminimalizuj"
 }

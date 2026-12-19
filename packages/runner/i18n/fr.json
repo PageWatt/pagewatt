@@ -39,5 +39,6 @@
  "manage": "Gérer les téléchargements",
  "wipe": "Supprimer les données PageWatt de ce site",
  "wipeConfirm": "Arrêter PageWatt et supprimer tout ce qu'il a stocké dans ce navigateur pour ce site (votre choix, la clé de contributeur aléatoire, les modèles d'IA téléchargés) ? Les autres sites gardent leur copie tant que vous ne la supprimez pas là-bas.",
- "wiped": "PageWatt est arrêté et ses données pour ce site sont supprimées."
+ "wiped": "PageWatt est arrêté et ses données pour ce site sont supprimées.",
+ "minimize": "Réduire"
 }

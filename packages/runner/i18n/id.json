@@ -39,5 +39,6 @@
  "manage": "Kelola unduhan",
  "wipe": "Hapus data PageWatt dari situs ini",
  "wipeConfirm": "Hentikan PageWatt dan hapus semua yang disimpannya di browser ini untuk situs ini (pilihan Anda, kunci kontributor acak, model AI yang diunduh)? Situs lain menyimpan salinannya sampai Anda menghapusnya di sana.",
- "wiped": "PageWatt dihentikan dan datanya untuk situs ini telah dihapus."
+ "wiped": "PageWatt dihentikan dan datanya untuk situs ini telah dihapus.",
+ "minimize": "Kecilkan"
 }

@@ -39,11 +39,18 @@
 <li>The answer is stored in the local storage of the site. The value <code>yes:own,exchange</code>, for example, lists the uses that were named in the banner.</li>
 <li>Consent also sets a preference cookie on the site's own domain, <code>pagewatt_lend=1</code>, which allows the site to omit advertisements from the next page. It contains only the choice, without an identifier, and is not sent to PageWatt. It is removed by <strong>Stop</strong> or <strong>No thanks</strong>. See <a href="/docs/ads-off/">Hiding ads for readers who lend</a>.</li>
 <li>If the site later adds a new use, the reader is asked again.</li>
-<li><strong>No thanks</strong> is also stored, and no work runs.</li>
+<li><strong>No thanks</strong> is stored for 30 days, during which the request is not shown again. No work runs.</li>
 <li>Sites can add a "Lend compute" link that calls <code>PageWatt.start()</code>, and a link that calls <code>PageWatt.stop()</code>. The page can read the reader's choice from <code>PageWatt.state()</code> and from the events <code>pagewatt:lend</code> and <code>pagewatt:stop</code>.</li>
 </ul>
 <h2>Meter</h2>
-<p>The meter is visible for as long as consent is active. It contains a status dot that pulses during computation, a description of the current work ("Working: search index", "Helping another site", "Working for a buyer"), a progress bar, an <strong>Impact</strong> link to the reader's private contribution page, and the buttons <strong>Pause</strong> and <strong>Stop</strong> ("stop and don't ask again on this site"). When expanded, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>).</p>
+<p>The meter is visible for as long as consent is active. It is a small label in a corner of the page, about 190 by 34 pixels, which has three forms:</p>
+<div class="table-wrap"><table>
+<tr><th>Form</th><th>Content</th></tr>
+<tr><td>Label (default)</td><td>A status dot, the measured use, for example "PageWatt · 24%", and buttons to pause, stop and minimize</td></tr>
+<tr><td>Open</td><td>Also the current work ("Working: a search index", "Helping another site", "Working for a buyer"), the usage limit, the number of tasks done, the progress of a download, an <strong>Impact</strong> link to the reader's private contribution page, and the link <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>). It opens and closes with a click on the label.</td></tr>
+<tr><td>Minimized</td><td>Only the status dot, against the edge of the window. A click brings back the label and its buttons. This form is remembered on the site.</td></tr>
+</table></div>
+<p>The percentage is the share of time spent computing during the last cycle of work and rest, including the exchange with the server. It is measured in the browser and normally stays below the limit accepted by the reader. During a download, the label shows its progress. <strong>Stop</strong> ends the work at once, and the site does not ask again.</p>
 <h2>Colors</h2>
 <p>The banner and the meter use light or dark colors according to the setting of the device (<code>prefers-color-scheme</code>). A site can change them by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (the progress bar and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. The <strong>Banner</strong> card of the dashboard also sets the position, size, theme, language (English, French) and heading, as described in <a href="/docs/banner/">Banner customization</a>. The explanation, the buttons and the meter cannot be removed.</p>
 <h2>Rules applied by the runner</h2>

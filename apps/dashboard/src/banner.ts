@@ -116,7 +116,7 @@ export function bindBanner(site: string, baseSnippet: string, copy: (text: strin
     if (view === 'banner') void ui.askConsent(location.hostname === 'localhost' ? 'example.org' : 'your site', 'GPU', 30, sample, { exchange: true, models: [], downloadMB: 0 });
     else {
       ui.showMeter({ pause: () => {}, resume: () => {}, stop: () => {} }, 'https://impact.pagewatt.com');
-      ui.setStatus('Working: a search index', 'Up to 30% of your GPU · 12 tasks done', true, 0.4);
+      ui.setStatus('Working: a search index', 'Up to 30% of your GPU · 12 tasks done', true, 0.4, '24%');
     }
     document.getElementById('banner-snippet')!.textContent = snippetWith(baseSnippet, cfg);
     document.getElementById('ads-kit')!.hidden = !cfg.ads;

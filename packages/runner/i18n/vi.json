@@ -39,5 +39,6 @@
  "manage": "Quản lý tệp tải về",
  "wipe": "Xóa dữ liệu PageWatt của trang này",
  "wipeConfirm": "Dừng PageWatt và xóa mọi thứ nó đã lưu trong trình duyệt này cho trang này (lựa chọn của bạn, khóa người đóng góp ngẫu nhiên, các mô hình AI đã tải)? Các trang khác vẫn giữ bản sao của họ cho đến khi bạn xóa ở đó.",
- "wiped": "PageWatt đã dừng và dữ liệu của nó cho trang này đã bị xóa."
+ "wiped": "PageWatt đã dừng và dữ liệu của nó cho trang này đã bị xóa.",
+ "minimize": "Thu nhỏ"
 }

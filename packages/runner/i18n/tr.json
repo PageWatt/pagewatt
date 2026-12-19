@@ -39,5 +39,6 @@
  "manage": "İndirmeleri yönet",
  "wipe": "Bu sitedeki PageWatt verilerini sil",
  "wipeConfirm": "PageWatt durdurulsun ve bu tarayıcıda bu site için sakladığı her şey (seçiminiz, rastgele katkı anahtarı, indirilen yapay zekâ modelleri) silinsin mi? Diğer siteler, siz orada silene kadar kendi kopyalarını tutar.",
- "wiped": "PageWatt durduruldu ve bu site için verileri silindi."
+ "wiped": "PageWatt durduruldu ve bu site için verileri silindi.",
+ "minimize": "Küçült"
 }

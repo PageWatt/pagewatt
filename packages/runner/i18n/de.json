@@ -39,5 +39,6 @@
  "manage": "Downloads verwalten",
  "wipe": "PageWatt-Daten dieser Website löschen",
  "wipeConfirm": "PageWatt stoppen und alles löschen, was es in diesem Browser für diese Website gespeichert hat (deine Wahl, den zufälligen Beitragsschlüssel, heruntergeladene KI-Modelle)? Andere Websites behalten ihre Kopie, bis du sie dort löschst.",
- "wiped": "PageWatt ist gestoppt, und seine Daten für diese Website sind gelöscht."
+ "wiped": "PageWatt ist gestoppt, und seine Daten für diese Website sind gelöscht.",
+ "minimize": "Minimieren"
 }

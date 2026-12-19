@@ -75,7 +75,8 @@ export interface FleetHooks {
 /** What the runner shows while consent is on. */
 export interface RunnerView {
   showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string): void;
-  setStatus(status: string, detail: string, active: boolean, fraction?: number): void;
+  /** use: a few characters for a small meter: "24%" (measured share of the time spent computing), "paused"… */
+  setStatus(status: string, detail: string, active: boolean, fraction?: number, use?: string): void;
   hide(): void;
 }
 
@@ -309,7 +310,7 @@ export class Runner {
 
   /** Stops everything at once and remembers the choice. */
   stop() {
-    store.set('consent', `no:${Date.now()}`);
+    store.set('consent', `no:${Number.MAX_SAFE_INTEGER}`); // "don't ask again": never expires, unlike "No thanks"
     store.set('global', '');
     this.global = false;
     this.halt();
@@ -331,14 +332,20 @@ export class Runner {
   }
 
   private state = '';
+  /** Measured use: time computing over the whole time of the last round (work, rest, network), and when that round began. */
+  private use?: number;
+  private round = { at: 0, busy: 0 };
   private status(state: string, text: string, detail: string, active: boolean, fraction?: number) {
     this.state = state;
     if (this.lending) document.dispatchEvent(new CustomEvent('pagewatt:status', { detail: this.lendState() }));
-    this.view.setStatus(text, detail, active, fraction);
+    const n = fraction ?? this.use;
+    this.view.setStatus(text, detail, active, fraction, state === 'loading' ? (fraction === undefined ? '…' : `↓ ${Math.round(fraction * 100)}%`)
+      : state === 'working' || state === 'resting' ? (n === undefined ? '…' : `${Math.round(n * 100)}%`) : state === 'error' ? 'error' : state === 'paused' ? 'paused' : 'idle');
   }
   private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible' && !this.opt.gate?.(); }
 
   private async idle(ms: number) {
+    this.round.busy = 0; // a wait is not part of a round
     this.wake = new AbortController();
     await sleep(ms, this.wake.signal);
   }
@@ -418,7 +425,10 @@ export class Runner {
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · this site may be paid' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
-      const t0 = performance.now(), limit = SLOW_TASK_SECONDS * chunk.length;
+      const t0 = performance.now();
+      if (this.round.busy) this.use = this.round.busy * 1000 / (t0 - this.round.at);
+      this.round = { at: t0, busy: 0 };
+      const limit = SLOW_TASK_SECONDS * chunk.length;
       const timer = setTimeout(() => sandbox.kill(`too slow: no result after ${limit} s`), limit * 1000);
       const r = await sandbox.run(inputs).catch(e => {
         const s = (performance.now() - t0) / 1000;
@@ -426,6 +436,7 @@ export class Runner {
         throw e;
       }).finally(() => clearTimeout(timer));
       busy += r.busySeconds;
+      this.round.busy = r.busySeconds;
       const fleet = this.opt.fleet;
       for (const [k, o] of r.outcomes.entries()) {
         const id = chunk[k]!.id;

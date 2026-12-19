@@ -96,6 +96,8 @@ try {
   check('"lend on every website": the first site works without asking', submits[0].results[0].output !== undefined);
   check('only the chosen kinds of work, within the chosen limit', leases[0].accept.join() === 'exchange,platform' && leases[0].device.cap === 20);
   check('the meter is visible', await page.run(`document.querySelector('pagewatt-ui').shadowRoot.querySelector('[data-a=stop]') !== null`));
+  const use = await until('the measured use', () => page.run(`(document.querySelector('pagewatt-ui').shadowRoot.querySelector('.use').textContent.match(/^(\\d+)%$/) ?? [])[1]`));
+  check(`the meter is a small pill with the measured use (${use}%), within the limit`, Number(use) <= 21 && await page.run(`document.querySelector('pagewatt-ui').shadowRoot.querySelector('.card').offsetHeight < 45`));
   check('no consent is recorded for the site', await page.run(`localStorage.getItem('pagewatt:consent') === null`));
   check('the model is in the shared store, not in the site\'s', await page.run(siteFiles) === 0 && await popup.run(`chrome.storage.local.get(null).then(s => Object.keys(s).filter(k => k.startsWith('file:')).length)`) > 0);
   await popup.run(`chrome.storage.local.get('settings').then(s => chrome.storage.local.set({ settings: { ...s.settings, mode: 'ask' } }))`);

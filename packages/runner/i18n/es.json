@@ -39,5 +39,6 @@
  "manage": "Gestionar descargas",
  "wipe": "Borrar los datos de PageWatt de este sitio",
  "wipeConfirm": "¿Parar PageWatt y borrar todo lo que guardó en este navegador para este sitio (tu elección, la clave aleatoria de colaborador, los modelos de IA descargados)? Los demás sitios conservan su copia hasta que la borres allí.",
- "wiped": "PageWatt se ha detenido y sus datos para este sitio se han borrado."
+ "wiped": "PageWatt se ha detenido y sus datos para este sitio se han borrado.",
+ "minimize": "Minimizar"
 }

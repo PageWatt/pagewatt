@@ -39,5 +39,6 @@
  "manage": "Gestisci download",
  "wipe": "Elimina i dati di PageWatt per questo sito",
  "wipeConfirm": "Fermare PageWatt ed eliminare tutto ciò che ha salvato in questo browser per questo sito (la tua scelta, la chiave casuale di contributore, i modelli di IA scaricati)? Gli altri siti conservano la loro copia finché non la elimini lì.",
- "wiped": "PageWatt è fermo e i suoi dati per questo sito sono stati eliminati."
+ "wiped": "PageWatt è fermo e i suoi dati per questo sito sono stati eliminati.",
+ "minimize": "Riduci"
 }

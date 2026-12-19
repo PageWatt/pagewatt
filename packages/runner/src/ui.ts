@@ -44,36 +44,36 @@ button { font: inherit; font-size: 14px; font-weight: 500; min-height: 36px; bor
 button:hover { background: color-mix(in srgb, var(--t) 9%, var(--b)); }
 button.primary { background: var(--a); border-color: transparent; color: var(--o); font-weight: 600; }
 button.primary:hover { background: color-mix(in srgb, var(--a) 88%, #000); }
-button:focus-visible, .text:focus-visible, .impact:focus-visible { outline: 2px solid var(--f); outline-offset: 2px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--f); outline-offset: 2px; }
 @media (pointer: coarse) { button { min-height: 40px; } }
-.meter { padding: 9px 12px; display: flex; gap: 10px; align-items: center; width: min(410px, calc(100vw - 56px)); box-sizing: border-box; }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--m); opacity: .6; flex: none; }
-.dot.on { background: var(--g); opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
-.text { flex: 1; min-width: 0; }
-.line, .text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.text { cursor: pointer; border-radius: 6px; }
-.text:hover .more { color: var(--t); }
-.more { float: right; margin-left: 6px; color: var(--m); font-size: 11px; line-height: 20px; }
-.meter.open { align-items: flex-start; }
-.meter.open .line, .meter.open .text small { white-space: normal; overflow: visible; }
-.text b { font-weight: 600; }
+.card.tr { top: 16px; bottom: auto; }
+.card.quiet { box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.meter { display: flex; flex-direction: column; }
+.tr .meter { flex-direction: column-reverse; }
+.full { display: none; width: min(300px, calc(100vw - 56px)); padding: 11px 13px 9px; }
+.open .full { display: block; }
+.pill { display: flex; align-items: center; padding: 2px; font-size: 12px; color: var(--m); }
+.pill button { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 7px; border: 0; background: none; color: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pill button:hover { color: var(--t); background: color-mix(in srgb, var(--t) 8%, var(--b)); }
+.pill svg { width: 10px; height: 10px; fill: currentColor; }
+.pill .tog { flex: 1; }
+.pill span + span:not(:empty)::before { content: "· "; }
+.pill i { display: none; font-style: normal; } .open .pill i { display: inline; }
+.tuck .pill > :not(.tog), .tuck .pill span { display: none; }
+.card.tucked { right: 0; border-radius: 8px 0 0 8px; } .card.bl.tucked { right: auto; left: 0; border-radius: 0 8px 8px 0; }
+@media (pointer: coarse) { .pill button { min-height: 40px; min-width: 40px; justify-content: center; } }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--m); opacity: .6; flex: none; }
+.dot.on { background: var(--g); opacity: 1; }
 .logo { vertical-align: -2px; flex: none; }
 .brandline { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--m); margin-bottom: 6px; }
 .brandline .logo { color: var(--t); }
-.text small { display: block; color: var(--m); font-size: 12px; }
+.full small { display: block; color: var(--m); font-size: 12px; }
 .bar { height: 3px; background: color-mix(in srgb, var(--t) 12%, transparent); border-radius: 2px; margin-top: 4px; overflow: hidden; }
 .bar.off { visibility: hidden; }
 .bar i { display: block; height: 100%; background: var(--g); width: 0; }
-.meter button { min-height: 30px; padding: 0 10px; font-size: 13px; flex: none; }
-@media (pointer: coarse) { .meter button { min-height: 40px; } }
-.meter button[data-a=pause] { min-width: 68px; }
-.impact { flex: none; font-size: 13px; color: var(--k); text-decoration: none; border-radius: 4px; }
-.impact:hover { text-decoration: underline; }
+.full a { color: var(--k); font-size: 12px; } .full p { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .fine { color: var(--m); font-size: 12px; margin-top: 10px; } .fine a { color: var(--k); }
 button.link { all: unset; color: var(--k); cursor: pointer; text-decoration: underline; font-size: 12px; }
-.meter .wipe { display: none; margin: 6px 12px 0 0; } .meter.open .wipe { display: inline; }
 `;
 
 export class UI {
@@ -154,55 +154,76 @@ export class UI {
     this.card.querySelector<HTMLButtonElement>('button')!.onclick = () => this.hide();
   }
 
-  /** The meter: always visible while consent is on. */
+  /**
+   * The meter: always visible while consent is on. It is a small pill (measured use, Pause, Stop). A click on it
+   * opens the details; the last button tucks it against the edge of the window, where the dot stays visible.
+   */
   showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
     void this.ready.then(() => this.meter(handlers, impactUrl));
   }
   private meter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
     this.mount();
-    this.card.classList.remove('mid'); // a centered consent popup: the meter goes back to the corner
+    // Wherever the request was shown, the meter sits in a corner.
+    const top = this.card.classList.contains('top'), t = this.t;
+    this.card.classList.remove('mid', 'bar', 'top');
+    this.card.classList.add('quiet');
+    this.card.classList.toggle('tr', top);
     this.card.innerHTML = `
       <div class="meter">
-        <span class="dot"></span>
-        <div class="text" aria-live="polite" role="button" tabindex="0" aria-expanded="false" title="Show all"><span class="more" aria-hidden="true">▼</span><div class="line">${logo(13)} <b>PageWatt</b> <span class="status"></span></div><small class="detail"></small>
-          <div class="bar off"><i></i></div>${this.onManage ? `<button class="link wipe" data-a="manage">${this.t.manage}</button> ` : ''}<button class="link wipe" data-a="wipe">${this.t.wipe}</button></div>
-        ${impactUrl ? `<a class="impact" href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${this.t.impactTitle}">${this.t.impact}</a>` : ''}
-        <button data-a="pause">${this.t.pause}</button>
-        <button data-a="stop" title="${this.t.stopTitle}">${this.t.stop}</button>
+        <div class="full"><b class="status"></b><small class="detail"></small><div class="bar off"><i></i></div>
+          <p>${impactUrl ? `<a href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${t.impactTitle}">${t.impact}</a>` : ''}${this.onManage ? `<button class="link" data-a="manage">${t.manage}</button>` : ''}<button class="link" data-a="wipe">${t.wipe}</button></p></div>
+        <div class="pill"><button class="tog" aria-expanded="false"><b class="dot"></b><span>PageWatt</span><span class="use"></span></button>
+          <button data-a="pause"></button>
+          <button data-a="stop" title="${t.stopTitle}" aria-label="${t.stop}">${icon('M1 1h8v8H1z')}<i>${t.stop}</i></button>
+          <button data-a="tuck" title="${t.minimize}" aria-label="${t.minimize}">${icon('M1 7h8v1.5H1z')}</button></div>
       </div>`;
-    // A click on the text opens the full status (closed, the meter keeps one fixed size).
-    const text = this.card.querySelector<HTMLElement>('.text')!, meter = this.card.querySelector<HTMLElement>('.meter')!;
-    const toggle = () => {
-      const open = meter.classList.toggle('open');
-      text.setAttribute('aria-expanded', String(open));
-      text.title = open ? 'Show less' : 'Show all';
-      text.querySelector('.more')!.textContent = open ? '▲' : '▼';
+    const q = <T extends HTMLElement = HTMLButtonElement>(s: string) => this.card.querySelector<T>(s)!;
+    const meter = q<HTMLElement>('.meter'), tog = q('.tog'), pause = q('[data-a=pause]');
+    const show = (open: boolean, tuck: boolean) => {
+      meter.className = `meter${open ? ' open' : ''}${tuck ? ' tuck' : ''}`;
+      this.card.classList.toggle('tucked', tuck);
+      tog.setAttribute('aria-expanded', String(open));
+      if (!this.into) try { localStorage.setItem(TUCKED, tuck ? '1' : ''); } catch { /* private mode */ }
     };
-    text.onclick = toggle;
-    text.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
-    const pause = this.card.querySelector<HTMLButtonElement>('[data-a=pause]')!;
-    pause.onclick = () => {
-      if (pause.dataset.p !== '1') { pause.dataset.p = '1'; pause.textContent = this.t.resume; handlers.pause(); }
-      else { pause.dataset.p = ''; pause.textContent = this.t.pause; handlers.resume(); }
+    let tucked = false;
+    try { tucked = !this.into && !!localStorage.getItem(TUCKED); } catch { /* private mode */ }
+    show(false, tucked);
+    tog.onclick = () => show(!/open|tuck/.test(meter.className), false); // tucked: back to the pill first
+    q('[data-a=tuck]').onclick = () => { show(false, true); tog.focus(); };
+    let paused = false;
+    const label = () => {
+      const w = paused ? t.resume : t.pause;
+      pause.title = w; pause.setAttribute('aria-label', w);
+      pause.innerHTML = `${icon(paused ? 'M2 0l8 5-8 5z' : 'M1 1h3v8H1zM6 1h3v8H6z')}<i>${w}</i>`;
     };
-    this.card.querySelector<HTMLButtonElement>('[data-a=stop]')!.onclick = handlers.stop;
-    this.card.querySelector<HTMLButtonElement>('[data-a=wipe]')!.onclick = e => { e.stopPropagation(); this.onWipe?.(); };
-    const m = this.card.querySelector<HTMLButtonElement>('[data-a=manage]');
-    if (m) m.onclick = e => { e.stopPropagation(); this.onManage?.(); };
+    label();
+    pause.onclick = () => { paused = !paused; label(); paused ? handlers.pause() : handlers.resume(); };
+    q('[data-a=stop]').onclick = handlers.stop;
+    q('[data-a=wipe]').onclick = () => this.onWipe?.();
+    const m = q('[data-a=manage]');
+    if (m) m.onclick = () => this.onManage?.();
   }
 
-  /** active: compute is in use right now (the dot pulses). */
-  setStatus(status: string, detail: string, active: boolean, fraction?: number) {
+  /** active: compute is in use right now. use: what the pill says, e.g. "24%" (measured use). */
+  setStatus(status: string, detail: string, active: boolean, fraction?: number, use = '') {
     const q = <T extends Element>(s: string) => this.card.querySelector<T>(s);
     if (!q('.meter')) return;
     q('.status')!.textContent = status;
     q('.detail')!.textContent = detail;
-    q('.dot')!.classList.toggle('on', active);
+    q('.use')!.textContent = use;
+    const tog = q<HTMLElement>('.tog')!;
+    tog.title = `${status}. ${detail}`;
+    tog.setAttribute('aria-label', `PageWatt ${use}. ${status}`);
+    q('.dot')!.classList.toggle('on', active || use.endsWith('%')); // steady between two bursts of work
     const bar = q<HTMLElement>('.bar')!;
     bar.classList.toggle('off', fraction === undefined); // keeps its space: the meter never changes size
     if (fraction !== undefined) q<HTMLElement>('.bar i')!.style.width = `${Math.round(fraction * 100)}%`;
   }
 }
+
+/** Set while the visitor keeps the meter tucked against the edge on this site. */
+const TUCKED = 'pagewatt:tucked';
+const icon = (d: string) => `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${d}"/></svg>`;
 
 /** The PageWatt logo (brand/logo.svg), drawn in the text color. */
 const logo = (px: number) =>
@@ -216,7 +237,7 @@ interface Words {
   market: string; exchange: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
-  model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string;
+  model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize: string;
 }
 
 // The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
@@ -242,7 +263,7 @@ const EN: Words = {
   impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)',
   manage: 'Manage downloads', wipe: 'Remove PageWatt data from this site',
   wipeConfirm: 'Stop PageWatt and remove everything it stored in this browser for this site (your choice, the random contributor key, downloaded AI models)? Other sites keep their own copy until you remove it there.',
-  wiped: 'PageWatt stopped and its data for this site was removed.'
+  wiped: 'PageWatt stopped and its data for this site was removed.', minimize: 'Minimize'
 };
 
 
@@ -265,7 +286,7 @@ interface WordsFile {
   market: string; exchange: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
-  manage: string; wipe: string; wipeConfirm: string; wiped: string;
+  manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize?: string;
 }
 
 /** Fills {name} placeholders of an escaped template with values (already escaped by the caller, as for English). */
@@ -282,7 +303,7 @@ export function fromFile(f: WordsFile): Words {
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
     model: esc(f.model), fine: esc(f.fine), privacy: esc(f.privacy), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),
-    impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped
+    impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped, minimize: esc(f.minimize ?? EN.minimize)
   };
 }
 
