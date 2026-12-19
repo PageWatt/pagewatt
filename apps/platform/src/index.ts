@@ -54,6 +54,7 @@ import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { OWN_PAGES } from './own-pages.ts';
+import { RANGES, type Range } from './market.ts';
 import { Owners, type Site } from './owners.ts';
 import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
 import { securityRoutes } from './security.ts';
@@ -788,6 +789,19 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       // Real trades, one row per hour and market (from the sales that become signed receipts), newest first.
       trades: book.trades.map(t => ({ hour: t.hour * 1000, market: t.market, referenceSeconds: t.work / MILLI, usd: t.amount / 1e9, usdPerHour: t.price / 1e6 }))
     }, 200, { 'cache-control': 'public, max-age=5' });
+  }
+  if (what === 'history' && req.method === 'GET') {
+    // The market charts: accepted work per period over all markets.
+    const range = new URL(req.url).searchParams.get('range') ?? '7d';
+    if (!Object.hasOwn(RANGES, range)) return fail(400, `range: ${Object.keys(RANGES).join(', ')}`);
+    const h = await m.history(range as Range);
+    return json({
+      range, from: h.from * 1000, stepSeconds: h.step,
+      points: h.points.map(p => ({
+        at: p.at * 1000, referenceSeconds: p.work / MILLI, usd: p.amount / 1e9, usdPerHour: p.price / 1e6, minUsdPerHour: p.lo / 1e6, maxUsdPerHour: p.hi / 1e6,
+        tasks: Object.fromEntries(Object.entries(p.tasks).map(([k, v]) => [k, v / MILLI])), computers: p.computers / MILLI, readers: (p.work - p.computers) / MILLI
+      }))
+    }, 200, { 'cache-control': 'public, max-age=30' });
   }
   if (what === 'key' && req.method === 'GET') {
     if (!env.RECEIPT_KEY) return fail(501, 'receipts are not signed on this platform');

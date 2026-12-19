@@ -6,7 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { signReceipt, type JobSpec, type Receipt } from '@pagewatt/spec';
 import type { Env } from './http.ts';
-import { Market, type BidRow, type Claim, type NewBid } from './market.ts';
+import { Market, type Range, type BidRow, type Claim, type NewBid } from './market.ts';
 import { marketAdmin, marketDay, marketPaused, setMarketPaused } from './admin-market.ts';
 import type { Sql } from './queue.ts';
 import { refreshSpeeds } from './models.ts';
@@ -79,6 +79,7 @@ export class MarketDO extends DurableObject<Env> {
   tab(payer: string, seller: string) { return this.market.tab(payer, seller); }
 
   book() { return { ...this.market.book(), fee: this.market.fee() }; }
+  history(range: Range) { return this.market.history(range); }
   fee() { return this.market.fee(); }
   setFee(fee: number) { return this.market.setFee(fee); }
 

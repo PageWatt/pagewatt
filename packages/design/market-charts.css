@@ -1,25 +1,50 @@
-/* Market charts (market-charts.ts): price over 7 days and the order book ladder. Shared by the dashboard
-   and pagewatt.com/market/. Colors from the design tokens. */
-.chart { position: relative; margin: 12px 0 14px; display: grid; grid-template-columns: 52px 1fr; grid-template-rows: 200px auto; }
-.chart > figcaption { grid-column: 1 / -1; margin-top: 6px; }
-.chart-y { position: relative; }
+/* Market charts (market-charts.ts): price, value and work over a chosen period, and the order book ladder. Shared by
+   the dashboard and pagewatt.com/market/. Colors from the design tokens; the series colors below were checked for
+   color blindness in this order, on both surfaces. */
+:root { --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600; --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; } }
+:root[data-theme="dark"] { --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; }
+/* Two by two, in blocks of one size; one column where there is no room for two. */
+[data-plot] { container-type: inline-size; }
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 16px; margin-top: 12px; }
+@container (max-width: 620px) { .chart-grid { grid-template-columns: minmax(0, 1fr); } }
+.chart-box { margin: 0; min-width: 0; padding: 18px 20px 16px; border: 1px solid var(--pw-border); border-radius: 12px; background: var(--pw-surface); display: flex; flex-direction: column; }
+.chart-box figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.chart-box h3 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; letter-spacing: 0; }
+.chart-total { font-size: 13px; color: var(--pw-text-muted); font-variant-numeric: tabular-nums; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--pw-text); }
+.chart-legend li { margin: 0; }
+.chart { margin: auto 0 0; padding-top: 18px; display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 170px auto; }
+.chart-y, .chart-plot { position: relative; }
 .chart-y span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--pw-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chart-plot { position: relative; }
+.chart-plot .rule { position: absolute; left: 0; right: 0; height: 1px; background: var(--pw-border); }
 .chart-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.chart .grid { stroke: var(--pw-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.chart .proj { stroke: var(--pw-accent); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .7; }
-.chart .line { fill: none; stroke: var(--pw-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.chart .proj { stroke: var(--chart-1); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .7; }
+.chart .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .chart-x { grid-column: 2; position: relative; height: 22px; }
 .chart-x span { position: absolute; top: 6px; transform: translateX(-50%); font-size: 11px; color: var(--pw-text-muted); white-space: nowrap; }
-.chart-x span.end { transform: translateX(-100%); }
-.chart .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border: 0; background: none; cursor: default; }
-/* The dots are buttons (for hover and keyboard focus): undo any app-wide button look (height, shadow, hover fill). */
-.chart .dot, .chart .dot:hover, .chart .dot:active { min-height: 0; min-width: 0; box-shadow: none; background: none; border-radius: 50%; transform: none; }
-.chart .dot::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--pw-accent); box-shadow: 0 0 0 2px var(--pw-surface); }
-.chart .dot:focus-visible { outline: 2px solid var(--pw-accent); border-radius: 50%; }
-.chart .tip, .ladder .tip { display: none; position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: 240px; padding: 6px 10px; border: 1px solid var(--pw-border); border-radius: 8px; background: var(--pw-surface); color: var(--pw-text); box-shadow: 0 6px 18px rgb(0 0 0 / .12); font-size: 12px; line-height: 1.45; text-align: left; }
-.chart .tip b { display: block; } .chart .tip small { color: var(--pw-text-muted); }
-.chart .dot:hover .tip, .chart .dot:focus-visible .tip { display: block; }
+.chart-x .start { transform: none; } .chart-x .end { transform: translateX(-100%); }
+.chart-note { margin: 4px 0 0; }
+.slot { position: absolute; top: 0; bottom: 0; outline: none; }
+.slot:hover, .slot:focus { background: color-mix(in srgb, var(--pw-text) 6%, transparent); z-index: 2; }
+/* A column: at most 24 px wide, 2 px from its neighbors; 2 px of surface separate stacked parts. */
+.slot .col { position: absolute; left: 0; right: 0; margin: 0 auto; width: calc(100% - 2px); max-width: 24px; min-height: 1px; box-sizing: border-box; padding-top: 2px; background-clip: content-box; }
+.slot .col.last { padding-top: 0; border-radius: 4px 4px 0 0; }
+.slot .dot { position: absolute; left: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; box-shadow: 0 0 0 2px var(--pw-surface); opacity: 0; }
+.slot:hover .dot, .slot:focus .dot, .slot .dot.alone { opacity: 1; }
+.key.line-key { height: 3px; width: 14px; vertical-align: 3px; }
+.slot .tip { display: none; position: absolute; bottom: calc(100% - 40px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 250px; padding: 6px 10px; border: 1px solid var(--pw-border); border-radius: 8px; background: var(--pw-surface); color: var(--pw-text); box-shadow: 0 6px 18px rgb(0 0 0 / .12); font-size: 12px; line-height: 1.5; text-align: left; pointer-events: none; }
+.slot.start .tip { left: 0; transform: none; } .slot.end .tip { left: auto; right: 0; transform: none; }
+.slot .tip b { display: block; } .slot .tip small { color: var(--pw-text-muted); }
+.slot:hover .tip, .slot:focus .tip { display: block; }
+.chart-table { margin-top: 20px; } .chart-table .table-wrap { margin-top: 10px; overflow-x: auto; } .chart-table td, .chart-table th { white-space: nowrap; }
+@media (forced-colors: active) { .slot .col, .slot .dot, .key { forced-color-adjust: none; } }
+.chart-ranges { display: flex; justify-content: flex-end; gap: 4px; }
+.chart-ranges button { min-height: 30px; min-width: 44px; padding: 4px 10px; border: 1px solid var(--pw-border); border-radius: 6px; background: var(--pw-surface); color: var(--pw-text-muted); font: 600 12px var(--pw-font-sans); cursor: pointer; box-shadow: none; }
+.chart-ranges button:hover { color: var(--pw-text); background: var(--pw-surface); }
+.chart-ranges button[aria-pressed=true] { background: var(--pw-accent); border-color: var(--pw-accent); color: var(--pw-on-accent); }
+.chart-ranges button:focus-visible { outline: 2px solid var(--pw-focus); outline-offset: 2px; }
+@media (pointer: coarse) { .chart-ranges button { min-height: 44px; } }
 .ladder { display: grid; gap: 2px; margin: 10px 0; font-size: 13px; }
 .ladder-head, .ladder-row { display: grid; grid-template-columns: 1fr 104px 1fr; align-items: center; gap: 8px; }
 .ladder-head { font-size: 12px; color: var(--pw-text-muted); padding-bottom: 6px; border-bottom: 1px solid var(--pw-border); }

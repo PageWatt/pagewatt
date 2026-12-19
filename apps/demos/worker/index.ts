@@ -1,4 +1,4 @@
-// Serves the two demo sites from dist/<site>/ by host name. /notes.json gives what the market's work has produced
+// Serves two demo sites (and the notes of demo.pagewatt.com) from dist/<site>/ by host name. /notes.json gives what the market's work has produced
 // for the site so far: for each job name, the results by text id. Read from the site's queue at most every 5 minutes.
 
 interface Status { id: string; name: string; state: string; created: number; done: number; tasks: number }
@@ -7,7 +7,9 @@ interface Env { ASSETS: Fetcher; SITES: DurableObjectNamespace }
 
 const SITES: Record<string, { dir: string; id: string; jobs: string[] }> = {
   'poems.pagewatt.com': { dir: 'poems', id: 'poems-pagewatt-com', jobs: ['poem-notes', 'poem-tone'] },
-  'candle.pagewatt.com': { dir: 'candle', id: 'candle-pagewatt-com', jobs: ['candle-summaries'] }
+  'candle.pagewatt.com': { dir: 'candle', id: 'candle-pagewatt-com', jobs: ['candle-summaries', 'candle-questions'] },
+  // Only /notes.json: the pages are served by apps/demo.
+  'demo.pagewatt.com': { dir: 'shared', id: 'demo-pagewatt-com', jobs: ['fable-notes', 'fable-tone'] }
 };
 
 async function notes(env: Env, site: { id: string; jobs: string[] }) {

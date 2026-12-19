@@ -4,7 +4,8 @@
   "name": "pagewatt-demos",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
-  "routes": [{ "pattern": "poems.pagewatt.com", "custom_domain": true }, { "pattern": "candle.pagewatt.com", "custom_domain": true }],
+  "routes": [{ "pattern": "poems.pagewatt.com", "custom_domain": true }, { "pattern": "candle.pagewatt.com", "custom_domain": true },
+    { "pattern": "demo.pagewatt.com/notes.json", "zone_name": "pagewatt.com" }],
   // The platform's site queues, read only: /notes.json serves the two sites' own job results.
   "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue", "script_name": "pagewatt-platform" }] },
   "assets": { "directory": "./dist", "html_handling": "none", "binding": "ASSETS", "run_worker_first": true }

@@ -60,6 +60,10 @@ const SCHEMA = [
   // and each selling site's organization (null: run by the platform, nobody to pay) with its limit per buyer.
   // The last 40 completed leases, for the public market page.
   `CREATE TABLE IF NOT EXISTS latest (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, market TEXT NOT NULL, work INTEGER NOT NULL, amount INTEGER NOT NULL, price INTEGER NOT NULL, own INTEGER NOT NULL, computer INTEGER NOT NULL)`,
+  // Sales added up per six hours, for the charts of long periods (history).
+  `CREATE TABLE IF NOT EXISTS parts (at INTEGER NOT NULL, market TEXT NOT NULL, computer INTEGER NOT NULL, work INTEGER NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY (at, market, computer))`,
+  // Lowest and highest price of each hour's trades, for the price chart.
+  `CREATE TABLE IF NOT EXISTS price_range (hour INTEGER PRIMARY KEY, lo INTEGER NOT NULL, hi INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS own_payers (payer TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
@@ -76,11 +80,25 @@ export interface Claim { id: string; bid: string; site: string; job: string; lim
 export interface HouseBid extends BidRow { daily: number; day: number; template: string }
 /** Trades per hour and market: work (millicredits), what buyers paid (nano-dollars), the average price (µUSD per reference hour). */
 export interface Trade { hour: number; market: string; work: number; amount: number; price: number }
-type Alloc = Map<string, { qty: number; used: number }>;
+/** Market history for the charts: how far back, how long each period is (seconds), how long an answer is kept (ms). */
+const PART = 21_600;
+export const RANGES = {
+  '1d': { back: 86_400, step: 3600, keep: 60_000 }, '7d': { back: 7 * 86_400, step: PART, keep: 300_000 },
+  '30d': { back: 30 * 86_400, step: 86_400, keep: 300_000 }, all: { back: Infinity, step: 86_400, keep: 300_000 }
+} as const;
+export type Range = keyof typeof RANGES;
+/** Work done in one period: by task, and the part done by connected computers (the rest by readers of sites). */
+export interface HistoryPoint { at: number; work: number; amount: number; price: number; lo: number; hi: number; tasks: Record<string, number>; computers: number }
+export interface History { from: number; step: number; points: HistoryPoint[] }
+/** fleet: the part of a bid's quantity that connected computers may take (all of it when absent). */
+type Alloc = Map<string, { qty: number; used: number; fleet?: number; fleetUsed?: number }>;
+const isFleet = (seller: string) => seller.startsWith('fleet-');
 /** One completed lease: work (millicredits) that was accepted and its price. `own`: PageWatt's own bid, for which no money is paid. */
 export interface Fill { at: number; market: string; work: number; amount: number; price: number; own: boolean; by: 'computer' | 'site' }
 /** A house bid waits until it can buy about one lease's worth (millicredits). */
 const HOUSE_LOT = 5000;
+/** What a house bid offers to readers of PageWatt's sites at any time, even when its hour's part is used up, so that opening a page always finds work. */
+const READER_LOT = 10_000;
 /** Hours of its budget a house bid may have waiting at most. */
 const HOUSE_CATCH_UP = 3;
 /** After a seller's device could run nothing of a bid, that pair is left alone for this long (ms), so other bids get the capacity. */
@@ -97,6 +115,9 @@ export class Market {
 
   constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
     for (const q of SCHEMA) this.sql.exec(q);
+    // Hours from before price_range existed: the range of each order's average price in the hour. Runs once.
+    if (!this.sql.exec('SELECT 1 FROM price_range LIMIT 1').length)
+      this.sql.exec(`INSERT INTO price_range (hour, lo, hi) SELECT hour, CAST(ROUND(MIN(amount * 3600.0 / work)) AS INTEGER), CAST(ROUND(MAX(amount * 3600.0 / work)) AS INTEGER) FROM sales WHERE work > 0 GROUP BY hour`);
     // Tabs start on the next full hour: earlier sales were made under other terms (test money) and are owed to nobody.
     if (!direct) this.sql.exec(`DELETE FROM settings WHERE key = 'direct_from'`);
     else this.sql.exec(`INSERT INTO settings (key, value) VALUES ('direct_from', ?) ON CONFLICT (key) DO NOTHING`, String(this.hour() + 3600));
@@ -293,13 +314,16 @@ export class Market {
       let qty = affordable < 1000 ? 0 : Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - out));
       const pace = this.housePace(b);
       if (pace !== null) qty = pace.lot >= Math.min(pace.enough, affordable) ? Math.min(qty, pace.lot) : 0;
+      // With direct payments a house bid costs nothing: readers may always take a little more than the hour's part (see settle).
+      const fleet = pace !== null && this.direct ? qty : undefined;
+      if (fleet !== undefined) qty = Math.max(qty, Math.min(READER_LOT, Math.max(0, (remaining.get(b.id) ?? 0) - out)));
       if (this.direct && qty > 0) {
         // Only capacity of sites that still extend this buyer a tab: a buyer at its limits must not take volume from others.
         qty = Math.min(qty, asks.reduce((s, a) => s + (a.price > b.price || a.id === b.site ? 0 : Math.min(a.qty, this.milliFor(this.room(b.id, a.id), b.price))), 0));
       }
       // Nothing here can run it (see confirm): it must not hold capacity that other bids could use.
       if (qty > 0 && asks.every(a => a.qty <= 0 || a.price > b.price || a.id === b.site || this.isUnfit(b.id, a.id))) qty = 0;
-      return { id: b.id, price: b.price, qty };
+      return { id: b.id, price: b.price, qty, fleet };
     });
     const own = (id: string) => this.direct && this.paysNobody(id);
     const c = clear(bids.filter(b => !own(b.id)), asks);
@@ -310,11 +334,13 @@ export class Market {
     for (const b of bids.filter(b => own(b.id) && b.qty > 0).sort((x, y) => share(x.id) - share(y.id))) {
       if (b.price < lo) continue;
       const site = this.bid(b.id)!.site, top = Math.min(hi, b.price);
-      let want = b.qty, got = 0;
+      let want = b.qty, got = 0, computers = b.fleet ?? Infinity;
       for (const a of [...asks].sort((x, y) => x.price - y.price)) {
         const left = a.qty - (c.asks.get(a.id) ?? 0);
         if (left <= 0 || a.id === site || a.price > top || this.room(b.id, a.id) !== Infinity || this.isUnfit(b.id, a.id)) continue;
-        const q = Math.min(want, left);
+        const q = Math.min(want, left, isFleet(a.id) ? computers : Infinity);
+        if (q <= 0) continue;
+        if (isFleet(a.id)) computers -= q;
         want -= q; got += q; lo = Math.max(lo, a.price);
         c.asks.set(a.id, (c.asks.get(a.id) ?? 0) + q);
         if (want <= 0) break;
@@ -327,6 +353,7 @@ export class Market {
     const total = (o: Array<{ qty: number }>) => o.reduce((s, x) => s + x.qty, 0);
     const alloc = (m: Map<string, number>): Alloc => new Map([...m].map(([id, qty]) => [id, { qty, used: 0 }]));
     this.alloc = { n, price: c.price, bids: alloc(c.bids), asks: alloc(c.asks) };
+    for (const b of bids) { const a = this.alloc.bids.get(b.id); if (a && b.fleet !== undefined) a.fleet = b.fleet; }
     this.recent.unshift({ n, price: c.price, volume: 0, demand: total(bids), supply: total(asks) });
     this.recent.length = Math.min(this.recent.length, 60);
     // Jobs with nothing left and no work out are done (a house bid's job gets a new round instead).
@@ -343,14 +370,14 @@ export class Market {
    * the hour (12 apart), so the book trades all day. lot: millicredits it may buy now; enough: the least worth buying;
    * share: the part of the day's budget already used. Null for other bids.
    */
-  private housePace(b: BidRow): { lot: number; enough: number; share: number; waiting: number } | null {
+  private housePace(b: BidRow): { left: number; lot: number; enough: number; share: number; waiting: number } | null {
     const h = this.sql.exec<{ daily: number; place: number }>('SELECT daily, (SELECT COUNT(*) FROM house x WHERE x.rowid < house.rowid) AS place FROM house WHERE bid = ?', b.id)[0];
     if (!h) return null;
     const used = this.committed(b) - (b.budget - h.daily);
     // A lapsed part lowers the budget (renewHouse) and so counts as used.
     const released = h.daily * Math.max(0, Math.floor((this.now() % 86_400_000 - (h.place % 5) * 720_000) / 3_600_000) + 1) / 24;
     const milli = (nano: number) => Math.floor(nano * HOUR_MILLI / (b.price * 1000 || 1));
-    return { lot: milli(Math.max(0, released - used)), enough: Math.max(1000, Math.min(HOUSE_LOT, milli(h.daily / 24))), share: used / h.daily, waiting: Math.max(0, released - used) / (h.daily / 24) };
+    return { left: Math.max(0, Math.floor(released - used)), lot: milli(Math.max(0, released - used)), enough: Math.max(1000, Math.min(HOUSE_LOT, milli(h.daily / 24))), share: used / h.daily, waiting: Math.max(0, released - used) / (h.daily / 24) };
   }
   /**
    * What a bid offers now. A buyer's bid is its limit. A house bid follows its own backlog: 85% of its base price when
@@ -384,10 +411,11 @@ export class Market {
     for (const [bidId, a] of open) {
       const bid = this.bid(bidId);
       if (!bid || bid.state !== 'open' || bid.site === seller || this.isUnfit(bidId, seller)) continue; // a site never sells to its own bid
-      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM, this.direct ? this.milliFor(this.room(bidId, seller), this.alloc.price) : Infinity);
+      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, isFleet(seller) && a.fleet !== undefined ? a.fleet - (a.fleetUsed ?? 0) : Infinity, MAX_CLAIM, this.direct ? this.milliFor(this.room(bidId, seller), this.alloc.price) : Infinity);
       if (limit <= 0) continue; // this buyer owes this site its limit: another buyer's work, if any
       const id = crypto.randomUUID();
       ask.used += limit; a.used += limit;
+      if (isFleet(seller)) a.fleetUsed = (a.fleetUsed ?? 0) + limit;
       this.sql.exec('INSERT INTO open_claims (id, bid, seller, price, reserved, expires) VALUES (?, ?, ?, ?, ?, ?)',
         id, bidId, seller, this.alloc.price, limit, this.now() + CLAIM_SECONDS * 1000);
       return { id, bid: bidId, site: bid.site, job: bid.job, limit };
@@ -400,7 +428,10 @@ export class Market {
     const c = this.sql.exec<{ bid: string; seller: string; reserved: number }>('SELECT bid, seller, reserved FROM open_claims WHERE id = ? AND lease IS NULL', claimId)[0];
     if (!c) return null;
     const unused = lease ? Math.max(0, c.reserved - cost) : c.reserved;
-    for (const a of [this.alloc.asks.get(c.seller), this.alloc.bids.get(c.bid)]) if (a) a.used = Math.max(0, a.used - unused);
+    for (const a of [this.alloc.asks.get(c.seller), this.alloc.bids.get(c.bid)]) if (a) {
+      a.used = Math.max(0, a.used - unused);
+      if (isFleet(c.seller) && a.fleetUsed) a.fleetUsed = Math.max(0, a.fleetUsed - unused);
+    }
     if (lease) this.sql.exec('UPDATE open_claims SET lease = ?, cost = ? WHERE id = ?', lease, Math.min(cost, c.reserved), claimId);
     else {
       this.sql.exec('DELETE FROM open_claims WHERE id = ?', claimId);
@@ -419,15 +450,19 @@ export class Market {
     this.sql.exec('DELETE FROM open_claims WHERE id = ?', c.id);
     const b = this.bid(c.bid)!;
     const paid = Math.max(0, Math.min(work, c.cost));
+    // A reader's work beyond a house bid's hour is added to its budget: the next hour's part still comes whole.
+    const pace = this.direct && !isFleet(c.seller) ? this.housePace(b) : null, extra = pace ? amountNano(paid, c.price) - pace.left : 0;
+    if (extra > 0) { this.sql.exec('UPDATE bids SET budget = budget + ? WHERE id = ?', extra, b.id); b.budget += extra; }
     const amount = Math.min(amountNano(paid, c.price), Math.max(0, b.budget - b.spent)); // never past the budget
     if (paid <= 0 || amount <= 0) return { amount: 0, fee: 0 };
     const fee = Math.round(amount * this.fee());
     this.sql.exec(`INSERT INTO sales (hour, bid, seller, work, amount, fee) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (hour, bid, seller) DO UPDATE SET work = work + excluded.work, amount = amount + excluded.amount, fee = fee + excluded.fee`,
       this.hour(), c.bid, c.seller, paid, amount, fee);
+    this.sql.exec('INSERT INTO price_range (hour, lo, hi) VALUES (?, ?, ?) ON CONFLICT (hour) DO UPDATE SET lo = MIN(lo, excluded.lo), hi = MAX(hi, excluded.hi)', this.hour(), c.price, c.price);
     this.sql.exec('UPDATE bids SET spent = spent + ? WHERE id = ?', amount, c.bid);
     this.sql.exec('INSERT INTO latest (at, market, work, amount, price, own, computer) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      this.now(), b.market, paid, amount, c.price, this.paysNobody(c.bid) ? 1 : 0, c.seller.startsWith('fleet-') ? 1 : 0);
+      this.now(), b.market, paid, amount, c.price, this.paysNobody(c.bid) ? 1 : 0, isFleet(c.seller) ? 1 : 0);
     this.sql.exec('DELETE FROM latest WHERE id <= (SELECT MAX(id) FROM latest) - 40');
     const from = this.directFrom(), payer = from !== null && this.hour() >= from ? this.payerOf(c.bid) : null;
     if (payer) this.sql.exec('INSERT INTO tabs (payer, seller, used) VALUES (?, ?, ?) ON CONFLICT (payer, seller) DO UPDATE SET used = used + excluded.used', payer, c.seller, amount);
@@ -512,6 +547,52 @@ export class Market {
   fills(): Fill[] {
     return this.sql.exec<{ at: number; market: string; work: number; amount: number; price: number; own: number; computer: number }>(
       'SELECT at, market, work, amount, price, own, computer FROM latest ORDER BY id DESC LIMIT 40').map(({ own, computer, ...f }) => ({ ...f, own: !!own, by: computer ? 'computer' : 'site' }));
+  }
+
+  private historyCache = new Map<Range, { until: number; view: History }>();
+  /**
+   * Accepted work per period over all markets, oldest first (a period without sales has no point). Sales are added up
+   * once into parts of six hours when those are over, so a long range does not read every sale again.
+   */
+  history(range: Range): History {
+    const hit = this.historyCache.get(range);
+    if (hit && hit.until > this.now()) return hit.view;
+    interface Row { at: number; market: string; computer: number; work: number; amount: number }
+    const sums = (size: number, where: string) => `SELECT s.hour - s.hour % ${size} AS at, b.market AS market, s.seller LIKE 'fleet-%' AS computer, SUM(s.work) AS work, SUM(s.amount) AS amount
+      FROM sales s JOIN bids b ON b.id = s.bid WHERE ${where} GROUP BY 1, 2, 3`;
+    const hour = this.hour(), part = hour - hour % PART;
+    const done = Number(this.sql.exec<{ value: string }>(`SELECT value FROM settings WHERE key = 'parts_to'`)[0]?.value ?? 0);
+    if (done < part) {
+      this.sql.exec(`INSERT INTO parts (at, market, computer, work, amount) ${sums(PART, 's.hour >= ? AND s.hour < ?')}`, done, part);
+      this.sql.exec(`INSERT INTO settings (key, value) VALUES ('parts_to', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, String(part));
+    }
+    let { back, step, keep }: { back: number; step: number; keep: number } = RANGES[range];
+    const first = this.sql.exec<{ at: number | null }>('SELECT MIN(at) AS at FROM parts')[0]?.at ?? hour;
+    if (range === 'all') { // longer periods as the history grows, and at least a week of them
+      const days = (hour - first) / 86_400;
+      step *= days > 730 ? 30 : days > 90 ? 7 : 1;
+      back = Math.max(7 * step, hour - hour % step + step - (first - first % step));
+    }
+    const from = hour - hour % step + step - back;
+    const rows = range === '1d' ? this.sql.exec<Row>(sums(3600, 's.hour >= ?'), from)
+      : [...this.sql.exec<Row>('SELECT at, market, computer, work, amount FROM parts WHERE at >= ?', from), ...this.sql.exec<Row>(sums(PART, 's.hour >= ?'), part)];
+    const by = new Map<number, HistoryPoint>();
+    for (const r of rows) {
+      if (r.work <= 0) continue;
+      const at = r.at - r.at % step, task = r.market.split('@')[0]!;
+      const p = by.get(at) ?? { at, work: 0, amount: 0, price: 0, lo: 0, hi: 0, tasks: {}, computers: 0 };
+      p.work += r.work; p.amount += r.amount; p.tasks[task] = (p.tasks[task] ?? 0) + r.work;
+      if (r.computer) p.computers += r.work;
+      by.set(at, p);
+    }
+    const ranges = new Map(this.sql.exec<{ at: number; lo: number; hi: number }>(`SELECT hour - hour % ${step} AS at, MIN(lo) AS lo, MAX(hi) AS hi FROM price_range WHERE hour >= ? GROUP BY 1`, from).map(r => [r.at, r]));
+    const points = [...by.values()].sort((a, b) => a.at - b.at).map(p => {
+      const price = Math.round(p.amount * HOUR_MILLI / (p.work * 1000)), r = ranges.get(p.at);
+      return { ...p, price, lo: Math.min(price, r?.lo ?? price), hi: Math.max(price, r?.hi ?? price) };
+    });
+    const view = { from, step, points };
+    this.historyCache.set(range, { until: this.now() + keep, view });
+    return view;
   }
 
   /** Recent trades, newest hour first: one row per hour and market (no identities). */

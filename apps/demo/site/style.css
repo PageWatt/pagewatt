@@ -67,3 +67,5 @@ pagewatt-search { margin: var(--pw-space-4) 0 var(--pw-space-2); }
   .live button { min-height: 2.5rem; }
   .index li a, .pager a { padding: 0.45rem 0; }
 }
+
+.note { font-size: .9rem; color: var(--pw-text-muted); border-left: 2px solid var(--pw-border-strong); padding-left: .8rem; }

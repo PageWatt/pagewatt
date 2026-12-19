@@ -125,7 +125,7 @@ function gate(): string | null {
 const view: RunnerView = {
   showMeter() {},
   setStatus(title, detail, active) {
-    // The runner speaks for a web page ("earns this site money"); here the earnings go to the organization.
+    // The runner speaks for a web page ("this site may be paid"); here the earnings go to the organization.
     detail = detail?.replace(/this site/g, 'your organization');
     status = { state: active ? 'working' : 'waiting', detail: `${title}${detail ? ` · ${detail}` : ''}` };
     const why = gate();

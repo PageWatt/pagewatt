@@ -94,6 +94,7 @@ fables.forEach((f, i) => {
   writeFileSync(join(dist, 'fables', `${f.slug}.html`), page(`${f.title} · Aesop's Fables`, `
 <article>
 <h1>${esc(f.title)}</h1>
+<p class="note" data-fable="${f.slug}" hidden></p>
 ${f.paragraphs.map(p => `<p>${esc(p)}</p>`).join('\n')}
 ${f.moral ? `<p class="moral">${esc(f.moral)}</p>` : ''}
 </article>

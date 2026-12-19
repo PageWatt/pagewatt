@@ -98,3 +98,15 @@
   for (const ev of ['ready', 'lend', 'stop', 'status']) document.addEventListener(`pagewatt:${ev}`, render);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 })();
+
+// The fable's AI note and tone, computed through the market by readers of other sites and connected computers. Text only, never HTML.
+(async () => {
+  const e = document.querySelector('[data-fable]');
+  const n = e && await fetch('/notes.json').then(r => r.json()).catch(() => null);
+  if (!n) return;
+  const note = n['fable-notes']?.results[e.dataset.fable], tone = n['fable-tone']?.results[e.dataset.fable]?.[0];
+  const parts = [note, tone && `Estimated tone: ${String(tone.label).toLowerCase()} (${Math.round(tone.score * 100)}%).`].filter(Boolean);
+  if (!parts.length) return;
+  e.textContent = `AI note, possibly wrong: ${parts.join(' ')}`;
+  e.hidden = false;
+})();

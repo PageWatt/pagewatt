@@ -1,7 +1,7 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
-import { bookChart, priceChart } from '@pagewatt/design/market-charts';
+import { bookChart, marketCharts } from '@pagewatt/design/market-charts';
 import { toast } from './org.ts';
 import { pagedTable } from './table.ts';
 import { term } from './glossary.ts';
@@ -344,7 +344,7 @@ export async function marketPage(ui: Ui, signedIn = false) {
       <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
       <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour.
       Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
-      ${priceChart(trades)}
+      <div id="charts"></div>
       ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
         ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : ''}
     </div>
@@ -382,6 +382,7 @@ export async function marketPage(ui: Ui, signedIn = false) {
         ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
           <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}
     </div>`;
+  marketCharts(document.getElementById('charts')!, async range => api('GET', `/market/history?range=${range}`));
   const provide = document.getElementById('provide')!;
   if (signedIn) await provideCard(ui, provide);
   if (location.hash === '#provide') provide.scrollIntoView({ block: 'start' });

@@ -43,7 +43,7 @@ Questions and suggestions are discussed on the [forum](https://github.com/PageWa
 | `apps/site` | pagewatt.com: home, docs, market, download |
 | `apps/desktop` | Desktop worker for Windows (one small exe) and Linux (one script) |
 | `apps/overnight` | Overnight mode, which lends a charging device to an organization's private fleet |
-| `apps/admin`, `apps/impact`, `apps/demo`, `apps/cdn`, `apps/testsite` | Admin console, contributor impact, demo, CDN, test site |
+| `apps/admin`, `apps/impact`, `apps/demo`, `apps/demos`, `apps/cdn`, `apps/testsite` | Admin console, contributor impact, demo, two demo sites of the market, CDN, test site |
 | `integrations/mediawiki` | MediaWiki extension |
 | `bench` | Benchmark for measuring jobs in a browser, with recorded results |
 

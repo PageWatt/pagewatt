@@ -116,7 +116,11 @@ describe('house bids', () => {
     for (let k = 0; k < 60; k++) { tick(); const c = m.claim('demo-pagewatt-com'); if (c) { m.confirm(c.id, `P${++n}`, c.limit); m.settle(`P${n}`, c.limit); } }
     expect(start).toBe(145_000);
     expect(offer()).toBeLessThan(95_000);
-    expect(new Set(m.book().fills.map(f => f.price)).size).toBeGreaterThan(3); // the clearing price moved
+    const prices = m.book().fills.map(f => f.price);
+    expect(new Set(prices).size).toBeGreaterThan(3); // the clearing price moved
+    const h = m.history('1d').points[0]!; // and the chart has its range and average
+    expect([h.lo, h.hi]).toEqual([Math.min(...prices), Math.max(...prices)]);
+    expect(h.price).toBeGreaterThan(h.lo); expect(h.price).toBeLessThan(h.hi);
   });
 
   it('catch up on three hours at most after capacity was away', () => {
@@ -148,6 +152,62 @@ describe('house bids', () => {
     expect(m.book().fills).toEqual([]);
     m.settle('L', 2000);
     expect(m.book().fills).toMatchObject([{ work: 2000, price: 97_500, own: true, by: 'site' }]);
+  });
+
+  it('give a history per period for each range of the charts, by task and by kind of device', () => {
+    const { clock, sql, m, bid } = setup();
+    const b2 = m.placeBid({ owner: 'buyer:b', site: 'buyer-b', job: 'j', market: 'text-generation@y#prompt', price: 100_000, budget: 1e9 });
+    const now = Math.floor(clock.t / 3_600_000) * 3600;
+    const sale = (hoursAgo: number, id: string, seller: string, work: number, price: number) =>
+      sql.exec('INSERT INTO sales (hour, bid, seller, work, amount, fee) VALUES (?, ?, ?, ?, ?, 0)', now - hoursAgo * 3600, id, seller, work, amountNano(work, price));
+    sale(0, bid, 'demo-pagewatt-com', 3000, 100_000); sale(0, b2, 'fleet-x', 1000, 200_000);
+    sale(3 * 24 + 2, bid, 's', 1000, 120_000); sale(3 * 24 + 3, bid, 's', 1000, 120_000); // 23:00 and 22:00: one part, one day
+    sale(20 * 24, bid, 's', 1000, 140_000);
+    sale(200 * 24, bid, 's', 1000, 160_000);
+    const points = (r: '1d' | '7d' | '30d' | 'all') => m.history(r).points;
+    expect([points('1d'), points('7d'), points('30d'), points('all')].map(p => p.length)).toEqual([1, 2, 3, 4]);
+    for (const r of ['1d', '7d', '30d', 'all'] as const) { // the period in progress is complete in every range
+      const last = points(r).at(-1)!;
+      expect(last).toMatchObject({ tasks: { 'text-generation': 1000 }, computers: 1000 });
+      expect((last.at - m.history(r).from) % m.history(r).step).toBe(0);
+      expect(points(r).reduce((s, p) => s + p.work, 0)).toBe({ '1d': 4000, '7d': 6000, '30d': 7000, all: 8000 }[r]);
+    }
+    expect(points('1d')[0]).toMatchObject({ work: 4000, tasks: { 'feature-extraction': 3000, 'text-generation': 1000 } });
+    expect(points('1d')[0]!.price).toBeCloseTo(125_000, -2);
+    expect(points('7d')[0]!.work).toBe(2000);
+    // Six hours later the finished part is read from its sum, and nothing is counted twice.
+    clock.t += 6 * 3_600_000;
+    expect(points('7d').map(p => p.work)).toEqual([2000, 4000]);
+    clock.t += 6 * 3_600_000;
+    expect(points('all').reduce((s, p) => s + p.work, 0)).toBe(8000);
+  });
+
+  it('always leave work for readers, on top of the part that computers may take', () => {
+    const clock = { t: 1_800_000_000_000 - (1_800_000_000_000 % DAY) + 3_600_000 }, sql = memorySql();
+    const m = new Market(sql, () => clock.t, true), daily = 24e5; // an hour's part: 3.6 reference seconds at $0.10
+    m.setOwnPayer('org');
+    for (const s of ['demo-pagewatt-com', 'fleet-x']) { m.setSeller(s, 50_000); m.setSellerTerms(s, 'org', 0); }
+    const bid = m.placeHouseBid({ owner: 'buyer:org', payer: 'org', site: 'tales-pagewatt-com', job: 'j', market: 'feature-extraction@x', price: 100_000 }, daily);
+    let n = 0;
+    const work = (seller: string, turns: number) => { // how many turns found work
+      let got = 0;
+      for (let k = 0; k < turns; k++) {
+        clock.t += 10_000; m.observe(seller); m.auction(new Map([[bid, 1e9]]), seller);
+        const c = m.claim(seller);
+        if (!c) continue;
+        got++; m.confirm(c.id, `R${++n}`, c.limit);
+        expect(m.settle(`R${n}`, c.limit)!.amount).toBe(amountNano(c.limit, m.book().fills[0]!.price)); // counted in full
+      }
+      return got;
+    };
+    expect(work('fleet-x', 60)).toBeLessThan(6); // a computer does the hour's part, then waits
+    expect(work('fleet-x', 5)).toBe(0);
+    expect(work('demo-pagewatt-com', 100)).toBeGreaterThanOrEqual(99); // a reader always finds work
+    expect(work('fleet-x', 5)).toBe(0); // and does not open more of it to computers
+    clock.t = clock.t - clock.t % 3_600_000 + 3_600_000;
+    expect(work('fleet-x', 20)).toBeGreaterThan(0); // the next hour's part still comes
+    clock.t = clock.t - clock.t % DAY + DAY - 600_000; // the end of the day
+    expect(work('demo-pagewatt-com', 20)).toBeGreaterThanOrEqual(19);
   });
 
   it('can be cancelled, which takes them off the book', () => {

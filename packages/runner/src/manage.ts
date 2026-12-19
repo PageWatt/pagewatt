@@ -137,7 +137,7 @@ const KIND: Record<string, string> = {
   'text-classification': 'Text labels', 'zero-shot-classification': 'Topic labels', summarization: 'Summaries', 'linear-score': 'Encrypted scores'
 };
 const MODE: Record<string, string> = {
-  own: "this site's own work", exchange: 'for another site', market: 'for a paying customer',
+  own: "this site's own work", exchange: 'for another site', market: 'for a buyer',
   platform: "PageWatt's public-data share", fleet: "your organization's private fleet"
 };
 

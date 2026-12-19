@@ -23,11 +23,15 @@
       <div class="stat"><span class="stat__label">Last price</span><span class="stat__value" data-f="price">–</span><span class="stat__note">Per reference hour, a standard unit equal to the work done by a typical laptop graphics processor in one hour.</span></div>
       <div class="stat"><span class="stat__label">Last 24 hours</span><span class="stat__value" data-f="traded">–</span><span class="stat__note">Value of <span data-f="hours">–</span> reference hours of verified work. PageWatt's own orders are included, although no money is paid for them.</span></div>
       <div class="stat"><span class="stat__label">Open bids</span><span class="stat__value" data-f="bids">–</span><span class="stat__note" data-f="bidsnote">Orders waiting for capacity.</span></div>
-      <div class="stat"><span class="stat__label">Fee</span><span class="stat__value" data-f="fee">–</span><span class="stat__note">Share of each sale kept by PageWatt. Buyers pay sites directly.</span></div>
+      <div class="stat"><span class="stat__label">Last work completed</span><span class="stat__value" data-f="last">–</span><span class="stat__note" data-f="lastnote">Latest batch of tasks accepted.</span></div>
     </div>
+    <p class="market__fee">Buyers pay sites directly. PageWatt keeps <span data-f="fee">0%</span> of each sale.</p>
 
-    <h2 class="h2 impact__h">Price, last 7 days</h2>
-    <div class="market__card" data-price></div>
+    <h2 class="h2 impact__h">Activity</h2>
+    <div data-charts></div>
+
+    <h2 class="h2 impact__h">Markets</h2>
+    <p class="market__lead">Orders for the same task and the same model are grouped.</p>
     <div class="table-wrap"><table><thead><tr><th>Market</th><th>Model</th><th class="num">Price per unit</th><th class="num">Open bids</th></tr></thead><tbody data-markets></tbody></table></div>
 
     <h2 class="h2 impact__h">Order book</h2>

@@ -701,3 +701,5 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 :root[data-theme="dark"] .usecase__pic :is(.u-g) { fill: var(--pw-green-300); }
 :root[data-theme="dark"] .usecase__pic .u-org { stroke: var(--pw-green-300); }
 @media (prefers-reduced-motion: reduce) { .usecase__pic :is(.u-move, .u-pulse) { animation: none; } .usecase__pic .u-move { transform: translate(calc((var(--x1) + var(--x2)) / 2), calc((var(--y1) + var(--y2)) / 2)); } }
+
+.market__fee { margin: var(--pw-space-3) 0 0; font-size: var(--pw-text-sm); color: var(--pw-text-muted); }

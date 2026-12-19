@@ -33,7 +33,7 @@
 <div class="actions"><span class="btn btn--primary btn--sm">Lend compute</span><span class="btn btn--sm">No thanks</span></div>
 <p class="small muted">Model: Xenova/all-MiniLM-L6-v2. Only public content is processed. Powered by PageWatt.</p>
 </div></div>
-<p>The parts in bold and the list of destinations depend on the work that is available, which includes the site's own jobs and the possible uses of its idle capacity (other sites, or "paying customers' jobs on public data (this site is paid)" if the site sells capacity). The banner appears only if the device can run some of this work.</p>
+<p>The parts in bold and the list of destinations depend on the work that is available, which includes the site's own jobs and the possible uses of its idle capacity (other sites, or "buyers' jobs on public data or pseudonymized text fragments (this site may be paid)" if the site sells capacity). The banner appears only if the device can run some of this work.</p>
 <h2>Scope of consent</h2>
 <ul>
 <li>The answer is stored in the local storage of the site. The value <code>yes:own,exchange</code>, for example, lists the uses that were named in the banner.</li>
@@ -43,7 +43,7 @@
 <li>Sites can add a "Lend compute" link that calls <code>PageWatt.start()</code>, and a link that calls <code>PageWatt.stop()</code>. The page can read the reader's choice from <code>PageWatt.state()</code> and from the events <code>pagewatt:lend</code> and <code>pagewatt:stop</code>.</li>
 </ul>
 <h2>Meter</h2>
-<p>The meter is visible for as long as consent is active. It contains a status dot that pulses during computation, a description of the current work ("Working: search index", "Helping another site", "Working for a paying customer"), a progress bar, an <strong>Impact</strong> link to the reader's private contribution page, and the buttons <strong>Pause</strong> and <strong>Stop</strong> ("stop and don't ask again on this site"). When expanded, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>).</p>
+<p>The meter is visible for as long as consent is active. It contains a status dot that pulses during computation, a description of the current work ("Working: search index", "Helping another site", "Working for a buyer"), a progress bar, an <strong>Impact</strong> link to the reader's private contribution page, and the buttons <strong>Pause</strong> and <strong>Stop</strong> ("stop and don't ask again on this site"). When expanded, it also offers <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>).</p>
 <h2>Colors</h2>
 <p>The banner and the meter use light or dark colors according to the setting of the device (<code>prefers-color-scheme</code>). A site can change them by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (the progress bar and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. The <strong>Banner</strong> card of the dashboard also sets the position, size, theme, language (English, French) and heading, as described in <a href="/docs/banner/">Banner customization</a>. The explanation, the buttons and the meter cannot be removed.</p>
 <h2>Rules applied by the runner</h2>

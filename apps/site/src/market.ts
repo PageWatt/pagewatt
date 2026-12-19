@@ -1,7 +1,7 @@
 // pagewatt.com/market/: the live market for anyone, signed in or not. Reads the public GET /v1/market
 // (aggregated book, clearing prices, trades; no identities) and draws the same charts as the dashboard.
 import '@pagewatt/design/market-charts.css';
-import { bookChart, priceChart } from '@pagewatt/design/market-charts';
+import { bookChart, marketCharts } from '@pagewatt/design/market-charts';
 
 const API = 'https://api.pagewatt.com';
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
@@ -18,6 +18,12 @@ interface Market {
   trades?: Array<{ hour: number; market: string; referenceSeconds: number; usd: number; usdPerHour: number }>;
 }
 
+/** Time since, in the largest unit that fits. */
+function ago(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86_400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86_400)} d ago`;
+}
+
 function set(name: string, html: string) { document.querySelectorAll(`[data-f="${name}"]`).forEach(e => { e.innerHTML = html; }); }
 
 function render(m: Market) {
@@ -27,13 +33,16 @@ function render(m: Market) {
   set('traded', usd(m.last24h.usd, 4));
   set('hours', m.last24h.referenceHours.toLocaleString('en-US', { maximumFractionDigits: 3 }));
   set('bids', String(m.markets.reduce((s, x) => s + x.bids, 0)));
-  const open = m.markets.reduce((s, x) => s + x.bids, 0), house = m.book.bids.reduce((s, b) => s + (b.standing ?? 0), 0), n = m.markets.length;
-  set('bidsnote', !open ? 'No order is waiting for capacity.'
-    : `${open === 1 ? 'Order' : 'Orders'} waiting for capacity, in ${n} ${n === 1 ? 'market' : 'markets'}.${house ? ` ${house === open ? (open === 1 ? 'It is a standing order' : 'All are standing orders') : `${house} of them ${house === 1 ? 'is a standing order' : 'are standing orders'}`} of PageWatt, reserved for its own sites and computers.` : ''}`);
+  const open = m.markets.reduce((s, x) => s + x.bids, 0), n = new Set(m.markets.map(x => x.model)).size, last = m.latest?.[0];
+  set('bidsnote', open ? `${open === 1 ? 'Order' : 'Orders'} waiting for capacity, for ${n} ${n === 1 ? 'model' : 'models'}.` : 'No order is waiting for capacity.');
+  set('last', last ? ago(Date.now() - last.at) : '<span class="muted">None yet</span>');
+  set('lastnote', last ? `Latest batch of tasks accepted: ${task(last.market)}, by ${last.by === 'computer' ? 'a connected computer' : 'a reader of a site'}.` : 'Latest batch of tasks accepted.');
   set('fee', `${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`);
 
-  $('[data-price]')!.innerHTML = priceChart(m.trades ?? []);
-  $('[data-markets]')!.innerHTML = m.markets.map(x => `<tr><td>${esc(x.task)}</td><td><code>${esc(x.model)}</code></td>
+  // One row per task and model: prompts that differ are separate markets with the same price per unit.
+  const rows = new Map<string, Market['markets'][number]>();
+  for (const x of m.markets) { const k = `${x.task} ${x.model} ${x.unit}`, r = rows.get(k); if (r) r.bids += x.bids; else rows.set(k, { ...x }); }
+  $('[data-markets]')!.innerHTML = [...rows.values()].map(x => `<tr><td>${esc(x.task)}</td><td><code>${esc(x.model)}</code></td>
     <td class="num">${x.usdPerUnit === null ? '–' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td class="num">${x.bids}</td></tr>`).join('')
     || '<tr><td colspan="4" class="muted">No market is open.</td></tr>';
 
@@ -59,6 +68,11 @@ function render(m: Market) {
 
 export async function start() {
   const status = $('[data-market-status]');
+  const charts = marketCharts($('[data-charts]')!, async range => {
+    const r = await fetch(`${API}/v1/market/history?range=${range}`);
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  });
   const load = async () => {
     try {
       const r = await fetch(`${API}/v1/market`, { cache: 'no-store' });
@@ -70,5 +84,6 @@ export async function start() {
     }
   };
   await load();
+  setInterval(() => { if (!document.hidden) void charts(); }, 60_000);
   setInterval(() => { if (!document.hidden) void load(); }, 10_000);
 }

@@ -414,8 +414,8 @@ export class Runner {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
       const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}`
-        : lease.mode === 'market' ? `Working for a paying customer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
-      const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · earns this site money' : '';
+        : lease.mode === 'market' ? `Working for a buyer: ${describeJob(job)}` : `Working: ${describeJob(job)}`;
+      const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · this site may be paid' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
       const t0 = performance.now(), limit = SLOW_TASK_SECONDS * chunk.length;
