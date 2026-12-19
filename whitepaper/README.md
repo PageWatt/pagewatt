@@ -1,7 +1,7 @@
 # PageWatt whitepaper
 
-`pagewatt.tex` is the protocol paper ("PageWatt: Running AI Jobs on Browsers That Opt In", version 0.1,
-18-Dec-26). Plain `article` class and packages from a standard TeX Live / MiKTeX install (amsmath, amssymb,
+`pagewatt.tex` is the protocol paper ("PageWatt: Running AI Jobs on Browsers That Opt In", version 0.2,
+19-Dec-26). Plain `article` class and packages from a standard TeX Live / MiKTeX install (amsmath, amssymb,
 amsthm, geometry, graphicx, booktabs, tabularx, tikz, microtype, hyperref). No shell-escape.
 
 ## Build

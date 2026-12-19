@@ -1,4 +1,4 @@
-% PageWatt whitepaper, version 0.1, 18-Dec-26.
+% PageWatt whitepaper, version 0.2, 19-Dec-26.
 % Build: tectonic pagewatt.tex   (or: latexmk -pdf pagewatt.tex). See README.md.
 % Standard packages only; no shell-escape.
 \documentclass[11pt,a4paper]{article}
@@ -42,7 +42,7 @@
 
 \title{PageWatt: Running AI Jobs on Browsers That Opt In}
 \author{PageWatt\\ \small\url{https://pagewatt.com}}
-\date{Version 0.1, 18-Dec-26}
+\date{Version 0.2, 19-Dec-26}
 
 \begin{document}
 \maketitle
@@ -65,10 +65,10 @@ The design follows five rules, which are enforced by the software:
   \item \emph{Declarative jobs.} A job names a reviewed runtime and hash-pinned model files. It cannot ship a program.
   \item \emph{Controlled access to data.} Each job declares a privacy level that decides whose browsers may lease it.
   \item \emph{Verification of results.} Results are compared across independent browsers and against hidden known answers.
-  \item \emph{No token.} Contributor credits are non-transferable and have no cash value. Payments are made through a payment processor.
+  \item \emph{No token.} Contributor credits are non-transferable and have no cash value. Buyers pay sellers directly, and the coordinator does not handle the money.
 \end{enumerate}
 
-Section~\ref{sec:model} fixes the vocabulary. Sections~\ref{sec:jobs}--\ref{sec:verify} describe jobs, consent, work distribution and verification. Section~\ref{sec:privacy} gives the threat model and the privacy levels. Sections~\ref{sec:accounting} and~\ref{sec:market} cover accounting and the market, Section~\ref{sec:deploy} deployment, and Section~\ref{sec:limits} the limitations. The protocol version described is 0.1, with job specification \texttt{pagewatt/job@0.2}. A reference implementation exists; it is mentioned only where it determines a constant.
+Section~\ref{sec:model} fixes the vocabulary. Sections~\ref{sec:jobs}--\ref{sec:verify} describe jobs, consent, work distribution and verification. Section~\ref{sec:privacy} gives the threat model and the privacy levels. Sections~\ref{sec:accounting} and~\ref{sec:market} cover accounting and the market, Section~\ref{sec:deploy} deployment, and Section~\ref{sec:limits} the limitations. The job specification described is \texttt{pagewatt/job@0.2}. A reference implementation exists; it is mentioned only where it determines a constant.
 
 % ---------------------------------------------------------------------------
 \section{Model and definitions}\label{sec:model}
@@ -106,7 +106,7 @@ A fixed device class on which each tradable model has a measured \emph{reference
 \end{definition}
 
 \begin{definition}[Receipt]
-A record, signed by the coordinator with Ed25519~\cite{ed25519,rfc8032}, of the work one seller delivered to one bid during one hour, with its price and fee.
+A record, signed by the coordinator with Ed25519~\cite{ed25519,rfc8032}, of the work one seller delivered to one bid during one hour, with the amount owed for it and any fee.
 \end{definition}
 
 Figure~\ref{fig:arch} shows the components. Only the page talks to the coordinator; the worker computes and can fetch nothing but verified model and runtime bytes.
@@ -223,6 +223,12 @@ The cap $\kappa\in(0,100]$ (default 30) bounds the share of wall time spent comp
 r(t) = t\,\frac{100-\kappa}{\kappa},
 \end{equation}
 so that busy time over any burst-and-rest window is at most $\kappa\%$. The CPU fallback is never allowed above 30\%. A model download budget $B$ (default 320\,MB per model per site) is shown in the banner; the person may raise it. A separate \emph{overnight mode} runs only while the device is charging, on an unmetered connection, with the screen kept on and a visible status, and stops within about a second of unplugging.
+
+\subsection{Desktop worker}\label{sec:desktop}
+
+The consent scope and the predicate $G$ above apply to readers of a web page. A \emph{desktop worker} serves people and organizations that choose to lend a computer without keeping a page open. It is a small program that runs the same runner in the computer's own browser, without a window and with a separate, empty profile. It does nothing until the user connects the computer to an account and confirms the connection on the coordinator's dashboard. The computer is then an enrolled device of that organization, with its own revocable credential.
+
+Since there is no visible tab, \emph{visible} and \emph{idle} are replaced by conditions that the user sets for each computer: the kinds of work accepted, the cap $\kappa$, the hours, a minimum time without keyboard or mouse activity (3 minutes by default), and whether work may run on battery or beside a full-screen application (both off by default). An icon in the notification area shows the current state and allows the user to pause the program or close it. The coordinator enforces the kinds of work and the pause at each lease, and the program enforces the other conditions on the device.
 
 \subsection{Identity}
 
@@ -461,9 +467,9 @@ Every job declares one privacy level, and a lease filter $\fn{canLease}(\ell, re
 \end{equation}
 binding organization $o$, member $u$, device $\iota$ and the hash of the runner's key; it is checked on every lease and submit, along with device revocation. Private jobs live only in the organization's queue and are never offered to the exchange or the market. In the hosted end-to-end mode, each device holds a non-extractable ECDH P-256 key; an administrator's browser generates the organization's AES-GCM-256 data key and wraps it per device (ephemeral ECDH, HKDF-SHA-256~\cite{rfc5869}, AES key wrap~\cite{rfc3394}). Inputs and results travel as ciphertext; the coordinator refuses plaintext. In hybrid mode, devices fetch inputs from and post results to the organization's own endpoints, and the coordinator sees only task identifiers and acknowledgements. \emph{Guarantee:} no browser outside the organization's enrolled devices receives a task; in end-to-end mode the coordinator never holds the data key. \emph{Non-guarantee:} enrolled members read what their devices process (they are insiders); the coordinator sees task counts, sizes, timing and which devices worked; a removed device keeps what it already saw (it receives no work after the key rotation that removal triggers). Ciphertexts cannot be compared by the coordinator, so duplicate checks are optional and done by the organization after decryption.
 
-\paragraph{Fragmented.} \emph{Who leases:} any consenting browser. \emph{Inputs:} on the customer's side, text is pseudonymized (addresses, emails, account and card numbers, phone numbers, a customer-supplied entity list, organization names, capitalized name runs and numbers are replaced by placeholders such as \texttt{[NAME\_2]}), split into fragments of at most 400 characters, and interleaved across documents; the mapping never leaves the customer, who restores results. The coordinator refuses fragments above the size limit, with URLs, or with a remaining personal-data pattern. \emph{Guarantee:} a browser receives small fragments, not whole documents, and not the replaced values. \emph{Non-guarantee:} this is not encryption. Heuristics miss some names, rare values and context can identify a person or a company, and tasks that need whole-document context lose quality. It is suitable only for low-sensitivity text.
+\paragraph{Fragmented.} \emph{Who leases:} any consenting browser. \emph{Inputs:} on the customer's side, text is pseudonymized (addresses, emails, account and card numbers, phone numbers, a customer-supplied entity list, organization names, capitalized name runs and numbers are replaced by placeholders such as \texttt{[NAME\_2]}), split into small fragments (400 characters by default, with a limit set by the job and never above 2000), and interleaved across documents; the mapping never leaves the customer, who restores results. The coordinator refuses fragments above the size limit, with URLs, or with a remaining personal-data pattern. \emph{Guarantee:} a browser receives small fragments, not whole documents, and not the replaced values. \emph{Non-guarantee:} this is not encryption. Heuristics miss some names, rare values and context can identify a person or a company, and tasks that need whole-document context lose quality. It is suitable only for low-sensitivity text.
 
-\paragraph{Encrypted.} \emph{Who leases:} consenting browsers whose WebAssembly supports the homomorphic runtime. \emph{Inputs:} CKKS~\cite{ckks} ciphertexts under the customer's key, evaluated with a reviewed build of Microsoft SEAL~\cite{seal}; the only program is \texttt{linear-score} (a weighted sum with rotations and a bias, multiplicative depth one), which covers linear and logistic models and linear heads on embeddings computed by the customer. \emph{Guarantee:} the contributor computes on data it cannot read; inputs and scores stay hidden. \emph{Non-guarantee:} the model's weights and shape, the parameter set, the number of ciphertexts and the timing are visible; no deeper model runs at this level. Evaluation is deterministic, so duplicates compare byte for byte without any key.
+\paragraph{Encrypted.} \emph{Who leases:} consenting browsers whose WebAssembly supports the homomorphic runtime; in the reference implementation, only those of the site's own readers. \emph{Inputs:} CKKS~\cite{ckks} ciphertexts under the customer's key, evaluated with a reviewed build of Microsoft SEAL~\cite{seal}; the only program is \texttt{linear-score} (a weighted sum with rotations and a bias, multiplicative depth one), which covers linear and logistic models and linear heads on embeddings computed by the customer. \emph{Guarantee:} the contributor computes on data it cannot read; inputs and scores stay hidden. \emph{Non-guarantee:} the model's weights and shape, the parameter set, the number of ciphertexts and the timing are visible; no deeper model runs at this level. Evaluation is deterministic, so duplicates compare byte for byte without any key.
 
 A model choice never widens who sees data: the level is a property of the job and is checked on every lease.
 
@@ -501,7 +507,7 @@ where $U_m$ is the market unit in reference units and $\sigma_m$ the reference s
 
 \subsection{Orders}
 
-\emph{Bids} come from buyers (limit price, budget, optional deadline), from sites accelerating their own jobs with cash, and from the operator's disclosed standing orders. A buyer's order is the exact UTF-8 text of $\{v, kid, created, job, inputs, bid\}$, signed with the buyer's own Ed25519 key; the coordinator stores the text and signature, refuses an order older than 24 hours or seen before, and cannot place an order in a buyer's name. \emph{Asks} come from sites selling idle capacity and from organizations selling their devices' idle time, each with a reserve price per reference hour; the quantity offered is a moving-average forecast of the seller's idle lease requests. Sellers outside an organization's fleet receive open-level work only.
+\emph{Bids} come from buyers (limit price, budget, optional deadline), from sites accelerating their own jobs with cash, and from the operator's disclosed standing orders. With direct payments (Section~\ref{sec:payments}), an order of the operator is matched only with sellers to whom nothing is owed, which are its own sites and devices. It is served after all other orders, so it neither changes their price nor takes capacity from them. A buyer's order is the exact UTF-8 text of $\{v, kid, created, job, inputs, bid\}$, signed with the buyer's own Ed25519 key; the coordinator stores the text and signature, refuses an order older than 24 hours or seen before, and cannot place an order in a buyer's name. \emph{Asks} come from sites selling idle capacity and from organizations selling their devices' idle time, each with a reserve price per reference hour; the quantity offered is a moving-average forecast of the seller's idle lease requests. Sellers outside an organization's fleet receive open-level work only.
 
 \subsection{Clearing}
 
@@ -513,7 +519,7 @@ Over the finite set of order prices, let $V^\star=\max_p V(p)$ and $[p_\ell,p_h]
 \begin{equation}
 p^\star = \left\lfloor \tfrac{1}{2}(p_\ell + p_h) \right\rceil.
 \end{equation}
-Every winning bid pays $p^\star$ and every winning ask receives it. Orders are filled best price first; orders at the marginal price share the remainder pro rata in whole millicredits. A uniform price in a frequent batch removes the advantage of speed and of sniping~\cite{budish}, and costs one computation per interval rather than per task. Figure~\ref{fig:auction} illustrates a clearing.
+Every winning bid pays $p^\star$ and every winning ask receives it. Orders are filled best price first; orders at the marginal price share the remainder pro rata in whole millicredits. A uniform price in a frequent batch removes the advantage of speed and of sniping~\cite{budish}, and costs one computation per interval rather than per task. A bid counts in $D$ only for the quantity its buyer can still take from eligible sellers under the limits of Section~\ref{sec:payments}. Figure~\ref{fig:auction} illustrates a clearing.
 
 \begin{figure}[t]
 \centering
@@ -540,9 +546,9 @@ Every winning bid pays $p^\star$ and every winning ask receives it. Orders are f
 
 Winning bids receive allocations for the interval; an idle reader of a winning seller claims part of an allocation and leases at most that much of the bid's job. Only accepted work is paid; rejected tasks are re-queued at no charge, and duplicate checks are paid work, since the buyer pays for verification. For $w$ millicredits at $p^\star$ micro-dollars per reference hour, the amount in nano-dollars and the fee are
 \begin{equation}
-A = \left\lfloor \frac{w\,p^\star}{3600} \right\rfloor,\qquad \mathrm{fee} = \phi A \ \text{(rounded to an integer)},\qquad \phi = 0.001 \text{ by default.}
+A = \left\lfloor \frac{w\,p^\star}{3600} \right\rfloor,\qquad \mathrm{fee} = \phi A \ \text{(rounded to an integer)},\qquad 0 \leq \phi < 1.
 \end{equation}
-All amounts are integers, so every sum is exact.
+The hosted coordinator uses $\phi=0$: buyers pay sellers directly, and there is no payment from which a fee could be taken. All amounts are integers, so every sum is exact.
 
 \subsection{Receipts}
 
@@ -558,11 +564,21 @@ signature = Ed25519.sign(sk, UTF8(JSON.stringify(
 \end{verbatim}
 }
 
-\noindent The fields are serialized in that order, so any party can rebuild the signed bytes. The public key is published. Charges to buyers and payouts to sellers are sums of receipts.
+\noindent The fields are serialized in that order, so any party can rebuild the signed bytes. The public key is published. The amounts that buyers owe to sellers are sums of receipts. A receipt attests the work and its price; it does not attest that the amount was paid.
 
-\subsection{Payments}
+\subsection{Payments}\label{sec:payments}
 
-The coordinator does not take custody of funds. Buyers keep a payment method with a payment processor; accepted work is charged hourly from receipts, capped by the order's budget, once the unbilled total reaches the processor's minimum. Sellers are organizations with connected accounts at the same processor; they are paid weekly for the part of their sales that buyers paid, net of the fee, after a seven-day dispute window. A buyer may contest a charge within that window; refunds go back through the processor. Reconciliation checks that no payer is charged more than its receipts and no payee receives more than was paid in, net of fees. Anonymous readers never receive money.
+The coordinator is an intermediary. It computes the amounts owed from the receipts and records what the two parties declare, and it never receives, holds or sends money. Each seller publishes how it is paid, as a payment link or instructions, and buyers pay it directly by that means.
+
+For a buyer organization $b$ and a selling site $j$, the \emph{tab} is
+\begin{equation}
+T_{bj} = \sum_{\text{receipts } (b,j)} A \;-\; \sum_{\text{confirmed payments } (b,j)} \text{amount}.
+\end{equation}
+Work done for an organization's own sites is owed to nobody. A tab that reaches 5 dollars becomes a \emph{statement}, due within 14 days; a buyer may also pay earlier. The buyer declares a payment with a reference, and the seller confirms it, reports that it did not arrive, or writes the amount off.
+
+Two rules limit the loss of a seller that is not paid. Each seller sets a limit $L_j$ on what one buyer may owe it (10 dollars by default), and the auction and the dispatch stop matching that pair when $T_{bj}$ plus the work in progress reaches $L_j$. A buyer with an overdue statement for which no payment was declared has its bids stopped in the whole market until it is dealt with. Once a payment is declared, only the pair concerned remains limited, so a seller that does not answer cannot exclude a buyer from the market. The coordinator does not guarantee payment, and the remaining risk for each seller is at most $L_j$ per buyer.
+
+Readers of websites never receive money, and the platform holds no payment details for them.
 
 % ---------------------------------------------------------------------------
 \section{Deployment}\label{sec:deploy}
@@ -575,12 +591,12 @@ The same protocol runs in three arrangements, which differ in who must be truste
   \item[Self-hosted.] An organization runs the coordinator inside its own network. Models and the runtime may be served from an internal mirror; every file is still checked against its pinned hash, so a mirror cannot substitute bytes. No exchange or market traffic crosses the boundary. Air-gapped operation needs no outside service.
 \end{description}
 
-The runner, the job specification, the presets, the result widgets and a single-site coordinator are open source. A browser extension holding one shared model cache, and with one global consent setting, is planned; today browsers partition caches per site, so a model is downloaded once per site.
+The reference implementation, including the runner, the job specification, the presets, the result widgets, the desktop worker and the coordinator, is open source under the Apache License 2.0. A browser extension holding one shared model cache, and with one global consent setting, is planned; today browsers partition caches per site, so a model is downloaded once per site.
 
 % ---------------------------------------------------------------------------
 \section{Reference implementation}\label{sec:impl}
 
-A reference implementation of version 0.1 exists. The runner is a small script (tens of kilobytes compressed, models excluded) that loads runtimes lazily inside its worker. Three runtimes are approved: ONNX Runtime Web through Transformers.js~\cite{ort,transformersjs}, llama.cpp~\cite{llamacpp} compiled to WebAssembly for GGUF language models, and WebLLM~\cite{webllm} with a reviewed list of compiled model libraries. The coordinator runs on a serverless edge platform with one durable object per site queue, per private fleet and for the market. Presets in use include sentence embeddings (MiniLM~\cite{minilm,sbert}) for semantic search, speech recognition (Moonshine~\cite{moonshine} and Whisper~\cite{whisper}) for transcription, image captioning and OCR (Florence-2~\cite{florence2}), image embeddings (CLIP~\cite{clip}), and prompt jobs on small instruction-tuned language models~\cite{qwen25}. Measurements on reference hardware fix the reference speeds and the device limits; they are published separately and will change as more devices are measured.
+A reference implementation exists. The runner is a small script (tens of kilobytes compressed, models excluded) that loads runtimes lazily inside its worker. Three inference runtimes are approved: ONNX Runtime Web through Transformers.js~\cite{ort,transformersjs}, llama.cpp~\cite{llamacpp} compiled to WebAssembly for GGUF language models, and WebLLM~\cite{webllm} with a reviewed list of compiled model libraries. Encrypted jobs use a fourth reviewed program, the homomorphic evaluator of Section~\ref{sec:privacy}. The desktop worker of Section~\ref{sec:desktop} exists for Windows and Linux. The coordinator runs on a serverless edge platform with one durable object per site queue, per private fleet and for the market. Presets in use include sentence embeddings (MiniLM~\cite{minilm,sbert}) for semantic search, speech recognition (Moonshine~\cite{moonshine} and Whisper~\cite{whisper}) for transcription, image captioning and OCR (Florence-2~\cite{florence2}), image embeddings (CLIP~\cite{clip}), and prompt jobs on small instruction-tuned language models~\cite{qwen25}. Measurements on reference hardware fix the reference speeds and the device limits; they are published separately and will change as more devices are measured.
 
 % ---------------------------------------------------------------------------
 \section{Limitations and open problems}\label{sec:limits}
@@ -594,7 +610,8 @@ A reference implementation of version 0.1 exists. The runner is a small script (
   \item \textbf{Differences between privacy levels.} Fragmentation leaks what its heuristics miss and is not encryption. Homomorphic evaluation is limited to depth-one linear scoring. Private fleets trust their members.
   \item \textbf{Device and energy cost.} Work uses power and, on battery, charge. The cap bounds the share of time, not the energy. Model downloads repeat per site until a shared cache exists.
   \item \textbf{Economics.} The value of one visit's work is modest and depends strongly on the task. Reference speeds come from a small number of devices and will be revised.
-  \item \textbf{Legal.} Payouts to sites and organizations raise money-transmission and tax questions. The reference deployment keeps its payment path in test mode until they are settled.
+  \item \textbf{Payment risk.} Buyers pay sellers directly and after the work, so a seller can lose up to the limit it set for each buyer. An organization can also register again under another identity. The coordinator records disagreements about payments but does not settle them.
+  \item \textbf{Legal.} The tax and contractual obligations of a sale rest with the buyer and the seller, and vary between countries.
 \end{enumerate}
 
 % ---------------------------------------------------------------------------
