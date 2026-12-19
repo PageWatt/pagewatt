@@ -17,9 +17,19 @@
 <p class="lead">The PageWatt extension for Chrome and Edge applies one choice to every website that uses PageWatt, and keeps one shared copy of the AI models that these websites download.</p>
 </header>
 <article class="prose">
-<div class="note"><p>The extension is being reviewed by Microsoft Edge Add-ons and is not in the Chrome Web Store. In the meantime it can be <a href="#install">installed by hand</a>.</p></div>
+<div class="note"><p>The extension is available for Microsoft Edge in the <a href="https://microsoftedge.microsoft.com/addons/detail/pagewatt/haneomdpcjmeennofjdfndkllpnhncpf">Edge Add-ons store</a>. It is not in the Chrome Web Store, and is <a href="#by-hand">installed by hand</a> in Chrome.</p></div>
 <h2>Purpose</h2>
 <p>Browsers keep the data of each website separate. Without the extension, a reader answers the request of each website, and a model used by ten websites is downloaded ten times. The extension is optional, and PageWatt works without it.</p>
+<h2 id="background">Difference from the desktop worker</h2>
+<p>The extension does not work in the background and runs no AI tasks itself. Tasks run only in the pages of websites that use PageWatt, while such a page is open and visible. When the page is closed or hidden, work stops. On other websites, and when the browser is closed, nothing runs.</p>
+<p>The <a href="/download/">desktop worker</a> is a separate program with a different role. It runs tasks on a computer without any page being open, within the limits and hours set by its owner. Neither of the two requires the other.</p>
+<div class="table-wrap"><table>
+<tr><th></th><th>Browser extension</th><th>Desktop worker</th></tr>
+<tr><td>Role</td><td>Stores one choice and one copy of the models for all websites</td><td>Runs tasks on the computer</td></tr>
+<tr><td>When tasks run</td><td>While a page that uses PageWatt is open and visible</td><td>While the program is running, within the limits set by its owner</td></tr>
+<tr><td>Work in the background</td><td>No</td><td>Yes</td></tr>
+<tr><td>PageWatt account</td><td>Not required</td><td>Required</td></tr>
+</table></div>
 <h2>The choice</h2>
 <div class="table-wrap"><table>
 <tr><th>Option</th><th>Effect</th></tr>
@@ -30,15 +40,17 @@
 <p>The other rules of the <a href="/docs/consent/">consent banner and meter</a> do not change. The meter is visible on each page, work stops when the page is hidden, and phones and tablets do not take part. A website on which <strong>Stop</strong> was pressed does not start again by itself. When the choice is withdrawn in the extension, work stops at once on every open page where it was based on that choice.</p>
 <h2>Shared models</h2>
 <p>The extension downloads model files from Hugging Face at the exact version named by a job, and keeps a file only if its SHA-256 hash is the expected one. The page checks the hash again before using the file. The extension stores these files but does not run them. The space used is limited to 2 GB by default, and the files that have not been used for the longest time are deleted first. The AI runtimes, about 22 MB, are still stored separately for each website.</p>
-<h2 id="install">Installation by hand</h2>
-<p>Chrome and Edge install extensions with one click only from their stores. The package below is installed in developer mode, on a computer:</p>
+<h2 id="install">Installation</h2>
+<p>In Microsoft Edge on a computer, the extension is installed from its page in the <a href="https://microsoftedge.microsoft.com/addons/detail/pagewatt/haneomdpcjmeennofjdfndkllpnhncpf">Edge Add-ons store</a>, and is then updated automatically.</p>
+<h3 id="by-hand">Installation by hand</h3>
+<p>The extension is not in the Chrome Web Store. In Chrome, the package below is installed in developer mode, on a computer. The same steps work in Edge:</p>
 <ol>
 <li>Download <a href="/downloads/pagewatt-extension.zip" download>pagewatt-extension.zip</a> and extract it into a folder that will be kept. The browser loads the extension from this folder each time it starts.</li>
 <li>Open <code>chrome://extensions</code> in Chrome, or <code>edge://extensions</code> in Edge.</li>
 <li>Turn on <strong>Developer mode</strong>.</li>
 <li>Click <strong>Load unpacked</strong> and select the folder that contains <code>manifest.json</code>. The extension then opens its page, where a choice can be saved.</li>
 </ol>
-<p>An extension installed in this way is not updated automatically. A new version is installed by replacing the files in the folder and clicking the reload button on the extensions page. The browser may show a reminder about developer mode when it starts. When a store version is installed later, this copy should be removed first.</p>
+<p>An extension installed in this way is not updated automatically. A new version is installed by replacing the files in the folder and clicking the reload button on the extensions page. The browser may show a reminder about developer mode when it starts. This copy should be removed before the store version is installed.</p>
 <h2 id="permissions">Permissions and privacy</h2>
 <ul>
 <li>The extension has no access to the content of websites or to the browsing history. Its only permissions are to store data in the browser and to use more storage space than usual.</li>

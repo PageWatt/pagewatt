@@ -60,7 +60,9 @@ The platform runs locally with `wrangler dev` (see `apps/platform/README.md`). T
 coordinator instead of the hosted one, see [Self-hosting](https://pagewatt.com/docs/self-hosting/).
 The desktop worker builds on Windows with `node apps/desktop/build.mjs` (no SDK needed).
 The browser extension (`apps/extension`, one choice and one model cache for every site) builds with
-`pnpm --filter @pagewatt/extension run build`.
+`pnpm --filter @pagewatt/extension run build`. It is published in the
+[Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/pagewatt/haneomdpcjmeennofjdfndkllpnhncpf).
+It does not work in the background: tasks run only in open, visible pages of sites that use PageWatt.
 
 ## Code signing policy
 
