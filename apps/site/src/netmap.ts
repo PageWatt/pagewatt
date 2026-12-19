@@ -177,8 +177,8 @@ export function netmap(canvas: HTMLCanvasElement) {
         ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
         ctx.strokeStyle = C[p.kind]; ctx.lineWidth = 2; ctx.stroke();
       } else {
-        // Task: a solid square.
-        ctx.rect(x - 4, y - 4, 8, 8); ctx.fillStyle = C[p.kind]; ctx.fill();
+        // Task: a solid circle.
+        ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = C[p.kind]; ctx.fill();
       }
     }
     // Organization coordinator, above its packets
