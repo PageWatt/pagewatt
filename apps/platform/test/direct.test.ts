@@ -242,4 +242,14 @@ describe('direct payments', () => {
     expect(p.market.tab(lab.id, other.site).used).toBeGreaterThan(0);
     expect(await payProblem(p.env, lab.id)).toContain('Agree to pay');
   });
+
+  it('does not show the email address that names a personal organization to the other party', async () => {
+    const p = platform(), news = await p.seller('News', 'news.example', 0.05);
+    const person = await p.owners.ownerFor('someone@example.org');
+    p.pass(2 * HOUR);
+    p.bid(person.id, 0.2); p.round([news.site]); await p.hour();
+    const seen = JSON.stringify(await p.call(news.id, 'GET', ''));
+    expect(seen).toContain(`Account ${person.id.slice(0, 8)}`);
+    expect(seen).not.toContain('someone@example.org');
+  });
 });

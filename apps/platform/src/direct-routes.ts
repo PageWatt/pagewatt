@@ -31,11 +31,12 @@ async function notify(env: Env, org: string, subject: string, text: string) {
 }
 
 /** Names shown on tabs: a site by its domain, devices by their organization, a buyer by its buyer name. */
-async function names(env: Env, tabs: Array<{ payer: string; seller: string; payee: string }>) {
+/** Names shown to the other party. A personal organization is named after its email address, which is never shown to others. */
+async function names(env: Env, tabs: Array<{ payer: string; seller: string; payee: string }>, admin = false) {
   const db = d1(env.DB!), site = new Map<string, string>(), org = new Map<string, string>();
   for (const id of new Set(tabs.flatMap(t => [t.payer, t.payee]))) {
     const name = (await db.first<{ name: string }>('SELECT name FROM buyers WHERE owner = ?', id))?.name ?? (await db.first<{ name: string }>('SELECT name FROM orgs WHERE id = ?', id))?.name;
-    org.set(id, name ?? 'Deleted organization');
+    org.set(id, !name ? 'Deleted organization' : name.includes('@') && !admin ? `Account ${id.slice(0, 8)}` : name);
   }
   for (const t of tabs) if (!site.has(t.seller)) {
     const domain = (await db.first<{ domain: string }>('SELECT domain FROM sites WHERE id = ?', t.seller))?.domain;
@@ -96,7 +97,7 @@ export async function runDirect(env: Env, now = Date.now()) {
 /** GET /v1/admin/money in direct mode. */
 export async function directAdminView(env: Env) {
   const db = d1(env.DB!), direct = new Direct(db), tabs = (await direct.tabs()).sort((a, b) => b.owed - a.owed).slice(0, 100);
-  const payments = await db.all<PaymentRow>('SELECT * FROM direct_payments ORDER BY created DESC LIMIT 50'), n = await names(env, [...tabs, ...payments]);
+  const payments = await db.all<PaymentRow>('SELECT * FROM direct_payments ORDER BY created DESC LIMIT 50'), n = await names(env, [...tabs, ...payments], true);
   const label = (t: { payer: string; seller: string }) => ({ buyer: n.org(t.payer), payer: t.payer, site: n.site(t.seller) });
   return {
     mode: 'direct', enabled: true, statementUsd: STATEMENT_CENTS / 100, dueDays: DUE_DAYS, totals: await direct.totals(),
