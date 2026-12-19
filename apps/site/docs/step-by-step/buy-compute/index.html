@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Process a public dataset (step by step) · PageWatt docs</title>
-<meta name="description" content="This guide explains how to order the embedding or transcription of public data on the market, where the work is charged hourly and recorded in signed receipts.">
+<meta name="description" content="This guide explains how to order the embedding or transcription of public data on the market, where the work is recorded in signed receipts and paid directly to the sites.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -39,23 +39,24 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
 <h1>Process a public dataset</h1>
-<p class="lead">This guide explains how to order the embedding or transcription of public data on the market, where the work is charged hourly and recorded in signed receipts.</p>
+<p class="lead">This guide explains how to order the embedding or transcription of public data on the market, where the work is recorded in signed receipts and paid directly to the sites.</p>
 </header>
 <article class="prose">
 <p class="muted small">For buyers.</p>
 <figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/buy"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/buy</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>New order</h4><div class="sbs-row"><span class="sbs-mut">Job: Embed text</span><span class="sbs-in">dickens-index</span></div><span class="sbs-in">{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best…&quot;}</span><div class="sbs-row"><span class="sbs-mut">Max price · Budget $ · Deadline</span><span class="sbs-btn sbs-btn--p">Sign and send</span></div></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>Requirements</b><ul><li>Data that is publicly accessible</li><li>A payment card</li></ul></div></div>
+<div class="sbs-meta"><div><b>Time</b>20 minutes</div><div><b>Requirements</b><ul><li>Data that is publicly accessible</li><li>A means of paying online or by bank transfer</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
 <li><h3>Open Buy compute</h3><p>Log in at <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a>. In the top menu, press <strong>Buy compute</strong>.</p></li>
 <li><h3>Create a buyer profile</h3><p>Enter a name or organization and press <strong>Become a buyer</strong>.</p></li>
-<li><h3>Add a card</h3><p>In the top menu, open <strong>Billing</strong> and press <strong>Add a card on Stripe</strong>. The card details are stored by Stripe and are not visible to PageWatt.</p><p class="sbs-check">"Card:" is followed by the brand and last four digits of the card.</p></li>
+<li><h3>Accept the agreement for buyers</h3><p>In the menu, open <strong>Billing</strong>, tick the agreement and press <strong>Accept</strong>. The buyer agrees to pay each site directly for the accepted work, within 14 days of a statement.</p><p class="sbs-check">"Accepted. Orders can now be placed." is displayed.</p></li>
 <li><h3>Create a signing key</h3><p>In <strong>Buy compute</strong>, under <strong>Signing keys</strong>, enter a label such as <code>laptop</code> and press <strong>Create a key</strong>. The browser downloads a key file, which must be kept safe because it can be used to place orders in the buyer's name.</p></li>
 <li><h3>Fill in the order</h3><p>Under <strong>New order</strong>, choose the <strong>Job</strong> (embed or transcribe), enter a short name and paste the inputs. Each input is one line of JSON that includes the public page from which it was taken.</p><div class="code"><div class="code__head"><span>json</span></div><pre><code>{&quot;ref&quot;: &quot;https://www.gutenberg.org/ebooks/98&quot;, &quot;input&quot;: &quot;It was the best of times, it was the worst of times...&quot;}</code></pre></div></li>
 <li><h3>Set the price and budget</h3><p><strong>Max price</strong> is the highest price per unit that the buyer accepts. The last price is shown under <strong>Market</strong>. <strong>Budget $</strong> is the maximum total amount.</p></li>
 <li><h3>Sign and send the order</h3><p>Select the key file in <strong>Your key file</strong>. Press <strong>Sign and send</strong>.</p><p class="sbs-check">the order appears under "Orders". The first orders of a buyer are reviewed by a person and have the status "in review".</p></li>
 <li><h3>Follow the execution</h3><p>The page of the order shows the amount spent, the completed tasks and the hourly receipts.</p></li>
+<li><h3>Pay the sites</h3><p>A statement is sent by email when the amount owed to a site reaches $5. Under <strong>Billing</strong>, press <strong>Pay</strong> next to the site, pay with its link or instructions, then press <strong>I have paid</strong>. The site confirms the payment.</p></li>
 </ol>
 <h2>Troubleshooting</h2>
 <dl><dt><strong>The order is refused</strong></dt><dd>A sample page could not be read anonymously. Only public pages are accepted.</dd><dt><strong>No work is done</strong></dt><dd>The maximum price may be below the reserve prices of the sellers, which are shown in the order book under Market.</dd></dl>

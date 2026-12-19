@@ -56,6 +56,9 @@ Apply the migration first: `npx wrangler d1 migrations apply pagewatt --remote`.
   "Admin console" link (`platformAdmin` in `/v1/me`). Falls back to `PROTECTED_ACCOUNTS` when unset. A shortcut only:
   admin.pagewatt.com stays behind Cloudflare Access and the admin token.
 - Purge: the hourly cron erases organizations and accounts 30 days after their deletion (2 and 5 per run).
+- `SETTLEMENT` (a var in `wrangler.jsonc`): `direct` means that buyers pay sites themselves and the platform only
+  keeps the amounts owed (`src/direct.ts`, `src/direct-routes.ts`). Without it, the Stripe Connect code is used
+  (`src/pay.ts`, `src/money.ts`), which accepts test keys only. Work sold before the first full hour in direct mode is owed to nobody.
 - `connect_closures` lists Stripe Connect accounts of purged organizations: close them in the Stripe dashboard and
   set `closed` (`UPDATE connect_closures SET closed = 1 WHERE stripe_account = '…'`).
 - Sole owner locked out (lost phone and recovery codes): check identity out of band, then

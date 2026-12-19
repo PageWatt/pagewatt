@@ -31,8 +31,8 @@ order.download("results.jsonl")
 ```
 
 `order.status()` gives the state (review, live, rejected, cancelled, killed), spend and the hourly
-signed receipts. The first orders of a new buyer are reviewed by a person. A saved payment method is required
-(payments are currently in Stripe test mode).
+signed receipts. The first orders of a new buyer are reviewed by a person. The agreement for buyers must be
+accepted under Billing in the dashboard. Buyers pay the sites directly for accepted work.
 
 ## LiteLLM
 

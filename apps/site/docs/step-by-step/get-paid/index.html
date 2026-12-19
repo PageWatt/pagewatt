@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Set up payouts (step by step) · PageWatt docs</title>
-<meta name="description" content="This guide sets up weekly payments for sold capacity to a bank account, through Stripe.">
+<title>Get paid by buyers (step by step) · PageWatt docs</title>
+<meta name="description" content="This guide explains how buyers pay a site directly for the capacity it has sold, and how the payments are confirmed.">
 <!--@head-->
 <style>
 .sbs-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--pw-space-3);margin:var(--pw-space-4) 0}
@@ -38,24 +38,24 @@
 <main id="main" class="docs-main" data-doc>
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><a href="/docs/step-by-step/">Step by step</a></nav>
-<h1>Set up payouts</h1>
-<p class="lead">This guide sets up weekly payments for sold capacity to a bank account, through Stripe.</p>
+<h1>Get paid by buyers</h1>
+<p class="lead">This guide explains how buyers pay a site directly for the capacity it has sold, and how the payments are confirmed.</p>
 </header>
 <article class="prose">
 <p class="muted small">For website owners.</p>
-<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/billing"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/billing</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Getting paid</h4><div class="sbs-row"><span class="sbs-mut">Country</span><span class="sbs-in">France</span><span class="sbs-btn sbs-btn--p">Set up payouts with Stripe</span></div><span class="sbs-mut">Earned · Paid by buyers · Ready to send · Sent</span></div></div></figure>
-<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>Requirements</b><ul><li>A site that sells capacity</li><li>Bank details and proof of identity, for Stripe</li></ul></div></div>
+<figure class="sbs-shot" aria-label="Mock screenshot of dashboard.pagewatt.com/billing"><div class="sbs-shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>dashboard.pagewatt.com/billing</span></div><div class="sbs-shot__body"><div class="sbs-card"><h4>Getting paid</h4><div class="sbs-row"><span class="sbs-mut">Payment link</span><span class="sbs-in">https://</span><span class="sbs-btn sbs-btn--p">Save</span></div><span class="sbs-mut">Buyer · Work sold · Received · Owed to you</span></div></div></figure>
+<div class="sbs-meta"><div><b>Time</b>10 minutes</div><div><b>Requirements</b><ul><li>A verified site or enrolled devices</li><li>A payment link (for example from Stripe or PayPal) or bank transfer details</li></ul></div></div>
 
 <h2>Steps</h2>
 <ol class="steps">
-<li><h3>Open Billing</h3><p>In the top menu, press <strong>Billing</strong>.</p></li>
-<li><h3>Choose the country</h3><p>Under <strong>Getting paid</strong>, choose the <strong>Country</strong>.</p></li>
-<li><h3>Press Set up payouts with Stripe</h3><p>A page of Stripe opens, which asks for personal and bank details. The funds are held by Stripe and not by PageWatt.</p></li>
-<li><h3>Return to the dashboard</h3><p>After the last step, Stripe returns to the Billing page.</p><p class="sbs-check">"payouts on" and a link to the Stripe dashboard are displayed. If the status is "setup not finished", press Continue setup.</p></li>
-<li><h3>Wait for the payout</h3><p>Payouts are made every Monday for work that buyers have paid for and whose dispute period has ended.</p></li>
+<li><h3>Create a payment link</h3><p>Use any payment service available in your country. With Stripe, create a payment link where the customer chooses the amount. With PayPal, use a PayPal.me link. A bank transfer needs no link.</p></li>
+<li><h3>Open Billing</h3><p>In the menu, press <strong>Billing</strong> and find <strong>Getting paid</strong>.</p></li>
+<li><h3>Enter the payment details</h3><p>Paste the link in <strong>Payment link</strong>, or write how to pay in <strong>Instructions</strong>. Buyers of your capacity see both.</p></li>
+<li><h3>Set the limit per buyer</h3><p>Enter the most that one buyer may owe each of your sites, $10 by default, and press <strong>Save</strong>. This is the most that can be lost if a buyer does not pay. When it is reached, the market stops assigning work from this buyer to the site.</p><p class="sbs-check">"Saved." is displayed. Capacity can now be sold.</p></li>
+<li><h3>Confirm the payments</h3><p>An email is sent when a buyer declares a payment. Check that the money has arrived, then press <strong>Received</strong> next to the buyer, or <strong>Not received</strong>.</p><p class="sbs-check">the amount appears under "Received" and the amount owed goes down.</p></li>
 </ol>
 <h2>Troubleshooting</h2>
-<dl><dt><strong>"Ready to send" remains at zero</strong></dt><dd>Buyers are charged hourly, and the amounts become available after the dispute period.</dd></dl>
+<dl><dt><strong>A buyer does not pay</strong></dt><dd>An unpaid statement becomes overdue after 14 days, and all bids of the buyer then stop. PageWatt does not collect debts or cover losses.</dd><dt><strong>A buyer paid without declaring it</strong></dt><dd>The payment can be entered by the site itself, next to the buyer.</dd><dt><strong>An invoice is requested</strong></dt><dd>Invoices, taxes and refunds are handled between the buyer and the site. The signed receipts show the work and the amounts.</dd></dl>
 <h2>Related guides</h2>
 <ul><li><a href="/docs/step-by-step/verify-receipt/">Verify a receipt</a></li></ul>
 </article>

@@ -75,9 +75,9 @@
         <ul class="list-check">
           <li><b>Units.</b> Each combination of task and model has its own market. Prices are stated per 1 million tokens for embeddings and per hour of audio for transcription<!--@if crowdTranscription--> (crowd-verified transcription processes each piece three times and is priced accordingly)<!--@endif-->. Other tasks are priced per 1 million characters, per hour of audio or per 1,000 images. All markets are based on the reference second, a standard unit of GPU work.</li>
           <li><b>Limits.</b> New buyers can have orders of up to $100 open in total. Trusted buyers can place orders of up to $10,000 each.</li>
-          <li><b>Charges.</b> Verified work is charged in hourly batches, up to the budget of the order. No prepaid balance is required.</li>
-          <li><b>Payment.</b> The card is registered on a page hosted by Stripe, which also manages invoices and payment methods. PageWatt does not receive card details.</li>
-          <li><b>Disputes.</b> A buyer can contest a batch within a set period by supplying evidence. Refunds are made through Stripe.</li>
+          <li><b>Amounts owed.</b> Only verified work is counted, up to the budget of the order. The amounts owed to each site are added up from signed hourly receipts. No prepaid balance is required.</li>
+          <li><b>Payment.</b> The buyer pays each site directly, with the payment link or the instructions given by that site. A statement is sent when the amount owed to a site reaches $5, and is payable within 14 days. PageWatt does not receive the money or any card details.</li>
+          <li><b>Limits per site.</b> Each site sets the most that one buyer may owe it, $10 by default. Work continues on other sites when this limit is reached. Invoices, taxes and refunds are handled between the buyer and the site.</li>
         </ul>
       </div>
     </div>
@@ -105,7 +105,7 @@
 <!--@endif-->        <details><summary>How long does an order take?</summary><div class="faq__a"><p>The time depends on the price offered and on the number of idle readers on selling sites. The service is intended for batch processing and is not suited to real-time use. Bids remain open until the budget is spent, the deadline is reached or the order is cancelled.</p></div></details>
         <details><summary>How accurate are the results?</summary><div class="faq__a"><p>The results are those of small models. Verification detects falsified results but does not measure the quality of a model, since two browsers running the same model produce the same errors. Samples should be checked before a new combination of task and model is used on a large scale.</p></div></details>
         <details><summary>Can PageWatt place orders on behalf of a buyer?</summary><div class="faq__a"><p>No. Orders are authenticated with the buyer's signing key, of which PageWatt holds only the public part. A signed order cannot be sent twice, and orders more than 24 hours old are refused.</p></div></details>
-        <details><summary>What is the fee?</summary><div class="faq__a"><p>The fee is 0.1% of each sale by default. It is deducted from the seller's share as a Stripe application fee. The buyer pays the clearing price.</p></div></details>
+        <details><summary>What is the fee?</summary><div class="faq__a"><p>PageWatt takes no fee. The buyer pays the clearing price to the site. The payment service chosen by the site may charge the site its own fees.</p></div></details>
       </div>
     </div>
   </section>

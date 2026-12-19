@@ -23,6 +23,8 @@
 // (this device's wrapped keys + the idle choice). POST /v1/fleet/token {device, contributor, secret}: a paired
 // device (overnight app, no dashboard session) trades its refresh secret for a fleet token.
 
+import { sellProblem } from './pay.ts';
+import { syncSeller } from './direct-routes.ts';
 import type { CreateJobRequest, LeaseRequest, LeaseResponse, SubmitRequest } from '@pagewatt/spec';
 import { deviceId, isPublicDeviceKey, isWrappedKey, type WrappedKey } from '@pagewatt/fleet/crypto';
 import type { Db } from './db.ts';
@@ -363,10 +365,13 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
     const b = await body<{ idle?: string; usdPerHour?: number }>(req);
     if (b?.idle !== 'idle' && b?.idle !== 'sell') return fail(400, 'idle: idle (default) or sell');
     if (b.idle === 'sell' && (typeof b.usdPerHour !== 'number' || !(b.usdPerHour > 0) || b.usdPerHour > 100)) return fail(400, 'usdPerHour: your reserve price per reference hour (above 0, at most 100)');
+    const unpaid = b.idle === 'sell' ? await sellProblem(env, me.org) : null;
+    if (unpaid) return fail(409, unpaid);
     const s = await fleet.settings(me.org);
     await fleet.setIdle(me.org, b.idle);
     // Selling: the fleet's pseudo site becomes a market seller (open-level jobs only); earnings go to the organization.
     await env.MARKET.get(env.MARKET.idFromName('global')).setSeller(s.site, b.idle === 'sell' ? Math.round(b.usdPerHour! * 1e6) : null);
+    if (b.idle === 'sell') await syncSeller(env, s.site);
     return json({ ok: true, idle: b.idle });
   }
   if (sub === 'jobs') {

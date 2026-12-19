@@ -30,6 +30,8 @@ import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spe
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
 import { d1 } from './db.ts';
+import { Direct } from './direct.ts';
+import { isDirect } from './direct-routes.ts';
 import { body, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { houseRoutes } from './house.ts';
 import { Ledger } from './ledger.ts';
@@ -132,6 +134,11 @@ async function alerts(env: Env, a: AdminDb, deep: boolean): Promise<Alert[]> {
 
   const review = await a.ordersInReview();
   if (review.n) out.push({ level: 'warning', code: 'review', title: `${review.n} order${review.n > 1 ? 's' : ''} awaiting review`, detail: `Oldest waiting since ${new Date(review.oldest!).toISOString().slice(0, 16).replace('T', ' ')} UTC.`, link: '#/review' });
+
+  if (isDirect(env) && env.DB) {
+    const t = await new Direct(d1(env.DB)).totals();
+    if (t.overdue) out.push({ level: 'warning', code: 'payments-overdue', title: `${t.overdue} overdue payment${t.overdue > 1 ? 's' : ''} from buyers to sites`, detail: 'The bids of these buyers are stopped until they pay.', link: '#/money' });
+  }
 
   const m = marketDO(env);
   if (deep) {
@@ -248,7 +255,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
       const who = (owner: string) => { const b = owner.startsWith('buyer:') ? names.get(owner.slice(6)) : undefined; return b ? { name: b.name, email: b.email, state: b.state } : null; };
       const last = v.book.last;
       return json({
-        fee: v.fee, maxFee: MAX_MARKET_FEE, paused: v.paused, usdPerReferenceHour: last === null ? null : last / 1e6,
+        fee: v.fee, maxFee: isDirect(env) ? 0 : MAX_MARKET_FEE, paused: v.paused, usdPerReferenceHour: last === null ? null : last / 1e6,
         book: { bids: v.book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: v.book.asks.map(x => ({ usdPerHour: x.price / 1e6, sellers: x.n, forecastSeconds: Math.round(x.supply / 1000) })) },
         recent: v.book.recent.map(r => ({ interval: r.n, at: r.n * 10_000, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / 1000, demandSeconds: r.demand / 1000, supplySeconds: r.supply / 1000 })),
         bids: v.bids.map(b => ({ id: b.id, owner: b.owner, buyer: who(b.owner), site: b.site, job: b.job, market: b.market, task: b.task, model: b.model, state: b.state, usdPerHour: b.price / 1e6, budgetUsd: b.budget / 1e9, spentUsd: b.spent / 1e9, deadline: b.deadline, created: b.created })),
@@ -273,7 +280,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     }
     if (what === 'controls' && !p3) {
       const [sw, paused, fee] = await Promise.all([a.switches(), m.isPaused().catch(() => null), m.fee().catch(() => null)]);
-      return json({ paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped, fee, maxFee: MAX_MARKET_FEE, budget: await budgetState(env), budgetUsd: await budgetUsd(env) });
+      return json({ paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped, fee, maxFee: isDirect(env) ? 0 : MAX_MARKET_FEE, budget: await budgetState(env), budgetUsd: await budgetUsd(env) });
     }
     if (what === 'alerts' && !p3) return json({ at: Date.now(), alerts: await alerts(env, a, true) });
     if (what === 'audit' && !p3) {
@@ -336,6 +343,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     return json({ ok: true, marketPaused: input.paused });
   }
   if (p3 === 'fee' && !p4 && req.method === 'PUT') {
+    if (isDirect(env)) return fail(409, 'Buyers pay sites directly: there is no fee to set.');
     const fee = input.fee;
     const before = await m.fee();
     if (typeof fee !== 'number' || !(await m.setFee(fee))) return fail(400, `fee: a fraction from 0 to ${MAX_MARKET_FEE} (0.001 = 0.1%)`);

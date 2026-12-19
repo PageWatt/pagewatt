@@ -1,0 +1,172 @@
+// Direct payments: routes and hourly run (direct.ts holds the rules). Used when SETTLEMENT is "direct".
+//
+// Organization (dashboard session; billing.view to read, billing.manage to change):
+//   GET  /v1/me/money                            mode "direct": terms, how we are paid, tabs we owe and are owed, payments
+//   POST /v1/me/money/terms                      agree to pay sites directly (needed before bidding)
+//   PUT  /v1/me/money/details {link?, note?, limitUsd?}        how buyers pay us, and how much one buyer may owe each site
+//   POST /v1/me/money/pay {site, payee, cents, reference?}     "I have paid this site"
+//   POST /v1/me/money/payments/:id/(confirm|reject)            the site's answer
+//   POST /v1/me/money/record {buyer, site, cents, kind}        the site records a payment it received (paid) or writes it off (waived)
+// Admin (pay.ts): GET /v1/admin/money, POST /v1/admin/money/run, as with Stripe.
+
+import { sendEmail } from './auth.ts';
+import { d1 } from './db.ts';
+import { cleanDetails, Direct, DUE_DAYS, STATEMENT_CENTS, type PaymentRow, type Tab } from './direct.ts';
+import { body, fail, json, type Env } from './http.ts';
+import { Money } from './money.ts';
+
+const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
+const dashboard = (env: Env) => (env.DASHBOARD_ORIGIN ?? 'https://dashboard.pagewatt.com').replace(/\/$/, '');
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export const isDirect = (env: Pick<Env, 'SETTLEMENT'>) => env.SETTLEMENT === 'direct';
+
+/** Emails the people who manage an organization's billing (nothing without an email key). */
+async function notify(env: Env, org: string, subject: string, text: string) {
+  if (!env.RESEND_API_KEY) return;
+  const to = await d1(env.DB!).all<{ email: string }>(`SELECT o.email FROM members m JOIN owners o ON o.id = m.owner WHERE m.org = ? AND m.role IN ('owner', 'billing')`, org);
+  const full = `${text}\n\n${dashboard(env)}/billing\n\nThe payment is made between the buyer and the site. PageWatt does not receive or send it.`;
+  const html = `<p>${full.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n\n/g, '</p><p>')}</p>`;
+  await Promise.allSettled(to.map(p => sendEmail(env, p.email, subject, full, html)));
+}
+
+/** Names shown on tabs: a site by its domain, devices by their organization, a buyer by its buyer name. */
+async function names(env: Env, tabs: Array<{ payer: string; seller: string; payee: string }>) {
+  const db = d1(env.DB!), site = new Map<string, string>(), org = new Map<string, string>();
+  for (const id of new Set(tabs.flatMap(t => [t.payer, t.payee]))) {
+    const name = (await db.first<{ name: string }>('SELECT name FROM buyers WHERE owner = ?', id))?.name ?? (await db.first<{ name: string }>('SELECT name FROM orgs WHERE id = ?', id))?.name;
+    org.set(id, name ?? 'Deleted organization');
+  }
+  for (const t of tabs) if (!site.has(t.seller)) {
+    const domain = (await db.first<{ domain: string }>('SELECT domain FROM sites WHERE id = ?', t.seller))?.domain;
+    site.set(t.seller, domain ?? (t.seller.startsWith('fleet-') ? `Devices of ${org.get(t.payee)}` : t.seller));
+  }
+  return { site: (id: string) => site.get(id) ?? id, org: (id: string) => org.get(id) ?? id };
+}
+
+/** Tells the market who is paid for a site's work and its limit per buyer (after selling starts). */
+export async function syncSeller(env: Env, site: string) {
+  if (!isDirect(env) || !env.DB) return;
+  const t = await new Direct(d1(env.DB)).sellerTerms(site);
+  await marketDO(env).directSync({ terms: [[site, t.org, t.limit]] });
+}
+
+/** Hourly: receipts become tabs, statements go out, overdue buyers stop, the market's copies are refreshed. */
+export async function runDirect(env: Env, now = Date.now()) {
+  const db = d1(env.DB!), direct = new Direct(db, () => now), money = new Money(db, null), m = marketDO(env);
+  const info = await m.directInfo();
+  let imported = 0;
+  for (let from = await money.lastHour(), i = 0; i < 20; i++) {
+    const page = await m.receiptsFrom(from, 1000);
+    imported += await money.importReceipts(page, info.from);
+    if (page.length < 1000) break;
+    from = page[page.length - 1]!.hour;
+  }
+  const payers: Array<[string, string]> = [];
+  for (const b of info.unknown) { const p = await direct.payerOf(b.owner); if (p) payers.push([b.bid, p]); }
+  const terms: Array<[string, string | null, number]> = [];
+  for (const site of info.sellers) { const t = await direct.sellerTerms(site); terms.push([site, t.org, t.limit]); }
+  await m.directSync({ payers, terms, paid: await direct.paidTotals() });
+
+  const s = await direct.statements();
+  let stopped = 0;
+  for (const payer of new Set(s.overdue.map(t => t.payer))) {
+    const sites = await db.all<{ id: string }>('SELECT id FROM sites WHERE org = ?', payer);
+    stopped += await m.cancelOwners([`buyer:${payer}`, ...sites.map(x => `site:${x.id}`)]);
+  }
+  const n = await names(env, [...s.issued, ...s.newlyOverdue]), owed = (t: Tab) => usd(Math.floor(t.owed / 1e7));
+  for (const t of s.issued) await notify(env, t.payer, `PageWatt: ${owed(t)} to pay to ${n.site(t.seller)}`,
+    `${owed(t)} is owed to ${n.site(t.seller)} for work bought in the PageWatt market. Please pay the site directly within ${DUE_DAYS} days, then mark the payment as sent in Billing.`);
+  for (const t of s.newlyOverdue) await notify(env, t.payer, `PageWatt: the payment to ${n.site(t.seller)} is overdue`,
+    `The payment of ${owed(t)} to ${n.site(t.seller)} is overdue. Open bids have been stopped. New bids can be placed once the payment is marked as sent in Billing.`);
+  return { mode: 'direct', imported, statements: s.issued.length, overdue: s.overdue.length, bidsStopped: stopped };
+}
+
+/** GET /v1/admin/money in direct mode. */
+export async function directAdminView(env: Env) {
+  const db = d1(env.DB!), direct = new Direct(db), tabs = (await direct.tabs()).sort((a, b) => b.owed - a.owed).slice(0, 100);
+  const payments = await db.all<PaymentRow>('SELECT * FROM direct_payments ORDER BY created DESC LIMIT 50'), n = await names(env, [...tabs, ...payments]);
+  const label = (t: { payer: string; seller: string }) => ({ buyer: n.org(t.payer), payer: t.payer, site: n.site(t.seller) });
+  return {
+    mode: 'direct', enabled: true, statementUsd: STATEMENT_CENTS / 100, dueDays: DUE_DAYS, totals: await direct.totals(),
+    tabs: tabs.map(t => ({ ...label(t), usedUsd: t.used / 1e9, paidUsd: t.paid / 1e9, owedUsd: t.owed / 1e9, due: t.due, overdue: t.overdue, sent: !!t.sent, rejected: !!t.rejected, payable: t.payable })),
+    payments: payments.map(p => ({ ...label(p), id: p.id, usd: p.cents / 100, kind: p.kind, state: p.state, created: p.created }))
+  };
+}
+
+async function view(env: Env, org: string) {
+  const direct = new Direct(d1(env.DB!));
+  const [d, owe, owed, out, received] = await Promise.all([
+    direct.details(org), direct.tabs({ payer: org }), direct.tabs({ payee: org }), direct.payments({ payer: org }), direct.payments({ payee: org })]);
+  const n = await names(env, [...owe, ...owed, ...out, ...received]);
+  // How to pay a site is shown only to buyers that have a tab with it.
+  const payees = new Map<string, { link: string | null; note: string | null; limitUsd: number }>();
+  for (const id of new Set(owe.map(t => t.payee))) { const x = await direct.details(id); payees.set(id, { link: x.link, note: x.note, limitUsd: x.limitCents / 100 }); }
+  const tab = (t: Tab) => ({
+    site: t.seller, siteName: n.site(t.seller), usedUsd: t.used / 1e9, paidUsd: t.paid / 1e9, owedUsd: t.owed / 1e9, openCents: t.openCents, due: t.due, overdue: t.overdue,
+    sent: t.sent && { id: t.sent.id, usd: t.sent.cents / 100, reference: t.sent.reference, created: t.sent.created },
+    rejected: t.rejected && { id: t.rejected.id, usd: t.rejected.cents / 100, created: t.rejected.created }
+  });
+  const payment = (p: PaymentRow) => ({ id: p.id, siteName: n.site(p.seller), buyer: n.org(p.payer), usd: p.cents / 100, kind: p.kind, state: p.state, reference: p.reference, created: p.created });
+  return {
+    mode: 'direct', statementUsd: STATEMENT_CENTS / 100, dueDays: DUE_DAYS, terms: d.terms,
+    details: { link: d.link, note: d.note, limitUsd: d.limitCents / 100 },
+    paying: { tabs: owe.map(t => ({ ...tab(t), payee: t.payee, ...payees.get(t.payee)! })), payments: out.map(payment) },
+    earning: { tabs: owed.map(t => ({ ...tab(t), payer: t.payer, buyer: n.org(t.payer), limitUsd: d.limitCents / 100 })), payments: received.map(payment) }
+  };
+}
+
+/** /v1/me/money/… for a member who may already view (GET) or manage (other methods) billing. */
+export async function directRoutes(req: Request, env: Env, org: string, what: string | undefined, id: string | undefined, act: string | undefined,
+  log: (what: string, detail?: string) => Promise<void>): Promise<Response> {
+  const db = d1(env.DB!), direct = new Direct(db), m = marketDO(env);
+  /** The market learns of a confirmed payment at once; if that fails, the hourly run repeats it. */
+  const tellMarket = async (p: PaymentRow) => {
+    try { await m.directSync({ paid: [[p.payer, p.seller, await direct.paidTotal(p.payer, p.seller)]] }); } catch (e) { console.log('direct payment sync', (e as Error).message); }
+  };
+
+  if (!what && req.method === 'GET') return json(await view(env, org));
+  if (what === 'terms' && req.method === 'POST') {
+    await direct.acceptTerms(org);
+    await log('billing.terms', 'agreed to pay sites directly');
+    return json({ ok: true });
+  }
+  if (what === 'details' && req.method === 'PUT') {
+    const d = cleanDetails(await body(req));
+    if ('error' in d) return fail(400, d.error);
+    await direct.setDetails(org, d);
+    const sites = [...await db.all<{ id: string }>('SELECT id FROM sites WHERE org = ? AND verified = 1', org), ...await db.all<{ id: string }>('SELECT site AS id FROM fleet_settings WHERE org = ?', org)];
+    if (sites.length) await m.directSync({ terms: sites.map(s => [s.id, org, d.limitCents * 1e7] as [string, string, number]) });
+    await log('billing.details', `${d.link ? new URL(d.link).host : 'instructions'}, limit ${usd(d.limitCents)} per buyer and site`);
+    return json({ ok: true });
+  }
+  if (what === 'pay' && req.method === 'POST') {
+    const r = await body<{ site?: string; payee?: string; cents?: number; reference?: string }>(req);
+    const p = await direct.declare(org, String(r?.site ?? ''), String(r?.payee ?? ''), r?.cents, r?.reference);
+    if ('error' in p) return fail(409, p.error);
+    const n = await names(env, [p]);
+    await log('billing.paid', `${usd(p.cents)} to ${n.site(p.seller)}`);
+    await notify(env, p.payee, `PageWatt: a payment of ${usd(p.cents)} was sent to you`,
+      `${n.org(org)} reports a payment of ${usd(p.cents)} for work done by ${n.site(p.seller)}. Please check that it arrived, then confirm it or report it as not received in Billing.`);
+    return json({ id: p.id }, 201);
+  }
+  if (what === 'payments' && id && (act === 'confirm' || act === 'reject') && req.method === 'POST') {
+    const received = act === 'confirm', p = await direct.decide(id, org, received);
+    if ('error' in p) return fail(409, p.error);
+    if (received) await tellMarket(p);
+    const n = await names(env, [p]);
+    await log(received ? 'billing.received' : 'billing.notreceived', `${usd(p.cents)} from ${n.org(p.payer)}`);
+    await notify(env, p.payer, `PageWatt: ${n.site(p.seller)} ${received ? 'received' : 'did not receive'} your payment`, received
+      ? `${n.site(p.seller)} confirmed your payment of ${usd(p.cents)}.`
+      : `${n.site(p.seller)} reports that your payment of ${usd(p.cents)} did not arrive. Please check it with your payment provider and contact the site.`);
+    return json({ ok: true, state: p.state });
+  }
+  if (what === 'record' && req.method === 'POST') {
+    const r = await body<{ buyer?: string; site?: string; cents?: number; kind?: string }>(req);
+    const p = await direct.record(org, String(r?.buyer ?? ''), String(r?.site ?? ''), r?.cents, r?.kind);
+    if ('error' in p) return fail(409, p.error);
+    await tellMarket(p);
+    await log(p.kind === 'paid' ? 'billing.received' : 'billing.waived', `${usd(p.cents)} from ${(await names(env, [p])).org(p.payer)}`);
+    return json({ ok: true }, 201);
+  }
+  return fail(404, 'not found');
+}

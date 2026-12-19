@@ -35,7 +35,8 @@ export async function buyPage(ui: Ui) {
         <p>Run AI jobs on <b>public content</b> (embeddings, transcription…) with the idle capacity of readers on sites that sell it.
         You bid a price; a batch auction every 10 seconds decides who works for whom. You pay only for accepted work, and every hour of it
         comes with a receipt signed by PageWatt.</p>
-        <div class="notice small"><b>Test mode.</b> No real payments are made yet. Budgets are for testing until payments are enabled (first in Stripe test mode).</div>
+        <div class="notice small"><b>Payment.</b> Accepted work is paid directly to the sites that processed it. PageWatt calculates the amounts and takes no fee.
+        The amounts owed and the payment details of each site are listed in <a href="/billing" data-nav>Billing</a>.</div>
         <p class="small muted">Rules: inputs must come from public pages anyone can open without logging in. No personal data. A new buyer's
         first orders are checked by a person before they run.</p>
         <form class="row" id="become"><input type="text" name="name" placeholder="Your name or organization" required maxlength="80"><button class="primary">Become a buyer</button></form>
@@ -57,9 +58,10 @@ export async function buyPage(ui: Ui) {
     <ol class="steps">
       <li class="${keys.length ? 'done' : 'now'}"><b>1. Create a signing key</b><span>A small file saved on your computer, used to sign your orders.</span></li>
       <li class="${keys.length ? 'now' : ''}"><b>2. Place an order</b><span>Pick a task, upload public inputs, set a max price and a budget.</span></li>
-      <li><b>3. Watch it run</b><span>Readers' browsers process the order. Only accepted results are charged, and receipts are signed.</span></li>
+      <li><b>3. Watch it run</b><span>Readers' browsers process the order. Only accepted results are counted, and receipts are signed.</span></li>
     </ol>
-    <div class="notice small"><b>Test mode:</b> budgets are play money until payments are switched on.
+    ${me.payProblem && me.buyer.state !== 'blocked' ? `<div class="notice"><b>Orders cannot be placed yet.</b> ${esc(me.payProblem)} <a href="/billing" data-nav>Open Billing</a></div>` : ''}
+    <div class="notice small">Accepted work is paid directly to the sites that processed it, from <a href="/billing" data-nav>Billing</a>.
       ${me.limits.maxOpenUsd ? `Until your account is trusted, open orders may total ${usd(me.limits.maxOpenUsd, 0)} (now ${usd(me.limits.openBudgetUsd)}).` : ''}</div>
     <div class="card">
       <h2>Orders</h2>
@@ -254,7 +256,7 @@ export async function orderPage(ui: Ui, id: string) {
       <table>
         <tr><th>Progress</th><td><div class="bar"><i style="width:${pct}%"></i></div><span class="small muted">${st ? `${st.done} of ${st.tasks} tasks · ${st.verified ?? 0} double-checked` : '—'}</span></td></tr>
         <tr><th>Bid</th><td>up to ${usd(o.usdPerHour, 2)} per reference hour${o.bid ? ` · ${esc(BID[o.bid.state] ?? o.bid.state)}` : ''}</td></tr>
-        <tr><th>Spent</th><td>${usd(o.bid?.spentUsd ?? 0, 6)} of ${usd(o.budgetUsd)} <span class="small muted">(test mode)</span></td></tr>
+        <tr><th>Spent</th><td>${usd(o.bid?.spentUsd ?? 0, 6)} of ${usd(o.budgetUsd)}</td></tr>
         <tr><th>Deadline</th><td>${when(o.deadline)}</td></tr>
         <tr><th>Market</th><td><code class="small">${esc(o.market)}</code></td></tr>
         <tr><th>Results</th><td><a href="${esc(results)}" target="_blank" rel="noopener">${esc(results)}</a> <span class="small muted">(JSON, pages with ?after=&lt;seq&gt;)</span></td></tr>
@@ -266,7 +268,7 @@ export async function orderPage(ui: Ui, id: string) {
       <h2>Receipts</h2>
       <p class="small muted">One per hour and selling site, signed by PageWatt (Ed25519). Check them against the key at
       <a href="https://api.pagewatt.com/v1/market/key">api.pagewatt.com/v1/market/key</a>.</p>
-      ${o.receipts.length ? `<table><tr><th>Hour</th><th>Seller</th><th>Work</th><th>Paid</th><th>Signed</th></tr>
+      ${o.receipts.length ? `<table><tr><th>Hour</th><th>Seller</th><th>Work</th><th>Amount</th><th>Signed</th></tr>
         ${o.receipts.map((r: any) => `<tr><td>${when(r.receipt.hour * 1000)}</td><td>${esc(r.receipt.seller)}</td><td>${(r.receipt.work / 1000).toFixed(1)} s</td>
           <td>${usd(r.receipt.amount / 1e9, 6)}</td><td>${r.signature ? 'yes' : 'soon'}</td></tr>`).join('')}</table>`
         : '<p class="muted small">There are no receipts yet. They are issued about an hour after the work.</p>'}
@@ -300,7 +302,7 @@ export async function marketPage(ui: Ui) {
     <h1>Market</h1>
     <p class="muted">Readers' idle browser capacity, sold by the sites they read, to buyers running AI jobs on public content.
     A batch auction runs at most every ${m.interval} seconds, when a selling site's reader is ready to lend while bids are open.
-    Everyone pays the same clearing price. The fee is ${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of each sale.</p>
+    Everyone pays the same clearing price. ${m.fee ? `The fee is ${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of each sale.` : 'Buyers pay the sites directly, and no fee is taken.'}</p>
     <div class="card">
       <h2>Last price</h2>
       <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>

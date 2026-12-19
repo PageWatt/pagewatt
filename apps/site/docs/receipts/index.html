@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Receipts · PageWatt docs</title>
-<meta name="description" content="The receipts issued by PageWatt for work traded on the market: fields, units, signature, verification, and their use in charges and payouts.">
+<meta name="description" content="The receipts issued by PageWatt for work traded on the market: fields, units, signature, verification, and their use in payments.">
 <!--@head-->
 </head>
 <body>
@@ -14,7 +14,7 @@
 <header>
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Reference</span></nav>
 <h1>Receipts</h1>
-<p class="lead">A receipt records one hour of trading between a bid and a seller. It is signed with Ed25519. Charges and payouts are calculated as sums of receipts.</p>
+<p class="lead">A receipt records one hour of trading between a bid and a seller. It is signed with Ed25519. The amounts that buyers owe to sites are calculated as sums of receipts.</p>
 </header>
 <article class="prose">
 <h2>Fields (v2)</h2>
@@ -27,7 +27,7 @@
   seller: string;   // site id
   work: number;     // accepted work, millicredits (thousandths of a reference second)
   amount: number;   // paid by the buyer, nano-dollars
-  fee: number;      // platform fee, nano-dollars (the seller gets amount - fee)
+  fee: number;      // platform fee, nano-dollars (0: the seller gets the whole amount)
 }</code></pre></div>
 <p>The work done in an hour may be priced in several auctions, each at its own clearing price. The average price is <code>amount ÷ work</code>.</p>
 <h2>Signature</h2>
@@ -36,11 +36,11 @@
 <li>A receipt is written when all assignments of the hour have been settled, about 1 hour and 4 minutes after the start of the hour, and is signed by an hourly process of the market. Until then, its <code>signature</code> is <code>null</code>.</li>
 <li>The public key is available at <code>GET /v1/market/key</code>. Receipts can be verified with <code>verifyReceipt</code> from <code>@pagewatt/spec</code> or with the <a href="/docs/tutorials/verify-receipt/">stand-alone script</a>.</li>
 </ul>
-<h2>Charges and payouts</h2>
+<h2>Payments</h2>
 <ul>
-<li><strong>Buyers</strong> are charged every hour on the basis of receipts, up to the budget of the order. Stripe manages invoices and saved payment methods.</li>
-<li><strong>Sellers</strong> are paid weekly through Stripe Connect, after the dispute period. They receive the amount less the fee, and can follow payouts in the Stripe Express dashboard.</li>
-<li>Only verified work is paid for. Rejected tasks return to the queue at no charge.</li>
+<li><strong>Buyers</strong> owe each site the sum of its receipts. A statement is sent when this amount reaches $5, and is payable within 14 days. The buyer pays the site directly and declares the payment in the dashboard.</li>
+<li><strong>Sellers</strong> confirm the payments they receive, or report that a payment has not arrived. They receive the whole amount, since PageWatt takes no fee.</li>
+<li>Only verified work is paid for. Rejected tasks return to the queue at no cost to the buyer.</li>
 <li>All amounts are integers (nano-dollars, millicredits), so that sums are exact.</li>
 </ul>
 </article>

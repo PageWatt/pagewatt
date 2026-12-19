@@ -62,7 +62,8 @@ import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompt
 import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
 import { PROMPT_TEMPLATES } from '@pagewatt/spec';
 import { buyRoutes } from './buy.ts';
-import { payRoutes, runBilling } from './pay.ts';
+import { payRoutes, runBilling, sellProblem } from './pay.ts';
+import { syncSeller } from './direct-routes.ts';
 import { sellRoutes } from './sell.ts';
 import { adminRoutes, leaseHold, scheduledRollup } from './admin.ts';
 import { isBuyerSite } from './buyers.ts';
@@ -326,7 +327,10 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
     const no = need('site.manage'); if (no) return no;
     const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > 100)) return fail(400, 'usdPerHour: a price above 0 and at most 100, or null to stop selling');
+    const unpaid = reserve !== null ? await sellProblem(env, site.org) : null;
+    if (unpaid) return fail(409, unpaid);
     await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6));
+    if (reserve !== null) await syncSeller(env, site.id);
     sellCache.delete(site.id);
     await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : `reserve $${reserve} per reference hour`);
     return json({ ok: true, usdPerHour: reserve });
@@ -813,6 +817,7 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
     const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0))) return fail(400, 'usdPerHour: a positive price, or null');
     await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6));
+    if (reserve !== null) await syncSeller(env, id);
     sellCache.delete(id);
     return json({ ok: true, site: id, usdPerHour: reserve });
   }

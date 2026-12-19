@@ -11,12 +11,13 @@ import type { BidInfo } from './market-do.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { denied, type Action } from './iam.ts';
 import type { Site } from './owners.ts';
-import { canPay } from './pay.ts';
+import { payProblem } from './pay.ts';
+import { isDirect } from './direct-routes.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
 
-/** Most a site may have open in speedrun bids, in USD, while money is in test mode. */
+/** Most a site may have open in speedrun bids, in USD. */
 export const SPEEDRUN_LIMIT_USD = 100;
 /** Highest price per reference hour (the same cap as buyers' orders). */
 const MAX_USD_PER_HOUR = 100;
@@ -88,7 +89,7 @@ export async function sellRoutes(req: Request, env: Env, site: Site, parts: stri
         budgetUsd: usd(b.budget), spentUsd: usd(b.spent), deadline: b.deadline, created: b.created
       })),
       limits: { speedrunOpenUsd: usd(open), speedrunMaxUsd: SPEEDRUN_LIMIT_USD },
-      testMode: true
+      settlement: isDirect(env) ? 'direct' : 'stripe'
     });
   }
 
@@ -100,11 +101,12 @@ export async function sellRoutes(req: Request, env: Env, site: Site, parts: stri
       return json({ ok: true });
     }
     if (req.method !== 'POST') return fail(405, 'POST or DELETE');
-    if (!(await canPay(env, site.org))) return fail(402, 'Save a payment method first (Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
+    const unpaid = await payProblem(env, site.org);
+    if (unpaid) return fail(402, unpaid);
     const [spec, status] = await Promise.all([queue(env, site.id).spec(job), queue(env, site.id).status(job)]);
     const out = speedrunBid(site.id, job, await body<SpeedrunRequest>(req), spec, status?.state ?? null);
     if ('error' in out) return fail(out.status, out.error);
-    const placed = await m.placeOwnBid(out.bid, SPEEDRUN_LIMIT_USD * 1e9);
+    const placed = await m.placeOwnBid({ ...out.bid, payer: site.org }, SPEEDRUN_LIMIT_USD * 1e9);
     if ('error' in placed) return fail(409, placed.error);
     await log('speedrun.place', `job ${job.slice(0, 8)}: $${out.bid.price / 1e6} per reference hour, budget $${usd(out.bid.budget)}`);
     return json({ id: placed.id, usdPerHour: out.bid.price / 1e6, ...unitPrice(spec!, out.bid.price), budgetUsd: usd(out.bid.budget), deadline: out.bid.deadline }, 201);

@@ -13,6 +13,7 @@
 // by payer). Each verified site's queue answers from its jobs_state index and the tasks of running jobs only.
 // The answer is cached per organization and role for 60 seconds in each Worker instance.
 
+import { Direct } from './direct.ts';
 import type { Db } from './db.ts';
 import { can, type Action, type Role } from './iam.ts';
 import type { Me, Owners, Site } from './owners.ts';
@@ -148,7 +149,7 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
   // ---- Money (billing.view): usage by payer/payee and hour, charges and transfers by party ----
   let market: { boughtReferenceHours: number; soldReferenceHours: number; spendUsd?: number; earningsUsd?: number } = { boughtReferenceHours: hours(sum.marketBought), soldReferenceHours: hours(sum.sold) };
   const events: OverviewEvent[] = [];
-  let openDisputes = 0, failedCharges = 0;
+  let openDisputes = 0, failedCharges = 0, paymentsDue = 0, paymentsToConfirm = 0;
   if (money) {
     const fromHour = Math.floor(Date.parse(`${weekStart}T00:00:00Z`) / 1000);
     const [spend, earn, charges, transfers, disputes] = await Promise.all([
@@ -160,6 +161,14 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
     ]);
     market = { ...market, spendUsd: (spend?.s ?? 0) / NANO_PER_USD, earningsUsd: (earn?.s ?? 0) / NANO_PER_USD };
     openDisputes = disputes?.n ?? 0;
+    // Direct payments (direct.ts): what waits for this organization, and the last payments either way.
+    const direct = new Direct(db, () => now);
+    const [owe, owed, out, received] = await Promise.all([direct.tabs({ payer: me.org }), direct.tabs({ payee: me.org }), direct.payments({ payer: me.org }, 5), direct.payments({ payee: me.org }, 5)]);
+    paymentsDue = owe.filter(t => t.since !== null && !t.sent).length;
+    paymentsToConfirm = owed.filter(t => t.sent).length;
+    const said = { sent: 'waiting for confirmation', confirmed: 'confirmed', rejected: 'not received' };
+    for (const [list, way] of [[out, 'to a site'], [received, 'from a buyer']] as const) for (const p of list)
+      events.push({ at: p.decided ?? p.created, kind: 'payment', title: p.kind === 'waived' ? `$${(p.cents / 100).toFixed(2)} written off` : `Payment of $${(p.cents / 100).toFixed(2)} ${way}: ${said[p.state]}`, detail: null, level: p.state === 'rejected' ? 'warn' : p.state === 'confirmed' ? 'ok' : 'info' });
     failedCharges = charges.filter(c => c.state === 'failed').length;
     for (const c of charges) events.push({ at: c.created, kind: 'charge', title: `Charge of $${(c.cents / 100).toFixed(2)} ${c.state}`, detail: c.error, level: c.state === 'failed' ? 'warn' : c.state === 'succeeded' ? 'ok' : 'info' });
     for (const t of transfers) events.push({ at: t.created, kind: 'payout', title: `Payout of $${(t.cents / 100).toFixed(2)} ${t.state}`, detail: t.error, level: t.state === 'failed' ? 'warn' : t.state === 'succeeded' ? 'ok' : 'info' });
@@ -209,7 +218,7 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
     credits: { balance: balance / 1000, earnedWeek: sum.earned / 1000, spentWeek: sum.spent / 1000 },
     market,
     fleet: devices.length ? { devices: devices.length, online: devices.filter(d => fleet?.online.has(d.contributor)).length } : null,
-    alerts: { webhookFailures, ...(money ? { openDisputes, failedCharges } : {}) },
+    alerts: { webhookFailures, ...(money ? { openDisputes, failedCharges, paymentsDue, paymentsToConfirm } : {}) },
     events: events.slice(0, 12),
     members,
     permissions: { money, members: members !== null }

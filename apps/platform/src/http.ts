@@ -25,6 +25,8 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** "direct": buyers pay the winning sites themselves and PageWatt only keeps the tabs (direct.ts). Otherwise Stripe (money.ts). */
+  SETTLEMENT?: string;
   /** Stripe secret key (sk_test_… until the legal check). */
   STRIPE_SECRET_KEY?: string;
   /** "1" allows a live Stripe key. Never set before the legal check (CLAUDE.md principle 6). */

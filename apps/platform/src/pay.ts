@@ -1,5 +1,7 @@
 // Payment routes (SPEC §8, M5 part 3). Stripe test mode until the legal check (stripe.ts refuses live keys).
 //
+// With SETTLEMENT "direct" none of this runs: buyers pay sites themselves (direct.ts, direct-routes.ts).
+//
 // Organization (dashboard session; the session's current organization pays and is paid):
 //   GET    /v1/me/money                          card, usage, charges, disputes; Connect account, earnings, transfers  billing.view
 //   (every POST below needs billing.manage: owner, admin or billing)
@@ -23,6 +25,8 @@ import { can, currentMember, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
 import { Money, NANO_PER_CENT, MIN_CHARGE_CENTS, DISPUTE_DAYS } from './money.ts';
 import type { Owners } from './owners.ts';
+import { Direct } from './direct.ts';
+import { directAdminView, directRoutes, isDirect, runDirect } from './direct-routes.ts';
 import { stripeFor, stripeV2For, testMode, type StripeCall } from './stripe.ts';
 
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -32,6 +36,7 @@ const usd = (nano: number) => Math.round(nano / NANO_PER_CENT) / 100;
 /** Imports new receipts, charges payers, stops the bids of payers whose card failed, and pays out if asked. */
 export async function runBilling(env: Env, opts: { payouts?: boolean } = {}) {
   if (!env.DB) return { skipped: 'no database' };
+  if (isDirect(env)) return runDirect(env);
   const money = new Money(d1(env.DB), stripeFor(env));
   let imported = 0;
   for (let from = await money.lastHour(), i = 0; i < 20; i++) {
@@ -68,6 +73,7 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
     const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer /, '');
     if (!env.ADMIN_TOKEN || !(await sameSecret(bearer, env.ADMIN_TOKEN))) return fail(401, 'admin token required');
     const [, , area, what] = parts;
+    if (area === 'money' && !what && req.method === 'GET' && isDirect(env)) return json(await directAdminView(env));
     if (area === 'money' && !what && req.method === 'GET') {
       const t = await money.totals();
       return json({
@@ -101,6 +107,8 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
   const [, , , what, step] = parts; // v1 me money what step
   const me = (await money.owner(owner.id))!;
   const log = (what: string, detail?: string) => audit(env, req, member, what, member.orgName, detail);
+
+  if (isDirect(env)) return directRoutes(req, env, owner.id, what, step, parts[5], log);
 
   if (!what && req.method === 'GET') {
     const [payer, payee, disputes] = await Promise.all([money.payer(owner.id), money.payee(owner.id), money.disputesOf(owner.id)]);
@@ -186,8 +194,14 @@ export async function payRoutes(req: Request, env: Env, owners: Owners, parts: s
   return fail(404, 'not found');
 }
 
-/** Whether an organization can pay for market work: a saved card, when payments are on. */
-export async function canPay(env: Env, org: string): Promise<boolean> {
-  if (!env.DB || !stripeFor(env)) return true; // payments off (self-hosted, local): nothing to check
-  return !!(await new Money(d1(env.DB), null).owner(org))?.stripe_payment_method;
+/** Why an organization cannot pay for market work now, or null: no agreement or overdue payments (direct), no saved card (Stripe). */
+export async function payProblem(env: Env, org: string): Promise<string | null> {
+  if (env.DB && isDirect(env)) return new Direct(d1(env.DB)).buyProblem(org);
+  if (!env.DB || !stripeFor(env)) return null; // payments off (self-hosted, local): nothing to check
+  return (await new Money(d1(env.DB), null).owner(org))?.stripe_payment_method ? null
+    : 'Save a payment method first (dashboard, Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.';
+}
+/** Why an organization cannot sell capacity now, or null. */
+export async function sellProblem(env: Env, org: string): Promise<string | null> {
+  return env.DB && isDirect(env) ? new Direct(d1(env.DB)).sellProblem(org) : null;
 }

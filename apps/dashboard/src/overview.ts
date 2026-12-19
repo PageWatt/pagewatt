@@ -19,7 +19,7 @@ interface Overview {
   credits: { balance: number; earnedWeek: number; spentWeek: number };
   market: { boughtReferenceHours: number; soldReferenceHours: number; spendUsd?: number; earningsUsd?: number };
   fleet: { devices: number; online: number } | null;
-  alerts: { webhookFailures: number; openDisputes?: number; failedCharges?: number };
+  alerts: { webhookFailures: number; openDisputes?: number; failedCharges?: number; paymentsDue?: number; paymentsToConfirm?: number };
   events: Array<{ at: number; kind: string; title: string; detail: string | null; level: 'ok' | 'warn' | 'info' }>;
   members: Array<{ email: string; role: string; sitesAdded: number; devices: number; devicesOnline: number; fleetTasks24h: number }> | null;
   permissions: { money: boolean; members: boolean };
@@ -37,7 +37,7 @@ export async function overviewPage(ui: Ui, name?: string | null) {
   app.innerHTML = '<p class="muted">Loading the overview…</p>';
   const o = await api<Overview>('GET', '/me/overview');
   const w = o.work, a = o.alerts;
-  const alertCount = a.webhookFailures + (a.openDisputes ?? 0) + (a.failedCharges ?? 0);
+  const alertCount = a.webhookFailures + (a.openDisputes ?? 0) + (a.failedCharges ?? 0) + (a.paymentsDue ?? 0) + (a.paymentsToConfirm ?? 0);
 
   const tile = (label: string, value: string, sub: string, cls = '') =>
     `<div class="tile ov-tile${cls ? ' ' + cls : ''}"><div class="l">${label}</div><div class="n">${value}</div><div class="ov-sub">${sub}</div></div>`;
@@ -62,7 +62,7 @@ export async function overviewPage(ui: Ui, name?: string | null) {
     <div class="ov-actions" aria-label="Start here">
       <a class="action" href="/sites" data-nav><b>Run a task on my site</b><span>${o.sites.total ? 'Open a site, then <i>Workloads</i>: search index, transcripts, alt text…' : 'Add and verify a site, then choose a task to be processed by its readers.'}</span><em>Sites →</em></a>
       <a class="action" href="/buy" data-nav><b>Buy compute</b><span>Run a job on public data with readers' idle capacity. You set the maximum price and pay only for accepted work.</span><em>Buy compute →</em></a>
-      <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Idle readers of a site, or your own devices, can process buyers' work. Payouts are made through Stripe.</span><em>Sell capacity →</em></a>
+      <a class="action" href="/sell-capacity" data-nav><b>Sell idle capacity</b><span>Idle readers of a site, or your own devices, can process buyers' work. Buyers pay the seller directly.</span><em>Sell capacity →</em></a>
     </div>
     <div class="tiles ov-tiles">${tiles}</div>
     <div class="card">
@@ -92,7 +92,7 @@ export async function overviewPage(ui: Ui, name?: string | null) {
         ${o.events.length ? `<ul class="ov-events">${o.events.map(e => `<li>
             <span class="badge${e.level === 'ok' ? ' ok' : e.level === 'warn' ? ' warn' : ''}">${esc(e.kind)}</span>
             <div><div>${esc(e.title)}</div>${e.detail ? `<div class="small muted">${esc(e.detail)}</div>` : ''}<div class="small muted">${esc(when(e.at))}</div></div></li>`).join('')}</ul>`
-          : `<p class="muted">There are no events yet. Finished jobs and failed webhooks are listed here${o.permissions.money ? ', with charges and payouts' : ''}.</p>`}
+          : `<p class="muted">There are no events yet. Finished jobs and failed webhooks are listed here${o.permissions.money ? ', with payments' : ''}.</p>`}
         ${o.permissions.money ? '<p class="small"><a href="/billing" data-nav>Billing</a></p>' : ''}
       </div>
     </div>
@@ -111,6 +111,8 @@ function alertText(o: Overview): string {
   if (a.webhookFailures) out.push(`${a.webhookFailures} webhook failure${a.webhookFailures > 1 ? 's' : ''} (7 days)`);
   if (a.openDisputes) out.push(`${a.openDisputes} open dispute${a.openDisputes > 1 ? 's' : ''}`);
   if (a.failedCharges) out.push(`${a.failedCharges} failed charge${a.failedCharges > 1 ? 's' : ''}`);
+  if (a.paymentsDue) out.push(`${a.paymentsDue} payment${a.paymentsDue > 1 ? 's' : ''} to make (Billing)`);
+  if (a.paymentsToConfirm) out.push(`${a.paymentsToConfirm} payment${a.paymentsToConfirm > 1 ? 's' : ''} to confirm (Billing)`);
   return out.join(' · ');
 }
 

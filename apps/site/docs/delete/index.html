@@ -18,18 +18,16 @@
 </header>
 <article class="prose">
 <h2>1. Download the data</h2>
-<p>Under Account security, choose <strong>Download my data</strong> (or use <code>GET /api/me/account/export</code> on the dashboard). The JSON file contains the account, its sessions and trusted devices. For each organization it contains the sites, jobs and recipes and, depending on the user's role, the members, financial records (usage, charges, payouts, disputes, orders), market receipts and the audit log.</p>
+<p>Under Account security, choose <strong>Download my data</strong> (or use <code>GET /api/me/account/export</code> on the dashboard). The JSON file contains the account, its sessions and trusted devices. For each organization it contains the sites, jobs and recipes and, depending on the user's role, the members, financial records (usage, payments, orders), market receipts and the audit log.</p>
 <h2>2. Delete an organization</h2>
 <p>Only owners can delete an organization. Open Organization → Settings → <strong>Danger zone</strong> → Delete, then type the exact name of the organization and, if two-factor authentication is enabled, a code. A personal organization is deleted together with its account.</p>
 <p>An organization cannot be deleted while payments are pending. The dashboard lists the reasons and how to resolve them:</p>
 <div class="table-wrap"><table>
 <tr><th>Reason</th><th>Resolution</th></tr>
-<tr><td>Unbilled usage of $0.50 or more</td><td>The amount is charged at the next hourly billing, after which deletion is possible.</td></tr>
-<tr><td>A charge in progress, or a failed charge still owed</td><td>Wait until the charge is complete, or update the card (Billing → Manage card).</td></tr>
-<tr><td>An open dispute</td><td>Wait for the decision of the platform administrator.</td></tr>
-<tr><td>Earnings not paid out yet, or a payout in progress</td><td>Payouts are made on Mondays, for earnings older than the 7-day dispute period. Complete the setup of payouts in Billing.</td></tr>
+<tr><td>An amount owed to a site</td><td>Pay the site directly and mark the payment as sent, under Billing.</td></tr>
+<tr><td>A payment from a buyer that has not been answered</td><td>State under Billing whether the payment has arrived.</td></tr>
 </table></div>
-<p>Amounts below the minimum charge of $0.50 are not billed.</p>
+<p>An amount does not prevent deletion if the site has not entered payment details, or if it reports that a declared payment has not arrived. Amounts owed to the organization by its buyers do not prevent deletion and can no longer be confirmed afterwards.</p>
 <h2>3. Delete an account</h2>
 <p>Under Account security, open <strong>Danger zone</strong> → Delete account, then type the email address and, if required, a two-factor code. The user leaves all organizations, and those without other members are deleted with the account. The only owner of an organization that has other members must first appoint another owner or delete the organization.</p>
 <h2>Effects of deletion</h2>
@@ -37,8 +35,8 @@
 <tr><th>Time</th><th>Effect</th></tr>
 <tr><td>Immediately</td><td>Sites stop and are removed from the market. Open orders and bids are cancelled, invitations become invalid, and members lose access and are notified by email. When an account is deleted, all of its sessions are ended.</td></tr>
 <tr><td>Within 30 days</td><td>Deletion can be reversed. An account is restored by logging in again, together with the organizations deleted with it. An organization is restored by an owner, under Account security → Organizations scheduled for deletion → Restore. Orders and bids remain cancelled.</td></tr>
-<tr><td>After 30 days</td><td>The following data is erased within hours: sites with their jobs, results and crawl data, API keys, webhooks, recipes, shares, invitations, members, the audit log, the card saved at Stripe, and the email address, sessions, two-factor secret and recovery codes of the account.</td></tr>
-<tr><td>Records kept</td><td>Financial records (usage, charges, payouts, disputes, orders) are kept for accounting and tax purposes, with the organization replaced by an anonymous identifier such as <code>deleted-3f9a…</code>. Signed market receipts are kept unchanged and contain identifiers without names. Stripe keeps its own payment and Connect records as required by law. The Connect account is closed by the platform administrator.</td></tr>
+<tr><td>After 30 days</td><td>The following data is erased within hours: sites with their jobs, results and crawl data, API keys, webhooks, recipes, shares, invitations, members, the audit log, payment details and references, and the email address, sessions, two-factor secret and recovery codes of the account.</td></tr>
+<tr><td>Records kept</td><td>Financial records (usage, payments, orders) are kept for accounting and tax purposes, with the organization replaced by an anonymous identifier such as <code>deleted-3f9a…</code>. Signed market receipts are kept unchanged and contain identifiers without names. The payment services used by buyers and sites keep their own records.</td></tr>
 </table></div>
 <p>The account of the platform's operator is protected and cannot be deleted. See also <a href="/privacy/">Privacy</a>.</p>
 </article>

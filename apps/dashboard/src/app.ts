@@ -509,7 +509,7 @@ async function sitePage(id: string) {
     const job = jobs.find(j => j.id === b.dataset.job);
     if (b.dataset.act === 'speedrun' && mk && job) return void speedrunForm(ui(), document.getElementById('speedrun')!, id, job, mk, () => void route()).catch(err('job-msg'));
     if (b.dataset.act === 'speedrun-cancel') {
-      if (!confirm('Stop the speed-up bid? Work already accepted remains charged, and nothing more is spent.')) return;
+      if (!confirm('Stop the speed-up bid? Accepted work remains to be paid, and nothing more is spent.')) return;
       try { await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`); void route(); } catch (x) { err('job-msg')(x); }
       return;
     }

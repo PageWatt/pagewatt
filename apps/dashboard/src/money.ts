@@ -2,6 +2,7 @@
 // be paid for readers' work sold. Card details and bank details are entered on Stripe's pages only.
 
 import type { Ui } from './buy.ts';
+import { directBilling } from './direct.ts';
 import { dialog, toast } from './org.ts';
 
 const usd = (n: number, digits = 2) => `$${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
@@ -12,6 +13,8 @@ const STATE: Record<string, string> = { succeeded: '<span class="badge ok">paid<
 
 export async function billingPage(ui: Ui) {
   const { app, api, esc, when } = ui;
+  const m = await api('GET', '/me/money');
+  if (m.mode === 'direct') return directBilling(ui, m, () => void billingPage(ui));
   const q = new URLSearchParams(location.search);
   let notice = '';
   if (q.get('portal')) {
@@ -27,7 +30,7 @@ export async function billingPage(ui: Ui) {
     } catch (e) { notice = `<div class="error">${esc((e as Error).message)}</div>`; }
     history.replaceState(null, '', '/billing');
   }
-  const m = await api('GET', '/me/money');
+  if (notice) Object.assign(m, await api('GET', '/me/money')); // the card or payouts may just have changed
   const p = m.paying, e = m.earning;
   const recent = (c: any) => c.state === 'succeeded' && c.created > Date.now() - m.disputeDays * 864e5;
   app.innerHTML = `

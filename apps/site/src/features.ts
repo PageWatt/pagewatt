@@ -31,7 +31,7 @@ export const FEATURES = {
   overnight: true,
   /** MediaWiki extension. */
   mediawiki: true,
-  /** Market: buyers, signed orders, auction, receipts, Stripe payouts, selling capacity. */
+  /** Market: buyers, signed orders, auction, receipts, direct payments, selling capacity. */
   market: true,
   /** Self-hosting the coordinator. */
   selfHosting: true,

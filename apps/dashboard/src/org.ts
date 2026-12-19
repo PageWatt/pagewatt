@@ -31,6 +31,8 @@ const ACTION_LABEL: Record<string, string> = {
   'site.sell': 'Changed selling', 'site.share': 'Shared a site', 'site.unshare': 'Stopped sharing a site', 'share.receive': 'Received a shared site', 'share.drop': 'Dropped a shared site',
   'key.create': 'Created an API key', 'key.revoke': 'Revoked an API key', 'webhook.set': 'Set a webhook', 'webhook.remove': 'Removed a webhook',
   'billing.card': 'Saved a card', 'billing.card.remove': 'Removed the card', 'billing.payouts': 'Started payouts setup', 'billing.dispute': 'Contested a charge',
+  'billing.terms': 'Agreed to pay sites directly', 'billing.details': 'Changed the payment details', 'billing.paid': 'Marked a payment as sent', 'billing.received': 'Confirmed a payment',
+  'billing.notreceived': 'Reported a payment as not received', 'billing.waived': 'Wrote off an amount',
   'buyer.create': 'Became a buyer', 'buyer.key.add': 'Added a signing key', 'buyer.key.revoke': 'Revoked a signing key', 'order.cancel': 'Cancelled an order',
   'speedrun.place': 'Placed a speed-up bid', 'speedrun.cancel': 'Stopped a speed-up bid',
   '2fa.enable': 'Turned on two-factor authentication', '2fa.disable': 'Turned off two-factor authentication', '2fa.failed': 'Typed a wrong 2FA code', 'job.done': 'A job finished', 'webhook.fail': 'A webhook failed',

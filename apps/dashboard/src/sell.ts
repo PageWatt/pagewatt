@@ -16,6 +16,7 @@ export interface SiteMarket {
   receipts: Array<{ receipt: { hour: number; market: string; bid: string; buyer: string; seller: string; work: number; amount: number; fee: number }; signature: string | null }>;
   speedruns: Speedrun[];
   limits: { speedrunOpenUsd: number; speedrunMaxUsd: number };
+  settlement: 'direct' | 'stripe';
 }
 
 const usd = (n: number | null | undefined, digits = 2) => n === null || n === undefined ? '—'
@@ -42,7 +43,7 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
     <div class="card">
       <h2>Sell idle capacity</h2>
       <p class="muted small">When your own jobs are done, readers who agreed can work on paying customers' jobs on public data.
-      You earn the clearing price minus the platform fee (${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%). Selling comes first;
+      You earn the clearing price${m.fee ? ` minus the platform fee (${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%)` : ', paid to you directly by each buyer'}. Selling comes first;
       what no buyer takes goes to your choice above (bank or stop). Readers are told about it in the consent banner.</p>
       <p>${reserve === null ? '<span class="badge">not selling</span>' : `<span class="badge ok">selling</span> at <b>${usd(reserve, 2)}</b> or more per ${term('reference-hour', 'reference hour')}`}</p>
       ${equivalents.length ? `<p class="small muted">In the markets open now, that is:<br>${equivalents.join('<br>')}</p>` : ''}
@@ -64,23 +65,27 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
 export function earningsCard(ui: Ui, m: SiteMarket): string {
   const { esc, when } = ui;
   const e = m.earnings;
-  const row = (label: string, t: Totals) => `<tr><td>${label}</td><td>${hours(t.referenceHours)} h</td><td>${usd(t.usd)}</td><td>${usd(t.feeUsd)}</td><td><b>${usd(t.netUsd)}</b></td></tr>`;
+  // Columns for the fee only where one was ever taken (none with direct payments).
+  const fees = e.all.feeUsd > 0 || m.receipts.some(r => r.receipt.fee > 0);
+  const head = fees ? '<th>Gross</th><th>Fee</th><th>Net</th>' : '<th>Earned</th>';
+  const row = (label: string, t: Totals) => `<tr><td>${label}</td><td>${hours(t.referenceHours)} h</td>${fees ? `<td>${usd(t.usd)}</td><td>${usd(t.feeUsd)}</td>` : ''}<td><b>${usd(t.netUsd)}</b></td></tr>`;
   return `
     <div class="card">
       <h2>Earnings</h2>
       ${e.all.usd === 0 ? '<p class="muted small">Nothing sold yet.</p>' : `
-      <table><tr><th></th><th>Work</th><th>Gross</th><th>Fee</th><th>Net</th></tr>
+      <table><tr><th></th><th>Work</th>${head}</tr>
         ${row('Today (UTC)', e.today)}${row('Last 7 days', e.week)}${row('All time', e.all)}</table>
       ${e.pending.usd > 0 ? `<p class="small muted">Includes ${usd(e.pending.usd)} from the last hour or so: its receipt is written about an hour after the hour ends.</p>` : ''}`}
-      <p class="small"><b>Payouts:</b> <span class="muted">set up in <a href="/billing" data-nav>Billing</a>: sent every Monday through Stripe for paid work past the dispute window.</span></p>
+      <p class="small"><b>Payment:</b> <span class="muted">${m.settlement === 'direct' ? 'buyers pay you directly. Your payment details and the amount each buyer owes are in <a href="/billing" data-nav>Billing</a>.'
+        : 'set up in <a href="/billing" data-nav>Billing</a>: sent every Monday through Stripe for paid work past the dispute window.'}</span></p>
       <h2 style="margin-top:14px">Receipts</h2>
       <p class="small muted">One per hour and buyer, signed by PageWatt (Ed25519). Check them against the public key at
       <a href="https://api.pagewatt.com/v1/market/key" target="_blank" rel="noopener">api.pagewatt.com/v1/market/key</a>
       (<code>verifyReceipt</code> in <code>@pagewatt/spec</code>).
       ${m.receipts.length ? '<button id="receipts-download">Download as JSON</button>' : ''}</p>
-      ${m.receipts.length ? `<table><tr><th>Hour</th><th>Market</th><th>Work</th><th>Gross</th><th>Fee</th><th>Net</th><th>Signed</th></tr>
+      ${m.receipts.length ? `<table><tr><th>Hour</th><th>Market</th><th>Work</th>${head}<th>Signed</th></tr>
         ${m.receipts.map(({ receipt: r, signature }) => `<tr><td>${when(r.hour * 1000)}</td><td class="small">${esc(marketName(m, r.market))}</td>
-          <td>${(r.work / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} s</td><td>${usd(r.amount / 1e9, 6)}</td><td>${usd(r.fee / 1e9, 6)}</td>
+          <td>${(r.work / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} s</td>${fees ? `<td>${usd(r.amount / 1e9, 6)}</td><td>${usd(r.fee / 1e9, 6)}</td>` : ''}
           <td>${usd((r.amount - r.fee) / 1e9, 6)}</td><td>${signature ? 'yes' : '<span class="muted">soon</span>'}</td></tr>`).join('')}</table>`
         : '<p class="muted small">None yet.</p>'}
     </div>`;
@@ -154,7 +159,7 @@ export async function speedrunForm(ui: Ui, where: HTMLElement, site: string, job
         <div class="row"><button class="primary" ${room < 0.01 ? 'disabled' : ''}>Place the bid</button> <button type="button" id="speedrun-close">Close</button></div>
       </form>
       <p class="small muted">Last clearing price: ${last === null ? 'no trade yet since the market last started' : `${usd(last)} per reference hour (${usd(perUnitFromHour(last * 1e6, seconds), 4)} per ${esc(unit)})`}.
-      Money is in test mode: no real money changes hands yet. Open speed-ups may total ${usd(m.limits.speedrunMaxUsd)} per site (${usd(room)} left).</p>
+      ${m.settlement === 'direct' ? 'The work is paid directly to the sites that did it, from <a href="/billing" data-nav>Billing</a>.' : ''} Open speed-ups may total ${usd(m.limits.speedrunMaxUsd)} per site (${usd(room)} left).</p>
       <div id="speedrun-msg"></div>`}
     </div>`;
   document.getElementById('speedrun-close')?.addEventListener('click', () => { where.innerHTML = ''; });

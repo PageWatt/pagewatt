@@ -28,6 +28,7 @@ import type { Me, Owner, Owners } from './owners.ts';
 import { isProtected, PROTECTED, protectedIds } from './protected.ts';
 import { twoFactorFor, verified } from './security.ts';
 import { stripeFor } from './stripe.ts';
+import { Direct } from './direct.ts';
 
 export const GRACE_DAYS = 30;
 /** Per hourly run: organizations and accounts purged (each organization is a few dozen writes). */
@@ -57,6 +58,12 @@ export async function orgBlockers(db: Db, org: string, now = Date.now()): Promis
   if (owed >= NANO_PER_CENT) out.push({ what: `Earnings not paid out yet: ${usd(owed)}.`, fix: 'Earnings are paid on Mondays once older than the 7-day dispute window. Finish payouts setup (Billing tab) and wait for the last payout.' });
   const transfers = payee.transfers.filter(t => t.state === 'pending').length;
   if (transfers) out.push({ what: `${transfers} payout${transfers > 1 ? 's' : ''} in progress.`, fix: 'Wait for the payout to finish (Monday).' });
+  // Direct payments. A site that does not answer, or disagrees, must not be able to keep an account from being deleted.
+  const direct = new Direct(db, () => now);
+  const owe = (await direct.tabs({ payer: org })).filter(t => t.openCents >= 1 && t.payable && !t.rejected);
+  if (owe.length) out.push({ what: `Owed to sites: ${usd(owe.reduce((s, t) => s + t.owed, 0))}.`, fix: 'Pay each site directly and mark the payment as sent (Billing tab).' });
+  const answer = (await direct.tabs({ payee: org })).filter(t => t.sent).length;
+  if (answer) out.push({ what: `${answer} payment${answer > 1 ? 's' : ''} from buyers to confirm.`, fix: 'Say whether each payment arrived (Billing tab).' });
   return out;
 }
 
@@ -179,6 +186,9 @@ async function purgeOrg(env: Env, db: Db, org: string) {
     ['UPDATE usage SET payee = ? WHERE payee = ?', t, org],
     ['UPDATE charges SET payer = ? WHERE payer = ?', t, org],
     ['UPDATE transfers SET payee = ? WHERE payee = ?', t, org],
+    ['UPDATE direct_payments SET payer = ?, reference = NULL WHERE payer = ?', t, org],
+    ['UPDATE direct_payments SET payee = ?, reference = NULL WHERE payee = ?', t, org],
+    ['DELETE FROM direct_due WHERE payer = ? OR payee = ?', org, org],
     ['UPDATE disputes SET payer = ?, reason = ? WHERE payer = ?', t, '(deleted)', org],
     [`UPDATE orders SET owner = ?, sample = '', note = NULL WHERE owner = ?`, t, org],
     ['UPDATE sessions SET org = NULL WHERE org = ?', org],
@@ -235,6 +245,8 @@ async function exportData(env: Env, db: Db, me: Me) {
         usage: await db.all('SELECT hour, bid, seller, payer, payee, work, amount, fee FROM usage WHERE payer = ? OR payee = ?', m.id, m.id),
         charges: await db.all('SELECT id, cents, state, refunded, created, invoice_url FROM charges WHERE payer = ?', m.id),
         transfers: await db.all('SELECT id, cents, state, created FROM transfers WHERE payee = ?', m.id),
+        paymentDetails: await db.first('SELECT pay_link, pay_note, tab_limit, direct_terms FROM orgs WHERE id = ?', m.id),
+        directPayments: await db.all('SELECT id, payer, seller, payee, cents, kind, state, reference, created, decided FROM direct_payments WHERE payer = ? OR payee = ?', m.id, m.id),
         disputes: await db.all('SELECT id, charge, reason, state, cents, note, created, decided FROM disputes WHERE payer = ?', m.id),
         orders: await db.all('SELECT id, job, market, name, price, budget, state, created FROM orders WHERE owner = ?', m.id)
       } : undefined,

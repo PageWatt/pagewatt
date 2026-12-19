@@ -29,7 +29,7 @@ export class MarketDO extends DurableObject<Env> {
     super(ctx, env);
     const sql = ctx.storage.sql;
     this.sql = { exec: (q, ...p) => sql.exec(q, ...p).toArray() as any[] };
-    this.market = new Market(this.sql);
+    this.market = new Market(this.sql, Date.now, env.SETTLEMENT === 'direct');
     this.paused = marketPaused(this.sql);
   }
 
@@ -66,6 +66,17 @@ export class MarketDO extends DurableObject<Env> {
 
   placeOwnBid(b: NewBid, maxOpen: number) { return this.market.placeOwnBid(b, maxOpen); }
   cancelOwnBid(owner: string, job: string) { return this.market.cancelOwnBid(owner, job); }
+  // ---- Direct payments (direct.ts) ----
+  directFrom() { return this.market.directFrom(); }
+  directInfo() { return { from: this.market.directFrom(), sellers: this.market.sellerSites(), unknown: this.market.unknownPayers() }; }
+  /** What the account database knows: who pays a bid, each selling site's organization and limit, totals paid. */
+  directSync(s: { payers?: Array<[bid: string, payer: string]>; terms?: Array<[site: string, org: string | null, limit: number]>; paid?: Array<[payer: string, seller: string, nano: number]> }) {
+    for (const [bid, payer] of s.payers ?? []) this.market.setPayer(bid, payer);
+    for (const [site, org, limit] of s.terms ?? []) this.market.setSellerTerms(site, org, limit);
+    for (const [payer, seller, nano] of s.paid ?? []) this.market.setPaid(payer, seller, nano);
+  }
+  tab(payer: string, seller: string) { return this.market.tab(payer, seller); }
+
   book() { return { ...this.market.book(), fee: this.market.fee() }; }
   fee() { return this.market.fee(); }
   setFee(fee: number) { return this.market.setFee(fee); }

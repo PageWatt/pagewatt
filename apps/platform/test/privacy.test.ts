@@ -80,7 +80,7 @@ describe('private fleet, mode 1 (hosted, end-to-end encrypted)', () => {
     expect(q.submit({ site: 'fleet', lease: l.lease, contributor: 'member-device-key-1', busySeconds: 1, results: l.tasks.map(t => ({ id: t.id, output: 'Jane Roe' })) }).accepted).toBe(0);
     expect(await drain(q, 'member-device-key-1', 'org-a', async input => encryptResult(deviceKey, 1, `SUMMARY OF ${await decryptText(deviceKey, input)}`))).toBe(2);
 
-    const stored = dump();
+    const stored = dump().replace(/pwenc:v1:[\w:+/=]+/g, 'pwenc'); // random ciphertext can spell a short name by chance
     for (const s of ['Jane', 'Roe', '81,500', 'HERON', 'Acme', 'SUMMARY']) expect(stored).not.toContain(s);
     // The organization decrypts its results with its own key.
     const out = q.results(q.jobs()[0]!.id);

@@ -23,7 +23,7 @@ Market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [pagewa
 4. **No token.** Contributor credits cannot be transferred or exchanged for money.
 5. **Open source.** The code in this repository is open source. The hosted platform is funded by a fee on
    paid capacity and a disclosed share of 1% of contributed tasks. Work done by a site's own visitors is free.
-6. **Payments.** Charges and payouts are made through Stripe Connect. PageWatt does not hold funds.
+6. **Payments.** Buyers pay sites directly. PageWatt calculates the amounts from signed receipts, takes no fee, and does not receive or hold funds.
 
 ## Repository
 
@@ -36,7 +36,7 @@ Market: [pagewatt.com/market](https://pagewatt.com/market/) · Job spec: [pagewa
 | `packages/fleet`, `packages/fragment`, `packages/fhe` | Private-fleet keys, pseudonymizer, homomorphic scoring |
 | `packages/design` | Design tokens and theme switch shared by every web app |
 | `sdk/python`, `sdk/js` | Buyer libraries, `pagewatt` on PyPI and npm: keys, signed orders, sources, quotes, results, OpenAI batch files |
-| `apps/platform` | Cloudflare Workers API, Durable Objects (site queues, market), D1, Stripe Connect (test mode) |
+| `apps/platform` | Cloudflare Workers API, Durable Objects (site queues, market), D1 |
 | `apps/dashboard` | Site owners', organizations' and buyers' dashboard |
 | `apps/site` | pagewatt.com: home, docs, market, download |
 | `apps/desktop` | Desktop worker for Windows (one small exe) and Linux (one script) |

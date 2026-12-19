@@ -406,18 +406,18 @@ async function marketPage() {
     b.buyer ? `${esc(b.buyer.name)}<span class="sub">${esc(b.buyer.email)}</span>` : `<span class="mono">${esc(b.owner)}</span>`,
     stateBadge(b.state), usd(b.usdPerHour, 3), usd(b.spentUsd), usd(b.budgetUsd),
     `<div class="bar"><i style="width:${Math.min(100, b.budgetUsd ? 100 * b.spentUsd / b.budgetUsd : 0)}%"></i></div>`, ago(b.created)]);
-  const feeAction = `<button data-fee>Change fee</button><button data-mpause class="${m.paused ? 'primary' : 'ghost-danger'}">${m.paused ? 'Resume market' : 'Pause market'}</button>`;
+  const feeAction = `${m.maxFee ? '<button data-fee>Change fee</button>' : ''}<button data-mpause class="${m.paused ? 'primary' : 'ghost-danger'}">${m.paused ? 'Resume market' : 'Pause market'}</button>`;
   $app.innerHTML = `${head('Market', 'One batch auction (at most every 10 s, only on demand) trading seconds of reference work. Prices per reference hour.', { live: true, at: Date.now(), actions: feeAction })}
     ${m.paused ? '<div class="notice warn"><b>The market is paused.</b>&nbsp;No auctions and no claims: selling sites\' visitors fall back to the exchange.</div>' : ''}
     <div class="grid kpis">
       ${kpi('Clearing price', m.usdPerReferenceHour === null ? '—' : usd(m.usdPerReferenceHour, 3), m.usdPerReferenceHour === null ? '' : '/ ref. hour', 'Last auction that traded')}
-      ${kpi('Fee', pct(m.fee, 2), '', `Of each sale · up to ${pct(m.maxFee, 0)}`)}
+      ${kpi('Fee', pct(m.fee, 2), '', m.maxFee ? `Of each sale · up to ${pct(m.maxFee, 0)}` : 'Buyers pay sites directly')}
       ${kpi('Open bids', num(open.length), '', `${usd(open.reduce((s, b) => s + b.budgetUsd - b.spentUsd, 0))} budget left`)}
       ${kpi('Selling sites', num(m.sellers.length))}
       ${kpi('Traded, all time', usd(m.money.gmvUsd), '', `${nf(m.money.referenceHours, 2)} reference hours`)}
       ${kpi('Last sale', m.lastSaleHour ? ago(m.lastSaleHour) : '—', '', 'Hour of the latest sale')}
     </div>
-    ${panel('Sales per hour, what buyers paid (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(5, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Buyers paid' })}`, { hint: 'Hours with sales only' })}
+    ${panel('Sales per hour (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(5, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Work sold' })}`, { hint: 'Hours with sales only' })}
     <div class="grid two">
       ${panel('Order book: bids', table([['Market', ''], ['Price / ref. h', 'r'], ['Orders', 'r']], (m.book.bids as Any[]).map(b => [`<span class="mono">${esc(short(b.market, 28))}</span>`, usd(b.usdPerHour, 3), num(b.orders)]), ['No open bids']), { flush: true })}
       ${panel('Order book: asks (selling sites)', table([['Reserve / ref. h', ''], ['Sellers', 'r'], ['Supply forecast', 'r']], (m.book.asks as Any[]).map(a => [usd(a.usdPerHour, 3), num(a.sellers), durText(a.forecastSeconds)]), ['No site is selling']), { flush: true })}
@@ -429,7 +429,7 @@ async function marketPage() {
       ${panel('Recent auctions', table(['Time', ['Price', 'r'], ['Traded', 'r'], ['Demand', 'r'], ['Supply', 'r']], (m.recent as Any[]).slice(0, 10).map(r => [time(r.at), r.usdPerHour === null ? '<span class="faint">no trade</span>' : usd(r.usdPerHour, 3), durText(r.tradedSeconds), durText(r.demandSeconds), durText(r.supplySeconds)]), ['No auction since the market object started']), { flush: true, hint: 'In memory only' })}
     </div>
     ${panel('Closed bids (latest 50)', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(closed), ['No closed bids']), { flush: true })}`;
-  $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(m.fee, m.maxFee);
+  $app.querySelector<HTMLButtonElement>('[data-fee]')?.addEventListener('click', () => void feeDialog(m.fee, m.maxFee));
   $app.querySelector<HTMLButtonElement>('[data-mpause]')!.onclick = () => marketPause(!m.paused);
   wireHouse();
 }
@@ -445,7 +445,7 @@ function housePanel(h: Any) {
   const asks = (h.asks as Any[]).map(a => [siteLink(a.site), usd(a.usdPerHour, 3), `<button class="ghost-danger" data-house-unask="${esc(a.site)}">Stop selling</button>`]);
   return `<div class="grid two">
     ${panel('House bids', table(['Bid', 'Site and round', 'Payer', ['Price / ref. h', 'r'], ['Today', 'r'], ''], bids, ['No house bid', 'Place one so the public book always shows a buyer.']),
-      { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids paid by a real organization (Stripe test mode). The budget renews each UTC day; a finished job starts a new round. A site never sells to its own bid.' })}
+      { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids paid by a real organization. The budget renews each UTC day; a finished job starts a new round. A site never sells to its own bid.' })}
     ${panel('House asks (selling sites)', table(['Site', ['Reserve / ref. h', 'r'], ''], asks, ['No site is selling']),
       { flush: true, actions: '<button data-house-ask>Set reserve</button>', foot: esc(h.howToTrade) })}
   </div>`;
@@ -519,7 +519,22 @@ async function moneyPage() {
   const rec = reconcile ? `<div class="notice ${reconcile.ok ? '' : 'crit'}"><div><b>${reconcile.ok ? 'Reconciled to the cent.' : 'Reconciliation found problems.'}</b>
       ${reconcile.pagewatt ? table(['', ['Charged', 'r'], ['Refunded', 'r'], ['Paid out', 'r']], [['PageWatt', cents(reconcile.pagewatt.chargedCents), cents(reconcile.pagewatt.refundedCents), cents(reconcile.pagewatt.transferredCents)], ['Stripe', cents(reconcile.stripe.chargedCents), cents(reconcile.stripe.refundedCents), cents(reconcile.stripe.transferredCents)]]) : ''}
       ${(reconcile.problems ?? []).length ? `<ul style="margin:6px 0 0;padding-left:18px">${(reconcile.problems as string[]).map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div></div>` : '';
-  const stripePart = !st ? `<div class="placeholder"><b>Stripe is not connected on this platform.</b><br><code>GET /v1/admin/money</code> is not available.</div>` : `
+  const directPart = st?.mode !== 'direct' ? '' : `
+    <div class="grid kpis">
+      ${kpi('Work sold', usd(st.totals.usedUsd), '', `${num(st.totals.tabs)} tabs, from receipts`)}
+      ${kpi('Paid to sites', usd(st.totals.paidUsd, 2), '', 'Confirmed by the sites')}
+      ${kpi('Still owed', usd(st.totals.owedUsd), '', `Due from ${usd(st.statementUsd, 2)}, within ${st.dueDays} days`)}
+      ${kpi('Waiting for a site', usd(st.totals.waitingUsd, 2), '', 'Payments buyers marked as sent')}
+      ${kpi('Not received', usd(st.totals.rejectedUsd, 2), '', `Written off: ${usd(st.totals.waivedUsd, 2)}`)}
+      ${kpi('Overdue', num(st.totals.overdue), '', 'These buyers\' bids are stopped', st.totals.overdue ? 'crit' : '')}
+    </div>
+    <div class="grid two">
+      ${panel('Tabs', table(['Buyer', 'Site', ['Work', 'r'], ['Paid', 'r'], ['Owed', 'r'], 'State'], (st.tabs as Any[]).map(t => [esc(t.buyer), esc(t.site), usd(t.usedUsd), usd(t.paidUsd, 2), `<b>${usd(t.owedUsd)}</b>`,
+        `<span class="badge dot ${t.overdue ? 'crit' : t.rejected ? 'warn' : t.sent ? 'info' : ''}">${t.overdue ? 'overdue' : t.sent ? 'payment sent' : t.rejected ? 'not received' : t.due ? 'to pay' : 'running'}</span>${t.payable ? '' : '<span class="sub">no payment details</span>'}`]), ['No tab yet']), { flush: true, hint: 'Largest amounts first' })}
+      ${panel('Recent payments', table(['Buyer', 'Site', ['Amount', 'r'], 'State', 'When'], (st.payments as Any[]).map(p => [esc(p.buyer), esc(p.site), usd(p.usd, 2),
+        `<span class="badge dot ${p.state === 'confirmed' ? 'ok' : p.state === 'rejected' ? 'warn' : 'info'}">${p.kind === 'waived' ? 'written off' : p.state === 'confirmed' ? 'received' : p.state === 'rejected' ? 'not received' : 'sent'}</span>`, when(p.created)]), ['No payment yet']), { flush: true, hint: 'Latest 50' })}
+    </div>`;
+  const stripePart = directPart ? directPart : !st ? `<div class="placeholder"><b>Stripe is not connected on this platform.</b><br><code>GET /v1/admin/money</code> is not available.</div>` : `
     ${!st.enabled ? '<div class="notice warn"><b>Stripe keys are not set on the platform:</b>&nbsp;charges and payouts are off.</div>' : ''}
     ${rec}
     <div class="grid kpis">
@@ -539,14 +554,14 @@ async function moneyPage() {
       ${panel('Recent payouts', table(['Transfer', 'State', ['Amount', 'r'], 'When'], (st.recentTransfers as Any[]).map(t => [
         `<span class="mono">${esc(short(t.id))}</span>${t.error ? `<span class="sub">${esc(t.error)}</span>` : ''}`, `<span class="badge dot ${stateK[t.state] ?? ''}">${esc(t.state)}</span>`, cents(t.cents), when(t.created)]), ['No payout yet']), { flush: true, hint: 'Latest 50 · Mondays (UTC) by the hourly cron' })}
     </div>`;
-  const actions = st?.enabled ? '<button data-reconcile>Reconcile with Stripe</button><button data-run class="primary">Run billing now</button>' : '';
-  $app.innerHTML = `${head('Money', `Stripe ${st?.testMode === false ? '<b>live mode</b>' : 'test mode'}: hourly charges, weekly payouts, disputes; and what the market recorded. Invoices and receipts for payers live on Stripe's side. Charges below ${st ? usd(st.minChargeUsd, 2) : 'the minimum'} wait for the next run.`, { at: Date.now(), actions })}
+  const actions = directPart ? '<button data-run class="primary">Run the hourly job now</button>' : st?.enabled ? '<button data-reconcile>Reconcile with Stripe</button><button data-run class="primary">Run billing now</button>' : '';
+  $app.innerHTML = `${head('Money', directPart ? 'Buyers pay sites directly. PageWatt keeps the tabs from signed receipts and never receives or sends money.' : `Stripe ${st?.testMode === false ? '<b>live mode</b>' : 'test mode'}: hourly charges, weekly payouts, disputes; and what the market recorded. Invoices and receipts for payers live on Stripe's side. Charges below ${st ? usd(st.minChargeUsd, 2) : 'the minimum'} wait for the next run.`, { at: Date.now(), actions })}
     ${stripePart}
     <h2 style="font-size:15px;margin:24px 0 12px">Market records</h2>
     <div class="grid kpis">
-      ${kpi('Gross market volume', usd(mo.gmvUsd), '', 'What buyers paid, all time')}
-      ${kpi('Platform fees', usd(mo.feesUsd), '', 'At the fee in force for each sale')}
-      ${kpi('Due to sellers', usd(mo.sellersNetUsd), '', 'Gross − fees')}
+      ${kpi('Gross market volume', usd(mo.gmvUsd), '', directPart ? 'Work sold, all time, test sales included' : 'What buyers paid, all time')}
+      ${kpi('Platform fees', usd(mo.feesUsd), '', directPart ? 'From test sales before direct payments' : 'At the fee in force for each sale')}
+      ${kpi(directPart ? 'Earned by sellers' : 'Due to sellers', usd(mo.sellersNetUsd), '', 'Gross − fees')}
       ${kpi('Receipts', num(mo.receipts.total), '', `${num(mo.receipts.signed)} signed · ${num(mo.receipts.unsigned)} waiting`)}
     </div>
     <div class="grid two">
@@ -559,6 +574,11 @@ async function moneyPage() {
     try { reconcile = await api('GET', '/money/reconcile'); void route(); } catch (err) { toast((err as Error).message, true); b.disabled = false; b.textContent = 'Reconcile with Stripe'; }
   });
   $app.querySelector<HTMLButtonElement>('[data-run]')?.addEventListener('click', async () => {
+    if (directPart) {
+      if (!(await confirmAction({ title: 'Run the hourly job now?', body: 'Imports new receipts, issues statements by email and stops the bids of buyers whose payment is overdue. This also runs every hour.', confirm: 'Run' }))) return;
+      try { const r = await api('POST', '/money/run', {}); toast(`Done: ${num(r.imported ?? 0)} receipts imported, ${num(r.statements ?? 0)} statements issued, ${num(r.bidsStopped ?? 0)} bids stopped.`); void route(); } catch (err) { toast((err as Error).message, true); }
+      return;
+    }
     const c = await confirmAction({ title: 'Run billing now?', body: `Imports new receipts and charges payers' saved cards in Stripe test mode (the hourly cron does the same).
       <label class="row" style="margin-top:12px"><input type="checkbox" id="payouts"> Also pay out to sites now (normally Mondays)</label>`, confirm: 'Run billing' });
     if (!c) return;
@@ -702,14 +722,14 @@ async function controlsPage() {
       ${sw('Buyer and order', 'Approve, reject or kill orders, and trust or block buyers (blocking kills all their open orders).', '', '<a class="btn" href="#/review">Review queue</a>')}`, { flush: true })}
     ${panel('Monthly budget (Cloudflare usage)', budgetPanel(c.budget, c.budgetUsd))}
     <div class="grid two">
-      ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.</div></div></div><button data-fee class="primary">Change fee</button></div>`)}
+      ${panel('Market fee', `<div class="row" style="justify-content:space-between"><div><div class="kpi" style="border:0;padding:0;min-height:0"><div class="value">${c.fee === null ? '—' : pct(c.fee, 2)}</div><div class="sub">${c.maxFee ? `Of each sale, at most ${pct(c.maxFee, 0)}. Applies to work settled from now on.` : 'Buyers pay sites directly, and no fee is taken.'}</div></div></div>${c.maxFee ? '<button data-fee class="primary">Change fee</button>' : ''}</div>`)}
       ${panel('Stopped sites', table(['Site', 'Since', 'Note', ''], (c.stoppedSites as Any[]).map(s => [siteLink(s.site), when(s.at), `<span class="wrap">${esc(s.note ?? '')}</span>`, `<button class="small" data-start="${esc(s.site)}">Restart</button>`]), ['No site is stopped']), { flush: true })}
     </div>`;
   $app.querySelector<HTMLButtonElement>('[data-global]')!.onclick = () => act(
     { title: c.paused ? 'Resume all work?' : 'Pause all work?', body: c.paused ? 'Contributors get work again everywhere.' : 'No contributor gets any work, on any site, until you resume. Use it for incidents and drills.', confirm: c.paused ? 'Resume everything' : 'Pause everything', danger: !c.paused, note: c.paused ? true : 'required' },
     note => api('POST', '/controls/pause', { paused: !c.paused, note }), c.paused ? 'Work resumed.' : 'Global pause is on.');
   $app.querySelector<HTMLButtonElement>('[data-market]')!.onclick = () => marketPause(!c.marketPaused);
-  $app.querySelector<HTMLButtonElement>('[data-fee]')!.onclick = () => feeDialog(c.fee ?? 0, c.maxFee);
+  $app.querySelector<HTMLButtonElement>('[data-fee]')?.addEventListener('click', () => void feeDialog(c.fee ?? 0, c.maxFee));
   $app.querySelector<HTMLButtonElement>('[data-budget]')!.onclick = () => void budgetDialog(c.budgetUsd);
   $app.querySelector<HTMLButtonElement>('[data-budget-check]')!.onclick = async () => {
     try { await api('POST', '/controls/budget/check', {}); toast('Usage read from Cloudflare.'); void controlsPage(); } catch (e) { toast((e as Error).message, true); }

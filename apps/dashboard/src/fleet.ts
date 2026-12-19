@@ -64,7 +64,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     <h1>${provider ? 'Sell capacity' : 'Private fleet'}</h1>
     ${!f.enabled ? '<div class="error">The private fleet is not enabled on this platform (FLEET_SECRET is not set).</div>' : ''}
     <p class="muted">${provider
-      ? 'Devices can be offered on the market without a website or jobs of your own. They process only open jobs (public content) at your reserve price or above. Earnings are paid to your organization through Stripe (see Billing).'
+      ? 'Devices can be offered on the market without a website or jobs of your own. They process only open jobs (public content) at your reserve price or above. Buyers pay your organization directly (see Billing).'
       : "Members of your organization lend their devices to its private jobs. This work is not sent to anonymous visitors or other organizations, and is free of charge."}</p>
     ${pair ? `<div class="card notice"><h2>Sign in the overnight app</h2>
       <p>The overnight app on <b>${esc(pair.label)}</b> asks to join ${esc(me.org.name)}'s private fleet as your device.
@@ -105,7 +105,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         ${provider ? '' : `<label><input type="radio" name="idle" value="idle" ${f.idle === 'idle' ? 'checked' : ''}> Stay idle</label><br>`}
         <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.01" min="0.01" max="100" value="0.10" style="width:6em"> USD per reference hour</label><br>
         ${provider ? `<label><input type="radio" name="idle" value="idle" ${f.idle !== 'sell' ? 'checked' : ''}> Not selling</label><br>` : ''}
-        <button>Save</button> <a href="/billing" data-nav class="small">Payouts and earnings in Billing</a></form>` : `<p>Now: <b>${esc(f.idle)}</b></p>`}
+        <button>Save</button> <a href="/billing" data-nav class="small">Payment details and earnings in Billing</a></form>` : `<p>Now: <b>${esc(f.idle)}</b></p>`}
       <div id="idle-msg"></div>
     </div>
     ${provider ? '' : `<div class="card">

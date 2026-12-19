@@ -33,8 +33,11 @@ export class Money {
   /** The newest receipt hour already imported (receipts of an hour are all written at once). */
   async lastHour(): Promise<number> { return (await this.db.first<{ h: number | null }>('SELECT MAX(hour) AS h FROM usage'))?.h ?? 0; }
 
-  /** Records receipts as usage (idempotent). Payer and payee are organization ids, or null when none (platform sites). */
-  async importReceipts(receipts: Receipt[]): Promise<number> {
+  /**
+   * Records receipts as usage (idempotent). From the hour `directFrom` on, buyers pay sites themselves (direct.ts):
+   * those rows are marked direct and never charged or paid out here. Payer and payee are organization ids, or null when none (platform sites).
+   */
+  async importReceipts(receipts: Receipt[], directFrom: number | null = null): Promise<number> {
     const siteOwner = new Map<string, string | null>();
     const ownerOfSite = async (site: string) => {
       if (!siteOwner.has(site)) siteOwner.set(site, site.startsWith('fleet-')
@@ -46,8 +49,8 @@ export class Money {
     const party = async (who: string) => who.startsWith('buyer:') ? who.slice(6) : who.startsWith('site:') ? ownerOfSite(who.slice(5)) : null;
     const rows: Array<[string, ...Array<string | number | null>]> = [];
     for (const r of receipts) {
-      rows.push(['INSERT OR IGNORE INTO usage (hour, bid, seller, payer, payee, work, amount, fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        r.hour, r.bid, r.seller.replace(/^site:/, ''), await party(r.buyer), await party(r.seller), r.work, r.amount, r.fee]);
+      rows.push(['INSERT OR IGNORE INTO usage (hour, bid, seller, payer, payee, work, amount, fee, direct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        r.hour, r.bid, r.seller.replace(/^site:/, ''), await party(r.buyer), await party(r.seller), r.work, r.amount, r.fee, directFrom !== null && r.hour >= directFrom ? 1 : 0]);
     }
     for (let i = 0; i < rows.length; i += 50) await this.db.batch(rows.slice(i, i + 50));
     return rows.length;
@@ -63,7 +66,7 @@ export class Money {
 
   /** What an organization used, was charged and still owes (nano-dollars), and its charges. */
   async payer(id: string) {
-    const used = (await this.db.first<{ s: number | null }>('SELECT SUM(amount) AS s FROM usage WHERE payer = ?', id))?.s ?? 0;
+    const used = (await this.db.first<{ s: number | null }>('SELECT SUM(amount) AS s FROM usage WHERE payer = ? AND direct = 0', id))?.s ?? 0;
     const charges = await this.db.all<ChargeRow>('SELECT * FROM charges WHERE payer = ? ORDER BY created DESC', id);
     const charged = charges.filter(c => c.state !== 'failed').reduce((s, c) => s + (c.cents - c.refunded) * NANO_PER_CENT, 0);
     const billed = charges.filter(c => c.state !== 'failed').reduce((s, c) => s + c.cents * NANO_PER_CENT, 0);
@@ -88,7 +91,7 @@ export class Money {
 
   /** Every usage row with the part of it (`paid`, nano-dollars) its payer's charges, net of refunds, cover: oldest first. */
   private async covered() {
-    const rows = await this.db.all<{ hour: number; payer: string | null; payee: string | null; amount: number; fee: number }>('SELECT hour, payer, payee, amount, fee FROM usage ORDER BY hour, bid, seller');
+    const rows = await this.db.all<{ hour: number; payer: string | null; payee: string | null; amount: number; fee: number }>('SELECT hour, payer, payee, amount, fee FROM usage WHERE direct = 0 ORDER BY hour, bid, seller');
     const paid = new Map<string, number>();
     for (const c of await this.db.all<{ payer: string; n: number }>(`SELECT payer, SUM((cents - refunded) * ${NANO_PER_CENT}) AS n FROM charges WHERE state = 'succeeded' GROUP BY payer`)) paid.set(c.payer, c.n);
     const used = new Map<string, number>();
@@ -108,7 +111,7 @@ export class Money {
     if (!this.stripe) return out;
     // A charge left pending (the Worker stopped mid-way) is retried with the same idempotency key.
     for (const c of await this.db.all<ChargeRow>(`SELECT * FROM charges WHERE state = 'pending'`)) await this.sendCharge(c, out);
-    const payers = await this.db.all<{ payer: string }>('SELECT DISTINCT payer FROM usage WHERE payer IS NOT NULL');
+    const payers = await this.db.all<{ payer: string }>('SELECT DISTINCT payer FROM usage WHERE payer IS NOT NULL AND direct = 0');
     for (const { payer } of payers) {
       const p = await this.payer(payer);
       const cents = Math.floor(p.unbilled / NANO_PER_CENT);
@@ -158,7 +161,7 @@ export class Money {
     const done: TransferRow[] = [];
     if (!this.stripe) return done;
     for (const t of await this.db.all<TransferRow>(`SELECT * FROM transfers WHERE state = 'pending'`)) done.push(await this.sendTransfer(t));
-    const payees = await this.db.all<{ payee: string }>('SELECT DISTINCT payee FROM usage WHERE payee IS NOT NULL');
+    const payees = await this.db.all<{ payee: string }>('SELECT DISTINCT payee FROM usage WHERE payee IS NOT NULL AND direct = 0');
     for (const { payee } of payees) {
       const o = await this.owner(payee);
       if (!o?.stripe_account || !o.payouts_enabled) continue;
@@ -227,11 +230,11 @@ export class Money {
 
   /** Totals in PageWatt's records (nano-dollars for usage, cents for Stripe movements). */
   async totals() {
-    const u = (await this.db.first<{ amount: number | null; fee: number | null; work: number | null }>('SELECT SUM(amount) AS amount, SUM(fee) AS fee, SUM(work) AS work FROM usage'))!;
+    const u = (await this.db.first<{ amount: number | null; fee: number | null; work: number | null }>('SELECT SUM(amount) AS amount, SUM(fee) AS fee, SUM(work) AS work FROM usage WHERE direct = 0'))!;
     const c = (await this.db.first<{ cents: number | null; refunded: number | null; n: number }>(`SELECT SUM(cents) AS cents, SUM(refunded) AS refunded, COUNT(*) AS n FROM charges WHERE state = 'succeeded'`))!;
     const t = (await this.db.first<{ cents: number | null; n: number }>(`SELECT SUM(cents) AS cents, COUNT(*) AS n FROM transfers WHERE state = 'succeeded'`))!;
     const failed = (await this.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM charges WHERE state = 'failed'`))!.n;
-    const unpaidPlatform = (await this.db.first<{ s: number | null }>('SELECT SUM(amount - fee) AS s FROM usage WHERE payee IS NULL'))!.s ?? 0;
+    const unpaidPlatform = (await this.db.first<{ s: number | null }>('SELECT SUM(amount - fee) AS s FROM usage WHERE payee IS NULL AND direct = 0'))!.s ?? 0;
     return {
       usage: { amount: u.amount ?? 0, fee: u.fee ?? 0, work: u.work ?? 0, platformSites: unpaidPlatform },
       charges: { cents: c.cents ?? 0, refunded: c.refunded ?? 0, count: c.n, failed },

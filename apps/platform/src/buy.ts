@@ -27,7 +27,7 @@ import { body, fail, json, sameSecret, type Env } from './http.ts';
 import { d1 } from './db.ts';
 import { can, currentMember, denied } from './iam.ts';
 import { audit } from './org-routes.ts';
-import { canPay } from './pay.ts';
+import { payProblem } from './pay.ts';
 import { promptSpec } from './prompts.ts';
 import { modelProblems } from './models.ts';
 import { PROMPT_TEMPLATES } from '@pagewatt/spec';
@@ -60,7 +60,7 @@ async function placeBid(env: Env, o: OrderRow, buyer: Buyer): Promise<string | n
   const spec = await queue(env, buyer.site).spec(o.job);
   if (!spec) return null;
   await queue(env, buyer.site).setJobState(o.job, 'active');
-  return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, site: buyer.site, job: o.job, market: o.market, price: o.price, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
+  return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, payer: o.owner, site: buyer.site, job: o.job, market: o.market, price: o.price, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
 }
 
 /** Stops an order: its bid (if any) and its job. */
@@ -179,7 +179,8 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       const buyer = await buyers.buyer(key.owner);
       if (!buyer || buyer.state === 'blocked') return fail(403, 'This buyer account cannot place orders.');
       if (await buyers.seen(r.order)) return fail(409, 'This signed order was already sent.');
-      if (!(await canPay(env, buyer.owner))) return fail(402, 'Save a payment method first (dashboard, Billing). In test mode, use a Stripe test card such as 4242 4242 4242 4242.');
+      const unpaid = await payProblem(env, buyer.owner);
+      if (unpaid) return fail(402, unpaid);
 
       const checks = await checkOrder(o, buyer.state, Date.now(), fetchText);
       // Any Hugging Face model: checked against Hugging Face (hashes, custom code, license for paid work).
@@ -236,6 +237,7 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       if (!buyer) return json({ buyer: null });
       const orders = await buyers.orders(owner.id, 50);
       return json({
+        payProblem: await payProblem(env, owner.id),
         buyer: { name: buyer.name, state: buyer.state, site: buyer.site, created: buyer.created },
         limits: { openBudgetUsd: (await buyers.openBudget(owner.id)) / 1e9, maxOpenUsd: buyer.state === 'trusted' ? null : BUDGET_LIMIT.new, maxOrderUsd: BUDGET_LIMIT[buyer.state === 'trusted' ? 'trusted' : 'new'] },
         keys: (await buyers.keys(owner.id)).map(k => ({ kid: k.kid, label: k.label, created: k.created, revoked: k.revoked })),
@@ -298,7 +300,8 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
       if (o.state !== 'review') return fail(409, `The order is ${o.state}, not waiting for review.`);
       const buyer = await buyers.buyer(o.owner);
       if (!buyer || buyer.state === 'blocked') return fail(409, 'The buyer is blocked.');
-      if (!(await canPay(env, buyer.owner))) return fail(409, 'The buyer has no payment method saved.');
+      const unpaid = await payProblem(env, buyer.owner);
+      if (unpaid) return fail(409, `The buyer cannot pay yet: ${unpaid}`);
       const bid = await placeBid(env, o, buyer);
       if (!bid) return fail(409, 'The job is gone.');
       await buyers.decide(o.id, 'live', { bid, note });

@@ -57,7 +57,7 @@
 </table></div>
 <p>By default, results are not verified by duplicates, because the platform cannot compare encrypted data. The organization can check samples itself.</p>
 <h3>Idle fleet devices</h3>
-<p>By default, fleet devices remain idle when there is no private work. An administrator can choose to <b>sell</b> the idle time on the market. The devices then process only open jobs on public data, and the earnings are paid to the organization through Stripe. Private and public work are kept separate: the runner discards private inputs and restarts its sandbox before it processes open work.</p>
+<p>By default, fleet devices remain idle when there is no private work. An administrator can choose to <b>sell</b> the idle time on the market. The devices then process only open jobs on public data, and buyers pay the organization directly. Private and public work are kept separate: the runner discards private inputs and restarts its sandbox before it processes open work.</p>
 
 <h3 id="cors">CORS settings for the hybrid mode</h3>
 <p>Devices retrieve inputs and send results from a browser page, so the intranet has to answer cross-origin requests that use the member's own login (cookies or single sign-on). Only the following origins should be allowed, and <code>*</code> should not be used:</p>

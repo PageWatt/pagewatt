@@ -19,7 +19,8 @@ import { levelOf, marketId, unitSeconds, type JobSpec, type JobStatus } from '@p
 import type { BidInfo } from './market-do.ts';
 import type { Db } from './db.ts';
 import { fail, json, SITE_ID, type Env } from './http.ts';
-import { canPay } from './pay.ts';
+import { payProblem } from './pay.ts';
+import { syncSeller } from './direct-routes.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -90,10 +91,11 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
     // Who pays: the given organization, else the one that owns the site.
     const org = typeof r.org === 'string' && r.org ? r.org : (await db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null;
     if (!org || !(await db.first('SELECT 1 FROM orgs WHERE id = ?', org))) return fail(400, 'org: no such organization (give org, or use a verified site that belongs to one)');
-    if (!(await canPay(env, org))) return fail(402, 'That organization has no payment method saved (dashboard, Billing; a Stripe test card in test mode).');
+    const unpaid = await payProblem(env, org);
+    if (unpaid) return fail(402, `That organization cannot pay yet: ${unpaid}`);
     const job = out.repeat ? await q!.repeatJob(jobId!) : jobId!;
     if (!job) return fail(409, 'This finished job has no finished tasks to repeat.');
-    const bid = await m.placeHouseBid({ owner: `buyer:${org}`, site: site!, job, market: out.market, price: out.price, info: out.info }, out.daily, jobId!);
+    const bid = await m.placeHouseBid({ owner: `buyer:${org}`, payer: org, site: site!, job, market: out.market, price: out.price, info: out.info }, out.daily, jobId!);
     await log('house.bid.place', site!, { bid, job, template: jobId, org, usdPerHour: out.price / 1e6, dailyUsd: out.daily / 1e9 });
     return json({ id: bid, site, job, template: jobId, org, usdPerHour: out.price / 1e6, dailyUsd: out.daily / 1e9 }, 201);
   }
@@ -110,6 +112,7 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
     const reserve = input.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > MAX_USD_PER_HOUR)) return fail(400, `usdPerHour: above 0 and at most ${MAX_USD_PER_HOUR}, or null to stop selling`);
     await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6));
+    if (reserve !== null) await syncSeller(env, id);
     await log(reserve === null ? 'house.ask.cancel' : 'house.ask.place', id, { usdPerHour: reserve });
     return json({ ok: true, site: id, usdPerHour: reserve, note: 'Lease servers pick up a new reserve within a minute.' });
   }

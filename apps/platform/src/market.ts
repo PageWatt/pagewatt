@@ -16,8 +16,14 @@
 // empty (a real organization pays for them, like any buyer). They never close on their own: their
 // budget renews each UTC day (at auction time, no timer) and their job gets a new round when it is
 // done (market-do.ts), so they stay on the book until cancelled.
+//
+// Direct payments (direct.ts): buyers pay the winning sites themselves, so the market keeps a running tab per
+// paying organization and selling site. A site sets how much one buyer may owe it; at that limit the auction
+// no longer counts on that pair and no more of that buyer's work goes to that site until a payment is confirmed.
+// The limit covers work already handed out, so a tab never passes it. The platform fee is 0 in this mode.
 
 import { AUCTION_SECONDS, amountNano, clear, HOUR_MILLI, MARKET_FEE, MAX_MARKET_FEE, type Clearing, type Receipt } from '@pagewatt/spec';
+import { TAB_LIMIT_CENTS } from './direct.ts';
 import type { Sql } from './queue.ts';
 import { LEASE_TTL_SECONDS } from './queue.ts';
 
@@ -48,13 +54,20 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS bids_owner ON bids (owner)`,
   `CREATE INDEX IF NOT EXISTS sales_seller ON sales (seller, hour)`,
   // House bids: their daily budget (nano-dollars), the UTC day (number) it last renewed, and the job they started from.
-  `CREATE TABLE IF NOT EXISTS house (bid TEXT PRIMARY KEY, daily INTEGER NOT NULL, day INTEGER NOT NULL, template TEXT NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS house (bid TEXT PRIMARY KEY, daily INTEGER NOT NULL, day INTEGER NOT NULL, template TEXT NOT NULL)`,
+  // Direct payments: the organization that pays each bid; what it used and paid per selling site (nano-dollars);
+  // and each selling site's organization (null: run by the platform, nobody to pay) with its limit per buyer.
+  `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
+  `CREATE TABLE IF NOT EXISTS seller_terms (site TEXT PRIMARY KEY, org TEXT, lim INTEGER NOT NULL)`
 ];
+/** Nano-dollars a buyer may owe a site that has not set its own limit. */
+const DEFAULT_TAB_LIMIT = TAB_LIMIT_CENTS * 10_000_000;
 /** SQL condition: a bid that is not a house bid. */
 const NOT_HOUSE = 'id NOT IN (SELECT bid FROM house)';
 
 export interface BidRow { id: string; owner: string; site: string; job: string; market: string; price: number; budget: number; spent: number; deadline: number | null; state: string; created: number; info: string | null }
-export interface NewBid { owner: string; site: string; job: string; market: string; price: number; budget: number; deadline?: number | null; info?: unknown }
+export interface NewBid { owner: string; site: string; job: string; market: string; price: number; budget: number; deadline?: number | null; info?: unknown; /** The organization that pays. */ payer?: string }
 export interface Claim { id: string; bid: string; site: string; job: string; limit: number }
 export interface HouseBid extends BidRow { daily: number; day: number; template: string }
 /** Trades per hour and market: work (millicredits), what buyers paid (nano-dollars), the average price (µUSD per reference hour). */
@@ -69,12 +82,52 @@ export class Market {
   private recent: Array<{ n: number; price: number | null; volume: number; demand: number; supply: number }> = [];
   private bookCache: { at: number; value: ReturnType<Market['readBook']> } | null = null;
 
-  constructor(private sql: Sql, private now: () => number = Date.now) {
+  constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
     for (const q of SCHEMA) this.sql.exec(q);
+    // Tabs start on the next full hour: earlier sales were made under other terms (test money) and are owed to nobody.
+    if (!direct) this.sql.exec(`DELETE FROM settings WHERE key = 'direct_from'`);
+    else this.sql.exec(`INSERT INTO settings (key, value) VALUES ('direct_from', ?) ON CONFLICT (key) DO NOTHING`, String(this.hour() + 3600));
+  }
+
+  // ---- Direct payments: tabs ----
+
+  /** First hour (unix seconds) whose sales buyers pay directly to sites; null when payments go through Stripe. */
+  directFrom(): number | null {
+    const v = this.sql.exec<{ value: string }>(`SELECT value FROM settings WHERE key = 'direct_from'`)[0]?.value;
+    return v === undefined ? null : Number(v);
+  }
+  private payerOf(bid: string): string | null { return this.sql.exec<{ payer: string }>('SELECT payer FROM bid_payers WHERE bid = ?', bid)[0]?.payer ?? null; }
+  setPayer(bid: string, payer: string) { this.sql.exec('INSERT INTO bid_payers (bid, payer) VALUES (?, ?) ON CONFLICT (bid) DO UPDATE SET payer = excluded.payer', bid, payer); }
+  /** Open bids whose paying organization is not recorded (placed before direct payments). */
+  unknownPayers(): Array<{ bid: string; owner: string }> {
+    return this.sql.exec(`SELECT id AS bid, owner FROM bids WHERE state = 'open' AND id NOT IN (SELECT bid FROM bid_payers)`);
+  }
+  sellerSites(): string[] { return this.sql.exec<{ site: string }>('SELECT site FROM sellers').map(s => s.site); }
+  setSellerTerms(site: string, org: string | null, limit: number) {
+    this.sql.exec('INSERT INTO seller_terms (site, org, lim) VALUES (?, ?, ?) ON CONFLICT (site) DO UPDATE SET org = excluded.org, lim = excluded.lim', site, org, Math.round(limit));
+  }
+  /** Everything a payer has paid a site so far (a total, so sending it twice changes nothing). */
+  setPaid(payer: string, seller: string, paid: number) {
+    this.sql.exec('INSERT INTO tabs (payer, seller, paid) VALUES (?, ?, ?) ON CONFLICT (payer, seller) DO UPDATE SET paid = excluded.paid', payer, seller, Math.round(paid));
+  }
+  tab(payer: string, seller: string): { used: number; paid: number } {
+    return this.sql.exec<{ used: number; paid: number }>('SELECT used, paid FROM tabs WHERE payer = ? AND seller = ?', payer, seller)[0] ?? { used: 0, paid: 0 };
+  }
+  /** Nano-dollars of work `payer` may still take from `seller`: the limit, less what is owed and what is being worked on. */
+  private room(payer: string | null, seller: string): number {
+    if (!this.direct || !payer) return Infinity;
+    const terms = this.sql.exec<{ org: string | null; lim: number }>('SELECT org, lim FROM seller_terms WHERE site = ?', seller)[0];
+    if (terms && (terms.org === null || terms.org === payer)) return Infinity; // nobody to pay, or one's own site
+    const t = this.tab(payer, seller);
+    const out = this.sql.exec<{ reserved: number; cost: number; lease: string | null; price: number }>(
+      'SELECT c.reserved, c.cost, c.lease, c.price FROM open_claims c JOIN bid_payers p ON p.bid = c.bid WHERE c.seller = ? AND p.payer = ?', seller, payer)
+      .reduce((s, c) => s + amountNano(c.lease ? c.cost : c.reserved, c.price), 0);
+    return Math.max(0, (terms?.lim ?? DEFAULT_TAB_LIMIT) - (t.used - t.paid) - out);
   }
 
   /** The platform fee on each sale (a fraction), set by the admin; MARKET_FEE until then. */
   fee(): number {
+    if (this.direct) return 0; // buyers pay sites directly: there is nothing to take a fee from
     const v = this.sql.exec<{ value: string }>(`SELECT value FROM settings WHERE key = 'fee'`)[0]?.value;
     return v === undefined ? MARKET_FEE : Number(v);
   }
@@ -97,6 +150,7 @@ export class Market {
     const id = crypto.randomUUID();
     this.sql.exec(`INSERT INTO bids (id, owner, site, job, market, price, budget, deadline, state, created, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
       id, b.owner, b.site, b.job, b.market, Math.round(b.price), Math.round(b.budget), b.deadline ?? null, this.now(), b.info === undefined ? null : JSON.stringify(b.info));
+    if (b.payer) this.setPayer(id, b.payer);
     this.bookCache = null;
     return id;
   }
@@ -205,13 +259,19 @@ export class Market {
     // A bid whose money left can't buy one reference second at its limit is spent (house bids wait for the next day).
     for (const b of this.openBids())
       if (!this.isHouse(b.id) && b.budget - this.committed(b) < amountNano(1000, b.price)) this.sql.exec(`UPDATE bids SET state = 'spent' WHERE id = ?`, b.id);
+    const asks = sellers.map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
     const bids = this.openBids().map(b => {
       const affordable = Math.floor(Math.max(0, b.budget - this.committed(b)) * HOUR_MILLI / (b.price * 1000 || 1));
       const out = this.sql.exec<{ r: number | null }>('SELECT SUM(CASE WHEN lease IS NULL THEN reserved ELSE cost END) AS r FROM open_claims WHERE bid = ?', b.id)[0]!.r ?? 0;
       // Less than one reference second of money left (a house bid at the end of its day): nothing to buy.
-      return { id: b.id, price: b.price, qty: affordable < 1000 ? 0 : Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - out)) };
+      let qty = affordable < 1000 ? 0 : Math.max(0, Math.min(affordable, (remaining.get(b.id) ?? 0) - out));
+      if (this.direct && qty > 0) {
+        // Only capacity of sites that still extend this buyer a tab: a buyer at its limits must not take volume from others.
+        const payer = this.payerOf(b.id);
+        qty = Math.min(qty, asks.reduce((s, a) => s + (a.price > b.price || a.id === b.site ? 0 : Math.min(a.qty, this.milliFor(this.room(payer, a.id), b.price))), 0));
+      }
+      return { id: b.id, price: b.price, qty };
     });
-    const asks = sellers.map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
     const c = clear(bids, asks);
     const total = (o: Array<{ qty: number }>) => o.reduce((s, x) => s + x.qty, 0);
     const alloc = (m: Map<string, number>): Alloc => new Map([...m].map(([id, qty]) => [id, { qty, used: 0 }]));
@@ -225,6 +285,13 @@ export class Market {
       if ((remaining.get(b.id) ?? 0) <= 0 && !out) { this.sql.exec(`UPDATE bids SET state = 'done' WHERE id = ?`, b.id); this.bookCache = null; }
     }
     return c;
+  }
+
+  /** Millicredits `nano` dollars buy at `price`; none when that is under one reference second. */
+  private milliFor(nano: number, price: number): number {
+    if (nano === Infinity) return Infinity;
+    const milli = Math.floor(nano * HOUR_MILLI / (price * 1000 || 1));
+    return milli < 1000 ? 0 : milli;
   }
 
   // ---- Dispatch ----
@@ -242,7 +309,8 @@ export class Market {
     for (const [bidId, a] of open) {
       const bid = this.bid(bidId);
       if (!bid || bid.state !== 'open' || bid.site === seller) continue; // a site never sells to its own bid
-      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM);
+      const limit = Math.min(ask.qty - ask.used, a.qty - a.used, MAX_CLAIM, this.direct ? this.milliFor(this.room(this.payerOf(bidId), seller), this.alloc.price) : Infinity);
+      if (limit <= 0) continue; // this buyer owes this site its limit: another buyer's work, if any
       const id = crypto.randomUUID();
       ask.used += limit; a.used += limit;
       this.sql.exec('INSERT INTO open_claims (id, bid, seller, price, reserved, expires) VALUES (?, ?, ?, ?, ?, ?)',
@@ -277,6 +345,8 @@ export class Market {
       ON CONFLICT (hour, bid, seller) DO UPDATE SET work = work + excluded.work, amount = amount + excluded.amount, fee = fee + excluded.fee`,
       this.hour(), c.bid, c.seller, paid, amount, fee);
     this.sql.exec('UPDATE bids SET spent = spent + ? WHERE id = ?', amount, c.bid);
+    const from = this.directFrom(), payer = from !== null && this.hour() >= from ? this.payerOf(c.bid) : null;
+    if (payer) this.sql.exec('INSERT INTO tabs (payer, seller, used) VALUES (?, ?, ?) ON CONFLICT (payer, seller) DO UPDATE SET used = used + excluded.used', payer, c.seller, amount);
     return { amount, fee };
   }
 
