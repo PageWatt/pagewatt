@@ -74,6 +74,7 @@ import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 import { liveSources, overview } from './overview.ts';
 import { contactRoute } from './contact.ts';
 import { sendNews } from './news.ts';
+import { projectStats } from './project-stats.ts';
 import { ownOrgs } from './direct-routes.ts';
 import { isPlatformAdmin } from './protected.ts';
 import { altTextExport, planImageJob, type ImageJobRequest } from './images.ts';
@@ -473,6 +474,7 @@ export default {
     if (parts[1] === 'me') return owners ? handleMe(req, env, owners, parts) : fail(501, 'Accounts are not enabled on this platform.');
     if (parts[1] === 'providers') return json(providers(env));
     if (parts[1] === 'impact') return impactRoutes(req, env, parts);
+    if (parts[1] === 'project' && parts.length === 2 && req.method === 'GET' && env.DB) return json(await projectStats(d1(env.DB)), 200, { 'cache-control': 'public, max-age=600' });
     if (parts[1] === 'network' && parts.length === 2 && req.method === 'GET') return networkRoute(req, env);
     // Forget a contributor key: whoever holds the random key may delete its stats (docs/wipe/).
     if (parts[1] === 'contributors' && parts.length === 3 && req.method === 'DELETE') {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Network statistics · PageWatt</title>
-<meta name="description" content="Statistics of the hosted PageWatt network: tasks completed by consenting browsers, computing power lent and the purpose of the work.">
+<meta name="description" content="Statistics of the hosted PageWatt network: tasks completed by consenting browsers, computing power lent, the purpose of the work and downloads of the software.">
 <!--@head-->
 </head>
 <body>
@@ -32,6 +32,17 @@
 
     <h2 class="h2 impact__h">Work by purpose</h2>
     <div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Description</th><th class="num">Tasks</th><th class="num" data-unit>Reference hours</th></tr></thead><tbody data-purposes></tbody></table></div>
+
+    <h2 class="h2 impact__h" id="software">Software</h2>
+    <div class="table-wrap" data-project><table><thead><tr><th>Source</th><th>Description</th><th class="num">Count</th></tr></thead><tbody>
+      <tr><th scope="row"><a href="https://www.npmjs.com/package/pagewatt">npm</a></th><td>Downloads of the JavaScript library in the last 30 days. Current version: <span data-p="npm.version">–</span>.</td><td class="num" data-p="npm">–</td></tr>
+      <tr><th scope="row"><a href="https://pypi.org/project/pagewatt/">PyPI</a></th><td>Downloads of the Python library in the last 30 days. Current version: <span data-p="pypi.version">–</span>.</td><td class="num" data-p="pypi">–</td></tr>
+      <tr><th scope="row"><a href="https://github.com/PageWatt/pagewatt/releases">Desktop worker</a></th><td>Downloads of the Windows and Linux programs from GitHub, all versions.</td><td class="num" data-p="worker">–</td></tr>
+      <tr><th scope="row"><a href="https://microsoftedge.microsoft.com/addons/detail/pagewatt/haneomdpcjmeennofjdfndkllpnhncpf">Browser extension</a></th><td>Users reported by the Edge Add-ons store.</td><td class="num" data-p="edge">–</td></tr>
+      <tr><th scope="row"><a href="https://github.com/PageWatt/pagewatt/stargazers">GitHub stars</a></th><td>Accounts that starred the repository.</td><td class="num" data-p="stars">–</td></tr>
+      <tr><th scope="row"><a href="https://github.com/PageWatt/pagewatt/forks">GitHub forks</a></th><td>Copies of the repository made by other accounts.</td><td class="num" data-p="forks">–</td></tr>
+    </tbody></table></div>
+    <p class="small muted">These counts come from each service and are read once an hour. The numbers of downloads include automated ones, such as mirrors, security scanners and test systems, and do not represent a number of users.</p>
 
     <p class="impact__foot">Source: <code>GET https://api.pagewatt.com/v1/network</code>, refreshed every 10 minutes. The contribution of this browser is shown at <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a>. The method of counting is described under <a href="/transparency/">costs and transparency</a>.</p>
   </div>

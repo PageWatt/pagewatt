@@ -1,5 +1,13 @@
 # PageWatt
 
+[![CI](https://github.com/PageWatt/pagewatt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PageWatt/pagewatt/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/pagewatt?label=npm)](https://www.npmjs.com/package/pagewatt)
+[![npm downloads per month](https://img.shields.io/npm/dm/pagewatt?label=npm%20downloads)](https://www.npmjs.com/package/pagewatt)
+[![PyPI version](https://img.shields.io/pypi/v/pagewatt?label=PyPI)](https://pypi.org/project/pagewatt/)
+[![PyPI downloads per month](https://img.shields.io/pypi/dm/pagewatt?label=PyPI%20downloads)](https://pypi.org/project/pagewatt/)
+[![Desktop worker downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.pagewatt.com%2Fv1%2Fproject&query=%24.github.workerDownloads&label=desktop%20worker%20downloads&color=blue)](https://github.com/PageWatt/pagewatt/releases)
+[![License](https://img.shields.io/github/license/PageWatt/pagewatt?label=license)](LICENSE)
+
 PageWatt is an open protocol and software for running small AI jobs in web browsers with the consent of
 their users. On public websites, visitors can lend part of their device's GPU instead of seeing
 advertisements. The work consists of jobs such as search indexes, transcripts, image descriptions and tags

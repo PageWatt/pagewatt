@@ -21,6 +21,10 @@
     "wrangler": "^4.0.0"
   },
   "pnpm": {
+    "overrides": {
+      "tar": "^8.0.2",
+      "sharp": "^0.35.5"
+    },
     "onlyBuiltDependencies": [
       "esbuild",
       "workerd"
