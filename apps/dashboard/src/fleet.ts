@@ -89,10 +89,9 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       <div class="table-wrap"><table><tr><th>Device</th><th>Type</th><th>Status</th><th>Private key</th><th>Added</th><th></th></tr>
       ${f.devices.map((d: any) => `<tr><td><b>${esc(d.label)}</b>${d.id === myId ? ' <span class="badge">this browser</span>' : ''}${d.mine ? '' : ' <span class="small muted">(another member)</span>'}</td>
         <td>${KINDS[d.kind] ?? KINDS.browser}</td><td>${statusOf(d, esc)}</td>
-        <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td>${when(d.created)}</td>
-        <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
-          ${d.kind === 'desktop' ? `<a class="small" href="/computers#${esc(d.id)}" data-nav>Settings</a>` : ''}
-          ${d.mine || can('fleet.admin') ? `<button data-rename="${esc(d.id)}">Rename…</button> <button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No devices yet.</td></tr>'}
+        <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td title="${esc(when(d.created))}">${new Date(d.created).toLocaleDateString()}</td>
+        <td><div class="device-actions">${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
+          ${d.kind === 'desktop' ? `<a class="small" href="/computers#${esc(d.id)}" data-nav>Settings</a>` : ''}${d.mine || can('fleet.admin') ? `<button data-rename="${esc(d.id)}">Rename…</button><button data-remove="${esc(d.id)}">Remove</button>` : ''}</div></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No devices yet.</td></tr>'}
       </table></div>
       <p class="small muted">The desktop worker and a browser are separate entries, even on the same computer. The desktop worker runs in the background. A browser works only while its page is open and lending was started there.</p>
       <p class="small muted">Approving wraps the organization's key for that device, in your browser. The key is not visible to PageWatt.</p>

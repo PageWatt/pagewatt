@@ -193,3 +193,6 @@ details.collapsible.sub > summary h3 { margin: 0; }
 .computer-form .row .spacer { flex: 1; }
 .computer-form fieldset[disabled] { opacity: .7; }
 .computer-actions { display: flex; gap: var(--pw-space-2); flex-wrap: wrap; }
+
+/* Private fleet: a device's buttons stay on one row. */
+.device-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
