@@ -422,7 +422,7 @@ class ChatApp {
         <p><b>AskBot runs in the browser.</b> Questions and answers are not sent to a server. As in a PageWatt job, the AI models run on the user's own device.</p>
         <ul>
           <li><b>Fetched once:</b> the docs index from pagewatt.com (already loaded), the model files from Hugging Face, the runtimes (transformers.js${m ? ', WebLLM' : ''}) from jsDelivr. Every file is checked against its pinned hash.</li>
-          <li><b>Never uploaded:</b> questions, answers and conversation history. History is stored only in this browser; rename or delete it from the conversation list.</li>
+          <li><b>Never uploaded:</b> questions, answers and conversation history. History is stored only in this browser; rename or delete it from the conversation list, and edit or delete each question in the conversation.</li>
         </ul>
       </div>
       <p>Answers come from PageWatt's documentation, step-by-step guides and specification, with links to the passages used. Each question is answered independently of earlier ones.</p>
@@ -470,10 +470,62 @@ class ChatApp {
 
   private messageEl(msg: Message): HTMLElement {
     const el = document.createElement('div');
-    el.className = `chat-msg chat-msg--${msg.role}`;
-    if (msg.role === 'user') { el.innerHTML = '<p></p>'; $(el, 'p').textContent = msg.text; return el; }
+    if (msg.role === 'user') { el.className = 'chat-q'; this.fillQuestion(el, msg); return el; }
+    el.className = 'chat-msg chat-msg--assistant';
     this.fillAnswer(el, msg);
     return el;
+  }
+
+  /** A question with its buttons. Questions are answered independently, so an edit replaces one answer and leaves the rest. */
+  private fillQuestion(el: HTMLElement, msg: Message) {
+    const t = this.current;
+    el.innerHTML = `<div class="chat-msg chat-msg--user"><p></p></div>
+      <div class="chat-q__actions"><button class="chat__icon" type="button" data-edit-q title="Edit" aria-label="Edit this question">${ICON.edit}</button>
+        <button class="chat__icon" type="button" data-delete-q title="Delete" aria-label="Delete this question and its answer">${ICON.trash}</button></div>`;
+    $(el, 'p').textContent = msg.text;
+    $(el, '[data-edit-q]').addEventListener('click', () => { if (!this.busy) this.editQuestion(el, msg, t); });
+    $(el, '[data-delete-q]').addEventListener('click', () => {
+      if (this.busy) return;
+      const box = $(el, '.chat-q__actions');
+      box.innerHTML = '<span>Delete this question and its answer?</span><button class="btn btn--sm chat__danger" type="button" data-yes>Delete</button><button class="btn btn--sm btn--ghost" type="button" data-no>Cancel</button>';
+      $(box, '[data-yes]').addEventListener('click', () => { if (!this.busy) void this.deleteQuestion(el, msg, t); });
+      $(box, '[data-no]').addEventListener('click', () => this.fillQuestion(el, msg));
+      $(box, '[data-no]').focus();
+    });
+  }
+
+  private editQuestion(el: HTMLElement, msg: Message, t: Thread) {
+    el.innerHTML = `<form class="chat-q__form"><textarea aria-label="Edit the question" rows="2"></textarea>
+      <div class="chat-q__actions"><span>The answer to this question is replaced.</span><button class="btn btn--sm btn--ghost" type="button" data-no>Cancel</button><button class="btn btn--sm btn--primary" type="submit">Save and answer</button></div></form>`;
+    const text = $<HTMLTextAreaElement>(el, 'textarea'), form = $<HTMLFormElement>(el, 'form');
+    const grow = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight + 2}px`; };
+    const cancel = () => { this.fillQuestion(el, msg); $(el, '[data-edit-q]').focus(); };
+    text.value = msg.text;
+    text.addEventListener('input', grow);
+    text.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.stopPropagation(); cancel(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    });
+    $(el, '[data-no]').addEventListener('click', cancel);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (this.busy || !text.value.trim() || this.current !== t) return;
+      void this.ask(text.value, { msg, el });
+    });
+    grow(); text.focus();
+  }
+
+  private async deleteQuestion(el: HTMLElement, msg: Message, t: Thread) {
+    const at = t.messages.indexOf(msg);
+    if (at < 0) return;
+    const answered = t.messages[at + 1]?.role === 'assistant';
+    t.messages.splice(at, answered ? 2 : 1);
+    if (answered) el.nextElementSibling?.remove();
+    el.remove();
+    if (t.messages.length) { await saveThread(t).catch(() => {}); return; }
+    await deleteThread(t.id).catch(() => {}); // its last question: nothing is left to keep
+    this.threads = this.threads.filter(x => x.id !== t.id);
+    this.select(newThread());
   }
 
   private fillAnswer(el: HTMLElement, msg: Message) {
@@ -493,31 +545,44 @@ class ChatApp {
 
   private setBusy(busy: boolean) {
     this.busy = busy;
+    this.root.toggleAttribute('data-busy', busy);
     const b = $(this.root, '[data-send]');
     b.innerHTML = busy ? ICON.stop : ICON.send;
     b.setAttribute('aria-label', busy ? 'Stop answering' : 'Send');
     b.classList.toggle('is-stop', busy);
   }
 
-  private async ask(raw: string) {
+  /** Answers a question: a new one at the end, or an edited one in its place. */
+  private async ask(raw: string, edit?: { msg: Message; el: HTMLElement }) {
     const q = raw.trim();
     const t = this.current;
     if (!t.messages.length) {
       t.title = titleFrom(q);
       t.created = Date.now();
     }
-    t.messages.push({ role: 'user', text: q });
+    if (edit) {
+      if (edit.msg === t.messages[0] && t.title === titleFrom(edit.msg.text)) t.title = titleFrom(q); // an automatic name follows its question
+      edit.msg.text = q;
+    } else t.messages.push({ role: 'user', text: q });
+    const question = edit?.msg ?? t.messages.at(-1)!;
     this.setBusy(true);
     const log = $(this.root, '[data-log]');
-    if (t.messages.length === 1) log.innerHTML = '';
-    log.append(this.messageEl(t.messages.at(-1)!));
+    if (!edit) {
+      if (t.messages.length === 1) log.innerHTML = '';
+      log.append(this.messageEl(question));
+    } else {
+      this.fillQuestion(edit.el, question);
+      if (t.messages[t.messages.indexOf(question) + 1]?.role === 'assistant') edit.el.nextElementSibling?.remove();
+    }
     this.renderTitle();
     this.renderOffer();
     const el = document.createElement('div');
     el.className = 'chat-msg chat-msg--assistant';
     el.innerHTML = '<p class="chat-msg__pending">Searching the docs…</p>';
-    log.append(el);
-    this.scrollDown();
+    // An edited question stays where the reader is; a new one is followed to the end.
+    const follow = () => { if (!edit) this.scrollDown(); };
+    if (edit) edit.el.after(el); else log.append(el);
+    follow();
     let answer: Message;
     try {
       const { hits, byMeaning } = await this.engine.search(q);
@@ -532,7 +597,7 @@ class ChatApp {
         el.innerHTML = '<div class="chat-msg__text"><p class="chat-msg__pending">Writing…</p></div>';
         const out = $(el, '.chat-msg__text');
         try {
-          await e.generate(q, hits, tok => { text += tok; out.innerHTML = formatAnswer(text, sources); this.scrollDown(); });
+          await e.generate(q, hits, tok => { text += tok; out.innerHTML = formatAnswer(text, sources); follow(); });
         } catch (err) {
           if ((err as Error).message === 'unloaded') text += text ? '\n\n(Stopped: the model was unloaded.)' : '';
           else throw err;
@@ -544,11 +609,12 @@ class ChatApp {
     } catch (err) {
       answer = { role: 'assistant', kind: 'unknown', text: `Something went wrong: ${(err as Error).message}.` };
     }
-    t.messages.push(answer);
+    const at = t.messages.indexOf(question) + 1;
+    t.messages.splice(at, t.messages[at]?.role === 'assistant' ? 1 : 0, answer);
     t.updated = Date.now();
     this.fillAnswer(el, answer);
     this.setBusy(false);
-    this.scrollDown();
+    follow();
     try {
       await saveThread(t);
       this.threads = [t, ...this.threads.filter(x => x.id !== t.id)];

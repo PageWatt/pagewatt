@@ -84,7 +84,15 @@
 
 /* Messages: the question as a quiet block on the right, the answer as document text. */
 .chat-msg { display: grid; gap: var(--pw-space-2); min-width: 0; overflow-wrap: anywhere; }
-.chat-msg--user { justify-self: end; max-width: min(36rem, 88%); padding: 0.6rem 0.9rem; background: var(--pw-bg-sunken); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-md); white-space: pre-wrap; }
+.chat-msg--user { max-width: min(36rem, 88%); padding: 0.6rem 0.9rem; background: var(--pw-bg-sunken); border: 1px solid var(--pw-border); border-radius: var(--pw-radius-md); white-space: pre-wrap; }
+.chat-q { display: grid; justify-items: end; gap: 2px; min-width: 0; }
+.chat-q__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--pw-space-2); font-size: var(--pw-text-sm); color: var(--pw-text-muted); }
+.chat-q__actions .chat__icon { width: 1.875rem; height: 1.875rem; opacity: 0.65; }
+.chat-q__actions .chat__icon:hover, .chat-q__actions .chat__icon:focus-visible { opacity: 1; }
+.chat-q__actions .chat__icon svg { width: 15px; height: 15px; }
+.chat[data-busy] .chat-q__actions { visibility: hidden; }
+.chat-q__form { display: grid; gap: var(--pw-space-2); width: min(36rem, 100%); }
+.chat-q__form textarea { width: 100%; max-height: 240px; resize: none; padding: 0.6rem 0.9rem; font: inherit; font-size: 1rem; color: var(--pw-text); background: var(--pw-surface); border: 1px solid var(--pw-accent); border-radius: var(--pw-radius-md); }
 .chat-msg--assistant { font-size: 0.9875rem; line-height: var(--pw-leading-relaxed); }
 .chat-msg__text { display: grid; gap: var(--pw-space-3); }
 .chat-msg__pending { color: var(--pw-text-muted); animation: chat-pulse 1.4s ease-in-out infinite; }
