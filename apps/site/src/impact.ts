@@ -67,11 +67,14 @@ const CHECKS: Array<[string, string, string]> = [
 function checks(c: Network['checks']) {
   const box = $('[data-checks]');
   if (!box || !c) return;
+  // Shares of a handful of results would mean nothing.
+  if (c.results < 200) { $('[data-checks-n]', box)!.textContent = ` (${fmt(c.results)} so far)`; return; }
   const pct = (x: number) => `${fmt(x * 100, 1)}%`;
   $('[data-checks-rows]', box)!.innerHTML = CHECKS.map(([k, name, what]) => `<tr><th scope="row">${name}</th><td>${what}</td><td class="num">${fmt(c.kinds[k]?.results ?? 0)}</td><td class="num">${pct(c.kinds[k]?.share ?? 0)}</td></tr>`).join('');
   $('[data-checks-since]', box)!.textContent = label(c.since);
   $('[data-checks-fresh]', box)!.textContent = pct(c.freshShare);
-  box.hidden = false;
+  $('[data-checks-wait]', box)!.hidden = true;
+  document.querySelectorAll<HTMLElement>('[data-checks-table]').forEach(e => { e.hidden = false; });
 }
 
 export async function start() {
