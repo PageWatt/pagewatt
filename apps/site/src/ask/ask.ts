@@ -221,6 +221,8 @@ class ChatApp {
   private current: Thread = newThread();
   private busy = false;
   private renaming: string | null = null;
+  /** The conversation whose deletion is being confirmed. */
+  private deleting: string | null = null;
   private confirmAll = false;
   private progress = { text: '', fraction: 0 };
 
@@ -295,7 +297,7 @@ class ChatApp {
 
   private select(t: Thread) {
     this.current = t;
-    this.renaming = null;
+    this.renaming = this.deleting = null;
     this.renderThreads();
     this.renderLog();
   }
@@ -327,18 +329,30 @@ class ChatApp {
         input.focus(); input.select();
         continue;
       }
+      if (this.deleting === t.id) {
+        li.innerHTML = `<div class="chat__thread-ask" role="group" aria-label="Delete “${esc(t.title)}”?"><span>Delete?</span>
+          <button class="btn btn--sm chat__danger" type="button" data-yes>Delete</button><button class="btn btn--sm btn--ghost" type="button" data-no>Cancel</button></div>`;
+        const cancel = () => { this.deleting = null; this.renderThreads(); };
+        $(li, '[data-yes]').addEventListener('click', async () => {
+          this.deleting = null;
+          await deleteThread(t.id);
+          this.threads = this.threads.filter(x => x.id !== t.id);
+          if (this.current.id === t.id) this.select(newThread()); else this.renderThreads();
+        });
+        $(li, '[data-no]').addEventListener('click', cancel);
+        li.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } });
+        list.append(li);
+        $(li, '[data-no]').focus();
+        continue;
+      }
       li.innerHTML = `<button class="chat__thread-open" type="button" title="${esc(t.title)}">${esc(t.title)}</button>
         <span class="chat__thread-actions">
-          <button class="chat__icon" type="button" data-rename aria-label="Rename “${esc(t.title)}”">${ICON.edit}</button>
-          <button class="chat__icon" type="button" data-delete aria-label="Delete “${esc(t.title)}”">${ICON.trash}</button>
+          <button class="chat__icon" type="button" data-rename title="Rename" aria-label="Rename “${esc(t.title)}”">${ICON.edit}</button>
+          <button class="chat__icon" type="button" data-delete title="Delete" aria-label="Delete “${esc(t.title)}”">${ICON.trash}</button>
         </span>`;
       $(li, '.chat__thread-open').addEventListener('click', () => { this.select(t); this.drawer(false); });
-      $(li, '[data-rename]').addEventListener('click', () => { this.renaming = t.id; this.renderThreads(); });
-      $(li, '[data-delete]').addEventListener('click', async () => {
-        await deleteThread(t.id);
-        this.threads = this.threads.filter(x => x.id !== t.id);
-        if (this.current.id === t.id) this.select(newThread()); else this.renderThreads();
-      });
+      $(li, '[data-rename]').addEventListener('click', () => { this.renaming = t.id; this.deleting = null; this.renderThreads(); });
+      $(li, '[data-delete]').addEventListener('click', () => { this.deleting = t.id; this.renderThreads(); });
       list.append(li);
     }
     this.renderSideFoot();

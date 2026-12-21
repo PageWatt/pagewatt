@@ -25,7 +25,7 @@
 .chat__side-head { display: flex; align-items: center; gap: var(--pw-space-2); padding: var(--pw-space-3); }
 .chat__new { flex: 1; justify-content: flex-start; gap: var(--pw-space-2); }
 .chat__close-side { display: none; }
-.chat__threads { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 var(--pw-space-2) var(--pw-space-3); display: grid; align-content: start; gap: 2px; }
+.chat__threads { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 var(--pw-space-2) var(--pw-space-3); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; }
 .chat__empty-list { padding: var(--pw-space-2) var(--pw-space-3); color: var(--pw-text-muted); }
 .chat__thread { position: relative; display: flex; align-items: center; border-radius: var(--pw-radius-sm); }
 .chat__thread:hover, .chat__thread[aria-current] { background: var(--pw-surface-hover); }
@@ -34,7 +34,10 @@
   flex: 1; min-width: 0; padding: 0.5rem 0.75rem; font: inherit; text-align: left; color: var(--pw-text); background: none; border: 0; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--pw-radius-sm);
 }
-.chat__thread-actions { display: flex; opacity: 0; padding-right: 2px; }
+.chat__thread-actions { display: flex; flex: none; opacity: 0.65; padding-right: 2px; }
+.chat__thread-ask { display: flex; flex: 1; align-items: center; gap: var(--pw-space-2); min-width: 0; padding: 0.25rem 0.25rem 0.25rem 0.75rem; }
+.chat__thread-ask span { flex: 1; min-width: 0; }
+.chat__thread-ask .btn { flex: none; }
 .chat__thread-actions .chat__icon { width: 1.875rem; height: 1.875rem; }
 .chat__thread-actions svg { width: 15px; height: 15px; }
 .chat__thread:hover .chat__thread-actions, .chat__thread:focus-within .chat__thread-actions, .chat__thread[aria-current] .chat__thread-actions { opacity: 1; }
@@ -119,7 +122,6 @@
   .chat__scrim { display: block; position: absolute; inset: 0; z-index: 2; background: rgb(0 0 0 / 0.3); }
   .chat__scrim[hidden] { display: none; }
   .chat__open-side, .chat__close-side { display: inline-grid; }
-  .chat__thread-actions { opacity: 1; }
   .chat__bar { padding: var(--pw-space-2) var(--pw-space-3); }
   .chat__log { padding: var(--pw-space-5) var(--pw-space-4); gap: var(--pw-space-5); }
   .chat__composer { padding: var(--pw-space-2) var(--pw-space-3) var(--pw-space-3); }
