@@ -67,7 +67,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS own_payers (payer TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
-  `CREATE TABLE IF NOT EXISTS seller_terms (site TEXT PRIMARY KEY, org TEXT, lim INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS seller_terms (site TEXT PRIMARY KEY, org TEXT, lim INTEGER NOT NULL)`,
+  // The limit is on what a buyer owes an organization for all its sites.
+  `CREATE INDEX IF NOT EXISTS seller_terms_org ON seller_terms (org)`
 ];
 /** Nano-dollars a buyer may owe a site that has not set its own limit. */
 const DEFAULT_TAB_LIMIT = TAB_LIMIT_CENTS * 10_000_000;
@@ -152,7 +154,7 @@ export class Market {
   tab(payer: string, seller: string): { used: number; paid: number } {
     return this.sql.exec<{ used: number; paid: number }>('SELECT used, paid FROM tabs WHERE payer = ? AND seller = ?', payer, seller)[0] ?? { used: 0, paid: 0 };
   }
-  /** Nano-dollars of work `payer` may still take from `seller`: the limit, less what is owed and what is being worked on. */
+  /** Nano-dollars of work a bid's payer may still take from `seller`: its organization's limit, less what is owed to all its sites and what they are working on. */
   private room(bid: string, seller: string): number {
     if (!this.direct) return Infinity;
     const payer = this.payerOf(bid);
@@ -160,11 +162,13 @@ export class Market {
     if (terms && (terms.org === null || terms.org === payer)) return Infinity; // nobody to pay, or one's own site
     if (this.paysNobody(bid)) return 0; // PageWatt pays no money: its own bids run on its own sites only
     if (!payer) return Infinity;
-    const t = this.tab(payer, seller);
+    const org = terms?.org ?? null;
+    const t = org === null ? this.tab(payer, seller) : this.sql.exec<{ used: number | null; paid: number | null }>(
+      'SELECT SUM(t.used) AS used, SUM(t.paid) AS paid FROM seller_terms s JOIN tabs t ON t.payer = ? AND t.seller = s.site WHERE s.org = ?', payer, org)[0]!;
     const out = this.sql.exec<{ reserved: number; cost: number; lease: string | null; price: number }>(
-      'SELECT c.reserved, c.cost, c.lease, c.price FROM open_claims c JOIN bid_payers p ON p.bid = c.bid WHERE c.seller = ? AND p.payer = ?', seller, payer)
+      'SELECT c.reserved, c.cost, c.lease, c.price FROM open_claims c JOIN bid_payers p ON p.bid = c.bid WHERE (c.seller = ? OR c.seller IN (SELECT site FROM seller_terms WHERE org = ?)) AND p.payer = ?', seller, org, payer)
       .reduce((s, c) => s + amountNano(c.lease ? c.cost : c.reserved, c.price), 0);
-    return Math.max(0, (terms?.lim ?? DEFAULT_TAB_LIMIT) - (t.used - t.paid) - out);
+    return Math.max(0, (terms?.lim ?? DEFAULT_TAB_LIMIT) - ((t.used ?? 0) - (t.paid ?? 0)) - out);
   }
 
   /** The platform fee on each sale (a fraction), set by the admin; MARKET_FEE until then. */

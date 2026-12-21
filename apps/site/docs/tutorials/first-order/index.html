@@ -20,7 +20,7 @@
 <p><strong>Use of a library.</strong> The <code>pagewatt</code> library creates the key, signs the order, divides large batches and retrieves the results. It is available for Python (<code>pip install pagewatt</code>) and JavaScript (<code>npm install pagewatt</code>), as described under <a href="/docs/orders/#from-python">Python library</a>. The following steps show the same procedure with the script in the repository.</p>
 <ol class="steps">
 <li><h3>Create a buyer profile</h3>
-<p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> and create a buyer profile. The login is the same as for site owners. Accept the agreement for buyers under Billing, by which the buyer pays each site directly for the accepted work. A statement is sent when the amount owed to a site reaches $5.</p></li>
+<p>Log in at <a href="https://dashboard.pagewatt.com/buy">dashboard.pagewatt.com/buy</a> and create a buyer profile. The login is the same as for site owners. Accept the agreement for buyers under Billing, by which the buyer pays each site directly for the accepted work. One statement a month lists every seller to which at least $5 is owed.</p></li>
 <li><h3>Create a signing key</h3>
 <p>The key can be created in the console, under Signing keys, or on the command line with the script in the repository:</p>
 <div class="code"><div class="code__head"><span>sh</span></div><pre><code>node apps/platform/scripts/buy.ts key my-laptop

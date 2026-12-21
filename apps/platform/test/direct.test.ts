@@ -97,6 +97,7 @@ describe('direct payments', () => {
     for (const b of [lab, press, ghost]) for (const s of sites) expect(p.owed(b.id, s)).toBe(0);
     p.at(START);
 
+    const siteOf: Record<string, string> = { [tales.id]: tales.site, [news.id]: news.site, [wiki.id]: wiki.site };
     let declared = 0, paidUsd = 0;
     for (let day = 0; day < 40; day++) {
       for (let k = 0; k < 10; k++) {
@@ -108,26 +109,26 @@ describe('direct payments', () => {
       for (const b of [lab, press]) for (const tab of (await p.call(b.id, 'GET', '')).paying.tabs) {
         if (!tab.due) continue;
         expect(tab.link).toMatch(/^https:\/\/pay\.example/);
-        const r = await p.call(b.id, 'POST', 'pay', { site: tab.site, payee: tab.payee, cents: tab.openCents, reference: 'inv 1' });
+        const r = await p.call(b.id, 'POST', 'pay', { payee: tab.payee, cents: tab.openCents, reference: 'inv 1' });
         expect(r.status).toBe(201); declared++;
-        const before = p.owed(b.id, tab.site);
+        const site = siteOf[tab.payee]!, before = p.owed(b.id, site);
         expect((await p.call(tab.payee, 'POST', `payments/${r.id}/confirm`)).status).toBe(200);
-        expect(p.owed(b.id, tab.site)).toBe(before - tab.openCents * 1e7); // the market knows at once
+        expect(p.owed(b.id, site)).toBe(before - tab.openCents * 1e7); // the market knows at once
         paidUsd += tab.openCents / 100;
       }
       p.at(START + (day + 1) * DAY);
     }
     await p.hour();
 
-    expect(declared).toBeGreaterThan(50);
+    expect(declared).toBeGreaterThan(20); // a statement a week at most, for every seller at once
     // Ghost never owed a site more than its limit; after 14 days its bid was cancelled everywhere and new ones are refused.
     expect(p.owed(ghost.id, tales.site)).toBeGreaterThan(9.9e9);
     expect(p.owed(ghost.id, news.site)).toBeLessThan(25e9); // stopped by the overdue rule before this site's higher limit
     expect(p.market.openBids().map(b => b.owner).sort()).toEqual([`buyer:${lab.id}`, `buyer:${press.id}`].sort());
-    expect(await p.direct.buyProblem(ghost.id)).toContain('3 payments are overdue');
+    expect(await p.direct.buyProblem(ghost.id)).toContain('2 payments are overdue'); // the third was under $5 at the first statement, and is on the next one
 
     // The market's tabs and the signed receipts agree to the nano-dollar, the fee is 0, and Stripe's side has nothing to charge.
-    for (const t of await p.direct.tabs()) expect(p.market.tab(t.payer, t.seller)).toEqual({ used: t.used, paid: t.paid });
+    for (const t of await p.direct.tabs()) expect(p.market.tab(t.payer, siteOf[t.payee]!)).toEqual({ used: t.used, paid: t.paid });
     expect((await p.direct.tabs()).length).toBe(9);
     expect((await p.direct.totals()).paidUsd).toBeCloseTo(paidUsd, 6);
     expect((await p.db.first<any>('SELECT SUM(fee) AS f FROM usage WHERE direct = 1')).f).toBe(0);
@@ -135,11 +136,11 @@ describe('direct payments', () => {
     for (const b of [lab, press, ghost]) expect((await stripe.payer(b.id)).used).toBe((await p.db.first<any>('SELECT COALESCE(SUM(amount), 0) AS s FROM usage WHERE payer = ? AND direct = 0', b.id)).s);
 
     // Ghost says it paid one site, which did not receive it: no longer "overdue" there, but that tab stays full.
-    const tab = (await p.call(ghost.id, 'GET', '')).paying.tabs.find((x: any) => x.site === tales.site);
-    const said = await p.call(ghost.id, 'POST', 'pay', { site: tab.site, payee: tab.payee, cents: tab.openCents });
+    const tab = (await p.call(ghost.id, 'GET', '')).paying.tabs.find((x: any) => x.payee === tales.id);
+    const said = await p.call(ghost.id, 'POST', 'pay', { payee: tab.payee, cents: tab.openCents });
     expect((await p.call(tales.id, 'POST', `payments/${said.id}/reject`)).state).toBe('rejected');
     expect(p.owed(ghost.id, tales.site)).toBeGreaterThan(9.9e9);
-    expect(await p.direct.buyProblem(ghost.id)).toContain('2 payments are overdue');
+    expect(await p.direct.buyProblem(ghost.id)).toContain('1 payment is overdue');
     // It turns up later: the site can still confirm it.
     expect((await p.call(tales.id, 'POST', `payments/${said.id}/confirm`)).status).toBe(200);
     expect(p.owed(ghost.id, tales.site)).toBeLessThan(1e7);
@@ -167,7 +168,7 @@ describe('direct payments', () => {
     p.round([site.site]); await p.hour();
     const [tab] = (await p.call(buyer.id, 'GET', '')).paying.tabs;
     expect(tab).toMatchObject({ siteName: 'tales.example', limitUsd: 10, due: null });
-    const pay = (org: string, cents: unknown) => p.call(org, 'POST', 'pay', { site: tab.site, payee: tab.payee, cents });
+    const pay = (org: string, cents: unknown) => p.call(org, 'POST', 'pay', { payee: tab.payee, cents });
     expect((await pay(buyer.id, tab.openCents + 1)).status).toBe(409);
     expect((await pay(buyer.id, 0.5)).status).toBe(409);
     expect((await pay(other.id, 1)).error).toContain('no tab');
@@ -181,8 +182,8 @@ describe('direct payments', () => {
     expect((await p.call(site.id, 'POST', `payments/${one.id}/confirm`)).status).toBe(409); // once
     expect((await orgBlockers(p.db, buyer.id, p.now()))[0]!.what).toContain('Owed to sites');
     // The site writes the rest off.
-    expect((await p.call(other.id, 'POST', 'record', { buyer: buyer.id, site: tab.site, cents: 1, kind: 'waived' })).status).toBe(409);
-    expect((await p.call(site.id, 'POST', 'record', { buyer: buyer.id, site: tab.site, cents: tab.openCents - 10, kind: 'waived' })).status).toBe(201);
+    expect((await p.call(other.id, 'POST', 'record', { buyer: buyer.id, cents: 1, kind: 'waived' })).status).toBe(409);
+    expect((await p.call(site.id, 'POST', 'record', { buyer: buyer.id, cents: tab.openCents - 10, kind: 'waived' })).status).toBe(201);
     expect(p.owed(buyer.id, site.site)).toBeLessThan(1e7);
     expect(await orgBlockers(p.db, buyer.id, p.now())).toEqual([]);
     // A buyer that bought nothing here never sees how the site is paid.
@@ -199,7 +200,7 @@ describe('direct payments', () => {
     for (let k = 0; k < 20; k++) p.round([own.site, site.id, 'demo']);
     await p.hour();
     const tabs = await p.direct.tabs();
-    expect(tabs.map(t => t.seller)).toEqual([site.id]); // not its own site, not the demo
+    expect(tabs.flatMap(t => t.sites.map(s => s.site))).toEqual([site.id]); // not its own site, not the demo
     expect(p.market.tab(own.id, 'demo').used).toBeGreaterThan(10e9); // and these two have no limit
     expect(p.market.tab(own.id, own.site).used).toBeGreaterThan(10e9);
     expect(await p.direct.sellProblem(bare.id)).toContain('how buyers pay you');
@@ -215,7 +216,69 @@ describe('direct payments', () => {
     expect(cleanDetails({ link: 'https://user:pw@pay.example' })).toHaveProperty('error');
     expect(cleanDetails({})).toHaveProperty('error');
     expect(cleanDetails({ note: 'Bank transfer, ask us', limitUsd: 4 })).toHaveProperty('error');
-    expect(cleanDetails({ note: 'Bank transfer, ask us' })).toEqual({ link: null, note: 'Bank transfer, ask us', limitCents: 1000 });
+    expect(cleanDetails({ note: 'Bank transfer, ask us' })).toEqual({ link: null, note: 'Bank transfer, ask us', limitCents: 1000, autoConfirm: false });
+    expect(cleanDetails({ note: 'Ask us', autoConfirm: true })).toMatchObject({ autoConfirm: true });
+  });
+
+  it('one amount, one limit and one payment for all the sites of a seller', async () => {
+    const p = platform(), a = await p.seller('Duo', 'one.example', 40), lab = await p.org('Lab');
+    const second = await p.owners.addSite(a.id, 'two.example', a.person); if ('error' in second) throw new Error(second.error);
+    await p.owners.markVerified(second); p.market.setSeller(second.id, 40e6); await syncSeller(p.env, second.id);
+    p.bid(lab.id, 100); p.at(START);
+    const both = () => p.owed(lab.id, a.site) + p.owed(lab.id, second.id);
+    for (let k = 0; k < 40; k++) { p.round([a.site, second.id]); expect(both()).toBeLessThanOrEqual(10e9); }
+    expect(p.owed(lab.id, a.site)).toBeGreaterThan(0); expect(p.owed(lab.id, second.id)).toBeGreaterThan(0);
+    await p.hour();
+    const tabs = (await p.call(lab.id, 'GET', '')).paying.tabs;
+    expect(tabs).toHaveLength(1);
+    expect(tabs[0].siteName).toMatch(/^(one|two)\.example and 1 other$/);
+    expect(tabs[0].sites).toHaveLength(2);
+    const pay = await p.call(lab.id, 'POST', 'pay', { payee: a.id, cents: tabs[0].openCents });
+    await p.call(a.id, 'POST', `payments/${pay.id}/confirm`);
+    expect(both()).toBeLessThan(1e7); // the market counts the payment for both sites
+    for (const s of [a.site, second.id]) expect(p.owed(lab.id, s)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('sends a buyer one statement a month for every seller, early only when a limit is nearly reached', async () => {
+    const p = platform(), lab = await p.org('Lab');
+    const s = [await p.seller('Aa', 'a.example', 40, 100), await p.seller('Bb', 'b.example', 40, 100), await p.seller('Cc', 'c.example', 40, 100)];
+    const work = (payee: string, dollars: number, at = p.now()) => p.db.run('INSERT INTO usage (hour, bid, seller, payer, payee, work, amount, fee, direct) VALUES (?, ?, ?, ?, ?, 1, ?, 0, 1)',
+      Math.floor(at / 1000), crypto.randomUUID(), `s-${payee}`, lab.id, payee, dollars * 1e9);
+    p.at(START); // 4 January
+    await work(s[0]!.id, 20); await work(s[1]!.id, 7); await work(s[2]!.id, 3);
+    p.pass(5 * DAY);
+    expect((await p.direct.statements()).issued).toEqual([]); // not before the end of the month
+    p.at(Date.UTC(2027, 1, 1, 1));
+    const [feb, ...more] = (await p.direct.statements()).issued;
+    expect(more).toEqual([]);
+    expect(feb!.tabs.map(t => t.openCents).sort((x, y) => x - y)).toEqual([700, 2000]); // $3 waits for a later one
+    p.pass(HOUR);
+    expect((await p.direct.statements()).issued).toEqual([]); // once
+    await work(s[2]!.id, 88); // 91 of 100: this seller is about to stop
+    expect((await p.direct.statements()).issued).toEqual([]); // at most one a week
+    p.pass(8 * DAY);
+    expect((await p.direct.statements()).issued.map(i => i.tabs.map(t => t.payee))).toEqual([[s[2]!.id]]);
+    // Each keeps its own date.
+    expect((await p.direct.tabs()).map(t => t.overdue)).toEqual([false, false, false]);
+    p.at(Date.UTC(2027, 1, 16));
+    expect((await p.direct.statements()).newlyOverdue).toHaveLength(2);
+  });
+
+  it('counts an unanswered payment as received after 14 days, only for a seller that chose it', async () => {
+    const p = platform(), yes = await p.seller('Yes', 'yes.example', 40), no = await p.seller('No', 'no.example', 40), lab = await p.org('Lab');
+    await p.call(yes.id, 'PUT', 'details', { link: 'https://pay.example/Yes', autoConfirm: true });
+    p.bid(lab.id, 100); p.at(START);
+    for (let k = 0; k < 10; k++) p.round([yes.site, no.site]);
+    await p.hour();
+    for (const t of (await p.call(lab.id, 'GET', '')).paying.tabs) expect((await p.call(lab.id, 'POST', 'pay', { payee: t.payee, cents: t.openCents })).status).toBe(201);
+    p.pass(13 * DAY);
+    expect(await p.hour()).toMatchObject({ autoConfirmed: 0 });
+    p.pass(DAY);
+    expect(await p.hour()).toMatchObject({ autoConfirmed: 1 });
+    expect(p.owed(lab.id, yes.site)).toBeLessThan(1e7);
+    expect(p.owed(lab.id, no.site)).toBeGreaterThan(1e9);
+    expect((await p.call(yes.id, 'GET', '')).earning.payments[0]).toMatchObject({ state: 'confirmed', auto: true });
+    expect((await p.call(no.id, 'GET', '')).earning.payments[0]).toMatchObject({ state: 'sent', auto: false });
   });
 
   it('never matches a bid of PageWatt itself with a site that would be owed money', async () => {

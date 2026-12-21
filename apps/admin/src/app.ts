@@ -675,9 +675,9 @@ async function moneyPage() {
       ${kpi('Overdue', num(st.totals.overdue), '', 'These buyers\' bids are stopped', st.totals.overdue ? 'crit' : '')}
     </div>
     <div class="grid two">
-      ${panel('Tabs', table(['Buyer', 'Site', ['Work', 'r'], ['Paid', 'r'], ['Owed', 'r'], 'State'], (st.tabs as Any[]).map(t => [esc(t.buyer), esc(t.site), usd(t.usedUsd), usd(t.paidUsd, 2), `<b>${usd(t.owedUsd)}</b>`,
+      ${panel('Tabs', table(['Buyer', 'Seller', ['Work', 'r'], ['Paid', 'r'], ['Owed', 'r'], 'State'], (st.tabs as Any[]).map(t => [esc(t.buyer), esc(t.site), usd(t.usedUsd), usd(t.paidUsd, 2), `<b>${usd(t.owedUsd)}</b>`,
         `<span class="badge dot ${t.overdue ? 'crit' : t.rejected ? 'warn' : t.sent ? 'info' : ''}">${t.overdue ? 'overdue' : t.sent ? 'payment sent' : t.rejected ? 'not received' : t.due ? 'to pay' : 'running'}</span>${t.payable ? '' : '<span class="sub">no payment details</span>'}`]), ['No tab yet']), { flush: true, hint: 'Largest amounts first' })}
-      ${panel('Recent payments', table(['Buyer', 'Site', ['Amount', 'r'], 'State', 'When'], (st.payments as Any[]).map(p => [esc(p.buyer), esc(p.site), usd(p.usd, 2),
+      ${panel('Recent payments', table(['Buyer', 'Seller', ['Amount', 'r'], 'State', 'When'], (st.payments as Any[]).map(p => [esc(p.buyer), esc(p.site), usd(p.usd, 2),
         `<span class="badge dot ${p.state === 'confirmed' ? 'ok' : p.state === 'rejected' ? 'warn' : 'info'}">${p.kind === 'waived' ? 'written off' : p.state === 'confirmed' ? 'received' : p.state === 'rejected' ? 'not received' : 'sent'}</span>`, when(p.created)]), ['No payment yet']), { flush: true, hint: 'Latest 50' })}
     </div>`;
   const stripePart = directPart ? directPart : !st ? `<div class="placeholder"><b>Stripe is not connected on this platform.</b><br><code>GET /v1/admin/money</code> is not available.</div>` : `
