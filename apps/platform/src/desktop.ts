@@ -94,6 +94,12 @@ export function allows(s: DesktopSettings, kind: 'private' | 'exchange' | 'marke
 }
 
 const LABEL = /^[\p{L}\p{N} ._'()-]{1,60}$/u;
+export const LABEL_RULE = "label: 1–60 letters, digits, spaces, . _ - ' ( )";
+/** A device name as typed by a member, tidied, or null if it isn't one. */
+export function deviceLabel(v: unknown): string | null {
+  const s = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
+  return LABEL.test(s) ? s : null;
+}
 const CODE = /^[A-Za-z0-9_-]{32,64}$/;
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -196,8 +202,9 @@ export async function computerRoutes(req: Request, env: Env, db: Db, me: Me, par
     // A new name, optional: same rule as the name the worker sends when pairing.
     let label = d.label;
     if (b.label !== undefined) {
-      label = typeof b.label === 'string' ? b.label.trim().replace(/\s+/g, ' ') : '';
-      if (!LABEL.test(label)) return fail(400, 'label: 1–60 letters, digits, spaces, . _ - \' ( )');
+      const l = deviceLabel(b.label);
+      if (!l) return fail(400, LABEL_RULE);
+      label = l;
     }
     const out = checkSettings(readSettings(d.settings), b, (await orgSites(db, me.org)).map(x => x.id));
     if (typeof out === 'string') return fail(400, out);

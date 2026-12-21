@@ -11,8 +11,8 @@ import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import sentimentJob from '../../../packages/spec/examples/sentiment-distilbert.job.json';
 import translateJob from '../../../packages/spec/examples/translate-opus-en-fr.job.json';
 import type { Ui } from './buy.ts';
-import { ago } from './computers.ts';
-import type { MeInfo } from './org.ts';
+import { ago, askName } from './computers.ts';
+import { toast, type MeInfo } from './org.ts';
 
 const TASKS: Record<string, { label: string; spec: JobSpec }> = {
   embed: { label: 'Search index (embeddings)', spec: embedJob as unknown as JobSpec },
@@ -92,7 +92,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td>${when(d.created)}</td>
         <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
           ${d.kind === 'desktop' ? `<a class="small" href="/computers#${esc(d.id)}" data-nav>Settings</a>` : ''}
-          ${d.mine || can('fleet.admin') ? `<button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No devices yet.</td></tr>'}
+          ${d.mine || can('fleet.admin') ? `<button data-rename="${esc(d.id)}">Rename…</button> <button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No devices yet.</td></tr>'}
       </table></div>
       <p class="small muted">The desktop worker and a browser are separate entries, even on the same computer. The desktop worker runs in the background. A browser works only while its page is open and lending was started there.</p>
       <p class="small muted">Approving wraps the organization's key for that device, in your browser. The key is not visible to PageWatt.</p>
@@ -193,6 +193,12 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       await api('POST', `/me/fleet/devices/${d.id}/keys`, { wraps });
       ui.go(location.pathname);
     } catch (e) { msg('dev-msg')(e); }
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-rename]').forEach(b => b.onclick = async () => {
+    const d = f.devices.find((x: any) => x.id === b.dataset.rename);
+    const label = await askName(d.label, 'Shown to the members of your organization.', esc);
+    if (!label) return;
+    try { await api('PUT', `/me/fleet/devices/${d.id}`, { label }); toast(`Renamed to ${label}.`); ui.go(location.pathname); } catch (e) { toast((e as Error).message, 'error'); }
   });
   app.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = async () => {
     if (!confirm(b.dataset.remove === myId ? 'Remove this browser? It can then no longer create private jobs or read their results until it is enrolled and approved again. The key should then be rotated.' : 'Remove this device? It receives no further work. The key should then be rotated.')) return;

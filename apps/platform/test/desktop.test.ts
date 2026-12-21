@@ -66,6 +66,13 @@ describe('desktop worker pairing', () => {
     const queueStub = { fleetStats: async () => ({ online: [], doneLastHour: 0 }), jobs: async () => [], setFleet: async () => {} };
     const fleetPage = async () => (await fleetMemberRoutes(req('GET', '/v1/me/fleet'), { ...env, SITES: { idFromName: () => '', get: () => queueStub, getByName: () => queueStub } } as unknown as Env, db, me, ['v1', 'me', 'fleet'])).json() as Promise<{ online: number; devices: unknown[] }>;
     expect(await fleetPage()).toMatchObject({ online: 1, devices: [{ label: 'LAPTOP-ADA', kind: 'desktop', online: true, paused: false, state: 'working' }] });
+    // Any device is renamed from that page, by its member or a fleet admin only.
+    const rename = (label: unknown, who: Me = me) => fleetMemberRoutes(req('PUT', `/v1/me/fleet/devices/${id}`, { label }), env, db, who, ['v1', 'me', 'fleet', 'devices', id]);
+    expect((await rename('<b>x</b>')).status).toBe(400);
+    expect((await rename('Mine now', { ...me, id: 'someone-else', role: 'viewer' })).status).toBe(403);
+    expect((await rename('Mine now', { ...me, org: 'another-org' })).status).toBe(404);
+    expect(await (await rename("  Ada's   Chrome ")).json()).toEqual({ ok: true, label: "Ada's Chrome" });
+    expect(await fleetPage()).toMatchObject({ devices: [{ label: "Ada's Chrome" }] });
     await db.run('UPDATE fleet_devices SET seen = ? WHERE id = ?', Date.now() - 10 * 60_000, id);
     expect(await fleetPage()).toMatchObject({ online: 0, devices: [{ online: false }] });
 

@@ -32,7 +32,7 @@ import { sha256 } from './db.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { can, denied, type Action } from './iam.ts';
 import type { Me } from './owners.ts';
-import { allows, desktopSettings, heartbeat, ONLINE_MS, pairRoutes, readSettings } from './desktop.ts';
+import { allows, desktopSettings, deviceLabel, heartbeat, LABEL_RULE, ONLINE_MS, pairRoutes, readSettings } from './desktop.ts';
 
 export const FLEET_TOKEN_TTL_MS = 15 * 60_000;
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
@@ -343,6 +343,14 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
       await fleet.setSecret(id, await sha256(secret));
       activeCache.delete(id);
       return json({ secret, device: id, org: me.org });
+    }
+    if (!what && req.method === 'PUT') { // rename
+      if (d.revoked) return fail(404, 'device not found');
+      if (d.owner !== me.id) { const no = need('fleet.admin'); if (no) return no; }
+      const label = deviceLabel((await body<{ label?: unknown }>(req))?.label);
+      if (!label) return fail(400, LABEL_RULE);
+      await db.run('UPDATE fleet_devices SET label = ? WHERE id = ?', label, id);
+      return json({ ok: true, label });
     }
     if (!what && req.method === 'DELETE') {
       if (d.owner !== me.id) { const no = need('fleet.admin'); if (no) return no; }

@@ -61,6 +61,16 @@ export async function connectPage(ui: Ui, me: MeInfo) {
   };
 }
 
+/** Asks for a device's new name; null if cancelled or unchanged. */
+export async function askName(now: string, note: string, esc: Ui['esc']): Promise<string | null> {
+  const r = await dialog({
+    title: `Rename ${now}`, esc, confirm: 'Rename',
+    body: `<label>Name <input name="label" maxlength="60" required value="${esc(now)}"></label><p class="small muted">${esc(note)} Letters, digits, spaces and . _ - ' ( ).</p>`
+  });
+  const label = String(r?.label ?? '').trim();
+  return label && label !== now ? label : null;
+}
+
 export const ago = (t: number | null) => {
   if (!t) return 'never';
   const s = Math.round((Date.now() - t) / 1000);
@@ -139,13 +149,8 @@ export async function computersPage(ui: Ui) {
     });
     el.querySelector<HTMLButtonElement>('[data-act="rename"]')?.addEventListener('click', async () => {
       const c = d.computers.find(x => x.id === id)!;
-      const r = await dialog({
-        title: `Rename ${c.label}`, esc, confirm: 'Rename',
-        body: `<label>Name <input name="label" maxlength="60" required value="${esc(c.label)}"></label><p class="small muted">Shown here and in the worker's menu. Letters, digits, spaces and . _ - ' ( ).</p>`
-      });
-      if (!r) return;
-      const label = String(r.label ?? '').trim();
-      if (!label || label === c.label) return;
+      const label = await askName(c.label, "Shown here and in the worker's menu.", esc);
+      if (!label) return;
       try { await api('PUT', `/me/computers/${id}`, { label }); toast(`Renamed to ${label}.`); await computersPage(ui); }
       catch (e) { toast((e as Error).message, 'error'); }
     });
