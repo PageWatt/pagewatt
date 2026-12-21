@@ -38,7 +38,11 @@ const money = (n: number) => usd(n, n > 0 && n < 1 ? Math.min(8, Math.ceil(-Math
 function when(f: Frame, at: number, full: boolean): string {
   const day = f.step >= DAY, long = f.n * f.step > 300 * DAY;
   const text = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('en-GB', day ? { ...o, timeZone: 'UTC' } : o);
-  if (!full) return text(at, f.step < 6 * 3_600_000 ? { hour: '2-digit', minute: '2-digit' } : long ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  if (!full && f.step >= 6 * 3_600_000 && !long) { // 19-Dec
+    const zone = day ? { timeZone: 'UTC' } : {}, d = new Date(at);
+    return `${d.toLocaleString('en-US', { day: 'numeric', ...zone })}-${d.toLocaleString('en-US', { month: 'short', ...zone })}`;
+  }
+  if (!full) return text(at, f.step < 6 * 3_600_000 ? { hour: '2-digit', minute: '2-digit' } : { month: 'short', year: 'numeric' });
   if (day) return text(at, { day: 'numeric', month: 'short', year: 'numeric' }) + (f.step > DAY ? ` and the ${f.step / DAY - 1} days after` : '');
   const time = { hour: '2-digit', minute: '2-digit' } as const;
   return `${text(at, { day: 'numeric', month: 'short', ...time })} to ${text(at + f.step, time)}`;

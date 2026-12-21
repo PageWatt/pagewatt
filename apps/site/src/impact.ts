@@ -22,7 +22,8 @@ const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [
 
 const hours = (h: number) => h < 10 ? fmt(h, 2) : fmt(h, h < 100 ? 1 : 0);
 const total = (d: Day) => d.own + d.exchange + d.market + d.platform;
-const label = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** 2026-12-19 → 19-Dec */
+const label = (day: string) => `${Number(day.slice(8, 10))}-${new Date(day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`;
 
 function chart(el: HTMLElement, days: Day[]) {
   const max = Math.max(1, ...days.map(total));

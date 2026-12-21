@@ -30,7 +30,8 @@ const hrs = (h: number) => (h === 0 ? '0' : h < 0.1 ? h.toFixed(2) : h < 10 ? h.
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const credits = (n: number) => int(n);
 const KIND_LABEL: Record<string, string> = { search: 'Search index', transcript: 'Transcription', images: 'Images', prompt: 'Prompt', other: 'Job' };
-const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+/** 2026-12-19 → 19-Dec */
+const dayLabel = (d: string) => `${Number(d.slice(8, 10))}-${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`;
 
 export async function overviewPage(ui: Ui, name?: string | null) {
   const { app, api, esc, when } = ui;

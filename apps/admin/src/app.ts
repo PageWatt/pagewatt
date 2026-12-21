@@ -82,12 +82,17 @@ const MODE_COLOR: Record<string, string> = { own: 'var(--s1)', exchange: 'var(--
 const legend = (keys: readonly string[], labels = MODE_LABEL, colors = MODE_COLOR) =>
   `<div class="legend">${keys.map(k => `<span><i style="background:${colors[k]}"></i>${esc(labels[k] ?? k)}</span>`).join('')}</div>`;
 
+/** Chart dates: 2026-12-19 → 19-Dec (other labels stay as they are). */
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const dayMonth = (s: string) => s.replace(/^\d{4}-(\d\d)-(\d\d)/, (_, m, d) => `${Number(d)}-${MONTHS[Number(m) - 1]}`);
+
 /**
  * Vertical stacked bars, one column per x label. Thin bars, 2 px gaps between segments, a hover
  * tooltip per column (data-tip). `fmt` formats values for the axis and tooltip.
  */
 function bars(cols: Array<{ label: string; values: Record<string, number> }>, keys: readonly string[], fmt: (n: number) => string, colors = MODE_COLOR, labels = MODE_LABEL) {
   if (!cols.length) return empty('No data for this period');
+  cols = cols.map(c => ({ ...c, label: dayMonth(c.label) }));
   const W = 760, H = 190, L = 48, B = 22, T = 8, R = 8;
   const max = Math.max(...cols.map(c => keys.reduce((s, k) => s + (c.values[k] ?? 0), 0)), 0);
   if (max <= 0) return empty('No work recorded in this period');
@@ -97,7 +102,7 @@ function bars(cols: Array<{ label: string; values: Record<string, number> }>, ke
   const cw = (W - L - R) / cols.length, bw = Math.max(3, Math.min(28, cw * 0.62));
   let svg = '';
   for (let v = 0; v <= top + 1e-9; v += step) svg += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${esc(fmt(v))}</text>`;
-  const every = Math.ceil(cols.length / 12);
+  const every = Math.ceil(cols.length / (cols[0]!.label.length > 6 ? 8 : 12));
   cols.forEach((c, i) => {
     const x = L + i * cw + (cw - bw) / 2;
     let acc = 0, segs = '';
@@ -110,7 +115,7 @@ function bars(cols: Array<{ label: string; values: Record<string, number> }>, ke
     });
     const tip = `<b>${esc(c.label)}</b>${keys.filter(k => c.values[k]).map(k => `<div><i style="background:${colors[k]}"></i>${esc(labels[k] ?? k)}: ${esc(fmt(c.values[k]!))}</div>`).join('')}`;
     svg += `<g class="col" data-tip="${esc(tip)}"><rect class="hit" x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - B}"/>${segs}</g>`;
-    if (i % every === 0) svg += `<text x="${L + i * cw + cw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.label.length > 6 ? c.label.slice(5) : c.label)}</text>`;
+    if (i % every === 0) svg += `<text x="${L + i * cw + cw / 2}" y="${H - 6}" text-anchor="middle">${esc(c.label)}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${svg}</svg>`;
 }
@@ -521,7 +526,7 @@ async function marketPage() {
       ${kpi('Traded, all time', usd(m.money.gmvUsd), '', `${nf(m.money.referenceHours, 2)} reference hours`)}
       ${kpi('Last sale', m.lastSaleHour ? ago(m.lastSaleHour) : '—', '', 'Hour of the latest sale')}
     </div>
-    ${panel('Sales per hour (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(5, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Work sold' })}`, { hint: 'Hours with sales only' })}
+    ${panel('Sales per hour (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(0, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Work sold' })}`, { hint: 'Hours with sales only' })}
     <div class="grid two">
       ${panel('Order book: bids', table([['Market', ''], ['Price / ref. h', 'r'], ['Orders', 'r']], (m.book.bids as Any[]).map(b => [`<span class="mono">${esc(short(b.market, 28))}</span>`, usd(b.usdPerHour, 3), num(b.orders)]), ['No open bids']), { flush: true })}
       ${panel('Order book: asks (selling sites)', table([['Reserve / ref. h', ''], ['Sellers', 'r'], ['Supply forecast', 'r']], (m.book.asks as Any[]).map(a => [usd(a.usdPerHour, 3), num(a.sellers), durText(a.forecastSeconds)]), ['No site is selling']), { flush: true })}
