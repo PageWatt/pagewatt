@@ -93,16 +93,22 @@ const dayMonth = (s: string) => s.replace(/^\d{4}-(\d\d)-(\d\d)/, (_, m, d) => `
 function bars(cols: Array<{ label: string; values: Record<string, number> }>, keys: readonly string[], fmt: (n: number) => string, colors = MODE_COLOR, labels = MODE_LABEL) {
   if (!cols.length) return empty('No data for this period');
   cols = cols.map(c => ({ ...c, label: dayMonth(c.label) }));
-  const W = 760, H = 190, L = 48, B = 22, T = 8, R = 8;
+  const id = String(++chartId);
+  charts.set(id, W => drawBars(cols, keys, fmt, colors, labels, W));
+  return `<bar-chart data-id="${id}"></bar-chart>`;
+}
+function drawBars(cols: Array<{ label: string; values: Record<string, number> }>, keys: readonly string[], fmt: (n: number) => string, colors: Record<string, string>, labels: Record<string, string>, W: number) {
+  const H = 190, L = 48, B = 22, T = 8, R = 8;
   const max = Math.max(...cols.map(c => keys.reduce((s, k) => s + (c.values[k] ?? 0), 0)), 0);
   if (max <= 0) return empty('No work recorded in this period');
   const whole = cols.every(c => keys.every(k => Number.isInteger(c.values[k] ?? 0)));
-  const step = Math.max(niceStep(max / 4), whole ? 1 : 0), top = Math.ceil(max / step) * step;
+  const unit = fmt !== durText ? 1 : max >= 3600 ? 3600 : max >= 60 ? 60 : 1; // round minutes or hours on a time axis
+  const step = Math.max(niceStep(max / 4 / unit) * unit, whole ? 1 : 0), top = Math.ceil(max / step) * step;
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
-  const cw = (W - L - R) / cols.length, bw = Math.max(3, Math.min(28, cw * 0.62));
+  const cw = (W - L - R) / cols.length, bw = Math.max(1, Math.min(28, cw * 0.62));
   let svg = '';
   for (let v = 0; v <= top + 1e-9; v += step) svg += `<line class="grid-line" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${esc(fmt(v))}</text>`;
-  const every = Math.ceil(cols.length / (cols[0]!.label.length > 6 ? 8 : 12));
+  const every = Math.ceil(cols.length / Math.max(2, Math.floor((W - L - R) / (cols[0]!.label.length > 6 ? 84 : 56))));
   cols.forEach((c, i) => {
     const x = L + i * cw + (cw - bw) / 2;
     let acc = 0, segs = '';
@@ -119,6 +125,37 @@ function bars(cols: Array<{ label: string; values: Record<string, number> }>, ke
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${svg}</svg>`;
 }
+/** Rows by day with the days between the first and the last that have none (no work, no new site) added as empty. */
+function everyDay(rows: Any[], blank: Any): Any[] {
+  if (!rows.length) return rows;
+  const byDay = new Map(rows.map(r => [r.day, r])), out: Any[] = [];
+  for (let t = Date.parse(rows[0].day); t <= Date.parse(rows.at(-1).day); t += 864e5) { const day = new Date(t).toISOString().slice(0, 10); out.push(byDay.get(day) ?? { ...blank, day }); }
+  return out;
+}
+
+/** The same for the market's hours with sales. */
+function everyHour(rows: Any[]): Any[] {
+  if (!rows.length) return rows;
+  const byHour = new Map(rows.map(r => [r.hour, r])), at = [...byHour.keys()] as number[], out: Any[] = [];
+  for (let t = Math.min(...at); t <= Math.max(...at); t += 3_600_000) out.push(byHour.get(t) ?? { hour: t, usd: 0 });
+  return out;
+}
+
+/** Charts are drawn at the width they are shown at, so their text keeps its size in narrow and full-width panels. */
+let chartId = 0;
+const charts = new Map<string, (width: number) => string>();
+customElements.define('bar-chart', class extends HTMLElement {
+  private width = 0;
+  private watch = new ResizeObserver(() => this.draw());
+  connectedCallback() { this.watch.observe(this); this.draw(); }
+  disconnectedCallback() { this.watch.disconnect(); charts.delete(this.dataset.id!); }
+  private draw() {
+    const w = Math.round(this.clientWidth);
+    if (!w || w === this.width) return;
+    this.width = w;
+    this.innerHTML = charts.get(this.dataset.id!)?.(w) ?? '';
+  }
+});
 function niceStep(raw: number) {
   if (raw <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
@@ -469,7 +506,7 @@ async function networkPage() {
     <div class="notice"><span>Opt-in rate, retention, devices and geography are not shown: they would need data the platform does not collect (banner impressions, returning visitors, device or country per request), and PageWatt sends no beacons. A contributor is a random key made in one browser for one site, so one person on two sites counts twice.</span></div>
     <div class="grid two">
       ${panel('Contributors per day', `${bars(perDay.map(d => ({ label: d.day, values: { unique: d.unique } })), ['unique'], v => nf(v), { unique: 'var(--s1)' }, { unique: 'Unique keys' })}`, { hint: 'Daily rollups + today' })}
-      ${panel('New sites per day (30 days)', bars((n.newPerDay as Any[]).map(d => ({ label: d.day, values: { n: d.n } })), ['n'], v => nf(v), { n: 'var(--s1)' }, { n: 'New sites' }))}
+      ${panel('New sites per day (30 days)', bars(everyDay(n.newPerDay, { n: 0 }).map(d => ({ label: d.day, values: { n: d.n } })), ['n'], v => nf(v), { n: 'var(--s1)' }, { n: 'New sites' }))}
     </div>
     <div class="grid two">
       ${panel('Top sites by work their visitors did (7 days)', table(['Site', ['Tasks', 'r'], ['Reference work', 'r']], (n.topSites as Any[]).map(t => [siteLink(t.site, t.domain), num(t.tasks), durText(t.seconds)]), ['No work in the last 7 days']), { flush: true })}
@@ -487,7 +524,7 @@ async function workPage() {
   const q = w.quality;
   const daysSeg = `<span class="seg">${[7, 14, 30, 90].map(d => `<button data-days="${d}" class="${d === workDays ? 'on' : ''}">${d} d</button>`).join('')}</span>`;
   $app.innerHTML = `${head('Work & quality', 'Tasks and reference work by mode and site, and the health of the busiest site queues (verification, trust, bans).', { at: Date.now(), actions: daysSeg })}
-    ${panel(`Reference work per day, by mode (${workDays} days)`, `${legend(MODES)}${bars((w.byDay as Any[]).map(d => ({ label: d.day, values: Object.fromEntries(MODES.map(k => [k, d.byMode[k].seconds])) })), MODES, v => durText(v))}
+    ${panel(`Reference work per day, by mode (${workDays} days)`, `${legend(MODES)}${bars(everyDay(w.byDay, { byMode: {} }).map(d => ({ label: d.day, values: Object.fromEntries(MODES.map(k => [k, d.byMode[k]?.seconds ?? 0])) })), MODES, durText)}
       <details class="raw" style="margin-top:8px"><summary>Table view</summary>${table(['Day', ...MODES.map(k => [MODE_LABEL[k]!, 'r'] as [string, string])], (w.byDay as Any[]).map(d => [d.day, ...MODES.map(k => `${num(d.byMode[k].tasks)} <span class="faint">· ${durText(d.byMode[k].seconds)}</span>`)]))}</details>`,
       { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; the platform share on the site whose visitors gave it.` })}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h2>Sites by reference work (${workDays} days)</h2></div><div class="panel-body flush">
@@ -526,7 +563,7 @@ async function marketPage() {
       ${kpi('Traded, all time', usd(m.money.gmvUsd), '', `${nf(m.money.referenceHours, 2)} reference hours`)}
       ${kpi('Last sale', m.lastSaleHour ? ago(m.lastSaleHour) : '—', '', 'Hour of the latest sale')}
     </div>
-    ${panel('Sales per hour (48 h)', `${bars((m.hours as Any[]).map(h => ({ label: new Date(h.hour).toISOString().slice(0, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Work sold' })}`, { hint: 'Hours with sales only' })}
+    ${panel('Sales per hour (48 h)', `${bars(everyHour(m.hours).map(h => ({ label: new Date(h.hour).toISOString().slice(0, 13).replace('T', ' ') + 'h', values: { usd: h.usd } })), ['usd'], v => usd(v, 4), { usd: 'var(--s1)' }, { usd: 'Work sold' })}`, { hint: 'UTC' })}
     <div class="grid two">
       ${panel('Order book: bids', table([['Market', ''], ['Price / ref. h', 'r'], ['Orders', 'r']], (m.book.bids as Any[]).map(b => [`<span class="mono">${esc(short(b.market, 28))}</span>`, usd(b.usdPerHour, 3), num(b.orders)]), ['No open bids']), { flush: true })}
       ${panel('Order book: asks (selling sites)', table([['Reserve / ref. h', ''], ['Sellers', 'r'], ['Supply forecast', 'r']], (m.book.asks as Any[]).map(a => [usd(a.usdPerHour, 3), num(a.sellers), durText(a.forecastSeconds)]), ['No site is selling']), { flush: true })}

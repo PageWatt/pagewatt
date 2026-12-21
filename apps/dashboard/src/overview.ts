@@ -104,7 +104,7 @@ export async function overviewPage(ui: Ui, name?: string | null) {
         ${o.members.map(m => `<tr><td>${esc(m.email)}</td><td>${roleBadge(m.role)}</td><td class="num">${int(m.sitesAdded)}</td>
           <td class="num">${int(m.devicesOnline)} / ${int(m.devices)}</td><td class="num">${int(m.fleetTasks24h)}</td></tr>`).join('')}</table>
     </div>` : ''}`;
-  bindChart(app);
+  bindChart(app, w => drawChart(o.work.perDay, esc, w));
 }
 
 function alertText(o: Overview): string {
@@ -129,12 +129,14 @@ function kindLine(label: string, k: KindStatus, esc: Ui['esc']): string {
 
 // ---- Chart: one series (tasks per day), thin bars, hover/focus tooltip, table fallback ----
 
-function chart(days: Day[], esc: Ui['esc']): string {
-  const W = 640, H = 180, L = 40, R = 8, T = 10, B = 24;
+/** The bars, drawn at the width they are shown at, so that the text keeps its size in narrow and wide windows. */
+function drawChart(days: Day[], esc: Ui['esc'], W: number): string {
+  const H = 180, L = 40, R = 8, T = 10, B = 24;
   const max = Math.max(0, ...days.map(d => d.tasks));
   const step = niceStep(Math.max(1, max / 3)), top = Math.max(step, Math.ceil(max / step) * step);
   const cw = (W - L - R) / days.length, bw = Math.min(14, cw * 0.5);
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
+  const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - L - R) / 56))));
   let svg = '';
   for (let v = 0; v <= top + 1e-9; v += step)
     svg += `<line class="ov-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ov-axis" x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${esc(compact(v))}</text>`;
@@ -145,10 +147,13 @@ function chart(days: Day[], esc: Ui['esc']): string {
     const bar = h > 0 ? `<path class="ov-bar" d="M${bx},${base} V${base - h + r} Q${bx},${base - h} ${bx + r},${base - h} H${bx + bw - r} Q${bx + bw},${base - h} ${bx + bw},${base - h + r} V${base} Z"/>` : '';
     const tip = `${dayLabel(d.day)}: ${int(d.tasks)} task${d.tasks === 1 ? '' : 's'}, ${hrs(d.referenceHours)} reference h`;
     svg += `<g class="ov-col" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}"><rect class="ov-hit" x="${x}" y="${T}" width="${cw}" height="${H - T - B}"/>${bar}</g>`;
-    if (i % 2 === (days.length - 1) % 2) svg += `<text class="ov-axis" x="${x + cw / 2}" y="${H - 7}" text-anchor="middle">${esc(dayLabel(d.day))}</text>`;
+    if ((days.length - 1 - i) % every === 0) svg += `<text class="ov-axis" x="${x + cw / 2}" y="${H - 7}" text-anchor="middle">${esc(dayLabel(d.day))}</text>`;
   });
+  return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Tasks done per day, last 14 days">${svg}</svg>`;
+}
+function chart(days: Day[], esc: Ui['esc']): string {
   return `<div class="ov-chart">
-      <svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Tasks done per day, last 14 days">${svg}</svg>
+      <div class="ov-plot"></div>
       <div class="ov-tip" role="status" hidden></div>
     </div>
     <details class="ov-table"><summary class="small">Show as a table</summary>
@@ -157,7 +162,7 @@ function chart(days: Day[], esc: Ui['esc']): string {
     </details>`;
 }
 
-function bindChart(root: HTMLElement) {
+function bindChart(root: HTMLElement, draw: (width: number) => string) {
   const box = root.querySelector<HTMLElement>('.ov-chart');
   const tip = box?.querySelector<HTMLElement>('.ov-tip');
   if (!box || !tip) return;
@@ -171,11 +176,21 @@ function bindChart(root: HTMLElement) {
     g.classList.add('on');
   };
   const hide = () => { tip.hidden = true; box.querySelectorAll('.ov-col.on').forEach(x => x.classList.remove('on')); };
-  box.querySelectorAll<SVGGElement>('.ov-col').forEach(g => {
-    g.addEventListener('pointerenter', () => show(g));
-    g.addEventListener('focus', () => show(g));
-    g.addEventListener('blur', hide);
-  });
+  const plot = box.querySelector<HTMLElement>('.ov-plot')!;
+  let width = 0;
+  const render = () => {
+    const w = Math.round(plot.clientWidth);
+    if (!w || w === width) return;
+    width = w; hide();
+    plot.innerHTML = draw(w);
+    plot.querySelectorAll<SVGGElement>('.ov-col').forEach(g => {
+      g.addEventListener('pointerenter', () => show(g));
+      g.addEventListener('focus', () => show(g));
+      g.addEventListener('blur', hide);
+    });
+  };
+  render();
+  new ResizeObserver(render).observe(plot);
   box.addEventListener('pointerleave', hide);
 }
 

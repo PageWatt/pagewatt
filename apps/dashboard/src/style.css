@@ -123,7 +123,8 @@ input.w-name { max-width: 15rem; }
 .ov-sub { font-size: var(--pw-text-xs); color: var(--pw-text-subtle); margin-top: var(--pw-space-1); }
 .ov-chart { position: relative; }
 .ov-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-.ov-axis { font-size: 10px; fill: var(--pw-text-subtle); font-family: var(--pw-font-sans); font-variant-numeric: tabular-nums; }
+.ov-plot { min-height: 180px; }
+.ov-axis { font-size: 11px; fill: var(--pw-text-subtle); font-family: var(--pw-font-sans); font-variant-numeric: tabular-nums; }
 .ov-grid { stroke: var(--pw-border); stroke-width: 1; }
 .ov-bar { fill: var(--ov-bar); }
 .ov-hit { fill: transparent; }
@@ -142,7 +143,6 @@ input.w-name { max-width: 15rem; }
 .ov-events .badge { flex: none; min-width: 4.5rem; justify-content: center; }
 @media (max-width: 720px) {
   .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ov-axis { font-size: 18px; } /* viewBox units: about 9 px on a 360 px screen */
 }
 
 /* Collapsible cards: <details class="card collapsible"><summary><h2>…</h2><span>…</span></summary>…</details> */

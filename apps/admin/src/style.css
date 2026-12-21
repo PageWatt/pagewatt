@@ -209,7 +209,8 @@ textarea { width: 100%; min-height: 72px; resize: vertical; }
 
 /* ---- Charts ---- */
 .chart { width: 100%; height: auto; display: block; }
-.chart text { font-size: 9.5px; fill: var(--faint); font-family: inherit; }
+bar-chart { display: block; min-height: 190px; }
+.chart text { font-size: 11px; fill: var(--faint); font-family: inherit; }
 .chart .grid-line { stroke: var(--track); stroke-width: 1; }
 .chart rect.hit { fill: transparent; }
 .chart g.col:hover rect.hit { fill: var(--col-hover); }
