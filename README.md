@@ -70,6 +70,10 @@ Current releases of the Windows desktop worker are not signed. Roles and release
 [code signing policy](https://pagewatt.com/code-signing/), and data handling in the
 [privacy policy](https://pagewatt.com/privacy/#desktop).
 
+## Contributing
+
+Problem reports, proposals and pull requests are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Security
 
 Please report vulnerabilities privately: see [SECURITY.md](SECURITY.md).

@@ -73,6 +73,8 @@ import { validWebhookUrl } from './webhook.ts';
 import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 import { liveSources, overview } from './overview.ts';
 import { contactRoute } from './contact.ts';
+import { sendNews } from './news.ts';
+import { ownOrgs } from './direct-routes.ts';
 import { isPlatformAdmin } from './protected.ts';
 import { altTextExport, planImageJob, type ImageJobRequest } from './images.ts';
 export { SiteQueue } from './site.ts';
@@ -742,19 +744,29 @@ export default {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; } // Nightly publishing to the Internet Archive paused 18 Dec 2026 (owner's call): publishCauses runs only from the admin console.
     const at = new Date(controller.scheduledTime);
     ctx.waitUntil(checkBudget(env, Date.now(), fetch, (subject, text) => notifyAdmins(env, subject, text)).then(r => console.log('budget', JSON.stringify({ ...r, lines: undefined }))));
+    ctx.waitUntil(news(env).then(r => console.log('news', JSON.stringify(r))));
     ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));
   }
 } satisfies ExportedHandler<Env>;
 
 /** Emails the platform admins (PLATFORM_ADMINS, else PROTECTED_ACCOUNTS: account ids, never addresses in config). */
-async function notifyAdmins(env: Env, subject: string, text: string) {
-  if (!env.DB) return;
+async function notifyAdmins(env: Env, subject: string, text: string): Promise<boolean> {
+  if (!env.DB) return false;
+  let sent = false;
   const ids = (env.PLATFORM_ADMINS ?? env.PROTECTED_ACCOUNTS ?? '').split(',').map(x => x.trim()).filter(Boolean);
   for (const id of ids) {
     const row = await d1(env.DB).first<{ email: string }>('SELECT email FROM owners WHERE id = ?', id);
-    if (row) await sendEmail(env, row.email, subject, text, `<pre>${text.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')}</pre>`);
+    if (row && await sendEmail(env, row.email, subject, text, `<pre>${text.replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;')}</pre>`)) sent = true;
   }
+  return sent;
+}
+
+/** Hourly: new accounts, websites and first orders, by email to the platform admins (news.ts). */
+async function news(env: Env) {
+  if (!env.DB) return null;
+  const users = (env.PROTECTED_ACCOUNTS ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  return sendNews(d1(env.DB), Date.now(), { users, orgs: await ownOrgs(env) }, (subject, text) => notifyAdmins(env, subject, text));
 }
 
 // ---- Contributor impact (SPEC §3.1) ----

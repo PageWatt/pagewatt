@@ -1,7 +1,7 @@
 // PageWatt admin console (SPEC §9). Plain DOM, no framework. Every call goes to /api/* on this
 // origin; the admin Worker checks Cloudflare Access and adds the admin token server-side.
 //
-// Free plan: only the Overview and Market pages refresh by themselves (every 15 s, and only while the
+// Only the Overview and Market pages refresh by themselves (every 15 s, and only while the
 // tab is visible). Every other page loads once and has a Refresh button.
 
 import { DataTable, type Column } from './data-table.ts';
@@ -372,7 +372,8 @@ async function overviewPage() {
       ${panel('Alerts', o.alerts.length ? o.alerts.slice(0, 6).map(alertRow).join('') : empty('All clear', 'No alert right now.'), { flush: true, actions: '<a href="#/alerts" class="small">All alerts</a>' })}
     </div>
     <div class="grid two">
-      ${panel('Free-plan usage today (estimate)', usageRows(o.usage), { foot: 'Estimated from recorded work, not measured by Cloudflare: see each line for its basis. Solid: so far today. Hatched: at this rate by midnight UTC.' })}
+      ${panel('Cloudflare usage this month', b?.lines?.length ? usageRows(b.lines, b.checked) : empty('Not read yet', 'The budget guard reads usage from Cloudflare every hour.'),
+        { hint: b?.checked ? `Read from Cloudflare ${when(b.checked)}` : '', foot: 'Solid: used so far, as a share of what the paid plan includes. Hatched: at this rate by the end of the month (UTC). Usage past the included amount is billed, up to the budget.' })}
       ${panel('Recent auctions', m && m.recent.length ? table(['Interval', ['Price / ref. h', 'r'], ['Traded', 'r'], ['Demand', 'r'], ['Supply', 'r']],
           m.recent.slice(0, 8).map((r: Any) => [time(r.interval * 10_000), r.usdPerHour === null ? '<span class="faint">no trade</span>' : usd(r.usdPerHour, 3), durText(r.tradedSeconds), durText(r.demandSeconds), durText(r.supplySeconds)]))
         : empty('No auction since the market object started', 'Auctions run only when a selling site\'s visitor asks for work while bids are open.'), { flush: true, hint: 'Held in the market\'s memory' })}
@@ -386,13 +387,14 @@ function alertRow(a: Any) {
   const icon = a.level === 'critical' ? '!' : a.level === 'warning' ? '!' : 'i';
   return `<div class="alert ${a.level}"><span class="icon">${icon}</span><div><div class="title">${esc(a.title)}</div><div class="detail">${esc(a.detail)}</div></div>${a.link ? `<a href="${esc(a.link)}" class="small">Open</a>` : '<span></span>'}</div>`;
 }
-function usageRows(usage: Any[]) {
-  return usage.map(u => {
-    const cls = u.projectedPercent >= 90 ? 'crit' : u.projectedPercent >= 70 ? 'warn' : '';
-    return `<div style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>${esc(u.name)}</b>
-      <span class="num">${nf(u.estimate)} <span class="faint">/ ${nf(u.limit)} · ${nf(u.percent, 1)}% · ~${nf(u.projectedPercent, 0)}% by midnight</span></span></div>
-      <div class="meter ${cls}"><i class="proj" style="width:${Math.min(100, u.projectedPercent)}%"></i><i style="width:${Math.min(100, u.percent)}%"></i></div>
-      <div class="small faint" style="margin-top:4px">${esc(u.basis)}</div></div>`;
+function usageRows(lines: Any[], at: number) {
+  const d = new Date(at), start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  const pace = (end - start) / Math.max(3600_000, at - start);
+  return lines.map(l => {
+    const percent = l.used / l.included * 100, projected = percent * pace, cls = projected >= 100 ? 'crit' : projected >= 70 ? 'warn' : '';
+    return `<div style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><b>${esc(l.label)}</b>
+      <span class="num">${num(Math.round(l.used))} <span class="faint">/ ${num(l.included)} · ${nf(percent, 1)}% · ~${nf(projected, 0)}% by month end${l.usd ? ` · ${usd(l.usd)}` : ''}</span></span></div>
+      <div class="meter ${cls}"><i class="proj" style="width:${Math.min(100, projected)}%"></i><i style="width:${Math.min(100, percent)}%"></i></div></div>`;
   }).join('');
 }
 
@@ -920,7 +922,7 @@ async function alertsPage() {
   const a = await api('GET', '/alerts');
   counts.alerts = (a.alerts as Any[]).filter(x => x.level !== 'info').length;
   counts.critical = (a.alerts as Any[]).some(x => x.level === 'critical');
-  $app.innerHTML = `${head('Alerts', 'Computed when you open this page: switches, review queue, market activity, receipts, ledger balance, verification on the busiest sites, and the free-plan estimate. Nothing is emailed.', { at: a.at })}
+  $app.innerHTML = `${head('Alerts', 'Computed when you open this page: switches, review queue, market activity, receipts, ledger balance and verification on the busiest sites. These alerts are not emailed. The monthly budget, and new accounts, websites and first orders, are.', { at: a.at })}
     ${panel(`${(a.alerts as Any[]).length} alert${(a.alerts as Any[]).length === 1 ? '' : 's'}`, (a.alerts as Any[]).length ? (a.alerts as Any[]).map(alertRow).join('') : empty('All clear', 'Nothing needs attention.'), { flush: true,
       foot: 'Verification alerts use the queue health read on Work & quality (at most every 10 minutes): open it to refresh them.' })}`;
 }

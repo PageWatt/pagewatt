@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AUCTION_SECONDS, type JobSpec, type LeaseRequest } from '@pagewatt/spec';
 import { AdminDb, toCsv } from '../src/admin-db.ts';
 import { marketAdmin, marketDay, marketPaused, setMarketPaused } from '../src/admin-market.ts';
-import { adminRoutes, estimateUsage, leaseHold } from '../src/admin.ts';
+import { adminRoutes, leaseHold } from '../src/admin.ts';
 import { d1 } from '../src/db.ts';
 import type { Env } from '../src/http.ts';
 import { whoOf } from '../src/impact.ts';
@@ -225,14 +225,5 @@ describe('admin views and daily rollups', () => {
     expect(csv.split('\n')[0]).toMatch(/^day,/);
     expect(csv).toContain('2026-12-17');
     expect(await a.missingRollups(3)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16']);
-  });
-
-  it('estimates free-plan usage from recorded work, projected to midnight', () => {
-    const [requests, doRows, d1Rows] = estimateUsage(4000, 300, NOW);
-    expect(requests!.estimate).toBe(1000 * 2 + 300);
-    expect(requests!.projected).toBe(4600); // half the day gone
-    expect(doRows!.estimate).toBe(24_000);
-    expect(doRows!.projectedPercent).toBe(48);
-    expect(d1Rows!.estimate).toBe(3000);
   });
 });

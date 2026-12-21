@@ -71,33 +71,6 @@ export async function leaseHold(env: Env, site: string): Promise<LeaseResponse |
   return null;
 }
 
-// ---- Free plan estimate (SPEC §9.1) ----
-
-export const FREE_PLAN = { workerRequests: 100_000, doRowsWritten: 100_000, d1RowsWritten: 100_000 };
-/** Assumptions behind the estimate, shown with it. */
-export const USAGE_BASIS = {
-  tasksPerLease: 4, // leases target ~5 s of work; small devices take 1 task, fast ones up to 32
-  doRowsPerTask: 6, // measured 18 Dec 2026 on a site queue
-  d1RowsPerSubmit: 3 // contribution + capacity rows, ledger rows for exchange work
-};
-
-export function estimateUsage(tasks: number, visits: number, now: number) {
-  const leases = Math.ceil(tasks / USAGE_BASIS.tasksPerLease);
-  const elapsed = Math.max(600, (now - Date.parse(`${dayOf(now)}T00:00:00Z`)) / 1000);
-  const line = (name: string, estimate: number, limit: number, basis: string) => {
-    const projected = Math.round(estimate * 86400 / elapsed);
-    return { name, estimate, projected, limit, percent: Math.round(estimate / limit * 1000) / 10, projectedPercent: Math.round(projected / limit * 1000) / 10, basis };
-  };
-  return [
-    line('Worker requests', leases * 2 + visits, FREE_PLAN.workerRequests,
-      `lease + submit per lease (~${USAGE_BASIS.tasksPerLease} tasks each) plus one consent read per visit with work. Requests that got no work, page loads of the runner and dashboard use are not recorded, so this is a lower bound.`),
-    line('Durable Object rows written', tasks * USAGE_BASIS.doRowsPerTask, FREE_PLAN.doRowsWritten,
-      `~${USAGE_BASIS.doRowsPerTask} rows per task in site queues (measured 18 Dec 2026). Market claims and sales add a few per market lease.`),
-    line('D1 rows written', leases * USAGE_BASIS.d1RowsPerSubmit, FREE_PLAN.d1RowsWritten,
-      `~${USAGE_BASIS.d1RowsPerSubmit} rows per submission (impact, capacity, ledger). Logins and dashboard changes not counted.`)
-  ];
-}
-
 // ---- Cached reads (per Worker instance) ----
 
 let contributorsCache: { day: string; at: number; value: Awaited<ReturnType<AdminDb['contributorsOn']>> } | null = null;
@@ -177,12 +150,6 @@ async function alerts(env: Env, a: AdminDb, deep: boolean): Promise<Alert[]> {
       out.push({ level: 'warning', code: 'verification-rate', title: `Many flagged contributors on ${s.domain ?? s.site}`, detail: `${s.contributors.flagged} of ${s.contributors.total} keys have strikes (results that disagreed or failed a known answer).`, link: `#/sites/${s.site}` });
   }
 
-  const today = await a.today();
-  const c = await contributorsToday(a);
-  for (const u of estimateUsage(today.tasks, c.visits, Date.now())) {
-    if (u.projectedPercent >= 90) out.push({ level: 'critical', code: 'free-plan', title: `${u.name}: near the free-plan limit`, detail: `About ${u.estimate.toLocaleString('en-US')} so far today, ~${u.projected.toLocaleString('en-US')} by midnight UTC at this rate (limit ${u.limit.toLocaleString('en-US')}). Estimate.`, link: '#/' });
-    else if (u.projectedPercent >= 70) out.push({ level: 'warning', code: 'free-plan', title: `${u.name}: ${u.projectedPercent}% of the free-plan limit by midnight`, detail: `Estimate from recorded work: ${u.basis}`, link: '#/' });
-  }
   const rank = { critical: 0, warning: 1, info: 2 } as const;
   return out.sort((x, y) => rank[x.level] - rank[y.level]);
 }
@@ -241,7 +208,6 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
         },
         queues: quality ? { asOf: quality.at, sites: quality.sites.map(s => ({ site: s.site, domain: s.domain, stopped: s.stopped, queued: s.tasks.queued, leased: s.tasks.leased, openLeases: s.openLeases })) } : null,
         reviewWaiting: review.n,
-        usage: estimateUsage(today.tasks, contributors.visits, Date.now()),
         alerts: await alerts(env, a, false)
       });
     }

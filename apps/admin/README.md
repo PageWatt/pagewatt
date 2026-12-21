@@ -40,7 +40,7 @@ Cloudflare Zero Trust is free for up to 50 users; you need one.
 If you see "403 Forbidden — Cloudflare Access is not set up", step 5 is missing. "Sign in through
 Cloudflare Access" means the token was refused: check the AUD tag and team domain.
 
-## What it costs (free plan)
+## What it costs
 
 - Only Overview and Market refresh by themselves, every 15 seconds, and only while the tab is visible.
   Every other page loads once (Refresh button).
@@ -50,8 +50,8 @@ Cloudflare Access" means the token was refused: check the AUD tag and team domai
 - History reads one table of daily rollups, written once a day by the platform's single cron trigger
   (00:20 UTC). `POST /api/rollup {"days": 7}` recomputes past days if needed.
 - The global pause and stopped sites cost one tiny D1 read per platform instance every 15 seconds.
-- Usage against the free-plan limits is an **estimate** from recorded work; the console says what each
-  number is based on.
+- Usage against the amounts included in the paid plan is read from Cloudflare every hour by the budget guard
+  (`apps/platform/src/budget.ts`).
 
 ## Local development
 

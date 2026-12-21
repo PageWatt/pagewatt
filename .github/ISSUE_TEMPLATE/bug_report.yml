@@ -1,0 +1,50 @@
+name: Problem report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please leave out personal data, API keys and private content.
+        Security vulnerabilities are reported privately, under Security > Report a vulnerability.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of PageWatt
+      options:
+        - Banner, meter or runner on a website
+        - Dashboard
+        - Market and orders
+        - API
+        - Python or JavaScript library
+        - Desktop worker
+        - Browser extension
+        - WordPress plugin or MediaWiki extension
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what was expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Press …
+  - type: input
+    id: device
+    attributes:
+      label: Browser, operating system and graphics chip
+      placeholder: Chrome 143, Windows 11, Intel Iris Xe
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages
+      description: Messages from the page or the browser console, if any.
+      render: text

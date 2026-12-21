@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/PageWatt/pagewatt/discussions
+    about: The forum is the place for help and open discussion.
+  - name: Security vulnerability
+    url: https://github.com/PageWatt/pagewatt/security/advisories/new
+    about: Vulnerabilities are reported privately.
+  - name: Account or personal data
+    url: https://pagewatt.com/contact/
+    about: Private requests are sent through the contact page.
