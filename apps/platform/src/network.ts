@@ -4,7 +4,7 @@
 //
 // Read from the capacity ledger in D1 (one row per site, day and kind: small). Work done for the open-data
 // causes that ran until 18 Dec 2026 ("donated") is left out: causes were removed.
-// Cached 10 minutes at the edge, so page views cost nothing past the first.
+// Cached 2 minutes at the edge, so page views cost nothing past the first.
 
 import type { Env } from './http.ts';
 import { json } from './http.ts';
@@ -20,7 +20,7 @@ const PURPOSE: Record<string, 'own' | 'exchange' | 'market' | 'platform'> = {
 };
 
 const DAYS = 30;
-const TTL = 600;
+const TTL = 120;
 
 export interface NetworkImpact {
   at: number;

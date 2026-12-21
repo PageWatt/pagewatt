@@ -77,7 +77,7 @@ function net(el: HTMLElement) {
 
 // ---- Live numbers ----
 const getJson = async (path: string) => {
-  const r = await fetch(API + path, { headers: { accept: 'application/json' } });
+  const r = await fetch(API + path, { headers: { accept: 'application/json' }, cache: 'no-cache' });
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 };

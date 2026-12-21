@@ -14,7 +14,7 @@ export async function start() {
   if (!line && !table) return;
   let p: Project;
   try {
-    const r = await fetch('https://api.pagewatt.com/v1/project', { headers: { accept: 'application/json' } });
+    const r = await fetch('https://api.pagewatt.com/v1/project', { headers: { accept: 'application/json' }, cache: 'no-cache' });
     if (!r.ok) return;
     p = await r.json() as Project;
   } catch { return; }
