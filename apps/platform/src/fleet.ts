@@ -32,7 +32,7 @@ import { sha256 } from './db.ts';
 import { body, fail, json, type Env } from './http.ts';
 import { can, denied, type Action } from './iam.ts';
 import type { Me } from './owners.ts';
-import { allows, desktopSettings, heartbeat, pairRoutes } from './desktop.ts';
+import { allows, desktopSettings, heartbeat, ONLINE_MS, pairRoutes, readSettings } from './desktop.ts';
 
 export const FLEET_TOKEN_TTL_MS = 15 * 60_000;
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
@@ -297,11 +297,20 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
     const [stats, jobs] = await Promise.all([q.fleetStats(), q.jobs()]);
     const online = new Set(await Promise.all(stats.online.map(k => sha256(k))));
     const keyed = new Set((await db.all<{ device: string }>('SELECT device FROM fleet_keys WHERE org = ? AND version = ?', me.org, s.key_version)).map(r => r.device));
+    const now = Date.now();
+    const list = devices.map(d => {
+      const desktop = d.kind === 'desktop', status = desktop && d.status ? JSON.parse(d.status) as { state?: string; detail?: string } : null;
+      return {
+        id: d.id, label: d.label, mine: d.owner === me.id, created: d.created, publicKey: JSON.parse(d.public_key), approved: keyed.has(d.id),
+        kind: desktop ? 'desktop' : d.secret ? 'overnight' : 'browser',
+        // A desktop worker checks in every minute, also while it waits; a browser is seen only when it takes private work.
+        online: online.has(d.contributor) || (desktop && !!d.seen && now - d.seen < ONLINE_MS),
+        ...(desktop ? { seen: d.seen ?? null, paused: readSettings(d.settings ?? null).paused, state: status?.state ?? null, detail: status?.detail ?? '' } : {})
+      };
+    });
     return json({
       enabled: !!env.FLEET_SECRET, idle: s.idle, keyVersion: s.key_version, rotationDue: !!s.rotate, site: s.site,
-      devices: devices.map(d => ({ id: d.id, label: d.label, mine: d.owner === me.id, created: d.created, publicKey: JSON.parse(d.public_key),
-        approved: keyed.has(d.id), online: online.has(d.contributor) })),
-      online: online.size, doneLastHour: stats.doneLastHour, jobs
+      devices: list, online: list.filter(d => d.online).length, doneLastHour: stats.doneLastHour, jobs
     });
   }
   if (sub === 'devices' && !id && req.method === 'POST') {

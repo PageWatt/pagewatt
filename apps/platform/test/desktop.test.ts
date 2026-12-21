@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateDeviceKeys } from '@pagewatt/fleet/crypto';
 import { checkSettings, computerRoutes, DEFAULT_SETTINGS, memberPairRoutes, readSettings } from '../src/desktop.ts';
-import { fleetDeviceRoutes } from '../src/fleet.ts';
+import { fleetDeviceRoutes, fleetMemberRoutes } from '../src/fleet.ts';
 import type { Env } from '../src/http.ts';
 import type { Me } from '../src/owners.ts';
 import { memoryDb } from './helpers.ts';
@@ -62,6 +62,12 @@ describe('desktop worker pairing', () => {
     const list = await (await computerRoutes(req('GET', '/v1/me/computers'), env, db, me, ['v1', 'me', 'computers']))!.json() as { computers: Array<{ online: boolean; status: { state: string }; label: string }>; sites: Array<{ id: string }> };
     expect(list.computers).toMatchObject([{ label: 'LAPTOP-ADA', online: true, status: { state: 'working' } }]);
     expect(list.sites.map(s => s.id)).toEqual(['blog-acme']);
+    // The Private fleet page agrees: online by its check-in, although it has no private work.
+    const queueStub = { fleetStats: async () => ({ online: [], doneLastHour: 0 }), jobs: async () => [], setFleet: async () => {} };
+    const fleetPage = async () => (await fleetMemberRoutes(req('GET', '/v1/me/fleet'), { ...env, SITES: { idFromName: () => '', get: () => queueStub, getByName: () => queueStub } } as unknown as Env, db, me, ['v1', 'me', 'fleet'])).json() as Promise<{ online: number; devices: unknown[] }>;
+    expect(await fleetPage()).toMatchObject({ online: 1, devices: [{ label: 'LAPTOP-ADA', kind: 'desktop', online: true, paused: false, state: 'working' }] });
+    await db.run('UPDATE fleet_devices SET seen = ? WHERE id = ?', Date.now() - 10 * 60_000, id);
+    expect(await fleetPage()).toMatchObject({ online: 0, devices: [{ online: false }] });
 
     // Settings from the dashboard: validated, then the lease follows them.
     const put = (b: unknown) => computerRoutes(req('PUT', `/v1/me/computers/${id}`, b), env, db, me, ['v1', 'me', 'computers', id]);

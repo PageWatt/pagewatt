@@ -11,6 +11,7 @@ import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import sentimentJob from '../../../packages/spec/examples/sentiment-distilbert.job.json';
 import translateJob from '../../../packages/spec/examples/translate-opus-en-fr.job.json';
 import type { Ui } from './buy.ts';
+import { ago } from './computers.ts';
 import type { MeInfo } from './org.ts';
 
 const TASKS: Record<string, { label: string; spec: JobSpec }> = {
@@ -50,6 +51,16 @@ function levelsCard(esc: Ui['esc']) {
     </table></div>`;
 }
 
+const KINDS: Record<string, string> = { desktop: 'Desktop worker', overnight: 'Overnight app', browser: 'Browser' };
+
+/** What a device is doing. A browser that is not lending is normal: it works only when started. */
+function statusOf(d: any, esc: Ui['esc']): string {
+  if (d.kind !== 'desktop') return d.online ? '<span class="badge ok">lending</span>' : '<span class="muted">not lending</span>';
+  if (!d.online) return `<span class="badge warn">offline</span> <span class="small muted">last seen ${esc(ago(d.seen))}</span>`;
+  const [cls, word] = d.paused ? ['warn', 'paused'] : d.state === 'working' ? ['ok', 'working'] : ['ok', 'online'];
+  return `<span class="badge ${cls}">${word}</span>${d.detail && !d.paused ? ` <span class="small muted">${esc(d.detail)}</span>` : ''}`;
+}
+
 export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') {
   const { app, api, esc, when } = ui;
   const f = await api('GET', '/me/fleet');
@@ -59,6 +70,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
   const mine = f.devices.find((d: any) => d.id === myId);
   const provider = mode === 'provider';
   const pair = pairRequest();
+  const desktops = f.devices.filter((d: any) => d.mine && d.kind === 'desktop');
 
   app.innerHTML = `
     <h1>${provider ? 'Sell capacity' : 'Private fleet'}</h1>
@@ -72,30 +84,36 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       <p><button class="primary" id="pair-yes">Enroll and sign it in</button> <button id="pair-no">Cancel</button></p><div id="pair-msg"></div></div>` : ''}
     ${f.rotationDue ? `<div class="notice">A device was removed. Rotate the key to prevent it from reading new work. ${can('fleet.admin') && mine?.approved ? '<button id="rotate" class="primary">Rotate the key now</button>' : 'An admin with an approved device must do it.'}</div>` : ''}
     <div class="card">
-      <h2>This device</h2>
-      ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : provider ? '' : !f.keyVersion && can('fleet.admin')
-          ? '<span class="badge warn">no organization key yet</span></p><p class="small">Your organization does not have a private-fleet key yet. It is created in this browser, and only wrapped copies are sent to other devices. <button id="makekey" class="primary">Create the organization key</button>'
-          : '<span class="badge warn">waiting for an admin to approve it</span></p><p class="small muted">An admin approves it under Devices below, from a device that already holds the organization key.'}</p>
-        <p class="small muted">${provider || f.idle === 'sell' ? 'It runs public-content market jobs when you start it.' : 'It runs your organization\'s private jobs when you start it, with a visible meter and a usage limit. It stops when the tab is hidden.'}</p>
-        <label class="small"><input type="checkbox" id="consent"> I agree to lend this device's ${'GPU'} (capped, stops when this tab is hidden) to ${provider ? 'paying buyers\' public-content jobs' : "my organization's private jobs"}.</label>
-        <p><button class="primary" id="start" ${mine.approved || provider ? '' : 'disabled'}>Start lending this device</button>
-          <label class="small"><input type="checkbox" id="overnight"> Overnight: only while charging, keep the screen on</label></p>
-        <div id="meter" class="small"></div>`
-      : `<p class="small muted">Enroll this browser. A key pair is created, and the private key remains on this device.</p>
-        <form id="enroll"><input name="label" placeholder="Device name, e.g. Work laptop" required maxlength="60"> <button class="primary">Enroll this device</button></form>`}
-      <div id="dev-msg"></div>
-      <p class="small muted">AI models and job data stored in this browser for the dashboard. <button id="manage">Manage downloads</button></p>
+      <h2>Devices</h2>
+      <p class="small muted">${f.online} online now · ${f.doneLastHour} private tasks done in the last hour · key version ${f.keyVersion || '—'}</p>
+      <div class="table-wrap"><table><tr><th>Device</th><th>Type</th><th>Status</th><th>Private key</th><th>Added</th><th></th></tr>
+      ${f.devices.map((d: any) => `<tr><td><b>${esc(d.label)}</b>${d.id === myId ? ' <span class="badge">this browser</span>' : ''}${d.mine ? '' : ' <span class="small muted">(another member)</span>'}</td>
+        <td>${KINDS[d.kind] ?? KINDS.browser}</td><td>${statusOf(d, esc)}</td>
+        <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td>${when(d.created)}</td>
+        <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
+          ${d.kind === 'desktop' ? `<a class="small" href="/computers#${esc(d.id)}" data-nav>Settings</a>` : ''}
+          ${d.mine || can('fleet.admin') ? `<button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No devices yet.</td></tr>'}
+      </table></div>
+      <p class="small muted">The desktop worker and a browser are separate entries, even on the same computer. The desktop worker runs in the background. A browser works only while its page is open and lending was started there.</p>
+      <p class="small muted">Approving wraps the organization's key for that device, in your browser. The key is not visible to PageWatt.</p>
     </div>
     <div class="card">
-      <h2>Devices</h2>
-      <p class="small muted">${f.online} online now · ${f.doneLastHour} tasks done in the last hour · key version ${f.keyVersion || '—'}</p>
-      <table><tr><th>Device</th><th>State</th><th>Online</th><th>Enrolled</th><th></th></tr>
-      ${f.devices.map((d: any) => `<tr><td>${esc(d.label)}${d.mine ? ' <span class="small muted">(yours)</span>' : ''}</td>
-        <td>${d.approved ? '<span class="badge ok">approved</span>' : '<span class="badge warn">pending</span>'}</td><td>${d.online ? 'yes' : '—'}</td><td>${when(d.created)}</td>
-        <td>${!d.approved && can('fleet.admin') && mine?.approved ? `<button data-approve="${esc(d.id)}">Approve</button>` : ''}
-          ${d.mine || can('fleet.admin') ? `<button data-remove="${esc(d.id)}">Remove</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No devices yet.</td></tr>'}
-      </table>
-      <p class="small muted">Approving wraps the organization's key for that device, in your browser. The key is not visible to PageWatt.</p>
+      <h2>This browser</h2>
+      ${mine ? `<p><b>${esc(mine.label)}</b> ${mine.approved ? '<span class="badge ok">approved</span>' : provider ? '' : !f.keyVersion && can('fleet.admin')
+          ? '<span class="badge warn">no organization key yet</span></p><p class="small">Your organization does not have a private-fleet key yet. It is created in this browser, and only wrapped copies are sent to other devices. <button id="makekey" class="primary">Create the organization key</button>'
+          : '<span class="badge warn">waiting for an admin to approve it</span></p><p class="small muted">An admin approves it under Devices above, from a device that already holds the organization key.'}</p>
+        ${mine.approved && !provider ? '<p class="small muted">This browser is already enrolled. It holds the key used to create private jobs and to read their results.</p>' : ''}
+        ${desktops.length ? `<div class="notice">${esc(desktops.map((d: any) => d.label).join(', '))} already ${desktops.length === 1 ? 'runs' : 'run'} the desktop worker. On such a computer, nothing needs to be started here.</div>` : ''}
+        <details class="lend-tab"${desktops.length ? '' : ' open'}><summary>Lend from this browser tab${desktops.length ? ' (optional)' : ''}</summary>
+        <p class="small muted">${provider || f.idle === 'sell' ? `It runs ${provider ? '' : "your organization's private jobs, then "}public-content market jobs when you start it.` : 'It runs your organization\'s private jobs when you start it, with a visible meter and a usage limit. It stops when the tab is hidden.'}</p>
+        <label class="small"><input type="checkbox" id="consent"> I agree to lend this computer's GPU (capped, stops when this tab is hidden) to ${provider ? 'paying buyers\' public-content jobs' : `my organization's private jobs${f.idle === 'sell' ? " and to buyers' public-content jobs" : ''}`}.</label>
+        <p><button class="primary" id="start" ${mine.approved || provider ? '' : 'disabled'}>Start lending in this tab</button>
+          <label class="small"><input type="checkbox" id="overnight"> Overnight: only while charging, keep the screen on</label></p>
+        <div id="meter" class="small"></div></details>`
+      : `<p class="small muted">${desktops.length ? `${esc(desktops.map((d: any) => d.label).join(', '))} already ${desktops.length === 1 ? 'runs' : 'run'} the desktop worker and ${desktops.length === 1 ? 'does' : 'do'} not need this step. ` : ''}Enrolling this browser allows it to ${provider ? 'lend while a tab is open' : 'create private jobs, read their results, and lend while a tab is open'}. A key pair is created, and the private key remains in this browser.</p>
+        <form id="enroll"><input name="label" placeholder="Name, e.g. Chrome on my laptop" required maxlength="60"> <button class="primary">Enroll this browser</button></form>`}
+      <div id="dev-msg"></div>
+      <p class="small muted">AI models and job data stored in this browser for the dashboard. <button id="manage">Manage downloads</button></p>
     </div>
     <div class="card">
       <h2>${provider ? 'Selling' : 'When there is no private work'}</h2>
@@ -177,7 +195,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
     } catch (e) { msg('dev-msg')(e); }
   });
   app.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = async () => {
-    if (!confirm('Remove this device? It receives no further work. The key should then be rotated.')) return;
+    if (!confirm(b.dataset.remove === myId ? 'Remove this browser? It can then no longer create private jobs or read their results until it is enrolled and approved again. The key should then be rotated.' : 'Remove this device? It receives no further work. The key should then be rotated.')) return;
     try { await api('DELETE', `/me/fleet/devices/${b.dataset.remove}`); ui.go(location.pathname); } catch (e) { msg('dev-msg')(e); }
   });
   document.getElementById('rotate')?.addEventListener('click', async () => {
@@ -270,7 +288,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
       let inputs: Array<{ ref: string; input: string }>;
       if (level() === 'hybrid') inputs = text.split(/\s+/).filter(Boolean).map((u, i) => ({ ref: `u${i}`, input: u }));
       else {
-        if (!mine?.approved) throw new Error('Enroll and approve this device first: it encrypts with your organization\'s key.');
+        if (!mine?.approved) throw new Error('Enroll and approve this browser first: it encrypts with your organization\'s key.');
         const k = await orgKeys(ui, myId, keys), v = Math.max(...k.keys());
         inputs = await Promise.all(docs.map(async (d, i) => ({ ref: `d${i}`, input: await encryptText(k.get(v)!, v, d) })));
       }

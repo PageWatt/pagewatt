@@ -61,7 +61,7 @@ export async function connectPage(ui: Ui, me: MeInfo) {
   };
 }
 
-const ago = (t: number | null) => {
+export const ago = (t: number | null) => {
   if (!t) return 'never';
   const s = Math.round((Date.now() - t) / 1000);
   return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString();

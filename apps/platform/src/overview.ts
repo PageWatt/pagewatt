@@ -13,6 +13,7 @@
 // by payer). Each verified site's queue answers from its jobs_state index and the tasks of running jobs only.
 // The answer is cached per organization and role for 60 seconds in each Worker instance.
 
+import { ONLINE_MS } from './desktop.ts';
 import { Direct } from './direct.ts';
 import type { Db } from './db.ts';
 import { can, type Action, type Role } from './iam.ts';
@@ -142,9 +143,11 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
 
   // ---- Private fleet: devices (D1, by org) and who is online (fleet queue, only if there are devices) ----
   const devices = may('fleet.view')
-    ? await db.all<{ id: string; owner: string; contributor: string }>('SELECT id, owner, contributor FROM fleet_devices WHERE org = ? AND revoked IS NULL', me.org)
+    ? await db.all<{ id: string; owner: string; contributor: string; kind: string; seen: number | null }>('SELECT id, owner, contributor, kind, seen FROM fleet_devices WHERE org = ? AND revoked IS NULL', me.org)
     : [];
   const fleet = devices.length ? await src.fleet(me.org) : null;
+  // Taking private work, or a desktop worker that checked in (it does so every minute, also while it waits).
+  const isOnline = (d: (typeof devices)[number]) => !!fleet?.online.has(d.contributor) || (d.kind === 'desktop' && !!d.seen && now - d.seen < ONLINE_MS);
 
   // ---- Money (billing.view): usage by payer/payee and hour, charges and transfers by party ----
   let market: { boughtReferenceHours: number; soldReferenceHours: number; spendUsd?: number; earningsUsd?: number } = { boughtReferenceHours: hours(sum.marketBought), soldReferenceHours: hours(sum.sold) };
@@ -198,7 +201,7 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
         email: m.email, role: m.role,
         sitesAdded: sites.filter(s => s.owner === m.owner).length,
         devices: mine.length,
-        devicesOnline: mine.filter(d => fleet?.online.has(d.contributor)).length,
+        devicesOnline: mine.filter(isOnline).length,
         fleetTasks24h: mine.reduce((n, d) => n + (fleet?.work.get(d.contributor) ?? 0), 0)
       };
     });
@@ -217,7 +220,7 @@ async function build(me: Me, db: Db, owners: Owners, src: OverviewSources, now: 
     jobs: { active: jobs.length, running: jobs.slice(0, 8), search: byKind('search'), transcript: byKind('transcript') },
     credits: { balance: balance / 1000, earnedWeek: sum.earned / 1000, spentWeek: sum.spent / 1000 },
     market,
-    fleet: devices.length ? { devices: devices.length, online: devices.filter(d => fleet?.online.has(d.contributor)).length } : null,
+    fleet: devices.length ? { devices: devices.length, online: devices.filter(isOnline).length } : null,
     alerts: { webhookFailures, ...(money ? { openDisputes, failedCharges, paymentsDue, paymentsToConfirm } : {}) },
     events: events.slice(0, 12),
     members,
