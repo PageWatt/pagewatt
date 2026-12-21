@@ -196,3 +196,14 @@ details.collapsible.sub > summary h3 { margin: 0; }
 
 /* Private fleet: a device's buttons stay on one row. */
 .device-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+
+/* A toolbar in a padded card: the card already has the padding, so its text lines up with what follows. */
+.card:not(.flush) > .toolbar { padding: 0 0 14px; }
+.card > .toolbar h2 + p.small.muted { margin-top: 4px; }
+
+/* ---- Two-factor setup: a plain numbered list, one step under the other ---- */
+.setup-steps { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 16px; }
+.setup-steps li { padding-left: 4px; }
+.setup-steps .qr { margin: 10px 0; }
+.setup-steps form.row { margin-top: 8px; }
+.setup-steps input[name=code] { font: inherit; font-size: 16px; letter-spacing: 2px; width: 130px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--pw-border-strong); border-radius: 6px; background: var(--pw-surface); color: inherit; }

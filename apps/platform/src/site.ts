@@ -5,7 +5,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, OrderSource, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
-import { d1, randomToken } from './db.ts';
+import { d1, randomToken, sha256 } from './db.ts';
 import type { Directory } from './directory.ts';
 import { taskInfo } from '@pagewatt/spec';
 import { expandAudio } from './audio.ts';
@@ -36,7 +36,8 @@ async function fetchText(url: string): Promise<string | null> {
 type LedgerItem =
   | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
   | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market'; milli: number; tasks: number }
-  | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number };
+  | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number; fleet?: boolean }
+  | { op: 'device'; contributor: string; tasks: number; milli: number; busyMs: number };
 
 export class SiteQueue extends DurableObject<SiteEnv> {
   private queue: Queue;
@@ -172,7 +173,10 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     const site = this.siteId();
     const items: LedgerItem[] = [];
     // The contributor's impact: work for this site, whichever site they were reading.
-    items.push({ op: 'contribution', who: await whoOf(s.contributor), site, mode: s.mode, tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000), visits: s.visit ? 1 : 0 });
+    // An enrolled device works in its organization's fleet queue, or elsewhere with a lease marked as a device's.
+    const fleet = s.device || /^fleet-[0-9a-f]{16}$/.test(site);
+    items.push({ op: 'contribution', who: await whoOf(s.contributor), site, mode: s.mode, tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000), visits: s.visit ? 1 : 0, fleet });
+    if (fleet && s.tasks > 0) items.push({ op: 'device', contributor: await sha256(s.contributor), tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000) });
     if (s.tasks === 0) { /* a visit with no accepted work: impact only */ }
     else if (s.mode === 'own' || !s.via) items.push({ op: 'record', site, kind: 'own', milli: s.milli, tasks: s.tasks });
     else if (s.mode === 'exchange') {
@@ -192,6 +196,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     try {
       if (item.op === 'record') await this.ledger.record(item.site, item.kind, item.milli, item.tasks);
       else if (item.op === 'contribution') await this.contributors?.add(item);
+      else if (item.op === 'device') await this.contributors?.addDevice(item);
       else if (!(await this.ledger.transfer(item.from, item.to, item.milli, item.kind, item.memo))) throw new Error('not covered');
       return true;
     } catch {

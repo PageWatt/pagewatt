@@ -4,6 +4,8 @@
 // Free plan: only the Overview and Market pages refresh by themselves (every 15 s, and only while the
 // tab is visible). Every other page loads once and has a Refresh button.
 
+import { DataTable, type Column } from './data-table.ts';
+
 type Any = any; // API responses are plain JSON; each page reads the fields it shows.
 
 const $app = document.getElementById('app')!;
@@ -89,7 +91,8 @@ function bars(cols: Array<{ label: string; values: Record<string, number> }>, ke
   const W = 760, H = 190, L = 48, B = 22, T = 8, R = 8;
   const max = Math.max(...cols.map(c => keys.reduce((s, k) => s + (c.values[k] ?? 0), 0)), 0);
   if (max <= 0) return empty('No work recorded in this period');
-  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const whole = cols.every(c => keys.every(k => Number.isInteger(c.values[k] ?? 0)));
+  const step = Math.max(niceStep(max / 4), whole ? 1 : 0), top = Math.ceil(max / step) * step;
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
   const cw = (W - L - R) / cols.length, bw = Math.max(3, Math.min(28, cw * 0.62));
   let svg = '';
@@ -176,6 +179,10 @@ async function act(o: Parameters<typeof confirmAction>[0], run: (note: string) =
 
 const ICONS: Record<string, string> = {
   overview: '<path d="M3 13h4v8H3zM10 9h4v12h-4zM17 4h4v17h-4z"/>',
+  growth: '<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-9"/><path d="M16 5h4v4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  orgs: '<path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2M17 13h.01M17 17h.01"/>',
+  devices: '<rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="17" y="9" width="5" height="10" rx="1"/>',
   network: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   work: '<path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 16l2 2 3-4"/>',
   market: '<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',
@@ -189,8 +196,9 @@ const ICONS: Record<string, string> = {
   history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>'
 };
 const NAV: Array<[string, Array<[string, string]>]> = [
-  ['Monitor', [['overview', 'Overview'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
-  ['Operate', [['review', 'Review queue'], ['messages', 'Messages'], ['sites', 'Sites'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
+  ['Monitor', [['overview', 'Overview'], ['growth', 'Growth'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
+  ['Directory', [['users', 'Users'], ['orgs', 'Organizations'], ['devices', 'Devices'], ['sites', 'Websites']]],
+  ['Operate', [['review', 'Review queue'], ['messages', 'Messages'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
   ['Records', [['audit', 'Audit log'], ['history', 'History']]]
 ];
 const counts = { review: 0, alerts: 0, critical: false };
@@ -259,6 +267,8 @@ async function route() {
   renderNav(p);
   try {
     if (p === 'overview') await overviewPage();
+    else if (p === 'growth') await growthPage();
+    else if (p === 'users' || p === 'orgs' || p === 'devices') await listPage(p);
     else if (p === 'network') await networkPage();
     else if (p === 'work') await workPage();
     else if (p === 'market') await marketPage();
@@ -266,7 +276,7 @@ async function route() {
     else if (p === 'review') await reviewPage();
     else if (p === 'messages') await messagesPage();
     else if (p === 'sites' && arg) await sitePage(decodeURIComponent(arg));
-    else if (p === 'sites') await sitesPage();
+    else if (p === 'sites') await listPage('sites');
     else if (p === 'controls') await controlsPage();
     else if (p === 'alerts') await alertsPage();
     else if (p === 'audit') await auditPage();
@@ -342,6 +352,98 @@ function usageRows(usage: Any[]) {
       <div class="meter ${cls}"><i class="proj" style="width:${Math.min(100, u.projectedPercent)}%"></i><i style="width:${Math.min(100, u.percent)}%"></i></div>
       <div class="small faint" style="margin-top:4px">${esc(u.basis)}</div></div>`;
   }).join('');
+}
+
+// ---- Growth and directory: who uses PageWatt ----
+
+let period = 30, hideOwn = true;
+const periodSelect = () => `<select data-period aria-label="Period">${[7, 30, 90].map(d => `<option value="${d}" ${d === period ? 'selected' : ''}>Last ${d} days</option>`).join('')}</select>`;
+function onPeriod() { $app.querySelector<HTMLSelectElement>('[data-period]')!.onchange = e => { period = Number((e.target as HTMLSelectElement).value); void route(); }; }
+
+async function growthPage() {
+  const g = await api('GET', `/growth?days=${period}`);
+  const change = (now: number, before: number) => `${num(before)} in the ${period} days before${before ? ` (${now >= before ? '+' : '−'}${nf(Math.abs(now - before) / before * 100)}%)` : ''}`;
+  const count = (label: string, c: Any) => kpi(label, num(c.total), '', `+${num(c.added)} in ${period} days · +${num(c.addedBefore)} in the ${period} before`);
+  const w = g.work, days = g.perDay as Any[];
+  const chart = (title: string, key: string, tip: string, hint = '') => panel(title, bars(days.map(d => ({ label: d.day, values: { [key]: d[key] } })), [key], v => nf(v), { [key]: 'var(--s1)' }, { [key]: tip }), { hint });
+  const hours = { outsideSeconds: 'var(--s2)', ownSeconds: 'var(--s1)' }, names = { outsideSeconds: 'Outside', ownSeconds: 'Yours' };
+  $app.innerHTML = `${head('Growth', 'Accounts, websites and devices of other people. Your own account, its organizations and the demo sites are left out unless a chart says otherwise.', { at: g.at, actions: periodSelect() })}
+    <div class="grid kpis">
+      ${count('Users', g.users)}${count('Verified websites', g.sites)}${count('Enrolled devices', g.devices)}${count('Organizations', g.orgs)}
+      ${kpi('Websites with activity', num(g.activeSites.now), '', change(g.activeSites.now, g.activeSites.before))}
+      ${kpiDur('Work done outside', w.outside.seconds, change(Math.round(w.outside.seconds), Math.round(w.outsideBefore.seconds)).replace(/^[\d,.]+/, durText(w.outsideBefore.seconds)))}
+      ${kpi('Visitor browsers', num(g.visitors.now), '', change(g.visitors.now, g.visitors.before))}
+    </div>
+    <div class="grid two">
+      ${chart('New users per day', 'users', 'New users')}
+      ${chart('New websites per day', 'sites', 'New websites', 'Verified websites')}
+      ${chart('New devices per day', 'devices', 'New devices', 'Enrolled browsers, overnight app, desktop workers')}
+      ${chart('Visitor browsers per day', 'visitors', 'Browsers', 'All sites, including yours')}
+    </div>
+    <div style="margin-top:16px">${panel('Work per day', `${bars(days.map(d => ({ label: d.day, values: { outsideSeconds: d.outsideSeconds, ownSeconds: d.ownSeconds } })), ['outsideSeconds', 'ownSeconds'], durText, hours, names)}${legend(['outsideSeconds', 'ownSeconds'], names, hours)}`,
+      { hint: 'Reference work done by visitors and devices, by whose site or fleet they worked through' })}</div>
+    <p class="small faint">Visitor browsers are anonymous, so they cannot be separated into yours and other people's: visits to the demo sites from your own browsers are counted. One person using two sites or two browsers counts twice. Days are in UTC.</p>`;
+  onPeriod();
+}
+
+const mine = (r: Any) => (r.own ? ` ${badge('yours')}` : '');
+const work = (label: string, get: (r: Any) => Any): Column[] => [
+  { label: `${label}: tasks`, value: r => get(r).tasks, html: r => num(get(r).tasks), right: true },
+  { label: `${label}: work`, csv: `${label}: reference seconds`, value: r => Math.round(get(r).seconds * 10) / 10, html: r => durText(get(r).seconds), right: true }];
+const date = (label: string, key: string, exact = true): Column => ({ label, value: r => (typeof r[key] === 'string' ? Date.parse(r[key]) : r[key]) ?? null, date: true, html: r => {
+  const t = typeof r[key] === 'string' ? Date.parse(r[key]) : r[key];
+  // Activity is recorded per day; only sign-ins and check-ins have a time.
+  const day = !t || !exact || t % 864e5 === 0;
+  return t ? `<span title="${esc(when(t))}">${day ? new Date(t).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }) : ago(t)}</span>` : '—'; } });
+const text = (label: string, key: string): Column => ({ label, value: r => r[key] ?? '', html: r => esc(r[key] ?? '') || '—' });
+const count = (label: string, key: string): Column => ({ label, value: r => r[key] ?? null, html: r => (r[key] === null ? '—' : num(r[key])), right: true });
+const state: Column = { label: 'State', value: r => r.state, html: r => badge(r.state, ({ active: 'ok', verified: 'ok', enrolled: 'ok', stopped: 'crit', closing: 'warn' } as Record<string, string>)[r.state] ?? '') };
+
+const LISTS: Record<string, { title: string; intro: string; cols: Column[]; sort: string; note?: string; only?: [string, (r: Any) => boolean] }> = {
+  users: { title: 'Users', intro: 'Everyone with an account.', sort: 'Joined', cols: [
+    { label: 'User', value: r => r.email, html: r => `<b>${esc(r.email)}</b>${mine(r)}${r.name ? `<span class="sub">${esc(r.name)}</span>` : ''}` },
+    date('Joined', 'created', false), date('Last seen', 'seen'),
+    { label: 'Organizations', value: r => r.orgs.join('; '), html: r => esc(r.orgs.join(', ')) || '—' },
+    count('Websites', 'sites'), count('Devices', 'devices'), ...work('Devices', r => r),
+    { label: '2FA', value: r => (r.twoFactor ? 'on' : 'off'), html: r => (r.twoFactor ? 'on' : '<span class="faint">off</span>') }, state],
+    note: 'Devices, tasks and work: done by the devices the user enrolled. Last seen comes from sessions that are still open, and is empty after logging out.' },
+  orgs: { title: 'Organizations', intro: 'Every organization, including the personal one that comes with each account.', sort: 'Created', cols: [
+    { label: 'Organization', value: r => r.name, html: r => `<b>${esc(r.name)}</b>${mine(r)}${r.personal ? '<span class="sub">personal</span>' : ''}` },
+    text('Owner', 'owner'), date('Created', 'created', false), date('Last activity', 'last', false), count('Members', 'members'), count('Websites', 'sites'), count('Devices', 'devices'),
+    ...work('Given', r => r.given), ...work('Received', r => r.received), state],
+    note: 'Given: work done by the visitors of its websites and by its devices. Received: work done for its jobs. Last activity is within the period.' },
+  devices: { title: 'Devices', intro: 'Enrolled browsers, overnight apps and desktop workers, then the anonymous browsers of visitors who agreed to help.', sort: 'Last active', cols: [
+    { label: 'Device', value: r => r.name, html: r => `<b>${esc(r.name)}</b>${mine(r)}` },
+    text('Type', 'type'), text('Owner', 'owner'), text('Organization', 'org'), date('Since', 'created', false), date('Last active', 'last'), ...work('Done', r => r),
+    { label: 'Busy time', csv: 'Busy seconds', value: r => Math.round(r.busySeconds), html: r => durText(r.busySeconds), right: true }, count('Worked for (sites)', 'sites'), state],
+    note: 'The work of enrolled devices is counted from 21 December 2026. A visitor is a random key in one browser: PageWatt has no name, address or location for it, and does not link it to an account.' },
+  sites: { title: 'Websites', intro: 'Every website. Open one to see its jobs and queue, stop it, cancel a job or ban a contributor key.', sort: 'Added', only: ['Active only', r => r.given.tasks + r.received.tasks > 0], cols: [
+    { label: 'Website', value: r => r.domain, html: r => `<a href="#/sites/${esc(r.id)}"><b>${esc(r.domain)}</b></a>${mine(r)}${r.domain !== r.id ? `<span class="sub mono">${esc(r.id)}</span>` : ''}` },
+    text('Organization', 'org'), text('Owner', 'owner'), date('Added', 'created', false), date('Last activity', 'last', false),
+    ...work('By visitors', r => r.given), ...work('For its jobs', r => r.received), text('Idle capacity', 'idle'), state],
+    note: 'By visitors: work done by the website\'s readers. For its jobs: work done for the website, by its own readers or others.' }
+};
+const tables: Record<string, DataTable> = {};
+
+async function listPage(name: string) {
+  const l = LISTS[name]!, r = await api('GET', `/lists/${name}?days=${period}`);
+  const t = (tables[name] ??= new DataTable(l.cols, l.sort, `pagewatt-${name}`));
+  $app.innerHTML = `${head(l.title, `${l.intro} Work is for the last ${period} days.`, { at: r.at, actions: periodSelect() })}
+    <section class="panel"><div class="toolbar"><input type="search" data-q placeholder="Search" aria-label="Search" value="${esc(t.query)}" style="width:240px">
+      <label class="check"><input type="checkbox" data-own ${hideOwn ? 'checked' : ''}> Hide mine</label>
+      ${l.only ? `<label class="check"><input type="checkbox" data-only ${t.only ? 'checked' : ''}> ${l.only[0]}</label>` : ''}
+      <span class="faint small" data-count></span><button data-csv style="margin-left:auto">Export CSV</button></div>
+      <div data-table></div>${l.note || r.truncated ? `<div class="panel-foot">${r.truncated ? `Only the first ${num(r.rows.length)} rows are loaded. ` : ''}${l.note ?? ''}</div>` : ''}</section>`;
+  const draw = () => {
+    t.rows = (r.rows as Any[]).filter(x => (!hideOwn || !x.own) && (!t.only || !l.only || l.only[1](x)));
+    t.render($app.querySelector<HTMLElement>('[data-table]')!, $app.querySelector<HTMLElement>('[data-count]')!);
+  };
+  $app.querySelector<HTMLInputElement>('[data-q]')!.oninput = e => { t.query = (e.target as HTMLInputElement).value; t.page = 0; draw(); };
+  $app.querySelector<HTMLInputElement>('[data-own]')!.onchange = e => { hideOwn = (e.target as HTMLInputElement).checked; t.page = 0; draw(); };
+  const only = $app.querySelector<HTMLInputElement>('[data-only]');
+  if (only) only.onchange = () => { t.only = only.checked; t.page = 0; draw(); };
+  $app.querySelector<HTMLButtonElement>('[data-csv]')!.onclick = () => t.download();
+  onPeriod(); draw();
 }
 
 // ---- Network (§9.2) ----
@@ -652,17 +754,6 @@ const orderAction = (id: string, action: string, name: string) => act({
 
 // ---- Sites (§9.2, §9.5) ----
 
-let siteQuery = '';
-async function sitesPage() {
-  const r = await api('GET', `/sites?q=${encodeURIComponent(siteQuery)}`);
-  $app.innerHTML = `${head('Sites', 'Every registered site, its owner and state. Open a site to see its jobs and queue, stop it, cancel a job or ban a contributor key.', { at: Date.now() })}
-    <section class="panel"><div class="toolbar"><input type="search" id="q" placeholder="Search id, domain or owner email" value="${esc(siteQuery)}" style="width:300px"><span class="faint small">${num(r.sites.length)} shown (newest first, up to 200)</span></div>
-    ${table(['Site', 'Owner', 'Domain', 'Idle capacity', 'Registered', 'State'], (r.sites as Any[]).map(s => [
-      `<a href="#/sites/${esc(s.id)}" class="mono">${esc(s.id)}</a>`, esc(s.email), esc(s.domain), esc(s.idle), when(s.created),
-      s.stopped ? badge('stopped', 'crit') : s.verified ? badge('verified', 'ok') : badge('unverified')]), ['No site matches'])}</section>`;
-  const q = $app.querySelector<HTMLInputElement>('#q')!;
-  q.onkeydown = e => { if (e.key === 'Enter') { siteQuery = q.value.trim(); void route(); } };
-}
 async function sitePage(id: string) {
   const s = await api('GET', `/sites/${encodeURIComponent(id)}`);
   const st = s.stats, acc = s.account, stopped = !!s.stopped;
@@ -670,7 +761,7 @@ async function sitePage(id: string) {
   const kinds = ['own', 'earned', 'bought', 'sold', 'market', 'platform'];
   const capDays = [...new Set(cap.map(c => c.day))].sort();
   $app.innerHTML = `${head(esc(acc?.domain ?? id), `Site <span class="mono">${esc(id)}</span>${acc ? ` · owner ${esc(acc.email)} · registered ${when(acc.created)}` : ' · run by the platform or not registered'}`, { at: Date.now(),
-      actions: `<a class="btn" href="#/sites">All sites</a><button data-stop class="${stopped ? 'primary' : 'danger'}">${stopped ? 'Restart site' : 'Stop site'}</button>` })}
+      actions: `<a class="btn" href="#/sites">All websites</a><button data-stop class="${stopped ? 'primary' : 'danger'}">${stopped ? 'Restart site' : 'Stop site'}</button>` })}
     ${stopped ? `<div class="notice crit"><b>Stopped</b>&nbsp;${when(s.stopped.at)}${s.stopped.note ? ` — ${esc(s.stopped.note)}` : ''}. No leases for its visitors, and none of its jobs leased to anyone.</div>` : ''}
     <div class="grid kpis">
       ${kpi('Queued tasks', st ? num(st.tasks.queued) : '—')}${kpi('On lease', st ? num(st.tasks.leased) : '—')}${kpi('Done', st ? num(st.tasks.done) : '—', '', st ? `${num(st.tasks.verified)} verified by two contributors` : '')}

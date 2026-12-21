@@ -45,7 +45,7 @@ import {
 import embedJob from '../../../packages/spec/examples/embed-minilm.job.json';
 import { transcribeLanguages, transcribePreset } from './transcribe-presets.ts';
 import { handleAuth, providers, sendEmail } from './auth.ts';
-import { d1 } from './db.ts';
+import { d1, sha256 } from './db.ts';
 import { checkDomain, verifyFilePath, verifyRecordName, verifyRecordValue } from './domain.ts';
 import type { DirectoryEntry } from './directory.ts';
 import { onDomain } from './extract.ts';
@@ -105,7 +105,7 @@ async function marketLease(env: Env, r: LeaseRequest, openOnly = false): Promise
   for (let i = 0; i < 3; i++) {
     const c = await m.claim(r.site, skip);
     if (!c) return null;
-    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit, openOnly });
+    const { cost, ...got } = await queue(env, c.site).lease(r, { via: r.site, mode: 'market', job: c.job, limit: c.limit, openOnly, device: openOnly /* only fleet devices ask this way */ });
     if (got.lease !== null) { await m.confirm(c.id, got.lease, cost ?? 0); return got; }
     await m.confirm(c.id, null, 0); // no task of that job fits this device: try another bid
     skip.push(c.bid);
@@ -439,7 +439,7 @@ export default {
           const list = (await directory(env).candidates(['exchange'], via)).filter(c =>
             r.device.backends.some(b => fitsDevice({ model: { dtype: c.model.dtype, bytes: c.model.bytes } } as JobSpec, b, r.device).ok));
           for (const c of list.slice(0, 4)) {
-            const got: LeaseResponse = await queue(env, c.site).lease(r, { via, mode: 'exchange' });
+            const got: LeaseResponse = await queue(env, c.site).lease(r, { via, mode: 'exchange', device: true });
             if (got.lease !== null) return got;
           }
           return null;
@@ -478,6 +478,7 @@ export default {
       if (!KEY.test(key)) return fail(400, 'contributor: random key of 16–64 letters, digits, - or _');
       if (!env.DB) return fail(501, 'no database');
       await new Contributors(d1(env.DB)).forget([await whoOf(key)]);
+      await d1(env.DB).run('DELETE FROM fleet_work WHERE contributor = ?', await sha256(key));
       return json({ ok: true });
     }
     if (parts[1] === 'market') return marketRoutes(req, env, parts);

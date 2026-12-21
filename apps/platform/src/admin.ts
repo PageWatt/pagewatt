@@ -7,6 +7,8 @@
 //   /v1/admin/work[?days=14][&refresh=1]  work by day/mode/site; queue quality of the top sites (cached 10 min)
 //   /v1/admin/market                   book, bids with buyers, sellers, sales per hour, totals, per-site gross/net
 //   /v1/admin/sites[?q=]               sites with owner and stop state;  /v1/admin/sites/:site  one site with its jobs
+//   /v1/admin/lists/(users|orgs|devices|sites)[?days=30]  everyone and everything enrolled, with activity (admin-lists.ts)
+//   /v1/admin/growth[?days=30]         outside users, sites, devices and work per day, against the period before
 //   /v1/admin/controls                 switches: global pause, market pause, stopped sites, fee
 //   /v1/admin/alerts                   alerts computed now (includes the ledger audit)
 //   /v1/admin/audit[?before=id]        audit log, newest first
@@ -27,6 +29,7 @@
 
 import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './budget.ts';
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
+import { AdminLists, LISTS, type ListName } from './admin-lists.ts';
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
 import { contactAdmin, openMessages } from './contact.ts';
@@ -37,6 +40,7 @@ import { body, fail, json, sameSecret, SITE_ID, type Env } from './http.ts';
 import { houseRoutes } from './house.ts';
 import { Ledger } from './ledger.ts';
 import { Owners } from './owners.ts';
+import { protectedIds } from './protected.ts';
 
 const queue = (env: Env, id: string) => env.SITES.get(env.SITES.idFromName(id));
 const marketDO = (env: Env) => env.MARKET.get(env.MARKET.idFromName('global'));
@@ -285,6 +289,11 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     if (what === 'controls' && !p3) {
       const [sw, paused, fee] = await Promise.all([a.switches(), m.isPaused().catch(() => null), m.fee().catch(() => null)]);
       return json({ paused: sw.paused, marketPaused: paused, stoppedSites: sw.stopped, fee, maxFee: isDirect(env) ? 0 : MAX_MARKET_FEE, budget: await budgetState(env), budgetUsd: await budgetUsd(env) });
+    }
+    if ((what === 'lists' && LISTS.includes(p3 as ListName) && !p4) || (what === 'growth' && !p3)) {
+      const days = Math.min(Math.max(Math.floor(Number(url.searchParams.get('days') ?? 30)) || 30, 1), 90);
+      const lists = new AdminLists(d1(env.DB), protectedIds(env));
+      return json(what === 'growth' ? await lists.growth(days) : await lists.list(p3 as ListName, days));
     }
     if (what === 'alerts' && !p3) return json({ at: Date.now(), alerts: await alerts(env, a, true) });
     if (what === 'audit' && !p3) {

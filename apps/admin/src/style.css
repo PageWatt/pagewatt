@@ -305,3 +305,10 @@ pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 
 .app-footer { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 28px 16px 36px; margin-top: 32px; border-top: 1px solid var(--pw-border, var(--border, #e5e5e5)); font-size: 13px; color: var(--pw-text-muted, var(--muted, #666)); }
 .app-footer a { color: inherit; text-decoration: none; }
 .app-footer a:hover { color: var(--pw-text, var(--text, #111)); text-decoration: underline; }
+
+/* ---- Sortable tables (directory) ---- */
+th button.sort { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+th button.sort:hover { color: var(--ink); background: none; }
+th button.sort span { display: inline-block; width: 9px; }
+th[aria-sort] { color: var(--ink); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }

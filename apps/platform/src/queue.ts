@@ -104,6 +104,8 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   'ALTER TABLE crawl ADD COLUMN lastmod TEXT', 'ALTER TABLE crawl ADD COLUMN hash TEXT',
   // Why a task was given up, when browsers reported its input unreadable ("skipped: …").
   'ALTER TABLE tasks ADD COLUMN reason TEXT',
+  // 1: leased to an enrolled private-fleet device working outside its fleet (counted per device, not as a visitor).
+  'ALTER TABLE leases ADD COLUMN device INTEGER NOT NULL DEFAULT 0',
   'ALTER TABLE leases ADD COLUMN via TEXT', "ALTER TABLE leases ADD COLUMN mode TEXT NOT NULL DEFAULT 'own'", 'ALTER TABLE leases ADD COLUMN cost INTEGER NOT NULL DEFAULT 0',
   // Model ladder: which of the job's models (0 = main, then alternates) a lease and a result used.
   'ALTER TABLE leases ADD COLUMN variant INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE results ADD COLUMN variant INTEGER NOT NULL DEFAULT 0',
@@ -126,11 +128,13 @@ export interface Settlement {
   mode: LeaseMode; via: string | null; job: string; milli: number; tasks: number;
   /** For the contributor's impact: their key, busy time on this lease (capped by its duration), first submission of a page view. */
   contributor: string; busySeconds: number; visit: boolean;
+  /** Leased to an enrolled private-fleet device working outside its fleet. */
+  device: boolean;
   /** Work units done, for models without a measured speed (their estimate grows from these, SPEC §5.1). */
   sample?: { model: string; label: string; unit: ReferenceSpeed['unit']; units: number };
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
-export type Outside = { via: string; mode: 'exchange' | 'platform' } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean };
+export type Outside = { via: string; mode: 'exchange' | 'platform'; /** An enrolled private-fleet device. */ device?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -165,7 +169,7 @@ interface TaskRow {
   state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
 }
 interface JobRow { id: string; spec: string; state: JobStatus['state']; created?: number; meta?: string | null }
-interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number; variant: number }
+interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number; variant: number; device: number }
 
 /**
  * The model a device should run for a job: among the main model and its alternates that fit the
@@ -757,8 +761,8 @@ export class Queue {
         const lease = crypto.randomUUID();
         const expires = this.now() + LEASE_TTL_SECONDS * 1000;
         for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
-        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost, variant) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost, pick.index);
+        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost, variant, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost, pick.index, outside?.device ? 1 : 0);
         // The browser gets the job as it should run it: with the model picked for it.
         return { lease, expires, job: run, backend, tasks, mode: outside?.mode ?? 'own', ...(outside?.mode === 'market' ? { cost } : {}) };
       }
@@ -857,7 +861,7 @@ export class Queue {
     if (lease.mode === 'market') worth = Math.min(worth, lease.cost);
     this.finishJobIfDone(lease.job);
     const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
-    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true };
+    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true, device: !!lease.device };
     if (workDone > 0 && !hasMeasuredSpeed(spec)) settlement.sample = { model: spec.model.sha256, label: spec.model.id, unit: speedUnit(spec), units };
     return { accepted, rejected, settlement };
   }

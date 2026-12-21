@@ -1,1 +1,1 @@
-{ "extends": "../../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2022"], "types": ["@cloudflare/workers-types", "node"] }, "include": [".", "../test"] }
+{ "extends": "../../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2022"], "types": ["@cloudflare/workers-types", "node"] }, "include": [".", "../test/access.test.ts"] }

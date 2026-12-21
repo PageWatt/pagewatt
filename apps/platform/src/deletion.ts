@@ -180,6 +180,7 @@ async function purgeOrg(env: Env, db: Db, org: string) {
     ['DELETE FROM recipes WHERE org = ?', org],
     // Private fleet: wrapped keys, devices (public keys, pairing secrets' hashes), settings.
     ['DELETE FROM fleet_keys WHERE org = ?', org],
+    ['DELETE FROM fleet_work WHERE contributor IN (SELECT contributor FROM fleet_devices WHERE org = ?)', org],
     ['DELETE FROM fleet_devices WHERE org = ?', org],
     ['DELETE FROM fleet_settings WHERE org = ?', org],
     ['DELETE FROM invites WHERE org = ?', org],
@@ -212,6 +213,7 @@ async function purgeAccount(db: Db, a: { id: string; email: string }) {
     ['DELETE FROM members WHERE owner = ?', a.id],
     // Devices this person enrolled in any private fleet, and the keys wrapped for them.
     ['DELETE FROM fleet_keys WHERE device IN (SELECT id FROM fleet_devices WHERE owner = ?)', a.id],
+    ['DELETE FROM fleet_work WHERE contributor IN (SELECT contributor FROM fleet_devices WHERE owner = ?)', a.id],
     ['DELETE FROM fleet_devices WHERE owner = ?', a.id],
     ['UPDATE invites SET email = ? WHERE email = ?', '(deleted)', a.email],
     // Other organizations' audit logs keep the event, without the email.
@@ -243,7 +245,8 @@ async function exportData(env: Env, db: Db, me: Me) {
       // Private fleet: one's own devices (admins: all), the idle choice and the private jobs (their results stay encrypted).
       fleet: {
         settings: await db.first('SELECT idle, key_version, updated FROM fleet_settings WHERE org = ?', m.id),
-        devices: await db.all(`SELECT id, label, created, revoked, owner = ? AS mine, secret IS NOT NULL AS paired FROM fleet_devices WHERE org = ?${admin ? '' : ' AND owner = ?'}`,
+        devices: await db.all(`SELECT id, label, created, revoked, owner = ? AS mine, secret IS NOT NULL AS paired,
+          (SELECT SUM(tasks) FROM fleet_work w WHERE w.contributor = fleet_devices.contributor) AS tasks FROM fleet_devices WHERE org = ?${admin ? '' : ' AND owner = ?'}`,
           ...(admin ? [me.id, m.id] : [me.id, m.id, me.id])),
         jobs: await queue(env, await fleetSite(m.id)).jobs().catch(() => null)
       },

@@ -5,7 +5,7 @@ import type { Db } from './db.ts';
 import { randomToken, sha256 } from './db.ts';
 import { PLATFORM_SITE } from '@pagewatt/spec';
 
-export interface Contribution { who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number }
+export interface Contribution { who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number; /** Work of an enrolled private-fleet device. */ fleet?: boolean }
 
 export interface Impact {
   tasks: number; credits: number; busySeconds: number; visits: number; days: number; since: string | null;
@@ -24,10 +24,18 @@ export class Contributors {
 
   async add(c: Contribution) {
     await this.db.run(
-      `INSERT INTO contributions (who, day, site, mode, tasks, milli, busy_ms, visits) VALUES (?, date('now'), ?, ?, ?, ?, ?, ?)
+      `INSERT INTO contributions (who, day, site, mode, tasks, milli, busy_ms, visits, fleet) VALUES (?, date('now'), ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (who, day, site, mode) DO UPDATE SET tasks = tasks + excluded.tasks, milli = milli + excluded.milli,
-         busy_ms = busy_ms + excluded.busy_ms, visits = visits + excluded.visits`,
-      c.who, c.site, c.mode, c.tasks, c.milli, c.busyMs, c.visits);
+         busy_ms = busy_ms + excluded.busy_ms, visits = visits + excluded.visits, fleet = MAX(fleet, excluded.fleet)`,
+      c.who, c.site, c.mode, c.tasks, c.milli, c.busyMs, c.visits, c.fleet ? 1 : 0);
+  }
+
+  /** Counts an enrolled device's work under its fleet hash (fleet_devices.contributor), which is not the hash above. */
+  async addDevice(c: { contributor: string; tasks: number; milli: number; busyMs: number }) {
+    await this.db.run(
+      `INSERT INTO fleet_work (contributor, day, tasks, milli, busy_ms) VALUES (?, date('now'), ?, ?, ?)
+       ON CONFLICT (contributor, day) DO UPDATE SET tasks = tasks + excluded.tasks, milli = milli + excluded.milli, busy_ms = busy_ms + excluded.busy_ms`,
+      c.contributor, c.tasks, c.milli, c.busyMs);
   }
 
   /** Totals for a set of contributor hashes. */

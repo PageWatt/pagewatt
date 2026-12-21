@@ -88,7 +88,7 @@ export async function securityPage(ui: Ui, me: { email: string; name?: string | 
       try {
         const r = await api('POST', '/me/security/2fa/setup');
         tfa.innerHTML = `
-          <ol class="steps">
+          <ol class="setup-steps">
             <li>Open your authenticator app and add an account (often a <b>+</b> button).</li>
             <li>Scan this QR code. No camera? Type the key instead.
               <div class="qr">${qrSvg(r.uri, 200)}</div>
