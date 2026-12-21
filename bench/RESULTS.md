@@ -442,3 +442,38 @@ Questions the run answers: does Florence-2 load on the Iris Xe GPU with q4 graph
 `vision_encoder: fp16` with shader-f16)? Is OCR of a full 1280-px book page usable (Florence-2 resizes
 to 768 px; expect worse on small print)? Do GPU and CPU embeddings agree within cosine 0.05?
 Value per visit follows from images/s × 180 s ÷ 1,000 × price (prices in `bench/src/value.ts`).
+
+## Useful verified work per visit (21 December 2026)
+
+The tables above multiply raw throughput by the length of a visit. This section deducts the time needed to load the
+model and the cost of verification. It was added after a reader pointed out that raw speed can hide how much capacity
+verification consumes. The figures are **calculated** from the runs recorded above (Iris Xe laptop, WebGPU, 30% cap),
+for a visit of 3 minutes, with the duplicate rate (5%) and the known-answer rate (2%) of the job specs.
+
+- **First visit:** the model is loaded, and the browser is new to the site. Its first result is a test task with a
+  known answer, and the next 19 are each done a second time by another browser, so each counts for half.
+- **Return visit:** the browser already has 20 accepted results on the site. The loading time from the browser's
+  storage was recorded for one job only. For the others, the first loading time is used, which gives a lower bound.
+
+| Job | Raw speed | Raw, per visit | First load | Useful, first visit | Return load | Useful, return visit |
+|---|---|---|---|---|---|---|
+| embed-minilm | 17.9 passages/s | 3,222 | 9 s | 2,848 (88%) | 1.3 s | 2,985 (93%) |
+| sentiment-distilbert | 7.2 texts/s | 1,296 | 22.5 s | 1,049 (81%) | not measured | ≥ 1,058 (82%) |
+| classify-image-mobilevit | 3.4 images/s | 612 | 2.7 s | 553 (90%) | not measured | ≥ 563 (92%) |
+| transcribe-whisper-tiny-en | 0.33 clips/s (22 s each) | 60 | 10.8 s | 43 (72%) | not measured | ≥ 52 (88%) |
+| transcribe-moonshine-tiny | 0.31 clips/s | 56 | 6.4 s | 42 (74%) | not measured | ≥ 51 (90%) |
+| transcribe-whisper-base | 0.15 clips/s | 26 | 19.9 s | 13 (48%) | not measured | ≥ 22 (83%) |
+| detect-objects-yolos | 0.08 images/s | 14 | 3.4 s | 7 (46%) | not measured | ≥ 13 (92%) |
+| alt-text-vit-gpt2 | 0.22 images/s | 39 | 83.7 s | 10 (26%) | not measured | ≥ 19 (50%) |
+
+Findings:
+
+1. **Loading dominates for large models.** The largest one keeps a quarter of its raw work on a first visit.
+2. **Verification dominates for slow tasks.** A new browser that completes fewer than 20 tasks keeps less than half,
+   whatever the model.
+3. **For a trusted browser, verification costs about 7%.** A test (`apps/platform/test/checks.test.ts`) confirms that
+   the calculation agrees with the task queue.
+
+Limits: one laptop and one connection; loading includes the download, which varies with the connection; rejected
+results and unfinished tasks at the end of a visit are not counted. The hosted network's measured shares of useful
+results, copies and tests are published at [pagewatt.com/stats](https://pagewatt.com/stats/#verification).

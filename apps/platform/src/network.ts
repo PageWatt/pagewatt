@@ -8,6 +8,7 @@
 
 import type { Env } from './http.ts';
 import { json } from './http.ts';
+import { checksSince, type ChecksSummary } from './checks.ts';
 import { d1 } from './db.ts';
 
 /**
@@ -28,6 +29,8 @@ export interface NetworkImpact {
   days: Array<{ day: string; own: number; exchange: number; market: number; platform: number }>;
   contributors: { last30Days: number };
   sites: { contributing30Days: number };
+  /** What the results of the last 30 days were for: useful, copies, tests, refused (checks.ts). Null before any was counted. */
+  checks: ChecksSummary | null;
 }
 
 export async function networkImpact(env: Env, now = Date.now()): Promise<NetworkImpact> {
@@ -65,7 +68,8 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
     total: { tasks, referenceHours: round(milli / 3.6e6), byPurpose },
     days,
     contributors: { last30Days: contributors?.n ?? 0 },
-    sites: { contributing30Days: sites?.n ?? 0 }
+    sites: { contributing30Days: sites?.n ?? 0 },
+    checks: db ? await checksSince(db, since) : null
   };
 }
 
@@ -73,7 +77,7 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
 export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   // The cache key names the answer's shape: bump it when fields change, so no copy of an older shape is served.
-  const key = new Request(new URL('/v1/network?shape=7', req.url).toString(), { method: 'GET' });
+  const key = new Request(new URL('/v1/network?shape=8', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
   const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });

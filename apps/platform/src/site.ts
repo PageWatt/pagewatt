@@ -5,6 +5,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import type { CreateJobRequest, JobSpec, JobStatus, LeaseRequest, LeaseResponse, OrderSource, SubmitRequest, SubmitResponse } from '@pagewatt/spec';
+import { addChecks, checksTotal, type Checks } from './checks.ts';
 import { d1, randomToken, sha256 } from './db.ts';
 import type { Directory } from './directory.ts';
 import { taskInfo } from '@pagewatt/spec';
@@ -37,7 +38,8 @@ type LedgerItem =
   | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
   | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market'; milli: number; tasks: number }
   | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number; fleet?: boolean }
-  | { op: 'device'; contributor: string; tasks: number; milli: number; busyMs: number };
+  | { op: 'device'; contributor: string; tasks: number; milli: number; busyMs: number }
+  | { op: 'checks'; day: string; checks: Checks };
 
 export class SiteQueue extends DurableObject<SiteEnv> {
   private queue: Queue;
@@ -162,6 +164,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     if (settlement?.mode === 'market' && this.env.MARKET)
       await this.env.MARKET.get(this.env.MARKET.idFromName('global')).settle(req.lease, settlement.milli).catch(() => null);
     if (settlement && (settlement.tasks > 0 || settlement.visit)) await this.settle(settlement);
+    if (settlement && checksTotal(settlement.checks) > 0) await this.apply({ op: 'checks', day: new Date().toISOString().slice(0, 10), checks: settlement.checks }, true);
     if (settlement && settlement.mode !== 'own') await this.syncDirectory();
     if (settlement?.sample && settlement.busySeconds > 0 && this.env.DB)
       await recordSpeedSample(this.env.DB, { ...settlement.sample, seconds: settlement.busySeconds, tasks: settlement.tasks }).catch(() => {});
@@ -196,6 +199,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     try {
       if (item.op === 'record') await this.ledger.record(item.site, item.kind, item.milli, item.tasks);
       else if (item.op === 'contribution') await this.contributors?.add(item);
+      else if (item.op === 'checks') await addChecks(d1(this.env.DB!), item.day, item.checks);
       else if (item.op === 'device') await this.contributors?.addDevice(item);
       else if (!(await this.ledger.transfer(item.from, item.to, item.milli, item.kind, item.memo))) throw new Error('not covered');
       return true;

@@ -11,6 +11,7 @@ interface Network {
   days: Day[];
   contributors: { last30Days: number };
   sites: { contributing30Days: number };
+  checks?: { since: string; results: number; freshShare: number; kinds: Record<string, { results: number; share: number }> } | null;
 }
 
 const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [
@@ -57,6 +58,22 @@ function render(n: Network) {
   }).join('');
 }
 
+const CHECKS: Array<[string, string, string]> = [
+  ['useful', 'Useful', 'The first accepted result of a task.'],
+  ['copies', 'Copies', 'Results requested from another browser to be compared with the first one.'],
+  ['tests', 'Tests', 'Tasks whose answer was already known, used to check browsers.'],
+  ['refused', 'Refused', 'Malformed or failed results. The task is given to another browser.']
+];
+function checks(c: Network['checks']) {
+  const box = $('[data-checks]');
+  if (!box || !c) return;
+  const pct = (x: number) => `${fmt(x * 100, 1)}%`;
+  $('[data-checks-rows]', box)!.innerHTML = CHECKS.map(([k, name, what]) => `<tr><th scope="row">${name}</th><td>${what}</td><td class="num">${fmt(c.kinds[k]?.results ?? 0)}</td><td class="num">${pct(c.kinds[k]?.share ?? 0)}</td></tr>`).join('');
+  $('[data-checks-since]', box)!.textContent = label(c.since);
+  $('[data-checks-fresh]', box)!.textContent = pct(c.freshShare);
+  box.hidden = false;
+}
+
 export async function start() {
   const status = $('[data-impact-status]');
   try {
@@ -64,6 +81,7 @@ export async function start() {
     if (!r.ok) throw new Error(String(r.status));
     const n = await r.json() as Network;
     render(n);
+    checks(n.checks);
     if (status) status.textContent = `Live from api.pagewatt.com, ${new Date(n.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
   } catch (e) {
     console.error('PageWatt impact:', e);

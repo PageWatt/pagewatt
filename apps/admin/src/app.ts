@@ -520,6 +520,16 @@ async function networkPage() {
 
 let workDays = 14;
 let workForce = false;
+/** What verification costs: useful results against copies, tests and refused ones (platform checks.ts). */
+function checksPanel(c: Any | null) {
+  const rows: Array<[string, string, string]> = [['useful', 'Useful results', 'First accepted result of a task'], ['copies', 'Copies', 'Asked to compare with a first result, mostly because it came from a new browser'],
+    ['tests', 'Test tasks', 'Tasks whose answer is already known'], ['refused', 'Refused', 'Malformed or failed']];
+  return `<div style="margin-top:16px">${panel('Useful work after verification', c ? table(['Results', 'Meaning', ['Count', 'r'], ['Share of work', 'r']],
+      rows.map(([k, name, what]) => [name, `<span class="muted">${what}</span>`, num(c.kinds[k].results), pct(c.kinds[k].share)]))
+    : empty('Nothing counted yet', 'Counted from 21 December 2026, on every submission.'),
+    { flush: true, foot: c ? `Since ${esc(c.since)}, private fleets left out. ${pct(c.freshShare)} of the results came from browsers not yet trusted (fewer than 20 accepted results on a site). Shares are of reference work; model loading is not included.` : '' })}</div>`;
+}
+
 async function workPage() {
   const refresh = workForce; workForce = false;
   const w = await api('GET', `/work?days=${workDays}${refresh ? '&refresh=1' : ''}`);
@@ -529,6 +539,7 @@ async function workPage() {
     ${panel(`Reference work per day, by mode (${workDays} days)`, `${legend(MODES)}${bars(everyDay(w.byDay, { byMode: {} }).map(d => ({ label: d.day, values: Object.fromEntries(MODES.map(k => [k, d.byMode[k]?.seconds ?? 0])) })), MODES, durText)}
       <details class="raw" style="margin-top:8px"><summary>Table view</summary>${table(['Day', ...MODES.map(k => [MODE_LABEL[k]!, 'r'] as [string, string])], (w.byDay as Any[]).map(d => [d.day, ...MODES.map(k => `${num(d.byMode[k].tasks)} <span class="faint">· ${durText(d.byMode[k].seconds)}</span>`)]))}</details>`,
       { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; the platform share on the site whose visitors gave it.` })}
+    ${checksPanel(w.checks)}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h2>Sites by reference work (${workDays} days)</h2></div><div class="panel-body flush">
       ${table(['Site', ['Tasks', 'r'], ['Reference work', 'r'], 'Mix'], (w.bySite as Any[]).map(s => [siteLink(s.site, s.domain), num(s.tasks), durText(s.seconds),
         `<div class="mixbar" style="width:160px">${MODES.filter(k => s.byMode[k].seconds > 0).map(k => `<i style="flex:${s.byMode[k].seconds};background:${MODE_COLOR[k]}" data-tip="${esc(`<b>${MODE_LABEL[k]}</b>${num(s.byMode[k].tasks)} tasks · ${durText(s.byMode[k].seconds)}`)}"></i>`).join('')}</div>`]), ['No work in this period'])}

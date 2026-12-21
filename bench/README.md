@@ -1,6 +1,7 @@
 # Job bench
 
-Measures any PageWatt job spec in a real browser: throughput, value per visit and a quality sample.
+Measures any PageWatt job spec in a real browser: throughput, useful verified work per visit
+(after model loading and verification, for new and returning visitors), value per visit and a quality sample.
 Recorded results are in `RESULTS.md`.
 
 ```sh

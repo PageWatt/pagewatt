@@ -33,6 +33,12 @@
     <h2 class="h2 impact__h">Work by purpose</h2>
     <div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Description</th><th class="num">Tasks</th><th class="num" data-unit>Reference hours</th></tr></thead><tbody data-purposes></tbody></table></div>
 
+    <section data-checks hidden>
+      <h2 class="h2 impact__h" id="verification">Useful work after verification</h2>
+      <div class="table-wrap"><table><thead><tr><th>Results</th><th>Description</th><th class="num">Count</th><th class="num">Share of work</th></tr></thead><tbody data-checks-rows></tbody></table></div>
+      <p class="small muted">Results received since <span data-checks-since></span>, over the last 30 days at most. <span data-checks-fresh></span> of them came from browsers with fewer than 20 accepted results on a site, whose work is always checked by a second browser. The time needed to load a model is not included. Private fleets are left out. The method is described under <a href="/how-it-works/#verification">verification</a>.</p>
+    </section>
+
     <h2 class="h2 impact__h" id="software">Software</h2>
     <div class="table-wrap" data-project><table><thead><tr><th>Source</th><th>Description</th><th class="num">Count</th></tr></thead><tbody>
       <tr><th scope="row"><a href="https://www.npmjs.com/package/pagewatt">npm</a></th><td>Downloads of the JavaScript library in the last 30 days. Current version: <span data-p="npm.version">–</span>.</td><td class="num" data-p="npm">–</td></tr>

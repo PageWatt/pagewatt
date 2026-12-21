@@ -27,6 +27,7 @@
 //   PUT /v1/admin/house/asks/:site
 // Not here: GET /v1/admin/money (Stripe charges and payouts, built with M5 part 3).
 
+import { checksSince } from './checks.ts';
 import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './budget.ts';
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
 import { AdminLists, LISTS, type ListName } from './admin-lists.ts';
@@ -220,8 +221,8 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     }
     if (what === 'work' && !p3) {
       const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 14) || 14, 1), 90);
-      const [work, q] = await Promise.all([a.work(days), qualityOf(env, a, url.searchParams.get('refresh') === '1')]);
-      return json({ ...work, quality: { asOf: q.at, sites: q.sites } });
+      const [work, q, checks] = await Promise.all([a.work(days), qualityOf(env, a, url.searchParams.get('refresh') === '1'), checksSince(d1(env.DB), addDays(dayOf(Date.now()), 1 - days))]);
+      return json({ ...work, checks, quality: { asOf: q.at, sites: q.sites } });
     }
     if (what === 'market' && !p3) {
       const [v, names] = await Promise.all([m.admin(), a.buyerNames()]);

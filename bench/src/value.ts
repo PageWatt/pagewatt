@@ -97,6 +97,37 @@ export function visitValue(v: VisitInputs): VisitValue {
   return { unitsPerVisit, valuePerVisit, adValue, vsAd: adValue > 0 ? valuePerVisit / adValue : NaN };
 }
 
+/**
+ * How much of a visit's raw work is left once the model is loaded and verification is paid for.
+ * The counterpart of the platform's rules (apps/platform/src/queue.ts):
+ * - the first TRUST_AFTER accepted results of a browser on a site are each done a second time by another browser,
+ *   and the first of them is a test task with a known answer;
+ * - after that, a share of tasks is done twice, and a share of the results are test tasks.
+ * A copy costs capacity to whichever browser makes it, so a task done twice counts for half a result each time.
+ */
+export const TRUST_AFTER = 20;
+export interface UsefulInputs {
+  minutesPerVisit: number; inputsPerSecond: number; loadSeconds: number;
+  /** From the job's verification settings. */
+  duplicateRate: number; knownAnswerRate: number;
+  /** Results asked for each task (verification.crowd): a vote replaces the checks above. */
+  crowd?: number;
+  /** The browser already has TRUST_AFTER accepted results on this site. */
+  trusted: boolean;
+}
+export function usefulVisit(v: UsefulInputs): { rawInputs: number; usefulInputs: number; /** useful / raw */ share: number } {
+  const seconds = v.minutesPerVisit * 60;
+  const rawInputs = v.inputsPerSecond * seconds;
+  const done = v.inputsPerSecond * Math.max(0, seconds - v.loadSeconds);
+  let usefulInputs: number;
+  if ((v.crowd ?? 1) > 1) usefulInputs = done / v.crowd!;
+  else {
+    const fresh = v.trusted ? 0 : Math.min(done, TRUST_AFTER);
+    usefulInputs = Math.max(0, fresh - 1) / 2 + (done - fresh) * (1 - v.knownAnswerRate) / (1 + v.duplicateRate);
+  }
+  return { rawInputs, usefulInputs, share: rawInputs > 0 ? usefulInputs / rawInputs : 0 };
+}
+
 /** "40%" under one ad, "3.2×" from one up. */
 export function formatVsAd(ratio: number): string {
   if (!Number.isFinite(ratio)) return '—';

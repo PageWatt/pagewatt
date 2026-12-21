@@ -2,6 +2,7 @@
 // Plain logic over a tiny SQL interface: the Durable Object passes its SQLite storage,
 // tests pass node:sqlite. Nothing here knows about HTTP.
 
+import { noChecks, type Checks, type ResultKind } from './checks.ts';
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice, taskUnits, hasMeasuredSpeed, speedUnit, type ReferenceSpeed,
   DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
@@ -132,6 +133,8 @@ export interface Settlement {
   device: boolean;
   /** Work units done, for models without a measured speed (their estimate grows from these, SPEC §5.1). */
   sample?: { model: string; label: string; unit: ReferenceSpeed['unit']; units: number };
+  /** What each result was for: useful, a copy, a test or refused (checks.ts). */
+  checks: Checks;
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
 export type Outside = { via: string; mode: 'exchange' | 'platform'; /** An enrolled private-fleet device. */ device?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
@@ -794,6 +797,12 @@ export class Queue {
     const fleet = levelOf(spec) === 'private-fleet' ? spec.fleet! : null;
     const trusted = this.contributor(req.contributor).accepted >= this.trustAfter;
     let accepted = 0, rejected = 0, worth = 0, workDone = 0, units = 0;
+    const checks = noChecks();
+    const tally = (k: ResultKind, input?: string) => {
+      if (fleet) return;
+      checks.count[k]++; checks.milli[k] += input === undefined ? 0 : taskPrice(run, input) ?? 0;
+      if (!trusted) checks.fresh++;
+    };
 
     for (const r of req.results ?? []) {
       if (!r || typeof r !== 'object' || typeof r.id !== 'string') { rejected++; continue; }
@@ -803,7 +812,7 @@ export class Queue {
       if ('error' in r) {
         const reason = typeof r.error === 'string' && r.error.startsWith(SKIPPED) ? r.error.slice(SKIPPED.length, SKIPPED.length + 200) : null;
         if (task.kind === 'work') this.failed(task.id, reason);
-        rejected++; continue;
+        tally('refused'); rejected++; continue;
       }
 
       const text = JSON.stringify(r.output);
@@ -824,10 +833,11 @@ export class Queue {
       if (text === undefined || text.length > maxBytes || !(gen ? checkGenerated(gen, r.output) : wellFormed(kind, r.output))
           || (runawayCheck && typeof r.output === 'string' && isRunaway(r.output))) {
         if (task.kind === 'work') this.failed(task.id);
-        rejected++; continue;
+        tally('refused', task.input); rejected++; continue;
       }
 
       if (task.kind === 'canary') {
+        tally('tests', task.input);
         const expected = (JSON.parse(task.expected!) as Partial<Record<Backend, unknown>>)[lease.backend];
         this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at) VALUES (?, ?, ?, ?, ?)',
           task.id, req.contributor, lease.backend, text, this.now());
@@ -836,6 +846,8 @@ export class Queue {
         continue;
       }
 
+      const copy = (task.dup || crowd > 1) && this.sql.exec('SELECT 1 FROM results WHERE task = ? LIMIT 1', task.id).length > 0;
+      tally(copy ? 'copies' : 'useful', task.input);
       this.sql.exec('INSERT OR REPLACE INTO results (task, contributor, backend, output, at, variant, via) VALUES (?, ?, ?, ?, ?, ?, ?)',
         task.id, req.contributor, lease.backend, text, this.now(), lease.variant ?? 0, lease.mode === 'market' ? lease.via : null);
       if (crowd > 1) this.settleCrowd(task, spec, crowd);
@@ -861,7 +873,7 @@ export class Queue {
     if (lease.mode === 'market') worth = Math.min(worth, lease.cost);
     this.finishJobIfDone(lease.job);
     const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
-    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true, device: !!lease.device };
+    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true, device: !!lease.device, checks };
     if (workDone > 0 && !hasMeasuredSpeed(spec)) settlement.sample = { model: spec.model.sha256, label: spec.model.id, unit: speedUnit(spec), units };
     return { accepted, rejected, settlement };
   }

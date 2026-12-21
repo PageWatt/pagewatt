@@ -1,7 +1,7 @@
 import { PRESETS, fitsDevice, taskInfo, validateJob, workUnit, type Backend, type InputKind, type JobSpec, type PresetName, type WorkUnit } from '@pagewatt/spec';
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { AUDIO_SAMPLE } from './samples.ts';
-import { PLAIN_PRICE_KINDS, PRICES, formatMoney, formatVsAd, visitValue } from './value.ts';
+import { PLAIN_PRICE_KINDS, PRICES, formatMoney, formatVsAd, usefulVisit, visitValue } from './value.ts';
 import type { FromWorker, QualityRow, RunResult, ToWorker } from './protocol.ts';
 
 // ---- Jobs: the pinned example specs (any task; presets first) ----
@@ -297,6 +297,24 @@ function renderGate() {
   }).join('');
 }
 
+function renderUseful() {
+  const min = num('pMin');
+  $('usefulBody').innerHTML = JOBS.map(j => {
+    const mine = runs.filter(r => r.job === j.name && r.cap === 30), best = [...mine].sort((a, b) => b.unitsPerSecond - a.unitsPerSecond)[0];
+    if (!best) return '';
+    // 0 means the model was already in memory from the run before: not a visit's loading time.
+    const loads = mine.filter(r => r.backend === best.backend && r.loadSeconds > 0).map(r => r.loadSeconds);
+    const visit = (loadSeconds: number, trusted: boolean) => usefulVisit({
+      minutesPerVisit: min, inputsPerSecond: best.inputsPerSecond, loadSeconds, trusted,
+      duplicateRate: j.verification.duplicate_rate, knownAnswerRate: j.verification.known_answer_rate, crowd: j.verification.crowd
+    });
+    const cells = (load: number, trusted: boolean) => { const v = visit(load, trusted); return `${td('Load', `${fmt(load, 1)} s`)}${td('Useful inputs', fmt(v.usefulInputs))}${td('Share of raw', `${fmt(v.share * 100)}%`)}`; };
+    const name = `${esc(j.name)}<br><span class="mute">${esc(label(best.backend))}</span>`;
+    if (!loads.length) return `<tr>${td('Job', name)}${td('Raw inputs', fmt(visit(0, true).rawInputs))}${td('First visit', '<span class="mute">reload the page and run again to measure loading</span>')}${'<td></td>'.repeat(5)}</tr>`;
+    return `<tr>${td('Job', name)}${td('Raw inputs', fmt(visit(0, true).rawInputs))}${cells(Math.max(...loads), false)}${cells(Math.min(...loads), true)}</tr>`;
+  }).join('') || '<tr><td colspan="8" class="mute">No 30% run yet.</td></tr>';
+}
+
 function renderRuns() {
   if (!runs.length) { $('runsBody').innerHTML = '<tr><td colspan="9" class="mute">No runs yet.</td></tr>'; return; }
   $('runsBody').innerHTML = runs.map(r => {
@@ -354,7 +372,7 @@ function renderJob() {
   setIdle();
 }
 
-function render() { renderGate(); renderRuns(); renderQuality(); }
+function render() { renderGate(); renderUseful(); renderRuns(); renderQuality(); }
 
 // ---- Events ----
 const groups = [...new Set(JOBS.map(groupOf))];
@@ -375,7 +393,7 @@ $('stop').addEventListener('click', () => {
   }
   send({ type: 'stop' }); statusBase = 'Stopping after the current batch…'; setStatus(statusBase);
 });
-for (const id of ['pCpm', 'pMin']) $(id).addEventListener('input', renderGate);
+for (const id of ['pCpm', 'pMin']) $(id).addEventListener('input', () => { renderGate(); renderUseful(); });
 $('clear').addEventListener('click', () => { if (confirm('Delete all runs and quality ratings stored on this device?')) { runs = []; quality = {}; save(); render(); } });
 $('copy').addEventListener('click', async () => {
   const payload = { exported: new Date().toISOString(), device, jobs: JOBS.map(j => ({ name: j.name, task: j.task, preset: j.preset, model: j.model.id, revision: j.model.revision, sha256: j.model.sha256 })), runs, quality };

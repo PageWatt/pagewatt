@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRICES, formatMoney, formatVsAd, visitValue } from '../src/value.ts';
+import { PRICES, formatMoney, formatVsAd, usefulVisit, visitValue } from '../src/value.ts';
 import { audioChunks, benchTexts, IMAGE_SAMPLES, TEXT_CORPUS } from '../src/samples.ts';
 
 describe('visitValue', () => {
@@ -61,5 +61,24 @@ describe('image presets in the bench', () => {
     const v = visitValue({ marketUnit: 1000, unitsPerSecond: 0.5, price: 0.05, minutesPerVisit: 3, cpm: 2 });
     expect(v.unitsPerVisit).toBe(90);
     expect(v.valuePerVisit).toBeCloseTo(0.0045, 6);
+  });
+});
+
+describe('usefulVisit', () => {
+  const job = { minutesPerVisit: 3, duplicateRate: 0.05, knownAnswerRate: 0.02 };
+  it('subtracts loading, then what verification costs a new browser and a trusted one', () => {
+    // 100 inputs left after 80 s of loading: 1 test, 19 done twice, 80 with the usual checks.
+    const first = usefulVisit({ ...job, inputsPerSecond: 1, loadSeconds: 80, trusted: false });
+    expect(first.rawInputs).toBe(180);
+    expect(first.usefulInputs).toBeCloseTo(9.5 + 80 * 0.98 / 1.05, 6);
+    const back = usefulVisit({ ...job, inputsPerSecond: 1, loadSeconds: 0, trusted: true });
+    expect(back.share).toBeCloseTo(0.98 / 1.05, 6);
+  });
+  it('counts under half for a new browser that does few tasks, and nothing when loading takes the whole visit', () => {
+    expect(usefulVisit({ ...job, inputsPerSecond: 0.05, loadSeconds: 0, trusted: false }).share).toBeCloseTo(4 / 9, 6);
+    expect(usefulVisit({ ...job, inputsPerSecond: 1, loadSeconds: 200, trusted: false }).usefulInputs).toBe(0);
+  });
+  it('divides by the number of votes in a crowd job', () => {
+    expect(usefulVisit({ ...job, inputsPerSecond: 1, loadSeconds: 0, trusted: false, crowd: 3 }).usefulInputs).toBe(60);
   });
 });
