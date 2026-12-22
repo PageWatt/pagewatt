@@ -19,6 +19,7 @@
 //   POST /v1/sites/:site/jobs/images                alt text, OCR or image embeddings {preset, sitemap? | images?, onlyMissingAlt?}
 //   GET  /v1/sites/:site/jobs/:id/alt-text          image URL → alt text (or OCR text) as JSON (public)
 //   POST /v1/sites/:site/jobs/:id/(pause|resume|cancel)
+//   DELETE /v1/sites/:site/jobs/:id                 erases a finished or cancelled job and its results
 //   PUT  /v1/sites/:site/fhe-keys                   upload an encrypted job's evaluation key {key: base64} → {sha256, bytes}
 //   GET  /v1/sites/:site/fhe-keys/:sha256           the evaluation key, for contributors (public: it cannot decrypt)
 // Market (SPEC §7, market.ts): GET /v1/market (public book), GET /v1/market/key (receipt public key),
@@ -74,6 +75,7 @@ import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 import { liveSources, overview } from './overview.ts';
 import { contactRoute } from './contact.ts';
 import { sendNews } from './news.ts';
+import { retentionRun } from './retention.ts';
 import { projectStats } from './project-stats.ts';
 import { ownOrgs } from './direct-routes.ts';
 import { isPlatformAdmin } from './protected.ts';
@@ -730,6 +732,10 @@ export default {
       return json({ ok: true, balance: await ledger.balance(siteAccount(siteId)) });
     }
 
+    if (req.method === 'DELETE' && parts.length === 5 && id) {
+      const out = await s.deleteJob(id);
+      return 'ok' in out ? json({ ok: true }) : fail(out.status, out.error);
+    }
     if (req.method === 'POST' && parts.length === 6 && id) {
       const state = ({ pause: 'paused', resume: 'active', cancel: 'cancelled' } as const)[parts[5] as 'pause'];
       if (!state) return fail(404, 'action: pause, resume or cancel');
@@ -746,6 +752,7 @@ export default {
     if (controller.cron === '20 0 * * *') { ctx.waitUntil(scheduledRollup(env)); return; } // Nightly publishing to the Internet Archive paused 18 Dec 2026 (owner's call): publishCauses runs only from the admin console.
     const at = new Date(controller.scheduledTime);
     ctx.waitUntil(checkBudget(env, Date.now(), fetch, (subject, text) => notifyAdmins(env, subject, text)).then(r => console.log('budget', JSON.stringify({ ...r, lines: undefined }))));
+    ctx.waitUntil(retentionRun(env).then(r => console.log('retention', JSON.stringify(r))));
     ctx.waitUntil(news(env).then(r => console.log('news', JSON.stringify(r))));
     ctx.waitUntil(purgeDeleted(env).then(r => console.log('purge', JSON.stringify(r))));
     ctx.waitUntil(runBilling(env, { payouts: at.getUTCDay() === 1 && at.getUTCHours() === 0 }).then(r => console.log('billing', JSON.stringify(r))));

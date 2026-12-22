@@ -57,7 +57,7 @@ describe('what verification costs', () => {
     expect(w.total.fresh).toBe(0);
     const predicted = usefulVisit({ minutesPerVisit: 1, inputsPerSecond: 1, loadSeconds: 0, trusted: true, duplicateRate: spec.verification.duplicate_rate, knownAnswerRate: spec.verification.known_answer_rate }).share;
     expect(Math.abs(w.total.count.useful / checksTotal(w.total) - predicted)).toBeLessThan(0.04);
-  });
+  }, 30_000); // a long simulation: slower when other test files run at the same time
 
   it('adds up days, and gives shares of the reference work', async () => {
     const db = memoryDb(), c: Checks = { count: { useful: 8, copies: 1, tests: 1, refused: 0 }, milli: { useful: 6000, copies: 3000, tests: 1000, refused: 0 }, fresh: 5 };

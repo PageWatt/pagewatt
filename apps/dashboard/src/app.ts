@@ -514,7 +514,14 @@ async function sitePage(id: string) {
       return;
     }
     const open = runs.get(b.dataset.job ?? '')?.state === 'open';
-    if (b.dataset.act === 'cancel' && !confirm(`Cancel this job? The results obtained so far remain available, and unspent credits are returned.${open ? ' Its speed-up bid stops too.' : ''}`)) return;
+    if (b.dataset.act === 'delete') {
+      const ok = await dialog({ title: `Delete ${job?.name ?? 'this job'}?`, confirm: 'Delete job', danger: true, esc,
+        body: '<p>The job and all its results are erased. This cannot be undone. Results that are still needed should be downloaded first.</p>' });
+      if (!ok) return;
+      try { await api('DELETE', `/sites/${id}/jobs/${b.dataset.job}`); toast('Job deleted.'); void route(); } catch (x) { err('job-msg')(x); }
+      return;
+    }
+    if (b.dataset.act === 'cancel' && !confirm(`Cancel this job? The results obtained so far remain available for 90 days, and unspent credits are returned.${open ? ' Its speed-up bid stops too.' : ''}`)) return;
     if (b.dataset.act === 'pause' && open && !confirm('Pause this job? Its speed-up bid is also stopped, because a paused job has no work to assign.')) return;
     // A paused or cancelled job has no work for the market: its speed-up bid is stopped first.
     if ((b.dataset.act === 'cancel' || b.dataset.act === 'pause') && open) await api('DELETE', `/me/sites/${id}/jobs/${b.dataset.job}/speedrun`).catch(() => null);
@@ -659,6 +666,14 @@ function capacityCard(cap: any, siteId = 'site'): string {
     </div>`;
 }
 
+/** When a finished job's results are erased (platform queue.ts RESULT_DAYS), or why they are kept. */
+function erasesLine(j: any): string {
+  if (j.erases === undefined) return '';
+  if (j.erases === null) return `<div class="small muted" title="Results in use are not erased: the search index of the site and jobs that check the site regularly.">Kept while in use</div>`;
+  const days = Math.ceil((j.erases - Date.now()) / 864e5);
+  return `<div class="small ${days <= 7 ? '' : 'muted'}" title="Results are erased 90 days after a job ends. Download them before if they are needed.">Erased ${days <= 1 ? 'within a day' : `in ${days} days`}</div>`;
+}
+
 function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): string {
   if (!jobs.length) return '<p class="muted">No jobs yet.</p>';
   const label: Record<string, string> = { preparing: 'reading your pages', active: 'running', paused: 'paused', done: 'done', cancelled: 'cancelled', failed: 'failed' };
@@ -678,6 +693,7 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       ['active', 'paused'].includes(j.state) ? `<button data-act="fund" data-job="${esc(j.id)}" title="Spend credits so other sites' idle readers help with this job">Get outside help</button>` : '',
       j.state === 'paused' ? `<button data-act="resume" data-job="${esc(j.id)}">Resume</button>` : '',
       ['active', 'paused', 'preparing'].includes(j.state) ? `<button class="danger" data-act="cancel" data-job="${esc(j.id)}">Cancel</button>` : '',
+      ['done', 'cancelled', 'failed'].includes(j.state) ? `<button class="danger" data-act="delete" data-job="${esc(j.id)}">Delete</button>` : '',
       j.done && j.name?.startsWith('transcripts')
         ? ['text', 'marked', 'srt', 'vtt', 'json'].map(f => `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/transcript?format=${f}" target="_blank" rel="noopener" title="${TRANSCRIPT_HELP[f]}">${f === 'text' ? 'Transcript' : f === 'marked' ? 'unsure words marked' : f.toUpperCase()}</a>`).join(' · ')
         : j.done ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/results" target="_blank" rel="noopener">Results</a>` : '',
@@ -685,7 +701,7 @@ function jobsTable(site: string, jobs: any[], runs: Map<string, Speedrun>): stri
       j.done && /^(alt-text|ocr)/.test(j.name ?? '') ? `<a href="https://api.pagewatt.com/v1/sites/${esc(site)}/jobs/${esc(j.id)}/alt-text" target="_blank" rel="noopener" title="Image URL → alt text, to apply on your site (see the Alt text guide)">Alt text export</a>` : ''
     ].join(' ');
     return `<tr><td><b>${esc(j.name)}</b><div class="small muted">${when(j.created)}</div></td>
-      <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}</td>
+      <td><span class="badge ${j.state === 'done' ? 'ok' : j.state === 'failed' ? 'warn' : ''}">${esc(label[j.state] ?? j.state)}</span>${j.error ? `<div class="small">${esc(j.error)}</div>` : ''}${erasesLine(j)}</td>
       <td><div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div><div class="small muted">${progress}</div></td>
       <td>${actions}</td></tr>`;
   }).join('')}</table>`;

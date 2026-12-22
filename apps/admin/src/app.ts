@@ -520,6 +520,15 @@ async function networkPage() {
 
 let workDays = 14;
 let workForce = false;
+/** Storage of the site queues (platform retention.ts), read when the hourly retention run visits them. */
+function storagePanel(s: Any) {
+  const size = (b: number) => b >= 1e9 ? `${nf(b / 1e9, 2)} GB` : b >= 1e6 ? `${nf(b / 1e6, 1)} MB` : `${nf(b / 1e3, 0)} kB`;
+  return `<div style="margin-top:16px">${panel(`Storage: ${size(s.total)} in ${num(s.queues)} queues`, s.top.length
+      ? table(['Queue', ['Size', 'r'], ['Jobs', 'r'], 'Read'], (s.top as Any[]).map(q => [siteLink(q.site, null), size(q.bytes), num(q.jobs), when(q.checked)]))
+      : empty('Not read yet', 'The hourly retention run reads each queue\'s size.'),
+    { flush: true, foot: 'The largest 20. A queue can hold 10 GB; the plan includes 5 GB in all, then about $0.20 per GB a month. Results of finished jobs are erased 90 days after the job ends, except the search index in use and watched jobs. Alerts above 5 GB for a queue and 4 GB in all.' })}</div>`;
+}
+
 /** What verification costs: useful results against copies, tests and refused ones (platform checks.ts). */
 function checksPanel(c: Any | null) {
   const rows: Array<[string, string, string]> = [['useful', 'Useful results', 'First accepted result of a task'], ['copies', 'Copies', 'Asked to compare with a first result, mostly because it came from a new browser'],
@@ -540,6 +549,7 @@ async function workPage() {
       <details class="raw" style="margin-top:8px"><summary>Table view</summary>${table(['Day', ...MODES.map(k => [MODE_LABEL[k]!, 'r'] as [string, string])], (w.byDay as Any[]).map(d => [d.day, ...MODES.map(k => `${num(d.byMode[k].tasks)} <span class="faint">· ${durText(d.byMode[k].seconds)}</span>`)]))}</details>`,
       { foot: `Average contributor busy time per accepted task: ${w.busySecondsPerTask === null ? '— (after the first daily rollup)' : `${nf(w.busySecondsPerTask, 2)} s`}. Each task counts once: own, exchange and market work on the site whose job ran; the platform share on the site whose visitors gave it.` })}
     ${checksPanel(w.checks)}
+    ${storagePanel(w.storage)}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h2>Sites by reference work (${workDays} days)</h2></div><div class="panel-body flush">
       ${table(['Site', ['Tasks', 'r'], ['Reference work', 'r'], 'Mix'], (w.bySite as Any[]).map(s => [siteLink(s.site, s.domain), num(s.tasks), durText(s.seconds),
         `<div class="mixbar" style="width:160px">${MODES.filter(k => s.byMode[k].seconds > 0).map(k => `<i style="flex:${s.byMode[k].seconds};background:${MODE_COLOR[k]}" data-tip="${esc(`<b>${MODE_LABEL[k]}</b>${num(s.byMode[k].tasks)} tasks · ${durText(s.byMode[k].seconds)}`)}"></i>`).join('')}</div>`]), ['No work in this period'])}

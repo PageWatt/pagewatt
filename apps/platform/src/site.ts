@@ -95,6 +95,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
 
   /** Crawl steps, leftover credits of ended jobs, and ledger writes to retry. */
   override async alarm() {
+    // Erasing a large job: one step per alarm, so no call runs long.
+    if (this.queue.eraseStep()) await this.ctx.storage.setAlarm(Date.now() + 1000);
     this.queue.dueWatches();
     const more = await this.queue.crawlStep(fetchText);
     if (!more) await this.syncDirectory();
@@ -114,6 +116,21 @@ export class SiteQueue extends DurableObject<SiteEnv> {
   }
 
   jobs() { return this.queue.jobs(); }
+
+  // ---- Retention (retention.ts) ----
+
+  /** Marks expired results for erasing, erases a first part, and reports the queue's size. */
+  async retention() {
+    const out = this.queue.retention();
+    if (out.erased.length && this.queue.eraseStep()) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    return { ...out, bytes: this.ctx.storage.sql.databaseSize, jobs: this.queue.jobs().length };
+  }
+  /** The owner deletes a finished job: erased now, in steps. */
+  async deleteJob(id: string) {
+    const out = this.queue.deleteJob(id);
+    if ('ok' in out && this.queue.eraseStep()) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    return out;
+  }
   /** Running and recently finished jobs, for the dashboard overview (index reads only). */
   overview() { return this.queue.overview(); }
   /** Private fleet: results per contributor key in the last 24 hours (dashboard overview, admins). */

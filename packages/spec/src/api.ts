@@ -80,6 +80,8 @@ export interface JobStatus {
   queued: number;
   /** Perpetual (watched) sitemap jobs: check interval and last check (ms). */
   watch?: { everyHours: number; lastCheck: number };
+  /** When a finished job's results are erased (ms), or null while they are kept because they are in use. */
+  erases?: number | null;
 }
 
 export const leaseRateKey = (sha256: string, backend: Backend) => `${sha256}|${backend}`;

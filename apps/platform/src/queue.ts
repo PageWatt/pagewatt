@@ -116,7 +116,17 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   // Crowd-voted transcripts: the consensus words with their confidence (JSON).
   'ALTER TABLE tasks ADD COLUMN detail TEXT',
   // Model ladder without crowd voting: a duplicate check compares two results of the same model (the first result's).
-  'ALTER TABLE tasks ADD COLUMN variant_lock INTEGER'];
+  'ALTER TABLE tasks ADD COLUMN variant_lock INTEGER',
+  // When a job ended (done, cancelled or failed), and when its owners were told that its results will be erased.
+  'ALTER TABLE jobs ADD COLUMN ended INTEGER', 'ALTER TABLE jobs ADD COLUMN warned INTEGER'];
+
+/** Results of a finished job are erased this long after it ended, unless they are in use (Queue.retention). */
+export const RESULT_DAYS = 90;
+/** Owners are told this long before. */
+export const WARN_DAYS = 7;
+const DAY = 864e5;
+/** Rows erased per step: a large job is erased over several steps (alarms), never in one long call. */
+const ERASE_ROWS = 2000;
 
 /** A crowd task that keeps drawing outliers stops asking after this many extra results. */
 export const CROWD_EXTRA = 2;
@@ -422,7 +432,7 @@ export class Queue {
     if (!listUrl) {
       // from.urls: nothing to fetch for media; text pages are read by the next crawl steps.
       const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM crawl WHERE job = ? AND state = 'todo'`, job)[0]!.n;
-      if (left === 0) this.sql.exec(`UPDATE jobs SET state = ? WHERE id = ? AND state = 'preparing'`, seq >= 0 ? 'paused' : 'failed', job);
+      if (left === 0) this.sql.exec(`UPDATE jobs SET state = ?, ended = CASE WHEN ? = 'failed' THEN ? END WHERE id = ? AND state = 'preparing'`, seq >= 0 ? 'paused' : 'failed', seq >= 0 ? 'paused' : 'failed', this.now(), job);
     }
   }
 
@@ -489,7 +499,7 @@ export class Queue {
       if (left === 0 && this.job(row.id)?.state === 'preparing') {
         const tasks = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work'`, row.id)[0]!.n;
         if (tasks > 0) this.sql.exec(`UPDATE jobs SET state = ? WHERE id = ?`, meta.hold === 'held' ? 'paused' : 'active', row.id);
-        else this.sql.exec(`UPDATE jobs SET state = 'failed', meta = ? WHERE id = ?`,
+        else this.sql.exec(`UPDATE jobs SET state = 'failed', ended = ${this.now()}, meta = ? WHERE id = ?`,
           JSON.stringify({ ...meta, error: meta.anyPublic ? 'No readable public inputs found at the order\'s source.' : taskInfo(spec).input === 'image' ? (meta.onlyMissingAlt ? 'No public images without alt text found on the sitemap\'s pages.' : 'No public images found on the sitemap\'s pages.') : 'No readable pages found from the sitemap.' }), row.id);
       }
     }
@@ -535,7 +545,7 @@ export class Queue {
 
   /** All jobs, newest first. */
   jobs(): JobStatus[] {
-    return this.sql.exec<{ id: string }>('SELECT id FROM jobs ORDER BY created DESC').map(r => this.status(r.id)!);
+    return this.sql.exec<{ id: string }>(`SELECT id FROM jobs WHERE state != 'erasing' ORDER BY created DESC`).map(r => this.status(r.id)!);
   }
 
   /**
@@ -570,6 +580,7 @@ export class Queue {
 
   /** Passages of a job for search widgets: ref, title, url and text. Public: it is the site's public text. */
   catalog(id: string): Array<{ ref: string; title: string; url: string; text: string }> {
+    if (!this.job(id)) return [];
     return this.sql.exec<{ ref: string; input: string; meta: string | null }>(
       `SELECT ref, input, meta FROM tasks WHERE job = ? AND kind = 'work' ORDER BY seq`, id).map(r => {
       const m = JSON.parse(r.meta ?? '{}') as { title?: string; url?: string };
@@ -594,7 +605,7 @@ export class Queue {
       this.sql.exec('UPDATE jobs SET meta = ? WHERE id = ?', JSON.stringify({ ...meta, hold: state === 'active' ? 'released' : 'held' }), id);
       return true;
     }
-    this.sql.exec('UPDATE jobs SET state = ? WHERE id = ?', state, id);
+    this.sql.exec('UPDATE jobs SET state = ?, ended = ?, warned = NULL WHERE id = ?', state, state === 'cancelled' ? this.now() : null, id);
     return true;
   }
 
@@ -619,6 +630,10 @@ export class Queue {
     if (meta.error) st.error = meta.error;
     const ex = this.sql.exec<{ budget: number; spent: number }>('SELECT budget, spent FROM exchange WHERE job = ?', id)[0];
     if (ex) st.exchange = { budget: ex.budget, spent: ex.spent };
+    if (['done', 'cancelled', 'failed'].includes(job.state)) {
+      const ended = this.sql.exec<{ e: number }>('SELECT COALESCE(ended, created) AS e FROM jobs WHERE id = ?', id)[0]!.e;
+      st.erases = this.inUse().has(id) ? null : ended + RESULT_DAYS * DAY;
+    }
     return st;
   }
 
@@ -649,6 +664,7 @@ export class Queue {
 
   /** Finished results in input order. */
   results(id: string, after = -1, limit = 500): Array<{ seq: number; ref: string; output: unknown; verified: boolean; words?: Array<[string, number]> }> {
+    if (!this.job(id)) return []; // unknown, or being erased
     return this.sql.exec<{ seq: number; ref: string; result: string; verified: number; detail: string | null }>(
       `SELECT seq, ref, result, verified, detail FROM tasks WHERE job = ? AND kind = 'work' AND state = 'done' AND seq > ? ORDER BY seq LIMIT ?`,
       id, after, Math.min(limit, 1000)
@@ -933,6 +949,62 @@ export class Queue {
   }
   dropUnsettled(id: number) { this.sql.exec('DELETE FROM unsettled WHERE id = ?', id); }
 
+  // ---- Retention ----
+
+  /** Finished jobs whose results are in use and kept: the search index widgets read, and watched (perpetual) jobs. */
+  private inUse(): Set<string> {
+    const keep = new Set<string>();
+    const search = this.latestSearch();
+    if (search) keep.add(search);
+    for (const r of this.sql.exec<{ id: string }>(`SELECT id FROM jobs WHERE meta LIKE '%"watch"%' AND state != 'erasing'`)) keep.add(r.id);
+    return keep;
+  }
+
+  /**
+   * Erases the results of jobs that ended more than RESULT_DAYS ago, except those in use, and finds the jobs to warn
+   * about (WARN_DAYS before; once each). Jobs whose unspent exchange credits are not returned yet wait.
+   */
+  retention(): { warn: Array<{ id: string; name: string; erases: number }>; erased: Array<{ id: string; name: string }> } {
+    const now = this.now(), keep = this.inUse(), warn: Array<{ id: string; name: string; erases: number }> = [], erased: Array<{ id: string; name: string }> = [];
+    const rows = this.sql.exec<{ id: string; spec: string; e: number; warned: number | null }>(
+      `SELECT id, spec, COALESCE(ended, created) AS e, warned FROM jobs WHERE state IN ('done', 'cancelled', 'failed')`);
+    for (const r of rows) {
+      if (keep.has(r.id)) continue;
+      const name = (JSON.parse(r.spec) as JobSpec).name, erases = r.e + RESULT_DAYS * DAY;
+      if (erases <= now) {
+        if (this.available(r.id) > 0) continue;
+        this.sql.exec(`UPDATE jobs SET state = 'erasing' WHERE id = ?`, r.id);
+        erased.push({ id: r.id, name });
+      } else if (erases - WARN_DAYS * DAY <= now && !r.warned) {
+        this.sql.exec('UPDATE jobs SET warned = ? WHERE id = ?', now, r.id);
+        warn.push({ id: r.id, name, erases });
+      }
+    }
+    return { warn, erased };
+  }
+
+  /** The owner erases a finished job now. */
+  deleteJob(id: string): { ok: true } | { error: string; status: number } {
+    const j = this.job(id);
+    if (!j) return { error: 'job not found', status: 404 };
+    if (!['done', 'cancelled', 'failed'].includes(j.state)) return { error: 'Only a finished or cancelled job can be deleted: cancel it first.', status: 409 };
+    if (this.available(id) > 0) return { error: 'Unspent credits of this job are being returned. Try again in a few minutes.', status: 409 };
+    this.sql.exec(`UPDATE jobs SET state = 'erasing' WHERE id = ?`, id);
+    return { ok: true };
+  }
+
+  /** One step of erasing (at most ERASE_ROWS tasks and their results). Returns whether more remains. */
+  eraseStep(): boolean {
+    const job = this.sql.exec<{ id: string }>(`SELECT id FROM jobs WHERE state = 'erasing' LIMIT 1`)[0];
+    if (!job) return false;
+    const ids = this.sql.exec<{ id: string }>('SELECT id FROM tasks WHERE job = ? LIMIT ?', job.id, ERASE_ROWS).map(r => r.id);
+    for (const t of ids) { this.sql.exec('DELETE FROM results WHERE task = ?', t); this.sql.exec('DELETE FROM tasks WHERE id = ?', t); }
+    if (ids.length === ERASE_ROWS) return true;
+    for (const table of ['leases', 'crawl', 'exchange']) this.sql.exec(`DELETE FROM ${table} WHERE job = ?`, job.id);
+    this.sql.exec('DELETE FROM jobs WHERE id = ?', job.id);
+    return this.sql.exec(`SELECT 1 FROM jobs WHERE state = 'erasing' LIMIT 1`).length > 0;
+  }
+
   /** Jobs with exchange credits whose leftovers may need returning. */
   exchangeJobs(): string[] { return this.sql.exec<{ job: string }>('SELECT job FROM exchange').map(r => r.job); }
 
@@ -1126,7 +1198,8 @@ export class Queue {
     this.sql.exec('INSERT OR IGNORE INTO contributors (key) VALUES (?)', key);
     return this.sql.exec<{ key: string; accepted: number; strikes: number; banned: number }>('SELECT * FROM contributors WHERE key = ?', key)[0]!;
   }
-  private job(id: string) { return this.sql.exec<JobRow>('SELECT id, spec, state, created, meta FROM jobs WHERE id = ?', id)[0]; }
+  /** A job, unless it is being erased. */
+  private job(id: string) { return this.sql.exec<JobRow>(`SELECT id, spec, state, created, meta FROM jobs WHERE id = ? AND state != 'erasing'`, id)[0]; }
   private task(id: string) { return this.sql.exec<TaskRow>('SELECT * FROM tasks WHERE id = ?', id)[0]; }
   private requeue(id: string) { this.sql.exec(`UPDATE tasks SET state = 'queued', lease = NULL WHERE id = ?`, id); }
   /** A failed attempt: back in the queue, or given up after MAX_FAILURES (the job can then finish without it). */
@@ -1140,7 +1213,7 @@ export class Queue {
   private finishJobIfDone(job: string) {
     const left = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM tasks WHERE job = ? AND kind = 'work' AND state NOT IN ('done', 'failed')`, job)[0]!.n;
     if (left === 0 && this.job(job)?.state === 'active') {
-      this.sql.exec(`UPDATE jobs SET state = 'done' WHERE id = ?`, job);
+      this.sql.exec(`UPDATE jobs SET state = 'done', ended = ?, warned = NULL WHERE id = ?`, this.now(), job);
       this.onJobDone(this.status(job)!);
     }
   }

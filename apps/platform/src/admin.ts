@@ -28,6 +28,7 @@
 // Not here: GET /v1/admin/money (Stripe charges and payouts, built with M5 part 3).
 
 import { checksSince } from './checks.ts';
+import { storage } from './retention.ts';
 import { budgetHeld, budgetState, budgetUsd, checkBudget, setBudget } from './budget.ts';
 import { MAX_MARKET_FEE, PLATFORM_SITE, type LeaseResponse } from '@pagewatt/spec';
 import { AdminLists, LISTS, type ListName } from './admin-lists.ts';
@@ -151,6 +152,11 @@ async function alerts(env: Env, a: AdminDb, deep: boolean): Promise<Alert[]> {
       out.push({ level: 'warning', code: 'verification-rate', title: `Many flagged contributors on ${s.domain ?? s.site}`, detail: `${s.contributors.flagged} of ${s.contributors.total} keys have strikes (results that disagreed or failed a known answer).`, link: `#/sites/${s.site}` });
   }
 
+  // Storage: each site's queue can hold 10 GB, and the plan includes 5 GB in all (results erased after 90 days).
+  const st = await storage(d1(env.DB!));
+  const gb = (b: number) => `${(b / 1e9).toFixed(1)} GB`;
+  for (const q of st.top.filter(q => q.bytes > 5e9)) out.push({ level: q.bytes > 8e9 ? 'critical' : 'warning', code: 'storage-site', title: `Storage of ${q.site}: ${gb(q.bytes)}`, detail: 'A site\'s queue can hold at most 10 GB. Results are erased 90 days after a job ends; the owner can delete finished jobs sooner.', link: '#/work' });
+  if (st.total > 4e9) out.push({ level: 'warning', code: 'storage-total', title: `Queues hold ${gb(st.total)} in all`, detail: 'The paid plan includes 5 GB of storage; more is billed (about $0.20 per GB a month) and is not covered by the budget guard.', link: '#/work' });
   const rank = { critical: 0, warning: 1, info: 2 } as const;
   return out.sort((x, y) => rank[x.level] - rank[y.level]);
 }
@@ -222,7 +228,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
     if (what === 'work' && !p3) {
       const days = Math.min(Math.max(Number(url.searchParams.get('days') ?? 14) || 14, 1), 90);
       const [work, q, checks] = await Promise.all([a.work(days), qualityOf(env, a, url.searchParams.get('refresh') === '1'), checksSince(d1(env.DB), addDays(dayOf(Date.now()), 1 - days))]);
-      return json({ ...work, checks, quality: { asOf: q.at, sites: q.sites } });
+      return json({ ...work, checks, storage: await storage(d1(env.DB)), quality: { asOf: q.at, sites: q.sites } });
     }
     if (what === 'market' && !p3) {
       const [v, names] = await Promise.all([m.admin(), a.buyerNames()]);
