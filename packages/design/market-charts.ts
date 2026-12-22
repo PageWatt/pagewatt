@@ -243,7 +243,7 @@ export function bookChart(bids: Level[], asks: Level[], last: number | null = nu
  */
 export function auctionStrip(recent: Auction[], interval: number): string {
   const list = recent.slice(0, 30).reverse();
-  if (!list.length) return '<p class="muted small">No auction has taken place since the market last started. Auctions take place when bids are open and capacity is online.</p>';
+  if (!list.length) return '<p class="muted small">No auction has taken place recently. Auctions take place when bids are open and capacity is online.</p>';
   const most = Math.max(...list.map(r => Math.max(r.demandSeconds, r.supplySeconds, r.tradedSeconds)));
   const size = timeSize(most), top = size * niceTop(most / size), n = 30;
   const y = (v: number) => (v / top * 100).toFixed(2), time = (r: Auction) => new Date(r.interval * interval * 1000);

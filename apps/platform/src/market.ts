@@ -42,6 +42,8 @@ const SCHEMA = [
      price INTEGER NOT NULL, budget INTEGER NOT NULL, spent INTEGER NOT NULL DEFAULT 0, deadline INTEGER, state TEXT NOT NULL, created INTEGER NOT NULL, info TEXT)`,
   `CREATE TABLE IF NOT EXISTS sellers (site TEXT PRIMARY KEY, reserve INTEGER)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // The last 60 auctions (market page), kept so a restart of the object does not lose them. wanted: {bid: millicredits}.
+  `CREATE TABLE IF NOT EXISTS auctions (n INTEGER PRIMARY KEY, price INTEGER, volume INTEGER NOT NULL, demand INTEGER NOT NULL, supply INTEGER NOT NULL, wanted TEXT NOT NULL)`,
   'DELETE FROM sellers WHERE reserve IS NULL', // a site that stops selling is deleted now; older rows kept it with no reserve
   // Work handed to a visitor and not settled yet, with the price it will be paid at.
   `CREATE TABLE IF NOT EXISTS open_claims (id TEXT PRIMARY KEY, bid TEXT NOT NULL, seller TEXT NOT NULL, price INTEGER NOT NULL,
@@ -112,13 +114,16 @@ export class Market {
   private lastAuction = -1;
   private alloc: { n: number; price: number | null; bids: Alloc; asks: Alloc } = { n: -1, price: null, bids: new Map(), asks: new Map() };
   private recent: Array<{ n: number; price: number | null; volume: number; demand: number; supply: number }> = [];
-  /** Work each bid asked for at the last auction (millicredits), for the order book's depth. Kept in memory only. */
+  /** Work each bid asked for at the last auction (millicredits), for the order book's depth. */
   private wanted = new Map<string, number>();
   private unfit = new Map<string, number>();
   private bookCache: { at: number; value: ReturnType<Market['readBook']> } | null = null;
 
   constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
     for (const q of SCHEMA) this.sql.exec(q);
+    const kept = this.sql.exec<{ n: number; price: number | null; volume: number; demand: number; supply: number; wanted: string }>('SELECT * FROM auctions ORDER BY n DESC LIMIT 60');
+    this.recent = kept.map(({ wanted: _, ...r }) => r);
+    if (kept[0]) this.wanted = new Map(Object.entries(JSON.parse(kept[0].wanted) as Record<string, number>));
     // Hours from before price_range existed: the range of each order's average price in the hour. Runs once.
     if (!this.sql.exec('SELECT 1 FROM price_range LIMIT 1').length)
       this.sql.exec(`INSERT INTO price_range (hour, lo, hi) SELECT hour, CAST(ROUND(MIN(amount * 3600.0 / work)) AS INTEGER), CAST(ROUND(MAX(amount * 3600.0 / work)) AS INTEGER) FROM sales WHERE work > 0 GROUP BY hour`);
@@ -361,8 +366,10 @@ export class Market {
     this.alloc = { n, price: c.price, bids: alloc(c.bids), asks: alloc(c.asks) };
     for (const b of bids) { const a = this.alloc.bids.get(b.id); if (a && b.fleet !== undefined) a.fleet = b.fleet; }
     this.recent.unshift({ n, price: c.price, volume: 0, demand: total(bids), supply: total(asks) });
-    this.wanted = new Map(bids.map(b => [b.id, b.qty]));
+    this.wanted = new Map(bids.filter(b => b.qty > 0).map(b => [b.id, b.qty]));
     this.recent.length = Math.min(this.recent.length, 60);
+    this.sql.exec('INSERT OR REPLACE INTO auctions (n, price, volume, demand, supply, wanted) VALUES (?, ?, 0, ?, ?, ?)', n, c.price, total(bids), total(asks), JSON.stringify(Object.fromEntries(this.wanted)));
+    if (this.recent.length === 60) this.sql.exec('DELETE FROM auctions WHERE n < ?', this.recent[59]!.n);
     // Jobs with nothing left and no work out are done (a house bid's job gets a new round instead).
     for (const b of this.openBids()) {
       if (this.isHouse(b.id)) continue;
@@ -446,7 +453,10 @@ export class Market {
       this.unfit.set(`${c.bid} ${c.seller}`, this.now() + UNFIT_MS);
     }
     // What was traded in an auction is the work devices took, not what was allocated.
-    if (lease && this.recent[0]?.n === this.alloc.n) this.recent[0].volume += Math.min(cost, c.reserved);
+    if (lease && this.recent[0]?.n === this.alloc.n) {
+      this.recent[0].volume += Math.min(cost, c.reserved);
+      this.sql.exec('UPDATE auctions SET volume = ? WHERE n = ?', this.recent[0].volume, this.alloc.n);
+    }
     return c.bid;
   }
 

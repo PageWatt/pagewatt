@@ -29,7 +29,7 @@ function setup(daily = 1e9) {
 
 describe('house bids', () => {
   it('stand on the book as standing orders and trade with another site, never with their own', () => {
-    const { clock, m, bid, tick } = setup();
+    const { clock, sql, m, bid, tick } = setup();
     const book = m.book();
     expect(book.bids).toEqual([{ market: 'feature-extraction@x', price: 145_000, n: 1, house: 1, want: 0 }]); // base 0.10, two hours' worth waiting; want: none yet (no auction)
     expect(book.asks.map(a => a.price)).toEqual([50_000]);
@@ -43,6 +43,9 @@ describe('house bids', () => {
     expect(m.settle('lease-1', 3000)!.amount).toBe(amountNano(3000, 97_500));
     clock.t += 31_000; // the book is read again at most every 30 s
     expect(m.book().bids[0]!.want).toBeGreaterThan(0); // the work this bid asked for at that auction
+    const again = new Market(sql, () => clock.t); // the object restarts: the last auctions are kept
+    expect(again.book().recent).toEqual(m.book().recent);
+    expect(again.book().bids[0]!.want).toBe(m.book().bids[0]!.want);
   });
 
   it('renew their daily budget the next day instead of closing, and do not carry over what was left', () => {
@@ -231,7 +234,7 @@ describe('house bids', () => {
     m.settle('L', 3600);
     const restarted = new Market(sql, () => clock.t);
     const book = restarted.book();
-    expect(book.recent).toEqual([]); // auctions are in memory only
+    expect(book.recent).toHaveLength(1); // the last auctions are stored, so a restart keeps them
     expect(book.last).toBe(97_500);
     expect(book.trades).toMatchObject([{ market: 'feature-extraction@x', work: 3600, amount: amountNano(3600, 97_500), price: 97_500 }]);
     expect(book.day.work).toBe(3600);
