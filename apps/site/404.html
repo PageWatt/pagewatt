@@ -6,15 +6,44 @@
 <meta name="description" content="This page does not exist.">
 <meta name="robots" content="noindex">
 <!--@head-->
+<script type="module" src="/src/notfound.ts"></script>
 </head>
 <body>
 <!--@header-->
 <main id="main" class="notfound">
-  <div class="wrap stack-6">
-    <span class="eyebrow eyebrow--plain">404</span>
+  <div class="wrap notfound__inner">
+    <svg class="notfound__art" viewBox="0 0 320 120" role="img" aria-label="A plug pulled out of its socket">
+      <path class="notfound__cable" d="M0 60 H96" />
+      <g class="notfound__plug">
+        <rect x="96" y="40" width="44" height="40" rx="8" />
+        <rect class="notfound__pin" x="140" y="49" width="16" height="6" rx="2" />
+        <rect class="notfound__pin" x="140" y="65" width="16" height="6" rx="2" />
+      </g>
+      <g class="notfound__spark" aria-hidden="true">
+        <path d="M184 44 l6 10 -8 2 8 14" />
+        <path d="M172 34 l-4 -8" /><path d="M172 86 l-4 8" />
+      </g>
+      <g class="notfound__socket">
+        <rect x="206" y="32" width="56" height="56" rx="12" />
+        <rect class="notfound__hole" x="216" y="49" width="10" height="6" rx="2" />
+        <rect class="notfound__hole" x="216" y="65" width="10" height="6" rx="2" />
+      </g>
+      <path class="notfound__cable" d="M262 60 H320" />
+    </svg>
+    <span class="eyebrow eyebrow--plain">Error 404</span>
     <h1 class="h1">Page not found</h1>
-    <p class="lead" style="margin-inline:auto">The requested page does not exist or has been moved.</p>
-    <div class="actions" style="justify-content:center"><a class="btn btn--primary" href="/">Home</a><a class="btn" href="/docs/">Docs</a></div>
+    <p class="lead">No page exists at <code class="notfound__path" data-path>this address</code>. It may have been moved, or the link may contain a typing error.</p>
+    <p class="notfound__suggest" data-suggest hidden>The closest page is <a data-suggest-link href="/"></a>.</p>
+    <div class="actions notfound__actions"><a class="btn btn--primary" href="/">Home page</a><a class="btn" href="/docs/">Documentation</a></div>
+    <nav class="notfound__links" aria-label="Main sections">
+      <a href="/how-it-works/"><b>How it works</b><span>What readers lend and how the work is run</span></a>
+      <a href="/docs/"><b>Documentation</b><span>Guides, the job specification and the API</span></a>
+      <a href="/market/"><b>Market</b><span>Live order book and prices</span></a>
+      <a href="/stats/"><b>Statistics</b><span>Work done by the network</span></a>
+      <a href="/download/"><b>Download</b><span>Desktop worker, extension and plugins</span></a>
+      <a href="/contact/"><b>Contact</b><span>Public forum and private requests</span></a>
+    </nav>
+    <p class="notfound__report small">A broken link on this site can be reported on the <a href="https://github.com/PageWatt/pagewatt/discussions">public forum</a>.</p>
   </div>
 </main>
 <!--@footer-->
