@@ -43,6 +43,9 @@ describe('house bids', () => {
     expect(m.settle('lease-1', 3000)!.amount).toBe(amountNano(3000, 97_500));
     clock.t += 31_000; // the book is read again at most every 30 s
     expect(m.book().bids[0]!.want).toBeGreaterThan(0); // the work this bid asked for at that auction
+    const candle = m.history('1d').candles; // a price candle from that lease (30 minutes on the 1-day chart)
+    expect(candle.step).toBe(1800);
+    expect(candle.points).toEqual([{ at: expect.any(Number), open: 97_500, high: 97_500, low: 97_500, close: 97_500, work: 3000 }]);
     const again = new Market(sql, () => clock.t); // the object restarts: the last auctions are kept
     expect(again.book().recent).toEqual(m.book().recent);
     expect(again.book().bids[0]!.want).toBe(m.book().bids[0]!.want);

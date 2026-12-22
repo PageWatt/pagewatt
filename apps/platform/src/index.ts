@@ -817,14 +817,19 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
     // The market charts: accepted work per period over all markets.
     const range = new URL(req.url).searchParams.get('range') ?? '7d';
     if (!Object.hasOwn(RANGES, range)) return fail(400, `range: ${Object.keys(RANGES).join(', ')}`);
-    const h = await m.history(range as Range);
+    const h = await m.history(range as Range), last = (await m.book()).last ?? null;
     return json({
       range, from: h.from * 1000, stepSeconds: h.step,
+      // Price candles (since 22 December 2026), and the price of the last completed lease.
+      // (absent for a moment after a deploy, while the market object still runs the previous version)
+      candleSeconds: h.candles?.step ?? null,
+      candles: (h.candles?.points ?? []).map(c => ({ at: c.at * 1000, open: c.open / 1e6, high: c.high / 1e6, low: c.low / 1e6, close: c.close / 1e6, referenceSeconds: c.work / MILLI })),
+      lastUsdPerHour: last === null ? null : last / 1e6,
       points: h.points.map(p => ({
         at: p.at * 1000, referenceSeconds: p.work / MILLI, usd: p.amount / 1e9, usdPerHour: p.price / 1e6, minUsdPerHour: p.lo / 1e6, maxUsdPerHour: p.hi / 1e6,
         tasks: Object.fromEntries(Object.entries(p.tasks).map(([k, v]) => [k, v / MILLI])), computers: p.computers / MILLI, readers: (p.work - p.computers) / MILLI
       }))
-    }, 200, { 'cache-control': 'public, max-age=30' });
+    }, 200, { 'cache-control': `public, max-age=${range === '1d' ? 10 : 30}` });
   }
   if (what === 'key' && req.method === 'GET') {
     if (!env.RECEIPT_KEY) return fail(501, 'receipts are not signed on this platform');

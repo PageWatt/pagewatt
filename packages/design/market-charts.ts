@@ -7,7 +7,8 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.char
 
 interface Point { at: number; referenceSeconds: number; usd: number; usdPerHour: number; minUsdPerHour: number; maxUsdPerHour: number; tasks: Record<string, number>; computers: number; readers: number }
 /** GET /v1/market/history?range=… */
-export interface MarketHistory { from: number; stepSeconds: number; points: Point[] }
+interface Candle { at: number; open: number; high: number; low: number; close: number; referenceSeconds: number }
+export interface MarketHistory { from: number; stepSeconds: number; points: Point[]; candleSeconds?: number; candles?: Candle[]; lastUsdPerHour?: number | null }
 
 const DAY = 86_400_000;
 const RANGES = { '1d': ['1d', 'in the last 24 hours'], '7d': ['7d', 'in the last 7 days'], '30d': ['30d', 'in the last 30 days'], all: ['All', 'so far'] } as const;
@@ -51,7 +52,7 @@ function when(f: Frame, at: number, full: boolean): string {
 /** One chart: axis, plot and dates. Every label is HTML placed in percent of the plot, so nothing is distorted at any width. */
 function figure(f: Frame, title: string, total: string, legend: string, top: number, label: (v: number) => string, plot: string, note: string): string {
   const ticks = [0, top / 2, top], dates = [0, 1, 2, 3].map(k => Math.round(k * (f.n - 1) / 3));
-  return `<figure class="chart-box"><figcaption><h3>${title}</h3><span class="chart-total">${total}</span></figcaption>
+  return `<figure class="chart-box${title.startsWith('Price') ? ' wide' : ''}"><figcaption><h3>${title}</h3><span class="chart-total">${total}</span></figcaption>
     ${legend}
     <div class="chart" aria-hidden="true">
       <div class="chart-y">${ticks.map(v => `<span style="top:${(1 - v / top) * 100}%">${label(v)}</span>`).join('')}</div>
@@ -103,6 +104,48 @@ function price(f: Frame): string {
     top, v => usd(v), svg + slots, 'Prices of all markets in each period. The average is weighted by the work done.');
 }
 
+/**
+ * Price candles: for each period, the first and last price (the body: outlined when the price rose, filled when it
+ * fell) and the highest and lowest (the line). Periods from before candles were recorded show their range and average
+ * in gray. A dashed line marks the price of the last completed lease. The scale starts near the lowest price shown.
+ */
+function candleChart(h: MarketHistory, now: number): string {
+  const cs = h.candles!, step = h.candleSeconds! * 1000, last = h.lastUsdPerHour ?? null;
+  const f: Frame = { h, step, n: Math.max(1, Math.floor((now - h.from) / step) + 1) };
+  const covered = (p: Point) => cs.some(c => c.at >= p.at && c.at < p.at + h.stepSeconds * 1000);
+  const old = h.points.filter(p => !covered(p));
+  const values = [...cs.flatMap(c => [c.high, c.low]), ...old.flatMap(p => [p.maxUsdPerHour, p.minUsdPerHour]), ...(last === null ? [] : [last])];
+  let lo = Math.min(...values), hi = Math.max(...values);
+  const pad = hi > lo ? (hi - lo) * .15 : hi * .1 || .01;
+  lo = Math.max(0, lo - pad); hi += pad;
+  const y = (v: number) => ((v - lo) / (hi - lo) * 100), pct = (v: number) => y(v).toFixed(2);
+  const at = (t: number) => Math.round((t - h.from) / step);
+  const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const span = (t: number, ms: number) => step < DAY ? `${new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(t)} to ${clock(t + ms)}` : when(f, t, true);
+  const place = (i: number, w: number, inner: string, tip: string) => {
+    const x = (i + w / 2) / f.n;
+    return `<div class="slot${x < .3 ? ' start' : x > .7 ? ' end' : ''}" tabindex="-1" style="left:${i / f.n * 100}%;width:${w / f.n * 100}%">${inner}<span class="tip">${tip}</span></div>`;
+  };
+  const ranges = old.map(p => place(at(p.at), Math.max(1, h.stepSeconds * 1000 / step), `<i class="range" style="bottom:${pct(p.minUsdPerHour)}%;height:${Math.max(.5, y(p.maxUsdPerHour) - y(p.minUsdPerHour)).toFixed(2)}%"></i><i class="avg" style="bottom:${pct(p.usdPerHour)}%"></i>`,
+    `<b>${esc(span(p.at, h.stepSeconds * 1000))}</b>Average: ${usd(p.usdPerHour)}<br>Lowest: ${usd(p.minUsdPerHour)} · highest: ${usd(p.maxUsdPerHour)}<br><small>Before candles were recorded</small>`)).join('');
+  const candles = cs.map(c => {
+    const dir = c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'flat';
+    const body = Math.abs(y(c.close) - y(c.open));
+    return place(at(c.at), 1, `<i class="wick" style="bottom:${pct(c.low)}%;height:${(y(c.high) - y(c.low)).toFixed(2)}%"></i><i class="body ${dir}" style="bottom:${pct(Math.min(c.open, c.close))}%;height:${body.toFixed(2)}%"></i>`,
+      `<b>${esc(span(c.at, step))}</b>${dir === 'up' ? 'Rose' : dir === 'down' ? 'Fell' : 'Unchanged'}: ${usd(c.open)} → ${usd(c.close)}<br>Highest: ${usd(c.high)} · lowest: ${usd(c.low)}<br><small>${timeUnit(c.referenceSeconds)(c.referenceSeconds)} of work</small>`);
+  }).join('');
+  const lastLine = last === null ? '' : `<i class="last-price" style="bottom:${pct(last)}%"><span>${usd(last)}</span></i>`;
+  const ticks = [lo, (lo + hi) / 2, hi], dates = [0, 1, 2, 3].map(k => Math.round(k * (f.n - 1) / 3));
+  const key = (cls: string) => `<i class="key candle-key ${cls}"></i>`;
+  return `<figure class="chart-box wide"><figcaption><h3>Price per reference hour</h3><span class="chart-total">${last === null ? '' : `Last ${usd(last)}`}</span></figcaption>
+    <ul class="chart-legend"><li>${key('up')}Rose</li><li>${key('down')}Fell</li><li>${key('last')}Last price</li>${old.length ? `<li>${key('range')}Before candles</li>` : ''}</ul>
+    <div class="chart candles" aria-hidden="true">
+      <div class="chart-y">${ticks.map(v => `<span style="top:${100 - y(v)}%">${usd(v)}</span>`).join('')}</div>
+      <div class="chart-plot">${ticks.map(v => `<i class="rule" style="top:${100 - y(v)}%"></i>`).join('')}${ranges}${candles}${lastLine}</div>
+      <div class="chart-x">${dates.map((i, k) => `<span class="${k === 3 ? 'end' : k ? '' : 'start'}" style="left:${k === 3 ? 100 : k ? (i + .5) / f.n * 100 : 0}%">${when(f, h.from + i * step, false)}</span>`).join('')}</div>
+    </div><p class="small muted chart-note">${step < 3_600_000 ? `One candle per ${step / 60_000} minutes` : step < DAY ? `One candle per ${step / 3_600_000} hours` : step === DAY ? 'One candle per day' : 'One candle per period'}: the price of the first and last completed lease (body), the highest and lowest (line). Candles are recorded since 22 December 2026.</p></figure>`;
+}
+
 function charts(h: MarketHistory, range: Range, now = Date.now()): string {
   const step = h.stepSeconds * 1000;
   if (!h.points.length) return `<p class="muted small">There were no trades ${RANGES[range][1]}.</p>`;
@@ -111,7 +154,7 @@ function charts(h: MarketHistory, range: Range, now = Date.now()): string {
   const byTask: Series[] = [...TASKS.map(([id, name], i) => ({ name, color: `--chart-${i + 1}`, value: (p: Point) => p.tasks[id] ?? 0 })), { name: 'Other', color: '--pw-text-muted', value: other }];
   const byDevice: Series[] = [{ name: 'Connected computers', color: '--chart-7', value: p => p.computers }, { name: 'Readers of sites', color: '--chart-6', value: p => p.readers }];
   const time = (s: number) => (s > 0 ? timeUnit(s)(s) : '–'), used = [...byTask.filter(s => h.points.some(p => s.value(p) > 0)), ...byDevice];
-  return `<div class="chart-grid">${price(f)}
+  return `<div class="chart-grid">${h.candles?.length ? candleChart(h, now) : price(f)}
     ${columns(f, 'Value of trades', [{ name: 'Value', color: '--pw-accent', value: p => p.usd }], () => money, 'Accepted work multiplied by its price.')}
     ${columns(f, 'Work by type', byTask, timeUnit, 'Accepted work, in time of the reference device.')}
     ${columns(f, 'Work by kind of device', byDevice, timeUnit, 'Computers are connected by their owners. Readers lend while they read a page.')}</div>
@@ -144,6 +187,13 @@ export function marketCharts(el: HTMLElement, load: (range: string) => Promise<M
     void draw();
   };
   void draw();
+  // The 1-day view follows the market live (every 10 s); longer periods every minute. Nothing is read while the tab is hidden.
+  let tick = 0;
+  const timer = setInterval(() => {
+    if (!el.isConnected) return clearInterval(timer);
+    if (document.hidden || (range !== '1d' && ++tick % 6)) return;
+    void draw();
+  }, 10_000);
   return draw;
 }
 

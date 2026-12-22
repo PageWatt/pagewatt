@@ -66,6 +66,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS parts (at INTEGER NOT NULL, market TEXT NOT NULL, computer INTEGER NOT NULL, work INTEGER NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY (at, market, computer))`,
   // Lowest and highest price of each hour's trades, for the price chart.
   `CREATE TABLE IF NOT EXISTS price_range (hour INTEGER PRIMARY KEY, lo INTEGER NOT NULL, hi INTEGER NOT NULL)`,
+  // Price candles of 15 minutes (since 22 Dec 2026): first, highest, lowest and last price of the leases settled, and their work.
+  `CREATE TABLE IF NOT EXISTS candles (at INTEGER PRIMARY KEY, open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, work INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS own_payers (payer TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS bid_payers (bid TEXT PRIMARY KEY, payer TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS tabs (payer TEXT NOT NULL, seller TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, paid INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (payer, seller))`,
@@ -87,13 +89,17 @@ export interface Trade { hour: number; market: string; work: number; amount: num
 /** Market history for the charts: how far back, how long each period is (seconds), how long an answer is kept (ms). */
 const PART = 21_600;
 export const RANGES = {
-  '1d': { back: 86_400, step: 3600, keep: 60_000 }, '7d': { back: 7 * 86_400, step: PART, keep: 300_000 },
+  '1d': { back: 86_400, step: 3600, keep: 10_000 }, '7d': { back: 7 * 86_400, step: PART, keep: 300_000 },
   '30d': { back: 30 * 86_400, step: 86_400, keep: 300_000 }, all: { back: Infinity, step: 86_400, keep: 300_000 }
 } as const;
 export type Range = keyof typeof RANGES;
 /** Work done in one period: by task, and the part done by connected computers (the rest by readers of sites). */
 export interface HistoryPoint { at: number; work: number; amount: number; price: number; lo: number; hi: number; tasks: Record<string, number>; computers: number }
-export interface History { from: number; step: number; points: HistoryPoint[] }
+/** A price candle (µUSD per reference hour) over `step` seconds from `at`; work in millicredits. */
+export interface Candle { at: number; open: number; high: number; low: number; close: number; work: number }
+export interface History { from: number; step: number; points: HistoryPoint[]; candles: { step: number; points: Candle[] } }
+/** Candles are recorded per 15 minutes; the 1-day chart shows them per 30 minutes, longer ranges per period of the range. */
+export const CANDLE_SECONDS = 900;
 /** fleet: the part of a bid's quantity that connected computers may take (all of it when absent). */
 type Alloc = Map<string, { qty: number; used: number; fleet?: number; fleetUsed?: number }>;
 const isFleet = (seller: string) => seller.startsWith('fleet-');
@@ -477,6 +483,9 @@ export class Market {
       ON CONFLICT (hour, bid, seller) DO UPDATE SET work = work + excluded.work, amount = amount + excluded.amount, fee = fee + excluded.fee`,
       this.hour(), c.bid, c.seller, paid, amount, fee);
     this.sql.exec('INSERT INTO price_range (hour, lo, hi) VALUES (?, ?, ?) ON CONFLICT (hour) DO UPDATE SET lo = MIN(lo, excluded.lo), hi = MAX(hi, excluded.hi)', this.hour(), c.price, c.price);
+    const t = Math.floor(this.now() / 1000);
+    this.sql.exec(`INSERT INTO candles (at, open, high, low, close, work) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (at) DO UPDATE SET
+      high = MAX(high, excluded.high), low = MIN(low, excluded.low), close = excluded.close, work = work + excluded.work`, t - t % CANDLE_SECONDS, c.price, c.price, c.price, c.price, paid);
     this.sql.exec('UPDATE bids SET spent = spent + ? WHERE id = ?', amount, c.bid);
     this.sql.exec('INSERT INTO latest (at, market, work, amount, price, own, computer) VALUES (?, ?, ?, ?, ?, ?, ?)',
       this.now(), b.market, paid, amount, c.price, this.paysNobody(c.bid) ? 1 : 0, isFleet(c.seller) ? 1 : 0);
@@ -607,7 +616,14 @@ export class Market {
       const price = Math.round(p.amount * HOUR_MILLI / (p.work * 1000)), r = ranges.get(p.at);
       return { ...p, price, lo: Math.min(price, r?.lo ?? price), hi: Math.max(price, r?.hi ?? price) };
     });
-    const view = { from, step, points };
+    // Candles: the 15-minute ones grouped by the chart's period (first open, last close).
+    const cstep = range === '1d' ? 2 * CANDLE_SECONDS : step, candles: Candle[] = [];
+    for (const r of this.sql.exec<Candle>('SELECT at, open, high, low, close, work FROM candles WHERE at >= ? ORDER BY at', from)) {
+      const at = r.at - r.at % cstep, c = candles.at(-1);
+      if (c && c.at === at) { c.high = Math.max(c.high, r.high); c.low = Math.min(c.low, r.low); c.close = r.close; c.work += r.work; }
+      else candles.push({ ...r, at });
+    }
+    const view = { from, step, points, candles: { step: cstep, points: candles } };
     this.historyCache.set(range, { until: this.now() + keep, view });
     return view;
   }

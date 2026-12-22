@@ -78,7 +78,7 @@ export async function start() {
   const el = $('[data-market-status]');
   if (el) el.classList.add('live-status');
   const status = el ? liveStatus(el) : null;
-  const charts = marketCharts($('[data-charts]')!, async range => {
+  marketCharts($('[data-charts]')!, async range => {
     const r = await fetch(`${API}/v1/market/history?range=${range}`);
     if (!r.ok) throw new Error(String(r.status));
     return r.json();
@@ -94,6 +94,5 @@ export async function start() {
     }
   };
   await load();
-  setInterval(() => { if (!document.hidden) void charts(); }, 60_000);
   setInterval(() => { if (!document.hidden) void load(); }, 10_000);
 }
