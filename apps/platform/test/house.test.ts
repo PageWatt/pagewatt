@@ -29,9 +29,9 @@ function setup(daily = 1e9) {
 
 describe('house bids', () => {
   it('stand on the book as standing orders and trade with another site, never with their own', () => {
-    const { m, bid, tick } = setup();
+    const { clock, m, bid, tick } = setup();
     const book = m.book();
-    expect(book.bids).toEqual([{ market: 'feature-extraction@x', price: 145_000, n: 1, house: 1 }]); // base 0.10, two hours' worth waiting
+    expect(book.bids).toEqual([{ market: 'feature-extraction@x', price: 145_000, n: 1, house: 1, want: 0 }]); // base 0.10, two hours' worth waiting; want: none yet (no auction)
     expect(book.asks.map(a => a.price)).toEqual([50_000]);
     expect(m.houseBids()).toMatchObject([{ id: bid, daily: 1e9, template: 'template', budget: 1e9, state: 'open' }]);
 
@@ -41,6 +41,8 @@ describe('house bids', () => {
     expect(c).toMatchObject({ bid, site: 'tales-pagewatt-com', job: 'round-1' });
     m.confirm(c.id, 'lease-1', 3000);
     expect(m.settle('lease-1', 3000)!.amount).toBe(amountNano(3000, 97_500));
+    clock.t += 31_000; // the book is read again at most every 30 s
+    expect(m.book().bids[0]!.want).toBeGreaterThan(0); // the work this bid asked for at that auction
   });
 
   it('renew their daily budget the next day instead of closing, and do not carry over what was left', () => {

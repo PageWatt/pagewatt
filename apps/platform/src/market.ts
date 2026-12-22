@@ -112,6 +112,8 @@ export class Market {
   private lastAuction = -1;
   private alloc: { n: number; price: number | null; bids: Alloc; asks: Alloc } = { n: -1, price: null, bids: new Map(), asks: new Map() };
   private recent: Array<{ n: number; price: number | null; volume: number; demand: number; supply: number }> = [];
+  /** Work each bid asked for at the last auction (millicredits), for the order book's depth. Kept in memory only. */
+  private wanted = new Map<string, number>();
   private unfit = new Map<string, number>();
   private bookCache: { at: number; value: ReturnType<Market['readBook']> } | null = null;
 
@@ -359,6 +361,7 @@ export class Market {
     this.alloc = { n, price: c.price, bids: alloc(c.bids), asks: alloc(c.asks) };
     for (const b of bids) { const a = this.alloc.bids.get(b.id); if (a && b.fleet !== undefined) a.fleet = b.fleet; }
     this.recent.unshift({ n, price: c.price, volume: 0, demand: total(bids), supply: total(asks) });
+    this.wanted = new Map(bids.map(b => [b.id, b.qty]));
     this.recent.length = Math.min(this.recent.length, 60);
     // Jobs with nothing left and no work out are done (a house bid's job gets a new round instead).
     for (const b of this.openBids()) {
@@ -620,11 +623,12 @@ export class Market {
   }
   private readBook() {
     // house: how many of a level's orders are the platform's standing bids (shown as such).
-    const byLevel = new Map<string, { market: string; price: number; n: number; house: number }>();
+    const byLevel = new Map<string, { market: string; price: number; n: number; house: number; want: number }>();
     for (const b of this.openBids()) {
       const price = this.livePrice(b), key = `${b.market} ${price}`;
-      const l = byLevel.get(key) ?? { market: b.market, price, n: 0, house: 0 };
+      const l = byLevel.get(key) ?? { market: b.market, price, n: 0, house: 0, want: 0 };
       l.n++; if (this.isHouse(b.id)) l.house++;
+      l.want += this.wanted.get(b.id) ?? 0;
       byLevel.set(key, l);
     }
     const bidLevels = [...byLevel.values()].sort((x, y) => y.price - x.price);

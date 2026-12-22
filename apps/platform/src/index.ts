@@ -802,7 +802,7 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       interval: 10, fee: book.fee, usdPerReferenceHour: last === null ? null : last / 1e6,
       markets: [...markets.values()],
       // standing: how many of a level's orders are PageWatt's own standing bids (house.ts), said as such.
-      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0 })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
+      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0, wantSeconds: b.want === undefined ? null : Math.round(b.want / MILLI) })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
       // Completed leases, newest first, as they happen (the last 40). standing: PageWatt's own order, for which no money is paid.
       latest: book.fills.map(f => ({ at: f.at, market: f.market, referenceSeconds: f.work / MILLI, usd: f.amount / 1e9, usdPerHour: f.price / 1e6, standing: f.own, by: f.by })),
       // PageWatt's own sites that sell: pages anyone can open to take part as a reader.

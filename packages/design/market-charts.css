@@ -50,14 +50,41 @@
 .ladder-head { font-size: 12px; color: var(--pw-text-muted); padding-bottom: 6px; border-bottom: 1px solid var(--pw-border); }
 .ladder-head span:nth-child(2) { text-align: center; } .ladder-head span:last-child { text-align: right; }
 .ladder-row { min-height: 30px; border-radius: 6px; }
-.ladder-row.cross { background: color-mix(in srgb, var(--pw-accent) 8%, transparent); }
 .ladder-price { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ladder-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Each bar is measured on the full width of its side, from the price column; the words sit over it, next to the price. */
+.ladder-side { position: relative; display: flex; align-items: center; min-width: 0; min-height: 26px; }
 .ladder-side.bid { justify-content: flex-end; }
-.ladder-side i { display: block; height: 14px; min-width: 6px; }
-.ladder-side.bid i { background: var(--pw-accent); border-radius: 4px 0 0 4px; }
-.ladder-side.ask i { background: var(--pw-text-muted); border-radius: 0 4px 4px 0; }
-.ladder-n { font-size: 12px; color: var(--pw-text-muted); white-space: nowrap; }
+.ladder-side i { position: absolute; top: 4px; bottom: 4px; }
+.ladder-side.bid i { right: 0; background: color-mix(in srgb, var(--pw-accent) 30%, transparent); border-right: 3px solid var(--pw-accent); border-radius: 4px 0 0 4px; }
+.ladder-side.ask i { left: 0; background: color-mix(in srgb, var(--pw-text-muted) 30%, transparent); border-left: 3px solid var(--pw-text-muted); border-radius: 0 4px 4px 0; }
+.ladder-n { position: relative; padding: 0 8px; font-size: 12px; color: var(--pw-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 .key.bid { background: var(--pw-accent); } .key.ask { background: var(--pw-text-muted); }
-@media (max-width: 560px) { .ladder-head, .ladder-row { grid-template-columns: 1fr 76px 1fr; } .ladder-n { display: none; } }
+@media (max-width: 560px) { .ladder-head, .ladder-row { grid-template-columns: 1fr 76px 1fr; } .ladder-n { font-size: 11px; padding: 0 4px; } .ladder-what { display: none; } }
+/* Order book: depth chart, the last price in the ladder, PageWatt's own orders. */
+.chart-box.depth, .chart-box.auctions { margin: 12px 0; }
+.depth-fill { stroke: none; } .depth-fill.bid { fill: color-mix(in srgb, var(--pw-accent) 16%, transparent); } .depth-fill.ask { fill: color-mix(in srgb, var(--pw-text-muted) 16%, transparent); }
+.depth-last { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--pw-text); z-index: 1; pointer-events: none; }
+.depth-last span { position: absolute; top: -18px; left: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--pw-text); }
+.ladder-row.at-last { box-shadow: inset 0 0 0 1px var(--pw-text); }
+.ladder-price small { display: block; font-size: 10px; font-weight: 500; color: var(--pw-text-muted); line-height: 1; }
+.ladder-last { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; margin: 2px 0; }
+.ladder-last::before, .ladder-last::after { content: ""; flex: 1; border-top: 1.5px dashed var(--pw-text); }
+.ladder-own { display: inline-block; padding: 0 5px; border: 1px solid var(--pw-border); border-radius: 4px; font-size: 10px; line-height: 16px; }
+/* Latest auctions: wanted outlined, traded filled, offered a gray mark. */
+.auctions .col.want { background: transparent; border: 1.5px solid var(--chart-1); border-bottom: 0; border-radius: 4px 4px 0 0; padding: 0; }
+.auctions .col.traded { background: var(--chart-3); }
+.auctions .offer { position: absolute; left: 15%; right: 15%; height: 2px; margin-bottom: -1px; background: var(--pw-text-muted); border-radius: 1px; }
+.key.traded { background: var(--chart-3); } .key.want { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chart-1); }
+.auctions .slot.newest .col { animation: pw-grow .6s ease-out; transform-origin: bottom; }
+/* Live status, rows and prices that just changed. */
+.live-status { font-size: 12px; color: var(--pw-text-muted); display: inline-flex; align-items: center; gap: 6px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--chart-6); box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-6) 60%, transparent); animation: pw-pulse 2s infinite; }
+.live-dot.paused { background: var(--pw-text-muted); animation: none; } .live-dot.down { background: var(--chart-2); animation: none; }
+.fresh > td, .fresh > * { animation: pw-fresh 2.4s ease-out; }
+.move { font-size: .6em; vertical-align: .3em; } .move.up { color: var(--chart-6); } .move.down { color: var(--chart-2); }
+@keyframes pw-pulse { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes pw-fresh { from { background: color-mix(in srgb, var(--pw-accent) 18%, transparent); } to { background: transparent; } }
+@keyframes pw-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .live-dot, .fresh > td, .fresh > *, .auctions .slot.newest .col { animation: none; } }
+@media (forced-colors: active) { .depth-fill, .offer, .live-dot, .ladder-side i { forced-color-adjust: none; } }

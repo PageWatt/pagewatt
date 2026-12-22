@@ -147,26 +147,145 @@ export function marketCharts(el: HTMLElement, load: (range: string) => Promise<M
   return draw;
 }
 
-interface Level { usdPerHour: number; orders?: number; sellers?: number }
+interface Level { usdPerHour: number; market?: string; orders?: number; sellers?: number; standing?: number; wantSeconds?: number; forecastSeconds?: number }
+interface Auction { interval: number; usdPerHour: number | null; tradedSeconds: number; demandSeconds: number; supplySeconds: number }
 
-/** The order book as a ladder: each price level once, bids extend left (blue), asks right (gray). */
-export function bookChart(bids: Level[], asks: Level[]): string {
-  if (!bids.length && !asks.length) return '<p class="muted small">The order book is empty.</p>';
-  const prices = [...new Set([...bids, ...asks].map(l => l.usdPerHour))].sort((a, b) => b - a);
-  const max = Math.max(1, ...bids.map(b => b.orders ?? 0), ...asks.map(a => a.sellers ?? 0));
-  const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
-  const rows = prices.map(p => {
-    const b = bids.find(x => x.usdPerHour === p)?.orders ?? 0, a = asks.find(x => x.usdPerHour === p)?.sellers ?? 0;
-    const crossing = p <= bestBid && p >= bestAsk;
-    return `<div class="ladder-row${crossing ? ' cross' : ''}">
-      <div class="ladder-side bid">${b ? `<span class="ladder-n">${b} order${b > 1 ? 's' : ''}</span><i style="width:${(b / max * 100).toFixed(1)}%"></i>` : ''}</div>
-      <div class="ladder-price">${usd(p)}</div>
-      <div class="ladder-side ask">${a ? `<i style="width:${(a / max * 100).toFixed(1)}%"></i><span class="ladder-n">${a} site${a > 1 ? 's' : ''}</span>` : ''}</div>
-    </div>`;
+/** A market's type of work in words ("Text generation"), from its id (task@model…). */
+export function taskName(market: string): string {
+  const task = market.split('@')[0]!;
+  return TASKS.find(([id]) => id === task)?.[1] ?? task;
+}
+const secs = (s: number) => (s > 0 ? timeUnit(s)(s) : '0 s');
+
+/**
+ * Depth: the work buyers want at each price or higher (bids, blue, falling to the right) and the work sites offer at
+ * each price or lower (asks, gray, rising to the right), from the last auction. Where they cross, trades happen.
+ */
+function depthChart(bids: Level[], asks: Level[], last: number | null): string {
+  const want = bids.reduce((s, b) => s + (b.wantSeconds ?? 0), 0), offer = asks.reduce((s, a) => s + (a.forecastSeconds ?? 0), 0);
+  if (!want && !offer) return '';
+  const prices = [...new Set([...bids, ...asks].map(l => l.usdPerHour).concat(last ?? []))].sort((a, b) => a - b);
+  const pad = Math.max((prices.at(-1)! - prices[0]!) * .08, .01), lo = Math.max(0, prices[0]! - pad), hi = prices.at(-1)! + pad;
+  const D = (p: number) => bids.filter(b => b.usdPerHour >= p).reduce((s, b) => s + (b.wantSeconds ?? 0), 0);
+  const S = (p: number) => asks.filter(a => a.usdPerHour <= p).reduce((s, a) => s + (a.forecastSeconds ?? 0), 0);
+  const size = timeSize(Math.max(want, offer)), top = size * niceTop(Math.max(want, offer) / size);
+  const x = (p: number) => ((p - lo) / (hi - lo) * 100).toFixed(2), y = (v: number) => ((1 - v / top) * 100).toFixed(2);
+  // Step lines: the bid curve drops after each bid price, the ask curve rises at each ask price.
+  let d = `M${x(lo)},${y(D(lo))}`;
+  for (const p of [...new Set(bids.map(b => b.usdPerHour))].sort((a, b) => a - b)) d += ` H${x(p)} V${y(D(p + 1e-9))}`;
+  d += ` H${x(hi)}`;
+  let a = `M${x(lo)},${y(0)}`;
+  for (const p of [...new Set(asks.map(l => l.usdPerHour))].sort((m, n) => m - n)) a += ` H${x(p)} V${y(S(p))}`;
+  a += ` H${x(hi)}`;
+  const area = (path: string) => `${path} V100 H${x(lo)} Z`;
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+    <path d="${area(d)}" class="depth-fill bid"/><path d="${area(a)}" class="depth-fill ask"/>
+    <path d="${d}" class="line" style="stroke:var(--pw-accent)"/><path d="${a}" class="line" style="stroke:var(--pw-text-muted)"/></svg>`;
+  const marker = last === null ? '' : `<i class="depth-last" style="left:${x(last)}%"><span>Last ${usd(last)}</span></i>`;
+  // Tooltips: one area per price level, reaching halfway to its neighbors.
+  const slots = prices.map((p, k) => {
+    const from = k ? (prices[k - 1]! + p) / 2 : lo, to = k < prices.length - 1 ? (p + prices[k + 1]!) / 2 : hi, mid = (p - lo) / (hi - lo);
+    return `<div class="slot${mid < .3 ? ' start' : mid > .7 ? ' end' : ''}" tabindex="-1" style="left:${x(from)}%;width:${(Number(x(to)) - Number(x(from))).toFixed(2)}%">
+      <span class="tip"><b>At ${usd(p)} per hour</b><i class="key bid"></i>Buyers want ${secs(D(p))} at this price or more<br><i class="key ask"></i>Sites offer ${secs(S(p))} at this price or less</span></div>`;
   }).join('');
-  return `<div class="ladder" role="table" aria-label="Order book by price level">
+  const ticks = [lo, (lo + hi) / 2, hi];
+  return `<figure class="chart-box depth"><figcaption><h3>Depth</h3><span class="chart-total">${secs(want)} wanted · ${secs(offer)} offered</span></figcaption>
+    <ul class="chart-legend"><li><i class="key bid"></i>Work buyers want, at the price or more</li><li><i class="key ask"></i>Work sites offer, at the price or less</li></ul>
+    <div class="chart" aria-hidden="true">
+      <div class="chart-y">${[0, top / 2, top].map(v => `<span style="top:${y(v)}%">${timeUnit(top)(v)}</span>`).join('')}</div>
+      <div class="chart-plot">${[0, top / 2, top].map(v => `<i class="rule" style="top:${y(v)}%"></i>`).join('')}${svg}${marker}${slots}</div>
+      <div class="chart-x">${ticks.map((p, k) => `<span class="${k === 2 ? 'end' : k ? '' : 'start'}" style="left:${k * 50}%">${usd(p)}</span>`).join('')}</div>
+    </div><p class="small muted chart-note">From the last auction, in time of the reference device, by price per reference hour. Trades take place where buyers want more than sites offer at the same price.</p></figure>`;
+}
+
+/**
+ * The order book: the depth chart, then a ladder with each price level once, bids to the left (blue) and asks to the
+ * right (gray). Bars show the work wanted or offered at the last auction; a line marks the last price.
+ */
+export function bookChart(bids: Level[], asks: Level[], last: number | null = null): string {
+  if (!bids.length && !asks.length) return '<p class="muted small">The order book is empty.</p>';
+  // Bars show work in seconds where the last auction gave amounts; a side without them shows how many orders or sites.
+  const bidWork = bids.some(b => b.wantSeconds), askWork = asks.some(a => a.forecastSeconds);
+  const size = (l: Level, side: 'bid' | 'ask') => side === 'bid' ? (bidWork ? l.wantSeconds : l.orders) ?? 0 : (askWork ? l.forecastSeconds : l.sellers) ?? 0;
+  const prices = [...new Set([...bids, ...asks].map(l => l.usdPerHour))].sort((a, b) => b - a);
+  const at = (p: number) => ({ b: bids.filter(x => x.usdPerHour === p), a: asks.filter(x => x.usdPerHour === p) });
+  const sum = (side: 'bid' | 'ask', p: number) => (side === 'bid' ? at(p).b : at(p).a).reduce((s, l) => s + size(l, side), 0);
+  const most = (side: 'bid' | 'ask') => Math.max(1e-9, ...prices.map(p => sum(side, p)));
+  const shared = bidWork && askWork ? Math.max(most('bid'), most('ask')) : 0; // one scale only when both sides are in seconds
+  const width = (v: number, side: 'bid' | 'ask') => (v > 0 ? Math.max(2, v / (shared || most(side)) * 100) : 0).toFixed(1);
+  let marked = last === null;
+  const rows = prices.map(p => {
+    const { b, a } = at(p);
+    const bw = b.reduce((s, l) => s + size(l, 'bid'), 0), aw = a.reduce((s, l) => s + size(l, 'ask'), 0);
+    const names = [...new Set(b.map(l => taskName(l.market ?? '')))].join(', '), own = b.some(l => l.standing);
+    const orders = b.reduce((s, l) => s + (l.orders ?? 0), 0), sellers = a.reduce((s, l) => s + (l.sellers ?? 0), 0);
+    const bidText = b.length ? `<span class="ladder-what">${esc(names)}${own ? ' <span class="ladder-own" title="A standing order of PageWatt for its own sites">PageWatt</span>' : ''} · </span>${bidWork ? `${secs(bw)} wanted` : `${orders} order${orders > 1 ? 's' : ''}`}` : '';
+    const askText = a.length ? `${sellers} site${sellers > 1 ? 's' : ''}${askWork ? ` · ${secs(aw)} offered` : ''}` : '';
+    let line = '';
+    if (!marked && p <= last!) { marked = true; if (p < last!) line = `<div class="ladder-last" role="row"><span>Last price ${usd(last!)}</span></div>`; }
+    const isLast = last !== null && p === last;
+    return `${line}<div class="ladder-row${isLast ? ' at-last' : ''}" role="row">
+      <div class="ladder-side bid">${b.length ? `<span class="ladder-n">${bidText}</span><i style="width:${width(bw, 'bid')}%"></i>` : ''}</div>
+      <div class="ladder-price">${usd(p)}${isLast ? '<small>last</small>' : ''}</div>
+      <div class="ladder-side ask">${a.length ? `<i style="width:${width(aw, 'ask')}%"></i><span class="ladder-n">${askText}</span>` : ''}</div>
+    </div>`;
+  }).join('') + (marked ? '' : `<div class="ladder-last" role="row"><span>Last price ${usd(last!)}</span></div>`);
+  return `${depthChart(bids, asks, last)}<div class="ladder" role="table" aria-label="Order book by price level">
     <div class="ladder-head"><span><i class="key bid"></i>Bids: buyers pay up to</span><span>Price per reference hour</span><span><i class="key ask"></i>Asks: sites sell from</span></div>
     ${rows}
   </div>
-  ${bestBid >= bestAsk ? `<p class="small muted ladder-note">In the shaded rows, buyers offer at least the price asked by a site. Trades at these prices take place when a reader of a selling site is lending.</p>` : ''}`;
+  <p class="small muted ladder-note">${bidWork || askWork ? 'Bars show the work wanted and offered at the last auction, in time of the reference device.' : 'Bars show the number of orders and selling sites.'} Participants are not identified; PageWatt's own standing orders are marked.</p>`;
+}
+
+/**
+ * The last auctions, oldest to newest: work wanted (outlined), work traded (filled) and work offered (a gray mark).
+ * interval: seconds per auction interval (an auction's time is its interval number times this).
+ */
+export function auctionStrip(recent: Auction[], interval: number): string {
+  const list = recent.slice(0, 30).reverse();
+  if (!list.length) return '<p class="muted small">No auction has taken place since the market last started. Auctions take place when bids are open and capacity is online.</p>';
+  const most = Math.max(...list.map(r => Math.max(r.demandSeconds, r.supplySeconds, r.tradedSeconds)));
+  const size = timeSize(most), top = size * niceTop(most / size), n = 30;
+  const y = (v: number) => (v / top * 100).toFixed(2), time = (r: Auction) => new Date(r.interval * interval * 1000);
+  const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const cols = list.map((r, k) => {
+    const i = n - list.length + k, pos = (i + .5) / n;
+    return `<div class="slot${pos < .3 ? ' start' : pos > .7 ? ' end' : ''}${k === list.length - 1 ? ' newest' : ''}" tabindex="-1" style="left:${i / n * 100}%;width:${100 / n}%">
+      <i class="col want" style="bottom:0;height:${y(r.demandSeconds)}%"></i><i class="col last traded" style="bottom:0;height:${y(r.tradedSeconds)}%"></i>
+      <i class="offer" style="bottom:${y(r.supplySeconds)}%"></i>
+      <span class="tip"><b>${clock(time(r))}</b>${r.usdPerHour === null ? 'No price: nothing matched' : `Price: ${usd(r.usdPerHour)} per hour`}<br>
+      <i class="key traded"></i>Traded: ${secs(r.tradedSeconds)}<br><i class="key want"></i>Wanted: ${secs(r.demandSeconds)}<br><i class="key ask"></i>Offered: ${secs(r.supplySeconds)}</span></div>`;
+  }).join('');
+  return `<figure class="chart-box auctions"><figcaption><h3>Latest auctions</h3><span class="chart-total">${list.length} shown</span></figcaption>
+    <ul class="chart-legend"><li><i class="key traded"></i>Traded</li><li><i class="key want"></i>Wanted</li><li><i class="key ask"></i>Offered</li></ul>
+    <div class="chart" aria-hidden="true">
+      <div class="chart-y">${[0, top / 2, top].map(v => `<span style="top:${100 - Number(y(v))}%">${timeUnit(top)(v)}</span>`).join('')}</div>
+      <div class="chart-plot">${[0, top / 2, top].map(v => `<i class="rule" style="top:${100 - Number(y(v))}%"></i>`).join('')}${cols}</div>
+      <div class="chart-x"><span class="start" style="left:${(n - list.length) / n * 100}%">${clock(time(list[0]!))}</span><span class="end" style="left:100%">${clock(time(list.at(-1)!))}</span></div>
+    </div><p class="small muted chart-note">Each auction matches the work buyers want with the capacity online, at most every ${interval} seconds. Wanted work often exceeds what is offered: more readers or computers would be needed.</p></figure>`;
+}
+
+/**
+ * A "Live" line for a page that reads the market every few seconds: when it last succeeded, ticking each second,
+ * and paused while the tab is hidden. Call ok() after each successful read and fail() after a failed one.
+ */
+export function liveStatus(el: HTMLElement): { ok: () => void; fail: () => void } {
+  let at = 0, failed = false;
+  const paint = () => {
+    if (!el.isConnected) return clearInterval(timer);
+    const s = Math.round((Date.now() - at) / 1000);
+    el.innerHTML = document.hidden ? '<i class="live-dot paused"></i>Paused while this tab is hidden'
+      : failed ? '<i class="live-dot down"></i>The market could not be read. Trying again'
+      : at ? `<i class="live-dot"></i>Live · updated ${s < 2 ? 'just now' : `${s} s ago`}` : 'Loading…';
+  };
+  const timer = setInterval(paint, 1000);
+  document.addEventListener('visibilitychange', paint);
+  paint();
+  return { ok: () => { at = Date.now(); failed = false; paint(); }, fail: () => { failed = true; paint(); } };
+}
+
+/** ▲ or ▼ after a price that moved since the previous reading. */
+export function priceMove(before: number | null | undefined, now: number | null): string {
+  if (before == null || now === null || before === now) return '';
+  return now > before ? ' <span class="move up" title="Up since the previous reading">▲</span>' : ' <span class="move down" title="Down since the previous reading">▼</span>';
 }

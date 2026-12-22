@@ -1,7 +1,7 @@
 // Buyer console (SPEC §8.1) and the public market page.
 // Orders are signed in the browser with the buyer's private key file; the key never leaves the browser.
 
-import { bookChart, marketCharts } from '@pagewatt/design/market-charts';
+import { auctionStrip, bookChart, liveStatus, marketCharts, priceMove } from '@pagewatt/design/market-charts';
 import { toast } from './org.ts';
 import { pagedTable } from './table.ts';
 import { term } from './glossary.ts';
@@ -326,40 +326,31 @@ async function provideCard(ui: Ui, el: HTMLElement) {
 
 export async function marketPage(ui: Ui, signedIn = false) {
   const { app, api, esc } = ui;
-  const m = await api('GET', '/market');
-  const markets = new Map<string, { task: string; model: string }>((m.markets as any[]).map(x => [x.market, { task: x.task, model: x.model }]));
+  let m = await api('GET', '/market');
+  const markets = new Map<string, { task: string; model: string }>();
   const label = (id: string) => { const k = markets.get(id); return k ? `${esc(k.task)} <span class="small muted">${esc(k.model)}</span>` : esc(id.split('@')[0]); };
-  const bids = m.book.bids as any[], asks = m.book.asks as any[], trades = (m.trades ?? []) as any[];
-  const recent = (m.recent as any[]).filter(r => r.usdPerHour !== null).slice(0, 10);
-  const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
-  const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
+  const trades = (m.trades ?? []) as any[];
   const hour = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   app.innerHTML = `
     <h1>Market</h1>
     <p class="muted">Readers' idle browser capacity, sold by the sites they read, to buyers running AI jobs on public content.
     A batch auction runs at most every ${m.interval} seconds, when a selling site's reader is ready to lend while bids are open.
     Everyone pays the same clearing price. ${m.fee ? `The fee is ${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% of each sale.` : 'Buyers pay the sites directly, and no fee is taken.'}</p>
+    <p class="live-status" id="m-live"></p>
     <div class="card">
       <h2>Last price</h2>
-      <p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
-      <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour.
-      Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>
+      <div id="m-price"></div>
       <div id="charts"></div>
-      ${(m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
-        ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : ''}
+      <div id="m-markets"></div>
     </div>
     <div class="card" id="provide"><h2>Provide capacity</h2>${signedIn ? '<p class="small muted">Loading…</p>'
       : '<p class="small">Computers, browsers and sites can process the work of open bids. <a href="/login" data-nav>Log in</a> to connect a computer or to sell a site\'s idle capacity.</p>'}</div>
     <div class="card">
       <h2>Order book</h2>
       <p class="small muted">Open orders, grouped by price per reference hour. Participants are not identified.</p>
-      ${bookChart(bids, asks)}
-      ${waiting ? `<div class="notice small"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
-        A trade also needs capacity online: a reader of a selling site, or a computer of a selling organization. None is lending at the moment.</div>` : ''}
-      <details><summary class="small">Show as a table</summary>
-      <table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
-        <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
-        <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table></details>
+      <div id="m-book"></div>
+      <div id="m-auctions"></div>
+      <details><summary class="small">Show as a table</summary><div id="m-book-table"></div></details>
     </div>
     ${(m.places as any[] | undefined)?.length ? `<div class="card">
       <h2>Take part from a browser</h2>
@@ -368,8 +359,7 @@ export async function marketPage(ui: Ui, signedIn = false) {
     </div>` : ''}
     <div class="card">
       <h2>Latest work</h2>
-      ${(m.latest as any[] | undefined)?.length ? `<table><tr><th>Time</th><th>Market</th><th>Done by</th><th>Work</th><th>Price /h</th></tr>${(m.latest as any[]).slice(0, 10).map(f => `<tr><td>${new Date(f.at).toLocaleTimeString()}</td><td>${label(f.market)}</td><td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td>${f.referenceSeconds.toFixed(1)} s</td><td>${usd(f.usdPerHour)}</td></tr>`).join('')}</table>`
-        : '<p class="small muted">No work has been completed recently.</p>'}
+      <div id="m-latest"></div>
     </div>
     <div class="card">
       <h2>Recent trades</h2>
@@ -378,11 +368,41 @@ export async function marketPage(ui: Ui, signedIn = false) {
           trades.map(t => [new Date(t.hour).toISOString(), markets.get(t.market)?.model ?? t.market, t.referenceSeconds, t.usd, t.usdPerHour]), 'pagewatt-market-trades.csv')}
         <p class="small muted">Each row becomes a receipt signed by PageWatt once its hour closes.</p>`
         : `<p class="small muted">No trades have been recorded. Trades take place when bids are open and readers of selling sites are lending.</p>`}
-      ${recent.length ? `<h3>Latest auctions</h3><table><tr><th>Time</th><th>Price /h</th><th>Traded</th><th>Wanted</th><th>Offered</th></tr>
-        ${recent.map(r => `<tr><td>${new Date(r.interval * m.interval * 1000).toLocaleTimeString()}</td><td>${usd(r.usdPerHour)}</td>
-          <td>${r.tradedSeconds.toFixed(0)} s</td><td>${r.demandSeconds.toFixed(0)} s</td><td>${r.supplySeconds.toFixed(0)} s</td></tr>`).join('')}</table>` : ''}
     </div>`;
+  let before: any = null, move = '';
+  /** The parts that change between auctions, drawn again on every reading (open tooltips are left alone). */
+  const paint = () => {
+    for (const x of m.markets as any[]) markets.set(x.market, { task: x.task, model: x.model });
+    const bids = m.book.bids as any[], asks = m.book.asks as any[];
+    const bestBid = Math.max(0, ...bids.map(b => b.usdPerHour)), bestAsk = Math.min(Infinity, ...asks.map(a => a.usdPerHour));
+    const waiting = bids.length > 0 && asks.length > 0 && bestBid >= bestAsk && asks.every(a => !a.forecastSeconds);
+    const set = (id: string, html: string) => { const el = document.getElementById(id); if (el && !el.querySelector('.slot:hover')) el.innerHTML = html; };
+    move = priceMove(before?.usdPerReferenceHour, m.usdPerReferenceHour) || move;
+    set('m-price', `<p class="price">${m.usdPerReferenceHour === null ? '<span class="muted">No trade yet</span>' : `${usd(m.usdPerReferenceHour, 2)}${move} <span class="small muted">per ${term('reference-hour', 'reference hour')}</span>`}</p>
+      <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour.
+      Last 24 h: ${(m.last24h.referenceHours as number).toFixed(3)} reference hours traded for ${usd(m.last24h.usd, 4)}.</p>`);
+    set('m-markets', (m.markets as any[]).length ? `<table><tr><th>Market</th><th>Model</th><th>Price per unit</th><th>Open bids</th></tr>
+        ${(m.markets as any[]).map(x => `<tr><td>${esc(x.task)}</td><td class="small">${esc(x.model)}</td><td>${x.usdPerUnit === null ? '—' : `${usd(x.usdPerUnit, 4)} per ${esc(x.unit)}`}</td><td>${x.bids}</td></tr>`).join('')}</table>` : '');
+    set('m-book', bookChart(bids, asks, m.usdPerReferenceHour) + (waiting ? `<div class="notice small"><b>No trade is taking place at present.</b> The prices are compatible, since a buyer offers up to ${usd(bestBid)} and a site sells from ${usd(bestAsk)}.
+        A trade also needs capacity online: a reader of a selling site, or a computer of a selling organization. None is lending at the moment.</div>` : ''));
+    set('m-auctions', auctionStrip(m.recent ?? [], m.interval));
+    set('m-book-table', `<table><tr><th>Bids: buyers pay up to</th><th>Asks: sites sell from</th></tr>
+        <tr><td>${bids.map(b => `<b>${usd(b.usdPerHour)}</b> · ${label(b.market)} · ${b.orders} order${b.orders > 1 ? 's' : ''}${b.wantSeconds ? ` · ${b.wantSeconds} s wanted` : ''}${b.standing ? ' · PageWatt' : ''}`).join('<br>') || '<span class="muted">No open bid</span>'}</td>
+        <td>${asks.map(a => `<b>${usd(a.usdPerHour)}</b> · ${a.sellers} site${a.sellers > 1 ? 's' : ''}${a.forecastSeconds ? ` · ${a.forecastSeconds} s expected` : ''}`).join('<br>') || '<span class="muted">No selling site</span>'}</td></tr></table>`);
+    const seen = before?.latest?.[0]?.at ?? Infinity;
+    set('m-latest', (m.latest as any[] | undefined)?.length ? `<table><tr><th>Time</th><th>Market</th><th>Done by</th><th>Work</th><th>Price /h</th></tr>${(m.latest as any[]).slice(0, 10).map(f => `<tr${f.at > seen ? ' class="fresh"' : ''}><td>${new Date(f.at).toLocaleTimeString()}</td><td>${label(f.market)}</td><td>${f.by === 'computer' ? 'A connected computer' : 'A reader of a site'}</td><td>${f.referenceSeconds.toFixed(1)} s</td><td>${usd(f.usdPerHour)}</td></tr>`).join('')}</table>`
+        : '<p class="small muted">No work has been completed recently.</p>');
+    before = m;
+  };
+  paint();
   marketCharts(document.getElementById('charts')!, async range => api('GET', `/market/history?range=${range}`));
+  const live = liveStatus(document.getElementById('m-live')!);
+  live.ok();
+  const timer = setInterval(async () => {
+    if (!document.getElementById('m-live')) return clearInterval(timer); // another page is shown
+    if (document.hidden) return;
+    try { m = await api('GET', '/market'); paint(); live.ok(); } catch { live.fail(); }
+  }, m.interval * 1000);
   const provide = document.getElementById('provide')!;
   if (signedIn) await provideCard(ui, provide);
   if (location.hash === '#provide') provide.scrollIntoView({ block: 'start' });
