@@ -8,7 +8,7 @@ import type { Ui } from './buy.ts';
 export interface Speedrun { id: string; job: string; state: string; usdPerHour: number; unit: string | null; usdPerUnit: number | null; budgetUsd: number; spentUsd: number; deadline: number | null; created: number }
 interface Totals { referenceHours: number; usd: number; feeUsd: number; netUsd: number }
 export interface SiteMarket {
-  sell: { usdPerHour: number | null; auto?: boolean; askUsdPerHour?: number | null };
+  sell: { usdPerHour: number | null; auto?: boolean; maxUsdPerHour?: number | null; askUsdPerHour?: number | null };
   fee: number;
   lastUsdPerHour: number | null;
   markets: Array<{ market: string; model: string; task: string; unit: string; unitSeconds: number | null; bids: number }>;
@@ -46,7 +46,7 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
       You earn the clearing price${m.fee ? ` minus the platform fee (${(m.fee * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%)` : ', paid to you directly by each buyer'}. Selling comes first;
       what no buyer takes goes to your choice above (bank or stop). Readers are told about it in the consent banner.</p>
       <p>${reserve === null ? '<span class="badge">not selling</span>' : m.sell.auto
-        ? `<span class="badge ok">selling</span> at an automatic price${m.sell.askUsdPerHour != null ? ` (<b>${usd(m.sell.askUsdPerHour, 3)}</b> now)` : ''}, never below <b>${usd(reserve, 2)}</b> per ${term('reference-hour', 'reference hour')}`
+        ? `<span class="badge ok">selling</span> at an automatic price${m.sell.askUsdPerHour != null ? ` (<b>${usd(m.sell.askUsdPerHour, 3)}</b> now)` : ''}, between <b>${usd(reserve, 2)}</b> and ${m.sell.maxUsdPerHour != null ? `<b>${usd(m.sell.maxUsdPerHour, 2)}</b>` : 'no maximum'} per ${term('reference-hour', 'reference hour')}`
         : `<span class="badge ok">selling</span> at <b>${usd(reserve, 2)}</b> or more per ${term('reference-hour', 'reference hour')}`}</p>
       ${equivalents.length ? `<p class="small muted">In the markets open now, that is:<br>${equivalents.join('<br>')}</p>` : ''}
       <p class="small">Last ${term('clearing-price', 'clearing price')}: ${m.lastUsdPerHour === null ? '<span class="muted">no trade yet since the market last started</span>'
@@ -54,14 +54,16 @@ export function sellCard(ui: Ui, m: SiteMarket): string {
       <form class="row" id="sell-form">
         <label>${m.sell.auto ? 'Minimum price' : 'Lowest price'} <input type="number" name="price" min="0.001" max="100" step="0.001" required value="${reserve ?? m.lastUsdPerHour ?? 0.04}" class="w-price"> USD per ${term('reference-hour', 'reference hour')}</label>
         <label class="small"><input type="checkbox" name="auto" ${m.sell.auto ? 'checked' : ''}> Automatic price</label>
+        <label class="small">up to <input type="number" name="max" min="0.001" max="100" step="0.001" value="${m.sell.maxUsdPerHour ?? ''}" placeholder="no maximum" class="w-price"> USD</label>
         <button class="primary">${reserve === null ? 'Start selling' : 'Save'}</button>
         ${reserve === null ? '' : '<button type="button" class="danger" id="sell-stop">Stop selling</button>'}
       </form>
       <div id="sell-msg"></div>
       <p class="small muted">A reference hour is a standard unit of GPU work: what a typical laptop graphics chip does in an hour; faster devices do more in an hour.
       Your price is a floor: you are paid the clearing price, never less than it.
-      With an automatic price, the site asks 5% below the recent market price, never more than the best open bid and never less than the price above,
-      so it earns more while buyers want more capacity than is offered.</p>
+      With an automatic price, the price entered is a minimum and the site may also set a maximum. The price starts 5% below the recent market price
+      and moves after each auction: up toward the best open bid when all the capacity offered was sold, and down toward the bids waiting below it when
+      nothing was sold. It never leaves the range and is never above the best bid the site can serve.</p>
     </div>`;
 }
 
@@ -102,8 +104,10 @@ export function bindSell(ui: Ui, site: string, m: SiteMarket, reload: () => void
   if (form) form.onsubmit = async e => {
     e.preventDefault();
     const price = Number((form.elements.namedItem('price') as HTMLInputElement).value);
-    const auto = (form.elements.namedItem('auto') as HTMLInputElement).checked;
-    try { await ui.api('PUT', `/me/sites/${site}/sell`, { usdPerHour: price, auto }); reload(); }
+    const auto = (form.elements.namedItem('auto') as HTMLInputElement).checked, maxText = (form.elements.namedItem('max') as HTMLInputElement).value;
+    const maxUsdPerHour = auto && maxText ? Number(maxText) : null;
+    if (maxUsdPerHour !== null && !(maxUsdPerHour > price)) { msg('<div class="error">The maximum must be above the minimum.</div>'); return; }
+    try { await ui.api('PUT', `/me/sites/${site}/sell`, { usdPerHour: price, auto, maxUsdPerHour }); reload(); }
     catch (x) { msg(`<div class="error">${ui.esc((x as Error).message)}</div>`); }
   };
   const stop = document.getElementById('sell-stop');

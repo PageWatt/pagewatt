@@ -80,8 +80,8 @@ const DEFAULT_TAB_LIMIT = TAB_LIMIT_CENTS * 10_000_000;
 /** SQL condition: a bid that is not a house bid. */
 const NOT_HOUSE = 'id NOT IN (SELECT bid FROM house)';
 
-export interface BidRow { id: string; owner: string; site: string; job: string; market: string; price: number; budget: number; spent: number; deadline: number | null; state: string; created: number; info: string | null }
-export interface NewBid { owner: string; site: string; job: string; market: string; price: number; budget: number; deadline?: number | null; info?: unknown; /** The organization that pays. */ payer?: string }
+export interface BidRow { id: string; owner: string; site: string; job: string; market: string; price: number; budget: number; spent: number; deadline: number | null; state: string; created: number; info: string | null; min?: number | null; cur?: number | null }
+export interface NewBid { owner: string; site: string; job: string; market: string; price: number; budget: number; deadline?: number | null; info?: unknown; /** The organization that pays. */ payer?: string; /** Automatic bid: the lowest price it starts from (price is then its maximum). */ min?: number | null }
 export interface Claim { id: string; bid: string; site: string; job: string; limit: number }
 export interface HouseBid extends BidRow { daily: number; day: number; template: string }
 /** Trades per hour and market: work (millicredits), what buyers paid (nano-dollars), the average price (µUSD per reference hour). */
@@ -95,7 +95,7 @@ export const RANGES = {
 export type Range = keyof typeof RANGES;
 /** Work done in one period: by task, and the part done by connected computers (the rest by readers of sites). */
 /** A seller: reserve (µUSD per reference hour) is its price, or its minimum with automatic pricing (auto = 1). */
-interface SellerRow { site: string; reserve: number; auto: number }
+interface SellerRow { site: string; reserve: number; auto: number; max?: number | null; cur?: number | null }
 /** Automatic prices ask this much below the recent market price. */
 export const AUTO_DISCOUNT = 0.05;
 export interface HistoryPoint { at: number; work: number; amount: number; price: number; lo: number; hi: number; tasks: Record<string, number>; computers: number }
@@ -132,7 +132,10 @@ export class Market {
   constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
     for (const q of SCHEMA) this.sql.exec(q);
     // Automatic price (sellers): the reserve is then the minimum, and the ask follows the market (askOf).
-    try { this.sql.exec('ALTER TABLE sellers ADD COLUMN auto INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
+    // Price ranges (adapt): a seller's maximum and current ask; a buyer's minimum (its price is the maximum) and current bid.
+    for (const q of ['ALTER TABLE sellers ADD COLUMN auto INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE sellers ADD COLUMN max INTEGER', 'ALTER TABLE sellers ADD COLUMN cur INTEGER',
+      'ALTER TABLE bids ADD COLUMN min INTEGER', 'ALTER TABLE bids ADD COLUMN cur INTEGER']) { try { this.sql.exec(q); } catch { /* already there */ } }
+    this.autoDefaults();
     const kept = this.sql.exec<{ n: number; price: number | null; volume: number; demand: number; supply: number; wanted: string }>('SELECT * FROM auctions ORDER BY n DESC LIMIT 60');
     this.recent = kept.map(({ wanted: _, ...r }) => r);
     if (kept[0]) this.wanted = new Map(Object.entries(JSON.parse(kept[0].wanted) as Record<string, number>));
@@ -213,8 +216,9 @@ export class Market {
 
   placeBid(b: NewBid): string {
     const id = crypto.randomUUID();
-    this.sql.exec(`INSERT INTO bids (id, owner, site, job, market, price, budget, deadline, state, created, info) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
-      id, b.owner, b.site, b.job, b.market, Math.round(b.price), Math.round(b.budget), b.deadline ?? null, this.now(), b.info === undefined ? null : JSON.stringify(b.info));
+    this.sql.exec(`INSERT INTO bids (id, owner, site, job, market, price, budget, deadline, state, created, info, min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+      id, b.owner, b.site, b.job, b.market, Math.round(b.price), Math.round(b.budget), b.deadline ?? null, this.now(), b.info === undefined ? null : JSON.stringify(b.info),
+      b.min != null && b.min > 0 && b.min < b.price ? Math.round(b.min) : null);
     if (b.payer) this.setPayer(id, b.payer);
     this.bookCache = null;
     return id;
@@ -286,22 +290,25 @@ export class Market {
    * price, with `reserve` as the minimum (askOf). Left out, a seller keeps its choice; a new one gets automatic pricing
    * if it is PageWatt's own (its demo sites, and the sites and computers of the owner's organizations).
    */
-  setSeller(site: string, reserve: number | null, auto?: boolean) {
+  setSeller(site: string, reserve: number | null, auto?: boolean, max?: number | null) {
     if (reserve === null) this.sql.exec('DELETE FROM sellers WHERE site = ?', site);
     else {
       const a = auto ?? (this.sql.exec<{ auto: number }>('SELECT auto FROM sellers WHERE site = ?', site)[0]?.auto === 1 || (!this.sql.exec('SELECT 1 FROM sellers WHERE site = ?', site).length && this.isOwnSeller(site)));
-      this.sql.exec('INSERT INTO sellers (site, reserve, auto) VALUES (?, ?, ?) ON CONFLICT (site) DO UPDATE SET reserve = excluded.reserve, auto = excluded.auto', site, Math.round(reserve), a ? 1 : 0);
+      // max: the highest an automatic price goes (left out: kept; null: none). A new range starts again from the market.
+      const top = max === undefined ? this.sql.exec<{ max: number | null }>('SELECT max FROM sellers WHERE site = ?', site)[0]?.max ?? null : max === null || !(max > reserve) ? null : Math.round(max);
+      this.sql.exec('INSERT INTO sellers (site, reserve, auto, max, cur) VALUES (?, ?, ?, ?, NULL) ON CONFLICT (site) DO UPDATE SET reserve = excluded.reserve, auto = excluded.auto, max = excluded.max, cur = CASE WHEN sellers.reserve = excluded.reserve AND sellers.max IS excluded.max THEN sellers.cur ELSE NULL END',
+        site, Math.round(reserve), a ? 1 : 0, top);
     }
     this.bookCache = null;
   }
-  seller(site: string): { site: string; reserve: number | null; auto: boolean; ask: number | null; forecast: number } | undefined {
-    const row = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers WHERE site = ?', site)[0];
-    return row ? { site, reserve: row.reserve, auto: row.auto === 1, ask: this.askOf(row, this.bestBids()), forecast: this.forecast.get(site) ?? 0 } : undefined;
+  seller(site: string): { site: string; reserve: number | null; auto: boolean; max: number | null; ask: number | null; forecast: number } | undefined {
+    const row = this.sql.exec<SellerRow>('SELECT site, reserve, auto, max, cur FROM sellers WHERE site = ?', site)[0];
+    return row ? { site, reserve: row.reserve, auto: row.auto === 1, max: row.max ?? null, ask: this.askOf(row, this.bestBids()), forecast: this.forecast.get(site) ?? 0 } : undefined;
   }
   /** Every seller with its minimum (reserve), automatic pricing and the price it asks now, cheapest first. */
-  sellersView(): Array<{ site: string; reserve: number; auto: boolean; ask: number }> {
+  sellersView(): Array<{ site: string; reserve: number; auto: boolean; max: number | null; ask: number }> {
     const open = this.bestBids();
-    return this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers').map(s => ({ site: s.site, reserve: s.reserve, auto: s.auto === 1, ask: this.askOf(s, open) })).sort((a, b) => a.ask - b.ask);
+    return this.sql.exec<SellerRow>('SELECT site, reserve, auto, max, cur FROM sellers').map(s => ({ site: s.site, reserve: s.reserve, auto: s.auto === 1, max: s.max ?? null, ask: this.askOf(s, open) })).sort((a, b) => a.ask - b.ask);
   }
   /** PageWatt's own inventory: its demo sites, and the sites and computers of the owner's organizations. */
   private isOwnSeller(site: string): boolean {
@@ -316,19 +323,71 @@ export class Market {
   /** Open bids' current prices and sites (a seller never trades with its own site's bids). */
   private bestBids(): Array<{ site: string; price: number }> { return this.openBids().map(b => ({ site: b.site, price: this.livePrice(b) })); }
   /**
-   * What a seller asks now. With automatic pricing: 5% below the median price of the last 30 auctions that traded
-   * (else the last price), never above the best open bid it could serve, never below its minimum (reserve). The price
-   * thus rises while buyers want more than is offered, and falls back while capacity goes unsold.
+   * After each auction, automatic prices move toward what it showed, each inside its own range. A seller that sold all
+   * it offered moves a quarter of the way up to the best bid it could serve; one that sold nothing while lower bids were
+   * waiting moves halfway down to the best of them. A buyer that got all it wanted moves a quarter of the way down to
+   * the clearing price; one that did not moves halfway up to the cheapest seller it could reach, or 5% up when sellers
+   * were in reach but their capacity went to a buyer paying as much or more. Scarce capacity alone does not raise it. A price within 1% of its target takes the target.
+   */
+  private adapt(bids: Array<{ id: string; price: number; qty: number; site: string; wants: boolean }>, asks: Array<{ id: string; price: number; qty: number }>,
+    gotBids: Map<string, number>, gotAsks: Map<string, number>, clearing: number | null) {
+    const toward = (cur: number, target: number, share: number) => {
+      const next = Math.round(cur + (target - cur) * share);
+      return Math.abs(target - next) <= cur * 0.01 ? target : next;
+    };
+    for (const s of this.sql.exec<SellerRow>('SELECT site, reserve, auto, max, cur FROM sellers WHERE auto = 1')) {
+      const a = asks.find(x => x.id === s.site);
+      if (!a || a.qty <= 0) continue; // nothing offered: nothing learned
+      const sold = gotAsks.get(s.site) ?? 0, cur = a.price, hi = s.max ?? Infinity;
+      const serve = bids.filter(b => b.site !== s.site && b.wants).map(b => b.price);
+      let next = cur;
+      if (sold >= a.qty) {
+        const up = Math.min(hi, Math.max(0, ...serve));
+        if (up > cur) next = Math.min(up, Math.max(toward(cur, up, 0.25), Math.round(cur * 1.01)));
+      } else if (sold === 0) {
+        const below = serve.filter(p => p < cur && p >= s.reserve);
+        if (below.length) next = toward(cur, Math.max(...below), 0.5);
+      }
+      next = Math.min(hi, Math.max(s.reserve, next));
+      if (next !== s.cur) { this.sql.exec('UPDATE sellers SET cur = ? WHERE site = ?', next, s.site); this.bookCache = null; }
+    }
+    for (const b of bids) {
+      if (!b.wants) continue;
+      const row = this.bid(b.id), r = row ? this.bidRange(row) : null;
+      if (!row || !r || r.house) continue; // a house bid already follows its own backlog
+      const got = gotBids.get(b.id) ?? 0, cur = b.price;
+      const reach = asks.filter(a => a.id !== b.site && a.qty > 0).map(a => a.price);
+      let next = cur;
+      if (b.qty > 0 && got >= b.qty) { if (clearing !== null && clearing < cur) next = toward(cur, Math.max(r.min, clearing), 0.25); }
+      else {
+        const above = reach.filter(p => p > cur && p <= r.max);
+        if (above.length) next = toward(cur, Math.min(...above), 0.5);
+        // Sellers in reach, but their capacity went to a buyer paying at least as much: outbid it, 5% at a time.
+        else if (reach.some(p => p <= cur) && bids.some(o => o.id !== b.id && o.price >= cur && (gotBids.get(o.id) ?? 0) > 0)) next = Math.round(cur * 1.05);
+      }
+      next = Math.min(r.max, Math.max(r.min, next));
+      if (next !== row.cur) { this.sql.exec('UPDATE bids SET cur = ? WHERE id = ?', next, b.id); this.bookCache = null; }
+    }
+  }
+
+  /**
+   * What a seller asks now. A fixed price is the reserve. An automatic price stays between the seller's minimum
+   * (reserve) and its maximum, if any. It starts 5% below the median price of the last 30 auctions that traded (else
+   * the last price), then moves after each auction (adapt), and it is never above the best open bid it could serve.
    */
   askOf(s: SellerRow, bids: Array<{ site: string; price: number }>): number {
     if (s.auto !== 1) return s.reserve;
+    const best = Math.max(0, ...bids.filter(b => b.site !== s.site).map(b => b.price));
+    if (s.cur != null) { // moved by adapt after each auction; never above the best bid it can serve now, so it never misses a sale
+      const ask = best > 0 ? Math.min(s.cur, best) : s.cur;
+      return Math.min(s.max ?? Infinity, Math.max(s.reserve, ask));
+    }
     const traded = this.recent.filter(r => r.volume > 0 && r.price !== null).slice(0, 30).map(r => r.price!).sort((a, b) => a - b);
     const ref = traded.length ? traded[traded.length >> 1]! : this.lastPrice();
-    if (ref === null) return s.reserve;
+    if (ref === null) return s.reserve; // no market yet: the minimum
     let ask = Math.round(ref * (1 - AUTO_DISCOUNT));
-    const best = Math.max(0, ...bids.filter(b => b.site !== s.site).map(b => b.price));
     if (best > 0) ask = Math.min(ask, best);
-    return Math.max(s.reserve, ask);
+    return Math.min(s.max ?? Infinity, Math.max(s.reserve, ask));
   }
 
   /** An idle visitor of a selling site asked for work: counts toward the site's supply forecast (in memory). */
@@ -354,9 +413,8 @@ export class Market {
     const n = this.interval();
     if (this.alloc.n === n) return null;
     this.expire();
-    this.autoDefaults();
     const open = this.bestBids();
-    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers');
+    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto, max, cur FROM sellers');
     // Supply forecast: a moving average of idle requests per interval, fading over intervals without an auction.
     const fade = 0.7 ** Math.min(50, this.lastAuction < 0 ? 1 : n - this.lastAuction);
     for (const s of sellers) {
@@ -387,7 +445,9 @@ export class Market {
       }
       // Nothing here can run it (see confirm): it must not hold capacity that other bids could use.
       if (qty > 0 && asks.every(a => a.qty <= 0 || a.price > b.price || a.id === b.site || this.isUnfit(b.id, a.id))) qty = 0;
-      return { id: b.id, price: b.price, qty, fleet };
+      // wants: work it would take at a reachable price (a bid priced below every seller gets qty 0 but still wants).
+      const wants = affordable >= 1000 && (remaining.get(b.id) ?? 0) - out > 0 && (pace === null || qty > 0 || pace.lot >= Math.min(pace.enough, affordable));
+      return { id: b.id, price: b.price, qty, fleet, site: b.site, wants };
     });
     const own = (id: string) => this.direct && this.paysNobody(id);
     const c = clear(bids.filter(b => !own(b.id)), asks);
@@ -420,6 +480,7 @@ export class Market {
     for (const b of bids) { const a = this.alloc.bids.get(b.id); if (a && b.fleet !== undefined) a.fleet = b.fleet; }
     this.recent.unshift({ n, price: c.price, volume: 0, demand: total(bids), supply: total(asks) });
     this.wanted = new Map(bids.filter(b => b.qty > 0).map(b => [b.id, b.qty]));
+    this.adapt(bids, asks, c.bids, c.asks, c.price);
     this.recent.length = Math.min(this.recent.length, 60);
     this.sql.exec('INSERT OR REPLACE INTO auctions (n, price, volume, demand, supply, wanted) VALUES (?, ?, 0, ?, ?, ?)', n, c.price, total(bids), total(asks), JSON.stringify(Object.fromEntries(this.wanted)));
     if (this.recent.length === 60) this.sql.exec('DELETE FROM auctions WHERE n < ?', this.recent[59]!.n);
@@ -451,8 +512,19 @@ export class Market {
    * little work is waiting, 30 points more for each hour's worth waiting, up to 175%. It falls again as work is done.
    */
   livePrice(b: BidRow): number {
+    const r = this.bidRange(b);
+    if (r === null) return b.price;
+    return r.house ? r.start : Math.min(r.max, Math.max(r.min, b.cur ?? r.start));
+  }
+  /**
+   * The range an automatic bid moves in (adapt), or null for a fixed bid. A buyer that set a minimum moves between it
+   * and its price, starting at the minimum. A house bid moves between 85% and 175% of its base price, starting from its
+   * backlog: 85% when little work is waiting, 30 points more for each hour's worth waiting.
+   */
+  private bidRange(b: BidRow): { min: number; max: number; start: number; house?: boolean } | null {
     const pace = this.housePace(b);
-    return pace === null ? b.price : Math.round(b.price * (0.85 + 0.3 * Math.min(3, pace.waiting)) / 1000) * 1000;
+    if (pace !== null) return { min: Math.round(b.price * 0.85), max: Math.round(b.price * 1.75), start: Math.round(b.price * (0.85 + 0.3 * Math.min(3, pace.waiting)) / 1000) * 1000, house: true };
+    return b.min != null ? { min: b.min, max: b.price, start: b.min } : null;
   }
   private isUnfit(bid: string, seller: string): boolean { return (this.unfit.get(`${bid} ${seller}`) ?? 0) > this.now(); }
 
@@ -707,7 +779,7 @@ export class Market {
     const bidLevels = [...byLevel.values()].sort((x, y) => y.price - x.price);
     // Asks at the price each seller asks now (automatic prices follow the market); auto: how many of a level's sellers.
     const levels = new Map<number, { price: number; n: number; supply: number; auto: number }>(), open = this.bestBids();
-    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers').map(s => ({ site: s.site, reserve: this.askOf(s, open), min: s.reserve, auto: s.auto === 1 })); // reserve: the ask now
+    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto, max, cur FROM sellers').map(s => ({ site: s.site, reserve: this.askOf(s, open), min: s.reserve, auto: s.auto === 1 })); // reserve: the ask now
     for (const s of sellers) {
       const l = levels.get(s.reserve) ?? { price: s.reserve, n: 0, supply: 0, auto: 0 };
       l.n++; l.supply += Math.round(this.forecast.get(s.site) ?? 0); if (s.auto) l.auto++;

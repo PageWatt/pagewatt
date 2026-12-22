@@ -62,7 +62,7 @@ async function placeBid(env: Env, o: OrderRow, buyer: Buyer): Promise<string | n
   if (!spec) return null;
   await queue(env, buyer.site).setJobState(o.job, 'active');
   await syncOwnPayer(env, o.owner);
-  return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, payer: o.owner, site: buyer.site, job: o.job, market: o.market, price: o.price, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
+  return marketDO(env).placeBid({ owner: `buyer:${o.owner}`, payer: o.owner, site: buyer.site, job: o.job, market: o.market, price: o.price, min: (JSON.parse(o.checks) as { min?: number }).min ?? null, budget: o.budget, deadline: o.deadline, info: bidInfo(spec) });
 }
 
 /** Stops an order: its bid (if any) and its job. */
@@ -80,10 +80,10 @@ async function orderView(env: Env, buyers: Buyers, o: OrderRow, full = false) {
     o.bid ? marketDO(env).bid(o.bid) : Promise.resolve(null),
     buyer ? queue(env, buyer.site).status(o.job) : Promise.resolve(null)
   ]);
-  const checks = JSON.parse(o.checks) as { flags: string[]; pages: unknown[]; personalData: unknown[] };
+  const checks = JSON.parse(o.checks) as { flags: string[]; pages: unknown[]; personalData: unknown[]; min?: number };
   return {
     id: o.id, name: o.name, state: o.state, note: o.note, created: o.created, decided: o.decided,
-    market: o.market, usdPerHour: o.price / 1e6, budgetUsd: o.budget / 1e9, deadline: o.deadline, inputs: o.inputs,
+    market: o.market, usdPerHour: o.price / 1e6, minUsdPerHour: checks.min === undefined ? null : checks.min / 1e6, nowUsdPerHour: bid && bid.state === 'open' ? bid.now / 1e6 : null, budgetUsd: o.budget / 1e9, deadline: o.deadline, inputs: o.inputs,
     bid: bid ? { id: bid.id, state: bid.state, spentUsd: bid.spent / 1e9 } : null,
     job: { site: buyer?.site, id: o.job, status, results: buyer ? `/v1/sites/${buyer.site}/jobs/${o.job}/results` : null },
     flags: checks.flags,
@@ -204,7 +204,7 @@ export async function buyRoutes(req: Request, env: Env, owners: Owners, parts: s
         id: crypto.randomUUID(), owner: buyer.owner, kid: key.kid, sha256: '', signature: r.signature, text: r.order, job: created.id, bid: null,
         market: marketId(spec), name: spec.name, price: checks.price, budget: Math.round(o.bid.budgetUsd * 1e9),
         deadline: o.bid.deadline ? Date.parse(o.bid.deadline) : null, inputs: o.from ? 0 : o.inputs.length, state: review ? 'review' : 'live',
-        checks: JSON.stringify({ flags: checks.flags, pages: checks.pages, personalData: checks.personalData }),
+        checks: JSON.stringify({ flags: checks.flags, pages: checks.pages, personalData: checks.personalData, ...(checks.min ? { min: checks.min } : {}) }),
         sample: JSON.stringify(o.from ? [{ ref: 'from', input: JSON.stringify(o.from).slice(0, 400) }] : o.inputs.slice(0, 5).map(x => ({ ref: x.ref, input: x.input.slice(0, 400) }))),
         note: null, created: 0, decided: null
       };

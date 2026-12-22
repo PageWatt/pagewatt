@@ -39,6 +39,8 @@ export interface Checks {
   flags: string[];
   personalData: PersonalDataFinding[];
   pages: Array<{ url: string; status: number | null; textFound: boolean | null }>;
+  /** An automatic bid's lowest price, µUSD per reference hour (price is then its highest). */
+  min?: number;
 }
 
 export type FetchPage = (url: string) => Promise<{ status: number; text: string } | null>;
@@ -98,6 +100,8 @@ export async function checkOrder(o: BuyOrder, state: BuyerState, now: number, fe
   const price = typeof b.usdPerHour === 'number' ? Math.round(b.usdPerHour * 1e6) : seconds && typeof b.usdPerUnit === 'number' ? Math.round(b.usdPerUnit * 1e6 * 3600 / seconds) : NaN;
   if (!(price > 0) || price > 100e6) c.errors.push('bid: a price above 0 and at most $100 per reference hour');
   else c.price = price;
+  const min = typeof b.minUsdPerHour === 'number' ? Math.round(b.minUsdPerHour * 1e6) : seconds && typeof b.minUsdPerUnit === 'number' ? Math.round(b.minUsdPerUnit * 1e6 * 3600 / seconds) : null;
+  if (min !== null) { if (!(min > 0) || !(min < price)) c.errors.push('bid: the minimum must be above 0 and below the price'); else c.min = min; }
   const limit = BUDGET_LIMIT[state === 'trusted' ? 'trusted' : 'new'];
   if (b.budgetUsd > limit) c.errors.push(`bid.budgetUsd: at most $${limit} per order${state === 'trusted' ? '' : ' until your account is trusted'}`);
   if (b.deadline && Date.parse(b.deadline) <= now) c.errors.push('bid.deadline: a future date');

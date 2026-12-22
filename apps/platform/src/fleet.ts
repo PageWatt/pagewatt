@@ -16,7 +16,7 @@
 //   POST   /v1/me/fleet/rotate                   {version, wraps: [{device, epk, wrapped}]} for every active device fleet.admin
 //   POST   /v1/me/fleet/token                    {device, contributor} → {token, expires}                     fleet.enroll
 //   POST   /v1/me/fleet/devices/:id/secret       pair a device enrolled for another app (overnight) → {secret}  own device
-//   PUT    /v1/me/fleet/settings                 {idle: idle|sell, usdPerHour?, auto?}                   fleet.admin
+//   PUT    /v1/me/fleet/settings                 {idle: idle|sell, usdPerHour?, auto?, maxUsdPerHour?}   fleet.admin
 //   GET    /v1/me/fleet/jobs[/:id[/results|/duplicates]] fleet.view;  POST /v1/me/fleet/jobs {spec, inputs}           fleet.jobs
 //   POST   /v1/me/fleet/jobs/:id/(pause|resume|cancel)                                                       fleet.jobs
 // Device routes (Authorization: Fleet <token>): POST /v1/fleet/lease, POST /v1/fleet/submit, POST /v1/fleet/keys
@@ -310,7 +310,7 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
     });
     // Selling: the minimum (or fixed) price, automatic pricing, and what the computers ask now.
     const sold = s.idle === 'sell' ? await env.MARKET.get(env.MARKET.idFromName('global')).seller(s.site).catch(() => undefined) : undefined;
-    const sell = sold && sold.reserve !== null ? { usdPerHour: sold.reserve / 1e6, auto: sold.auto, askUsdPerHour: sold.ask === null ? null : sold.ask / 1e6 } : null;
+    const sell = sold && sold.reserve !== null ? { usdPerHour: sold.reserve / 1e6, auto: sold.auto, maxUsdPerHour: sold.max === null ? null : sold.max / 1e6, askUsdPerHour: sold.ask === null ? null : sold.ask / 1e6 } : null;
     return json({
       enabled: !!env.FLEET_SECRET, idle: s.idle, sell, keyVersion: s.key_version, rotationDue: !!s.rotate, site: s.site,
       devices: list, online: list.filter(d => d.online).length, doneLastHour: stats.doneLastHour, jobs
@@ -382,7 +382,7 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
   }
   if (sub === 'settings' && req.method === 'PUT') {
     const no = need('fleet.admin'); if (no) return no;
-    const b = await body<{ idle?: string; usdPerHour?: number; auto?: boolean }>(req);
+    const b = await body<{ idle?: string; usdPerHour?: number; auto?: boolean; maxUsdPerHour?: number | null }>(req);
     if (b?.idle !== 'idle' && b?.idle !== 'sell') return fail(400, 'idle: idle (default) or sell');
     if (b.idle === 'sell' && (typeof b.usdPerHour !== 'number' || !(b.usdPerHour > 0) || b.usdPerHour > 100)) return fail(400, 'usdPerHour: your reserve price per reference hour (above 0, at most 100)');
     const unpaid = b.idle === 'sell' ? await sellProblem(env, me.org) : null;
@@ -390,7 +390,8 @@ export async function fleetMemberRoutes(req: Request, env: Env, db: Db, me: Me, 
     const s = await fleet.settings(me.org);
     await fleet.setIdle(me.org, b.idle);
     // Selling: the fleet's pseudo site becomes a market seller (open-level jobs only); earnings go to the organization.
-    await env.MARKET.get(env.MARKET.idFromName('global')).setSeller(s.site, b.idle === 'sell' ? Math.round(b.usdPerHour! * 1e6) : null, typeof b.auto === 'boolean' ? b.auto : undefined);
+    await env.MARKET.get(env.MARKET.idFromName('global')).setSeller(s.site, b.idle === 'sell' ? Math.round(b.usdPerHour! * 1e6) : null, typeof b.auto === 'boolean' ? b.auto : undefined,
+      typeof b.maxUsdPerHour === 'number' && b.maxUsdPerHour > 0 && b.maxUsdPerHour <= 100 ? Math.round(b.maxUsdPerHour * 1e6) : b.maxUsdPerHour === null ? null : undefined);
     if (b.idle === 'sell') await syncSeller(env, s.site);
     return json({ ok: true, idle: b.idle });
   }

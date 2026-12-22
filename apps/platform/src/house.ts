@@ -9,7 +9,7 @@
 //            job: a finished or running open job of the site (default: its latest search index). A finished
 //            job starts a new round at once. org: who pays (default: the organization that owns the site).
 //   DELETE /v1/admin/house/bids/:id        cancels it
-//   PUT    /v1/admin/house/asks/:site      {usdPerHour: number | null, auto?}  the site's reserve, its minimum when auto (default true); null: stop selling
+//   PUT    /v1/admin/house/asks/:site      {usdPerHour: number | null, auto?, maxUsdPerHour?}  the reserve, the minimum when auto (default true); null: stop selling
 //
 // usdPerHour is a house bid's base price: what it offers follows its backlog, from 85% to 175% (Market.livePrice).
 // A house bid never closes on its own: its budget renews each UTC day (at auction time) and its job gets a
@@ -77,7 +77,7 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
         };
       })),
       // usdPerHour: the minimum; with automatic pricing (auto) the site asks askUsdPerHour now, following the market.
-      asks: view.sellers.map(s => ({ site: s.site, usdPerHour: s.reserve / 1e6, auto: s.auto, askUsdPerHour: s.ask / 1e6 })),
+      asks: view.sellers.map(s => ({ site: s.site, usdPerHour: s.reserve / 1e6, auto: s.auto, maxUsdPerHour: s.max === null ? null : s.max / 1e6, askUsdPerHour: s.ask / 1e6 })),
       howToTrade: 'Trades happen when a reader of a selling site lends (for example: open demo.pagewatt.com, accept, and keep the tab visible for a minute).'
     });
   }
@@ -114,9 +114,10 @@ export async function houseRoutes(req: Request, env: Env, db: Db, parts: string[
     if (!SITE_ID.test(id)) return fail(400, 'site: invalid');
     const reserve = input.usdPerHour, auto = input.auto === undefined ? true : input.auto === true; // PageWatt's own sites follow the market unless told otherwise
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > MAX_USD_PER_HOUR)) return fail(400, `usdPerHour: above 0 and at most ${MAX_USD_PER_HOUR}, or null to stop selling`);
-    await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6), auto);
+    const max = typeof input.maxUsdPerHour === 'number' && typeof reserve === 'number' && input.maxUsdPerHour > reserve && input.maxUsdPerHour <= MAX_USD_PER_HOUR ? Math.round(input.maxUsdPerHour * 1e6) : null;
+    await m.setSeller(id, reserve === null ? null : Math.round(reserve * 1e6), auto, max);
     if (reserve !== null) await syncSeller(env, id);
-    await log(reserve === null ? 'house.ask.cancel' : 'house.ask.place', id, { usdPerHour: reserve, auto });
+    await log(reserve === null ? 'house.ask.cancel' : 'house.ask.place', id, { usdPerHour: reserve, auto, maxUsdPerHour: max === null ? null : max / 1e6 });
     return json({ ok: true, site: id, usdPerHour: reserve, auto, note: 'Lease servers pick up a new reserve within a minute.' });
   }
   return fail(404, 'not found');

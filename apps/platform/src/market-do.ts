@@ -41,11 +41,11 @@ export class MarketDO extends DurableObject<Env> {
 
   placeBid(b: NewBid) { return this.market.placeBid(b); }
   cancelBid(id: string) { return this.market.cancelBid(id); }
-  bid(id: string): (Omit<BidRow, 'info'> & { info: BidInfo | null; receipts: Array<{ receipt: Receipt; signature: string | null }> }) | null {
+  bid(id: string): (Omit<BidRow, 'info'> & { info: BidInfo | null; now: number; receipts: Array<{ receipt: Receipt; signature: string | null }> }) | null {
     const b = this.market.bid(id);
-    return b ? { ...b, info: b.info ? JSON.parse(b.info) as BidInfo : null, receipts: this.market.receipts({ bid: id }, 200) } : null;
+    return b ? { ...b, now: this.market.livePrice(b), info: b.info ? JSON.parse(b.info) as BidInfo : null, receipts: this.market.receipts({ bid: id }, 200) } : null;
   }
-  setSeller(site: string, reserve: number | null, auto?: boolean) { this.market.setSeller(site, reserve, auto); }
+  setSeller(site: string, reserve: number | null, auto?: boolean, max?: number | null) { this.market.setSeller(site, reserve, auto, max); }
   seller(site: string) { return this.market.seller(site) ?? null; }
   sellerReceipts(site: string) { return this.market.receipts({ seller: site }, 200); }
   receiptsFrom(hour: number, limit = 1000) { return this.market.receiptsFrom(hour, limit); }
@@ -53,7 +53,7 @@ export class MarketDO extends DurableObject<Env> {
   /** A site's market page in the dashboard, in one call: reserve, earnings, receipts, its own bids. */
   siteMarket(site: string) {
     return {
-      reserve: this.market.seller(site)?.reserve ?? null, auto: this.market.seller(site)?.auto ?? false, ask: this.market.seller(site)?.ask ?? null, fee: this.market.fee(), last: this.market.lastPrice(),
+      reserve: this.market.seller(site)?.reserve ?? null, auto: this.market.seller(site)?.auto ?? false, max: this.market.seller(site)?.max ?? null, ask: this.market.seller(site)?.ask ?? null, fee: this.market.fee(), last: this.market.lastPrice(),
       totals: this.market.sellerTotals(site), receipts: this.market.receipts({ seller: site }, 100),
       bids: this.market.bidsOf(`site:${site}`, 50).map(b => ({ ...b, info: b.info ? JSON.parse(b.info) as BidInfo : null })),
       work: this.openWork()

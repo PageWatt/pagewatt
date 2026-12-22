@@ -333,15 +333,17 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   // Selling idle capacity in the market: a reserve in USD per reference hour (GPU-hour of the reference laptop), or null to stop.
   if (what === 'sell' && req.method === 'PUT') {
     const no = need('site.manage'); if (no) return no;
-    const input = await body<{ usdPerHour?: number | null; auto?: boolean }>(req), reserve = input?.usdPerHour;
+    const input = await body<{ usdPerHour?: number | null; auto?: boolean; maxUsdPerHour?: number | null }>(req), reserve = input?.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > 100)) return fail(400, 'usdPerHour: a price above 0 and at most 100, or null to stop selling');
     if (input?.auto !== undefined && typeof input.auto !== 'boolean') return fail(400, 'auto: true (the price follows the market, usdPerHour is the minimum) or false');
+    const max = input?.maxUsdPerHour;
+    if (max !== undefined && max !== null && (typeof max !== 'number' || typeof reserve !== 'number' || !(max > reserve) || max > 100)) return fail(400, 'maxUsdPerHour: above usdPerHour and at most 100, or null for no maximum');
     const unpaid = reserve !== null ? await sellProblem(env, site.org) : null;
     if (unpaid) return fail(409, unpaid);
-    await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6), input?.auto);
+    await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6), input?.auto, max === undefined ? undefined : max === null ? null : Math.round(max * 1e6));
     if (reserve !== null) await syncSeller(env, site.id);
     sellCache.delete(site.id);
-    await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : input?.auto ? `automatic price, at least $${reserve} per reference hour` : `reserve $${reserve} per reference hour`);
+    await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : input?.auto ? `automatic price, $${reserve}${typeof max === 'number' ? ` to $${max}` : ' or more'} per reference hour` : `reserve $${reserve} per reference hour`);
     return json({ ok: true, usdPerHour: reserve, auto: input?.auto ?? null });
   }
   if (what === 'receipts' && req.method === 'GET') return json({ receipts: await marketDO(env).sellerReceipts(site.id) });

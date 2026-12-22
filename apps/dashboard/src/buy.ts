@@ -144,6 +144,7 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
         <textarea name="inputs" rows="4" class="mono" style="margin-top:6px" placeholder='{"ref": "https://www.gutenberg.org/ebooks/98", "input": "It was the best of times…"}'></textarea>
         <div class="row">
           <label>Max price <input type="number" name="price" step="any" min="0" required class="w-price"> <span class="small muted" id="unit"></span> ${term('market-unit', 'units?')}</label>
+          <label title="With a minimum, the bid starts there and rises toward the max price only while it misses work, then falls back while it gets all it wants.">Min price (automatic, optional) <input type="number" name="minprice" step="any" min="0" class="w-price"></label>
           <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
@@ -228,7 +229,7 @@ function wireNewOrder(ui: Ui, presets: any[]) {
         v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
         job: promptJob(composer, isPrompt(), model && !isPrompt() ? { ...p.job, runtime: model.runtime, model: model.model } : p.job, el('name').value, origins),
         inputs,
-        bid: { usdPerUnit: Number(el('price').value), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
+        bid: { usdPerUnit: Number(el('price').value), ...(el('minprice').value ? { minUsdPerUnit: Number(el('minprice').value) } : {}), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
       };
       out('<div class="notice">Signing, then checking the sources (a few seconds)…</div>');
       const signed = await signOrder(order, key.privateJwk);
@@ -256,7 +257,7 @@ export async function orderPage(ui: Ui, id: string) {
     <div class="card">
       <table>
         <tr><th>Progress</th><td><div class="bar"><i style="width:${pct}%"></i></div><span class="small muted">${st ? `${st.done} of ${st.tasks} tasks · ${st.verified ?? 0} double-checked` : '—'}</span></td></tr>
-        <tr><th>Bid</th><td>up to ${usd(o.usdPerHour, 2)} per reference hour${o.bid ? ` · ${esc(BID[o.bid.state] ?? o.bid.state)}` : ''}</td></tr>
+        <tr><th>Bid</th><td>${o.minUsdPerHour != null ? `automatic, ${usd(o.minUsdPerHour, 3)} to ${usd(o.usdPerHour, 3)}${o.nowUsdPerHour != null ? `, bidding ${usd(o.nowUsdPerHour, 3)} now` : ''}` : `up to ${usd(o.usdPerHour, 2)}`} per reference hour${o.bid ? ` · ${esc(BID[o.bid.state] ?? o.bid.state)}` : ''}</td></tr>
         <tr><th>Spent</th><td>${usd(o.bid?.spentUsd ?? 0, 6)} of ${usd(o.budgetUsd)}</td></tr>
         <tr><th>Deadline</th><td>${when(o.deadline)}</td></tr>
         <tr><th>Market</th><td><code class="small">${esc(o.market)}</code></td></tr>

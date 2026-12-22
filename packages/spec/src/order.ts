@@ -33,7 +33,12 @@ export interface BuyOrder {
   inputs: OrderInput[];
   /** Instead of inputs: a sitemap, URLs or a list file the platform reads (see OrderSource). */
   from?: OrderSource;
-  bid: { usdPerUnit?: number; usdPerHour?: number; budgetUsd: number; deadline?: string };
+  /**
+   * The price is the most the buyer pays. With a minimum (minUsdPerUnit or minUsdPerHour, below the price) the bid is
+   * automatic: it starts at the minimum and moves inside that range after each auction, up while it misses work and
+   * down while it gets all it wants.
+   */
+  bid: { usdPerUnit?: number; usdPerHour?: number; minUsdPerUnit?: number; minUsdPerHour?: number; budgetUsd: number; deadline?: string };
 }
 
 export interface SignedOrder { order: string; signature: string }
@@ -90,6 +95,7 @@ export function orderProblems(o: unknown): string[] {
   else {
     if (typeof b.usdPerUnit !== 'number' && typeof b.usdPerHour !== 'number') p.push('bid: usdPerUnit (per market unit) or usdPerHour (per reference hour)');
     if (typeof b.budgetUsd !== 'number' || !(b.budgetUsd > 0)) p.push('bid.budgetUsd: a positive amount');
+    for (const k of ['minUsdPerUnit', 'minUsdPerHour']) if (b[k] !== undefined && (typeof b[k] !== 'number' || !((b[k] as number) > 0))) p.push(`bid.${k}: a positive price, below the bid's price`);
     if (b.deadline !== undefined && (typeof b.deadline !== 'string' || Number.isNaN(Date.parse(b.deadline)))) p.push('bid.deadline: an ISO date');
   }
   return p;

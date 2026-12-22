@@ -16,11 +16,11 @@ const example = (name: string): JobSpec => JSON.parse(readFileSync(join(import.m
 const DAY = 86_400_000;
 
 /** A market with demo selling at $0.05 and a house bid on a tales job at $0.10, $1 a day. */
-function setup(daily = 1e9) {
+function setup(daily = 1e9, auto?: boolean) {
   const clock = { t: 1_800_000_000_000 - (1_800_000_000_000 % DAY) + 3_600_000 }; // 01:00 UTC
   const sql = memorySql();
   const m = new Market(sql, () => clock.t);
-  m.setSeller('demo-pagewatt-com', 50_000);
+  m.setSeller('demo-pagewatt-com', 50_000, auto ?? false); // fixed unless a test is about automatic prices
   const bid = m.placeHouseBid({ owner: 'buyer:org-owner', site: 'tales-pagewatt-com', job: 'round-1', market: 'feature-extraction@x', price: 100_000 }, daily, 'template');
   /** Runs the next interval's auction for a demo reader. */
   const tick = (remaining = 1e9) => { clock.t += AUCTION_SECONDS * 1000; m.observe('demo-pagewatt-com'); return m.auction(new Map([[bid, remaining]]), 'demo-pagewatt-com'); };
@@ -325,7 +325,8 @@ describe('house bid checks', () => {
 
 describe('automatic prices', () => {
   it("are on by default for PageWatt's own sellers, off for others, and kept when the minimum changes", () => {
-    const { m } = setup();
+    const { m } = setup(1e9, undefined);
+    m.setSeller('demo-pagewatt-com', null); m.setSeller('demo-pagewatt-com', 50_000);
     expect(m.seller('demo-pagewatt-com')).toMatchObject({ reserve: 50_000, auto: true });
     m.setSeller('example-org', 70_000);
     expect(m.seller('example-org')).toMatchObject({ auto: false, ask: 70_000 });
@@ -337,7 +338,7 @@ describe('automatic prices', () => {
   });
 
   it('ask 5% below the recent market price, never above the best bid, never below the minimum', () => {
-    const { m, tick } = setup();
+    const { m, tick } = setup(1e9, true);
     expect(m.seller('demo-pagewatt-com')!.ask).toBe(50_000); // no trade yet: the minimum
     for (let k = 0; k < 3; k++) { // three auctions that trade
       const price = tick()!.price!;
@@ -346,11 +347,46 @@ describe('automatic prices', () => {
       m.settle(`lease-${k}`, 1000);
       expect(price).toBeGreaterThan(0);
     }
-    const median = m.book().recent.filter(r => r.price !== null).map(r => r.price!).sort((a, b) => a - b)[1]!;
     const best = Math.max(...m.book().bids.map(b => b.price));
-    expect(m.seller('demo-pagewatt-com')!.ask).toBe(Math.max(50_000, Math.min(Math.round(median * 0.95), best)));
-    expect(m.seller('demo-pagewatt-com')!.ask).toBeGreaterThan(50_000); // it rose with the market
+    const ask = m.seller('demo-pagewatt-com')!.ask!;
+    expect(ask).toBeGreaterThan(50_000); // it sold all it offered, so it rose toward the bids
+    expect(ask).toBeLessThanOrEqual(best);
     m.setSeller('demo-pagewatt-com', 200_000); // a minimum above the market: the minimum wins
     expect(m.seller('demo-pagewatt-com')!.ask).toBe(200_000);
+  });
+});
+
+describe('price ranges', () => {
+  it("move a buyer's automatic bid up from its minimum while it misses work, never past its maximum", () => {
+    const clock = { t: 1_800_000_000_000 }, m = new Market(memorySql(), () => clock.t);
+    m.setSeller('example-org', 90_000, false); // a fixed seller at $0.09
+    const bid = m.placeBid({ owner: 'buyer:b', site: 'buyer-site', job: 'j', market: 'feature-extraction@x', price: 120_000, min: 40_000, budget: 1e9 });
+    const live = () => m.livePrice(m.bid(bid)!);
+    expect(live()).toBe(40_000);
+    for (let k = 0; k < 8; k++) { clock.t += AUCTION_SECONDS * 1000; m.observe('example-org'); m.auction(new Map([[bid, 1e9]]), 'example-org'); }
+    expect(live()).toBe(90_000); // it reached the seller and stopped there
+    expect(live()).toBeLessThanOrEqual(120_000);
+  });
+
+  it('outbid a buyer that takes the scarce capacity, up to the maximum and no further', () => {
+    const clock = { t: 1_800_000_000_000 }, m = new Market(memorySql(), () => clock.t);
+    m.setSeller('example-org', 50_000, false);
+    const rival = m.placeBid({ owner: 'buyer:r', site: 'rival-site', job: 'r', market: 'feature-extraction@x', price: 100_000, budget: 1e9 });
+    const bid = m.placeBid({ owner: 'buyer:b', site: 'buyer-site', job: 'j', market: 'feature-extraction@x', price: 110_000, min: 50_000, budget: 1e9 });
+    for (let k = 0; k < 30; k++) { clock.t += AUCTION_SECONDS * 1000; m.observe('example-org'); m.auction(new Map([[bid, 1e9], [rival, 1e9]]), 'example-org'); }
+    const live = m.livePrice(m.bid(bid)!);
+    expect(live).toBeGreaterThan(100_000); // above the rival
+    expect(live).toBeLessThanOrEqual(110_000); // never past its maximum
+  });
+
+  it("move a seller's automatic price down toward waiting bids when nothing sells, and keep it inside its range", () => {
+    const clock = { t: 1_800_000_000_000 }, m = new Market(memorySql(), () => clock.t);
+    m.setSeller('example-org', 30_000, true, 200_000);
+    m.placeBid({ owner: 'buyer:b', site: 'buyer-site', job: 'j', market: 'feature-extraction@x', price: 60_000, budget: 1e9 });
+    const sql = (m as unknown as { sql: { exec: (q: string, ...a: unknown[]) => unknown } }).sql;
+    sql.exec('UPDATE sellers SET cur = 150000 WHERE site = ?', 'example-org'); // it had risen in a busier market
+    expect(m.seller('example-org')!.ask).toBe(60_000); // never above the best bid it can serve
+    m.setSeller('example-org', 30_000, true, 50_000); // a lower maximum: the ask follows it
+    expect(m.seller('example-org')!.ask).toBeLessThanOrEqual(50_000);
   });
 });

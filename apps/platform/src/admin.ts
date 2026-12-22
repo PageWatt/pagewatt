@@ -240,7 +240,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
         book: { bids: v.book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n })), asks: v.book.asks.map(x => ({ usdPerHour: x.price / 1e6, sellers: x.n, forecastSeconds: Math.round(x.supply / 1000) })) },
         recent: v.book.recent.map(r => ({ interval: r.n, at: r.n * 10_000, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / 1000, demandSeconds: r.demand / 1000, supplySeconds: r.supply / 1000 })),
         bids: v.bids.map(b => ({ id: b.id, owner: b.owner, buyer: who(b.owner), site: b.site, job: b.job, market: b.market, task: b.task, model: b.model, state: b.state, usdPerHour: b.price / 1e6, budgetUsd: b.budget / 1e9, spentUsd: b.spent / 1e9, deadline: b.deadline, created: b.created })),
-        sellers: v.sellers.map(s => ({ site: s.site, domain: domains.get(s.site) ?? null, usdPerHour: s.reserve / 1e6, auto: s.auto, askUsdPerHour: s.ask / 1e6 })),
+        sellers: v.sellers.map(s => ({ site: s.site, domain: domains.get(s.site) ?? null, usdPerHour: s.reserve / 1e6, auto: s.auto, maxUsdPerHour: s.max === null ? null : s.max / 1e6, askUsdPerHour: s.ask / 1e6 })),
         hours: v.hours.map(h => ({ hour: h.hour * 1000, referenceSeconds: h.work / 1000, usd: h.amount / 1e9, feeUsd: h.fee / 1e9 })),
         // Money as the market knows it (sales). Stripe charges and payouts: GET /v1/admin/money.
         money: {
