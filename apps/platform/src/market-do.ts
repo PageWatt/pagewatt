@@ -36,7 +36,7 @@ export class MarketDO extends DurableObject<Env> {
   // ---- Admin console ----
   isPaused() { return this.paused; }
   setPaused(paused: boolean) { setMarketPaused(this.sql, paused); this.paused = paused; }
-  admin() { return { ...marketAdmin(this.sql, Date.now()), paused: this.paused, fee: this.market.fee(), book: this.market.book() }; }
+  admin() { return { ...marketAdmin(this.sql, Date.now()), sellers: this.market.sellersView(), paused: this.paused, fee: this.market.fee(), book: this.market.book() }; }
   day(day: string) { return marketDay(this.sql, day); }
 
   placeBid(b: NewBid) { return this.market.placeBid(b); }
@@ -45,7 +45,7 @@ export class MarketDO extends DurableObject<Env> {
     const b = this.market.bid(id);
     return b ? { ...b, info: b.info ? JSON.parse(b.info) as BidInfo : null, receipts: this.market.receipts({ bid: id }, 200) } : null;
   }
-  setSeller(site: string, reserve: number | null) { this.market.setSeller(site, reserve); }
+  setSeller(site: string, reserve: number | null, auto?: boolean) { this.market.setSeller(site, reserve, auto); }
   seller(site: string) { return this.market.seller(site) ?? null; }
   sellerReceipts(site: string) { return this.market.receipts({ seller: site }, 200); }
   receiptsFrom(hour: number, limit = 1000) { return this.market.receiptsFrom(hour, limit); }
@@ -53,7 +53,7 @@ export class MarketDO extends DurableObject<Env> {
   /** A site's market page in the dashboard, in one call: reserve, earnings, receipts, its own bids. */
   siteMarket(site: string) {
     return {
-      reserve: this.market.seller(site)?.reserve ?? null, fee: this.market.fee(), last: this.market.lastPrice(),
+      reserve: this.market.seller(site)?.reserve ?? null, auto: this.market.seller(site)?.auto ?? false, ask: this.market.seller(site)?.ask ?? null, fee: this.market.fee(), last: this.market.lastPrice(),
       totals: this.market.sellerTotals(site), receipts: this.market.receipts({ seller: site }, 100),
       bids: this.market.bidsOf(`site:${site}`, 50).map(b => ({ ...b, info: b.info ? JSON.parse(b.info) as BidInfo : null })),
       work: this.openWork()

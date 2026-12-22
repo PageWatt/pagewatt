@@ -594,7 +594,7 @@ async function marketPage() {
     ${h ? housePanel(h) : ''}
     ${panel('Open bids', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(open), ['No open bids', 'Approved orders place their bid here.']), { flush: true, hint: 'Kill a bid from the review queue (orders) or block the buyer' })}
     <div class="grid two">
-      ${panel('Selling sites', table(['Site', ['Reserve / ref. h', 'r']], (m.sellers as Any[]).map(s => [siteLink(s.site, s.domain), usd(s.usdPerHour, 3)]), ['No site is selling']), { flush: true })}
+      ${panel('Selling sites', table(['Site', ['Asks now / ref. h', 'r'], 'Price'], (m.sellers as Any[]).map(s => [siteLink(s.site, s.domain), usd(s.askUsdPerHour ?? s.usdPerHour, 3), s.auto ? `Automatic<span class="sub">minimum ${usd(s.usdPerHour, 3)}</span>` : 'Fixed']), ['No site is selling']), { flush: true })}
       ${panel('Recent auctions', table(['Time', ['Price', 'r'], ['Traded', 'r'], ['Demand', 'r'], ['Supply', 'r']], (m.recent as Any[]).slice(0, 10).map(r => [time(r.at), r.usdPerHour === null ? '<span class="faint">no trade</span>' : usd(r.usdPerHour, 3), durText(r.tradedSeconds), durText(r.demandSeconds), durText(r.supplySeconds)]), ['No auction since the market object started']), { flush: true, hint: 'In memory only' })}
     </div>
     ${panel('Closed bids (latest 50)', table(['Bid', 'Buyer', 'State', ['Price / ref. h', 'r'], ['Spent', 'r'], ['Budget', 'r'], 'Used', 'Placed'], bidRows(closed), ['No closed bids']), { flush: true })}`;
@@ -611,11 +611,11 @@ function housePanel(h: Any) {
     `${esc(b.payer.name ?? '')}<span class="sub mono">${esc(b.payer.org)}</span>`,
     usd(b.usdPerHour, 3), `${usd(b.today.spentUsd)} / ${usd(b.dailyUsd)}`,
     `<button class="ghost-danger" data-house-cancel="${esc(b.id)}">Cancel</button>`]);
-  const asks = (h.asks as Any[]).map(a => [siteLink(a.site), usd(a.usdPerHour, 3), `<button class="ghost-danger" data-house-unask="${esc(a.site)}">Stop selling</button>`]);
+  const asks = (h.asks as Any[]).map(a => [siteLink(a.site), usd(a.askUsdPerHour ?? a.usdPerHour, 3), a.auto ? `Automatic<span class="sub">minimum ${usd(a.usdPerHour, 3)}</span>` : 'Fixed', `<button class="ghost-danger" data-house-unask="${esc(a.site)}">Stop selling</button>`]);
   return `<div class="grid two">
     ${panel('House bids', table(['Bid', 'Site and round', 'Payer', ['Price / ref. h', 'r'], ['Today', 'r'], ''], bids, ['No house bid', 'Place one so the public book always shows a buyer.']),
       { flush: true, actions: '<button data-house-bid class="primary">Place house bid</button>', foot: 'Standing bids of PageWatt. They run only on sites of the same organization or of the platform, so no money is owed. Work on other sites uses exchange credits. The budget renews each UTC day.' })}
-    ${panel('House asks (selling sites)', table(['Site', ['Reserve / ref. h', 'r'], ''], asks, ['No site is selling']),
+    ${panel('House asks (selling sites)', table(['Site', ['Asks now / ref. h', 'r'], 'Price', ''], asks, ['No site is selling']),
       { flush: true, actions: '<button data-house-ask>Set reserve</button>', foot: esc(h.howToTrade) })}
   </div>`;
 }
@@ -636,10 +636,11 @@ function wireHouse() {
   $app.querySelector<HTMLButtonElement>('[data-house-ask]')?.addEventListener('click', async () => {
     const c = await confirmAction({ title: 'Set a selling site\'s reserve', confirm: 'Save reserve', note: true,
       body: `<p class="muted">The site sells its idle readers' capacity at this reserve or above. It must not be the house bid's site.</p>
-        ${field('site', 'Selling site', 'demo-pagewatt-com')}${field('usdPerHour', 'Reserve, USD per reference hour', '0.05', 'number')}` });
+        ${field('site', 'Selling site', 'demo-pagewatt-com')}${field('usdPerHour', 'Reserve (the minimum with an automatic price), USD per reference hour', '0.05', 'number')}
+        <div class="field"><label><input id="auto" type="checkbox" checked> Automatic price: 5% below the recent market price, never above the best open bid, never below the reserve</label></div>` });
     if (!c) return;
     const f = c.fields as Record<string, string>;
-    try { await api('PUT', `/house/asks/${encodeURIComponent(f.site!)}`, { usdPerHour: Number(f.usdPerHour), note: c.note }); toast('Reserve saved.'); void route(); }
+    try { await api('PUT', `/house/asks/${encodeURIComponent(f.site!)}`, { usdPerHour: Number(f.usdPerHour), auto: (c.fields as Record<string, unknown>).auto === true, note: c.note }); toast('Reserve saved.'); void route(); }
     catch (e) { toast((e as Error).message, true); }
   });
   $app.querySelectorAll<HTMLButtonElement>('[data-house-cancel]').forEach(b => { b.onclick = () => act(

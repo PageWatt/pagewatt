@@ -14,7 +14,7 @@ interface Market {
   markets: Array<{ market: string; task: string; model: string; unit: string; usdPerUnit: number | null; bids: number }>;
   book: { bids: Array<{ market: string; usdPerHour: number; orders: number; standing?: number }>; asks: Array<{ usdPerHour: number; sellers: number; forecastSeconds?: number }> };
   latest?: Array<{ at: number; market: string; referenceSeconds: number; usd: number; usdPerHour: number; standing: boolean; by: 'computer' | 'site' }>;
-  places?: Array<{ name: string; url: string; usdPerHour: number }>;
+  places?: Array<{ name: string; url: string; usdPerHour: number; auto?: boolean }>;
   trades?: Array<{ hour: number; market: string; referenceSeconds: number; usd: number; usdPerHour: number }>;
   recent?: Array<{ interval: number; usdPerHour: number | null; tradedSeconds: number; demandSeconds: number; supplySeconds: number }>;
 }
@@ -60,7 +60,7 @@ function render(m: Market) {
 
   $('[data-places]')!.innerHTML = (m.places ?? []).map(p => {
     const open = [...new Set(bids.filter(b => b.usdPerHour >= p.usdPerHour).map(b => task(b.market)))];
-    return `<tr><td>${esc(p.name)}</td><td class="num">${usd(p.usdPerHour)}</td><td>${open.join(', ') || '<span class="muted">None at present</span>'}</td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the page</a></td></tr>`;
+    return `<tr><td>${esc(p.name)}</td><td class="num">${usd(p.usdPerHour)}${p.auto ? ' <span class="muted" title="Automatic price: it follows the market">auto</span>' : ''}</td><td>${open.join(', ') || '<span class="muted">None at present</span>'}</td><td><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the page</a></td></tr>`;
   }).join('') || '<tr><td colspan="4" class="muted">No page is selling at present.</td></tr>';
   const seen = before?.latest?.[0]?.at ?? Infinity;
   $('[data-latest]')!.innerHTML = (m.latest ?? []).slice(0, 15).map(f => `<tr${f.at > seen ? ' class="fresh"' : ''}><td>${new Date(f.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td><td>${task(f.market)}</td>

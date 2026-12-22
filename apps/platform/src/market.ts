@@ -94,6 +94,10 @@ export const RANGES = {
 } as const;
 export type Range = keyof typeof RANGES;
 /** Work done in one period: by task, and the part done by connected computers (the rest by readers of sites). */
+/** A seller: reserve (µUSD per reference hour) is its price, or its minimum with automatic pricing (auto = 1). */
+interface SellerRow { site: string; reserve: number; auto: number }
+/** Automatic prices ask this much below the recent market price. */
+export const AUTO_DISCOUNT = 0.05;
 export interface HistoryPoint { at: number; work: number; amount: number; price: number; lo: number; hi: number; tasks: Record<string, number>; computers: number }
 /** A price candle (µUSD per reference hour) over `step` seconds from `at`; work in millicredits. */
 export interface Candle { at: number; open: number; high: number; low: number; close: number; work: number }
@@ -127,6 +131,8 @@ export class Market {
 
   constructor(private sql: Sql, private now: () => number = Date.now, private direct = false) {
     for (const q of SCHEMA) this.sql.exec(q);
+    // Automatic price (sellers): the reserve is then the minimum, and the ask follows the market (askOf).
+    try { this.sql.exec('ALTER TABLE sellers ADD COLUMN auto INTEGER NOT NULL DEFAULT 0'); } catch { /* already there */ }
     const kept = this.sql.exec<{ n: number; price: number | null; volume: number; demand: number; supply: number; wanted: string }>('SELECT * FROM auctions ORDER BY n DESC LIMIT 60');
     this.recent = kept.map(({ wanted: _, ...r }) => r);
     if (kept[0]) this.wanted = new Map(Object.entries(JSON.parse(kept[0].wanted) as Record<string, number>));
@@ -275,15 +281,54 @@ export class Market {
   /** A house bid moves to its job's next round (the previous one is done). */
   rebind(bid: string, job: string) { this.sql.exec(`UPDATE bids SET job = ? WHERE id = ? AND state = 'open'`, job, bid); }
 
-  /** A site sells its idle visitors' capacity at `reserve` µUSD per reference hour, or stops (null). */
-  setSeller(site: string, reserve: number | null) {
+  /**
+   * A site sells its idle visitors' capacity at `reserve` µUSD per reference hour, or stops (null). auto: automatic
+   * price, with `reserve` as the minimum (askOf). Left out, a seller keeps its choice; a new one gets automatic pricing
+   * if it is PageWatt's own (its demo sites, and the sites and computers of the owner's organizations).
+   */
+  setSeller(site: string, reserve: number | null, auto?: boolean) {
     if (reserve === null) this.sql.exec('DELETE FROM sellers WHERE site = ?', site);
-    else this.sql.exec('INSERT INTO sellers (site, reserve) VALUES (?, ?) ON CONFLICT (site) DO UPDATE SET reserve = excluded.reserve', site, Math.round(reserve));
+    else {
+      const a = auto ?? (this.sql.exec<{ auto: number }>('SELECT auto FROM sellers WHERE site = ?', site)[0]?.auto === 1 || (!this.sql.exec('SELECT 1 FROM sellers WHERE site = ?', site).length && this.isOwnSeller(site)));
+      this.sql.exec('INSERT INTO sellers (site, reserve, auto) VALUES (?, ?, ?) ON CONFLICT (site) DO UPDATE SET reserve = excluded.reserve, auto = excluded.auto', site, Math.round(reserve), a ? 1 : 0);
+    }
     this.bookCache = null;
   }
-  seller(site: string): { site: string; reserve: number | null; forecast: number } | undefined {
-    const row = this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers WHERE site = ?', site)[0];
-    return row ? { ...row, forecast: this.forecast.get(site) ?? 0 } : undefined;
+  seller(site: string): { site: string; reserve: number | null; auto: boolean; ask: number | null; forecast: number } | undefined {
+    const row = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers WHERE site = ?', site)[0];
+    return row ? { site, reserve: row.reserve, auto: row.auto === 1, ask: this.askOf(row, this.bestBids()), forecast: this.forecast.get(site) ?? 0 } : undefined;
+  }
+  /** Every seller with its minimum (reserve), automatic pricing and the price it asks now, cheapest first. */
+  sellersView(): Array<{ site: string; reserve: number; auto: boolean; ask: number }> {
+    const open = this.bestBids();
+    return this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers').map(s => ({ site: s.site, reserve: s.reserve, auto: s.auto === 1, ask: this.askOf(s, open) })).sort((a, b) => a.ask - b.ask);
+  }
+  /** PageWatt's own inventory: its demo sites, and the sites and computers of the owner's organizations. */
+  private isOwnSeller(site: string): boolean {
+    return site in OWN_PAGES || this.sql.exec('SELECT 1 FROM seller_terms t JOIN own_payers o ON o.payer = t.org WHERE t.site = ?', site).length > 0;
+  }
+  /** Automatic pricing was turned on once for PageWatt's own sellers that existed before it (22 Dec 2026). */
+  private autoDefaults() {
+    if (this.sql.exec(`SELECT 1 FROM settings WHERE key = 'auto_own_sellers'`).length) return;
+    for (const s of this.sql.exec<{ site: string }>('SELECT site FROM sellers')) if (this.isOwnSeller(s.site)) this.sql.exec('UPDATE sellers SET auto = 1 WHERE site = ?', s.site);
+    this.sql.exec(`INSERT INTO settings (key, value) VALUES ('auto_own_sellers', '1')`);
+  }
+  /** Open bids' current prices and sites (a seller never trades with its own site's bids). */
+  private bestBids(): Array<{ site: string; price: number }> { return this.openBids().map(b => ({ site: b.site, price: this.livePrice(b) })); }
+  /**
+   * What a seller asks now. With automatic pricing: 5% below the median price of the last 30 auctions that traded
+   * (else the last price), never above the best open bid it could serve, never below its minimum (reserve). The price
+   * thus rises while buyers want more than is offered, and falls back while capacity goes unsold.
+   */
+  askOf(s: SellerRow, bids: Array<{ site: string; price: number }>): number {
+    if (s.auto !== 1) return s.reserve;
+    const traded = this.recent.filter(r => r.volume > 0 && r.price !== null).slice(0, 30).map(r => r.price!).sort((a, b) => a - b);
+    const ref = traded.length ? traded[traded.length >> 1]! : this.lastPrice();
+    if (ref === null) return s.reserve;
+    let ask = Math.round(ref * (1 - AUTO_DISCOUNT));
+    const best = Math.max(0, ...bids.filter(b => b.site !== s.site).map(b => b.price));
+    if (best > 0) ask = Math.min(ask, best);
+    return Math.max(s.reserve, ask);
   }
 
   /** An idle visitor of a selling site asked for work: counts toward the site's supply forecast (in memory). */
@@ -309,7 +354,9 @@ export class Market {
     const n = this.interval();
     if (this.alloc.n === n) return null;
     this.expire();
-    const sellers = this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers');
+    this.autoDefaults();
+    const open = this.bestBids();
+    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers');
     // Supply forecast: a moving average of idle requests per interval, fading over intervals without an auction.
     const fade = 0.7 ** Math.min(50, this.lastAuction < 0 ? 1 : n - this.lastAuction);
     for (const s of sellers) {
@@ -323,7 +370,7 @@ export class Market {
     // A bid whose money left can't buy one reference second at its limit is spent (house bids wait for the next day).
     for (const b of this.openBids())
       if (!this.isHouse(b.id) && b.budget - this.committed(b) < amountNano(1000, b.price)) this.sql.exec(`UPDATE bids SET state = 'spent' WHERE id = ?`, b.id);
-    const asks = sellers.map(s => ({ id: s.site, price: s.reserve, qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
+    const asks = sellers.map(s => ({ id: s.site, price: this.askOf(s, open), qty: Math.floor(this.forecast.get(s.site) ?? 0) }));
     const bids = this.openBids().map(row => ({ ...row, price: this.livePrice(row) })).map(b => {
       const affordable = Math.floor(Math.max(0, b.budget - this.committed(b)) * HOUR_MILLI / (b.price * 1000 || 1));
       const out = this.sql.exec<{ r: number | null }>('SELECT SUM(CASE WHEN lease IS NULL THEN reserved ELSE cost END) AS r FROM open_claims WHERE bid = ?', b.id)[0]!.r ?? 0;
@@ -658,15 +705,17 @@ export class Market {
       byLevel.set(key, l);
     }
     const bidLevels = [...byLevel.values()].sort((x, y) => y.price - x.price);
-    const levels = new Map<number, { price: number; n: number; supply: number }>();
-    for (const s of this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers')) {
-      const l = levels.get(s.reserve) ?? { price: s.reserve, n: 0, supply: 0 };
-      l.n++; l.supply += Math.round(this.forecast.get(s.site) ?? 0);
+    // Asks at the price each seller asks now (automatic prices follow the market); auto: how many of a level's sellers.
+    const levels = new Map<number, { price: number; n: number; supply: number; auto: number }>(), open = this.bestBids();
+    const sellers = this.sql.exec<SellerRow>('SELECT site, reserve, auto FROM sellers').map(s => ({ site: s.site, reserve: this.askOf(s, open), min: s.reserve, auto: s.auto === 1 })); // reserve: the ask now
+    for (const s of sellers) {
+      const l = levels.get(s.reserve) ?? { price: s.reserve, n: 0, supply: 0, auto: 0 };
+      l.n++; l.supply += Math.round(this.forecast.get(s.site) ?? 0); if (s.auto) l.auto++;
       levels.set(s.reserve, l);
     }
     const totals = this.sql.exec<{ work: number | null; amount: number | null }>('SELECT SUM(work) AS work, SUM(amount) AS amount FROM sales WHERE hour >= ?', this.hour() - 23 * 3600)[0]!;
     const trades = this.trades(168); // a week of hours: the market page charts the price
-    return { bids: bidLevels, sellers: this.sql.exec<{ site: string; reserve: number }>('SELECT site, reserve FROM sellers ORDER BY reserve'), asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 }, trades, lastTrade: trades[0]?.price ?? null };
+    return { bids: bidLevels, sellers: sellers.sort((a, b) => a.reserve - b.reserve), asks: [...levels.values()].sort((x, y) => x.price - y.price), day: { work: totals.work ?? 0, amount: totals.amount ?? 0 }, trades, lastTrade: trades[0]?.price ?? null };
   }
 
   /** Totals for checks: what buyers paid, the platform kept, and what the receipts say. */

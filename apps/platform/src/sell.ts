@@ -78,7 +78,8 @@ export async function sellRoutes(req: Request, env: Env, site: Site, parts: stri
     const latest = new Map<string, (typeof v.bids)[number]>();
     for (const b of v.bids) if (!latest.has(b.job)) latest.set(b.job, b);
     return json({
-      sell: { usdPerHour: v.reserve === null ? null : v.reserve / 1e6 },
+      // usdPerHour: the price, or the minimum with automatic pricing (auto); askUsdPerHour: what the site asks now.
+      sell: { usdPerHour: v.reserve === null ? null : v.reserve / 1e6, auto: v.auto ?? false, askUsdPerHour: v.ask == null ? null : v.ask / 1e6 },
       fee: v.fee,
       lastUsdPerHour: v.last === null ? null : v.last / 1e6,
       markets: [...markets.values()],

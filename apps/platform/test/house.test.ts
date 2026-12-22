@@ -322,3 +322,35 @@ describe('house bid checks', () => {
     expect(houseBidCheck({ ...ok, site: 'Bad Site' }, spec, { state: 'done' })).toMatchObject({ status: 400 });
   });
 });
+
+describe('automatic prices', () => {
+  it("are on by default for PageWatt's own sellers, off for others, and kept when the minimum changes", () => {
+    const { m } = setup();
+    expect(m.seller('demo-pagewatt-com')).toMatchObject({ reserve: 50_000, auto: true });
+    m.setSeller('example-org', 70_000);
+    expect(m.seller('example-org')).toMatchObject({ auto: false, ask: 70_000 });
+    m.setSeller('example-org', 70_000, true);
+    m.setSeller('example-org', 80_000); // a new minimum keeps the choice
+    expect(m.seller('example-org')).toMatchObject({ reserve: 80_000, auto: true });
+    m.setSeller('demo-pagewatt-com', 50_000, false);
+    expect(m.seller('demo-pagewatt-com')!.auto).toBe(false);
+  });
+
+  it('ask 5% below the recent market price, never above the best bid, never below the minimum', () => {
+    const { m, tick } = setup();
+    expect(m.seller('demo-pagewatt-com')!.ask).toBe(50_000); // no trade yet: the minimum
+    for (let k = 0; k < 3; k++) { // three auctions that trade
+      const price = tick()!.price!;
+      const c = m.claim('demo-pagewatt-com')!;
+      m.confirm(c.id, `lease-${k}`, 1000);
+      m.settle(`lease-${k}`, 1000);
+      expect(price).toBeGreaterThan(0);
+    }
+    const median = m.book().recent.filter(r => r.price !== null).map(r => r.price!).sort((a, b) => a - b)[1]!;
+    const best = Math.max(...m.book().bids.map(b => b.price));
+    expect(m.seller('demo-pagewatt-com')!.ask).toBe(Math.max(50_000, Math.min(Math.round(median * 0.95), best)));
+    expect(m.seller('demo-pagewatt-com')!.ask).toBeGreaterThan(50_000); // it rose with the market
+    m.setSeller('demo-pagewatt-com', 200_000); // a minimum above the market: the minimum wins
+    expect(m.seller('demo-pagewatt-com')!.ask).toBe(200_000);
+  });
+});

@@ -197,7 +197,7 @@ export function marketCharts(el: HTMLElement, load: (range: string) => Promise<M
   return draw;
 }
 
-interface Level { usdPerHour: number; market?: string; orders?: number; sellers?: number; standing?: number; wantSeconds?: number; forecastSeconds?: number }
+interface Level { usdPerHour: number; market?: string; orders?: number; sellers?: number; standing?: number; wantSeconds?: number; forecastSeconds?: number; auto?: number }
 interface Auction { interval: number; usdPerHour: number | null; tradedSeconds: number; demandSeconds: number; supplySeconds: number }
 
 /** A market's type of work in words ("Text generation"), from its id (task@model…). */
@@ -270,7 +270,8 @@ export function bookChart(bids: Level[], asks: Level[], last: number | null = nu
     const names = [...new Set(b.map(l => taskName(l.market ?? '')))].join(', '), own = b.some(l => l.standing);
     const orders = b.reduce((s, l) => s + (l.orders ?? 0), 0), sellers = a.reduce((s, l) => s + (l.sellers ?? 0), 0);
     const bidText = b.length ? `<span class="ladder-what">${esc(names)}${own ? ' <span class="ladder-own" title="A standing order of PageWatt for its own sites">PageWatt</span>' : ''} · </span>${bidWork ? `${secs(bw)} wanted` : `${orders} order${orders > 1 ? 's' : ''}`}` : '';
-    const askText = a.length ? `${sellers} site${sellers > 1 ? 's' : ''}${askWork ? ` · ${secs(aw)} offered` : ''}` : '';
+    const auto = a.reduce((s, l) => s + (l.auto ?? 0), 0);
+    const askText = a.length ? `${sellers} site${sellers > 1 ? 's' : ''}${auto ? ` <span class="ladder-own" title="${auto === sellers ? 'Automatic price' : `${auto} of them with an automatic price`}: it follows the market, never below the seller's minimum">auto</span>` : ''}${askWork ? ` · ${secs(aw)} offered` : ''}` : '';
     let line = '';
     if (!marked && p <= last!) { marked = true; if (p < last!) line = `<div class="ladder-last" role="row"><span>Last price ${usd(last!)}</span></div>`; }
     const isLast = last !== null && p === last;
@@ -284,7 +285,7 @@ export function bookChart(bids: Level[], asks: Level[], last: number | null = nu
     <div class="ladder-head"><span><i class="key bid"></i>Bids: buyers pay up to</span><span>Price per reference hour</span><span><i class="key ask"></i>Asks: sites sell from</span></div>
     ${rows}
   </div>
-  <p class="small muted ladder-note">${bidWork || askWork ? 'Bars show the work wanted and offered at the last auction, in time of the reference device.' : 'Bars show the number of orders and selling sites.'} Participants are not identified; PageWatt's own standing orders are marked.</p>`;
+  <p class="small muted ladder-note">${bidWork || askWork ? 'Bars show the work wanted and offered at the last auction, in time of the reference device.' : 'Bars show the number of orders and selling sites.'} Participants are not identified; PageWatt's own standing orders are marked, and so are automatic prices (auto), which follow the market.</p>`;
 }
 
 /**

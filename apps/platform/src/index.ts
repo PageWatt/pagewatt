@@ -333,15 +333,16 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   // Selling idle capacity in the market: a reserve in USD per reference hour (GPU-hour of the reference laptop), or null to stop.
   if (what === 'sell' && req.method === 'PUT') {
     const no = need('site.manage'); if (no) return no;
-    const reserve = (await body<{ usdPerHour?: number | null }>(req))?.usdPerHour;
+    const input = await body<{ usdPerHour?: number | null; auto?: boolean }>(req), reserve = input?.usdPerHour;
     if (reserve !== null && (typeof reserve !== 'number' || !(reserve > 0) || reserve > 100)) return fail(400, 'usdPerHour: a price above 0 and at most 100, or null to stop selling');
+    if (input?.auto !== undefined && typeof input.auto !== 'boolean') return fail(400, 'auto: true (the price follows the market, usdPerHour is the minimum) or false');
     const unpaid = reserve !== null ? await sellProblem(env, site.org) : null;
     if (unpaid) return fail(409, unpaid);
-    await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6));
+    await marketDO(env).setSeller(site.id, reserve === null ? null : Math.round(reserve * 1e6), input?.auto);
     if (reserve !== null) await syncSeller(env, site.id);
     sellCache.delete(site.id);
-    await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : `reserve $${reserve} per reference hour`);
-    return json({ ok: true, usdPerHour: reserve });
+    await audit(env, req, me, 'site.sell', site.domain, reserve === null ? 'stopped selling' : input?.auto ? `automatic price, at least $${reserve} per reference hour` : `reserve $${reserve} per reference hour`);
+    return json({ ok: true, usdPerHour: reserve, auto: input?.auto ?? null });
   }
   if (what === 'receipts' && req.method === 'GET') return json({ receipts: await marketDO(env).sellerReceipts(site.id) });
 
@@ -802,11 +803,12 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       interval: 10, fee: book.fee, usdPerReferenceHour: last === null ? null : last / 1e6,
       markets: [...markets.values()],
       // standing: how many of a level's orders are PageWatt's own standing bids (house.ts), said as such.
-      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0, wantSeconds: b.want === undefined ? null : Math.round(b.want / MILLI) })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI) })) },
+      book: { bids: book.bids.map(b => ({ market: b.market, usdPerHour: b.price / 1e6, orders: b.n, standing: b.house ?? 0, wantSeconds: b.want === undefined ? null : Math.round(b.want / MILLI) })), asks: book.asks.map(a => ({ usdPerHour: a.price / 1e6, sellers: a.n, forecastSeconds: Math.round(a.supply / MILLI), auto: (a as { auto?: number }).auto ?? 0 })) },
       // Completed leases, newest first, as they happen (the last 40). standing: PageWatt's own order, for which no money is paid.
       latest: book.fills.map(f => ({ at: f.at, market: f.market, referenceSeconds: f.work / MILLI, usd: f.amount / 1e9, usdPerHour: f.price / 1e6, standing: f.own, by: f.by })),
       // PageWatt's own sites that sell: pages anyone can open to take part as a reader.
-      places: book.places.map(p => ({ ...OWN_PAGES[p.site]!, usdPerHour: p.reserve / 1e6 })),
+      // usdPerHour: the price the page asks now (automatic prices follow the market: auto).
+      places: book.places.map(p => ({ ...OWN_PAGES[p.site]!, usdPerHour: p.reserve / 1e6, auto: (p as { auto?: boolean }).auto ?? false })),
       recent: book.recent.map(r => ({ interval: r.n, usdPerHour: r.price === null ? null : r.price / 1e6, tradedSeconds: r.volume / MILLI, demandSeconds: r.demand / MILLI, supplySeconds: r.supply / MILLI })),
       last24h: { referenceHours: book.day.work / 3.6e6, usd: book.day.amount / 1e9 },
       // Real trades, one row per hour and market (from the sales that become signed receipts), newest first.

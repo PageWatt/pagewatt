@@ -120,7 +120,8 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
         : 'By default, devices remain idle. Their idle time can also be sold on the market. Private inputs are cleared before a device processes open work.'}</p>
       ${can('fleet.admin') ? `<form id="idle">
         ${provider ? '' : `<label><input type="radio" name="idle" value="idle" ${f.idle === 'idle' ? 'checked' : ''}> Stay idle</label><br>`}
-        <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.01" min="0.01" max="100" value="0.10" style="width:6em"> USD per reference hour</label><br>
+        <label><input type="radio" name="idle" value="sell" ${f.idle === 'sell' ? 'checked' : ''}> Sell on the market at <input name="usd" type="number" step="0.001" min="0.001" max="100" value="${f.sell?.usdPerHour ?? 0.10}" style="width:6em"> USD per reference hour${f.sell?.auto ? ' or more' : ''}</label><br>
+        <label class="small" style="margin-left:24px"><input type="checkbox" name="auto" ${f.sell?.auto ? 'checked' : ''}> Automatic price: follow the market, never below this price${f.sell?.auto && f.sell.askUsdPerHour !== null ? ` (asking $${Number(f.sell.askUsdPerHour).toFixed(3)} now)` : ''}</label><br>
         ${provider ? `<label><input type="radio" name="idle" value="idle" ${f.idle !== 'sell' ? 'checked' : ''}> Not selling</label><br>` : ''}
         <button>Save</button> <a href="/billing" data-nav class="small">Payment details and earnings in Billing</a></form>` : `<p>Now: <b>${esc(f.idle)}</b></p>`}
       <div id="idle-msg"></div>
@@ -214,7 +215,7 @@ export async function fleetPage(ui: Ui, me: MeInfo, mode: 'fleet' | 'provider') 
   document.getElementById('idle')?.addEventListener('submit', async ev => {
     ev.preventDefault();
     const fd = new FormData(ev.target as HTMLFormElement);
-    try { await api('PUT', '/me/fleet/settings', { idle: fd.get('idle'), usdPerHour: Number(fd.get('usd')) }); ui.go(location.pathname); } catch (e) { msg('idle-msg')(e); }
+    try { await api('PUT', '/me/fleet/settings', { idle: fd.get('idle'), usdPerHour: Number(fd.get('usd')), auto: fd.get('auto') === 'on' }); ui.go(location.pathname); } catch (e) { msg('idle-msg')(e); }
   });
 
   // ---- Device storage: the same "Manage downloads" panel as on every site where the runner runs ----

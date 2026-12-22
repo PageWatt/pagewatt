@@ -355,7 +355,7 @@ export async function marketPage(ui: Ui, signedIn = false) {
     ${(m.places as any[] | undefined)?.length ? `<div class="card">
       <h2>Take part from a browser</h2>
       <p class="small muted">Anyone can process the work of the open bids by opening one of these pages of PageWatt and accepting its request. The page has to stay visible. The work is done for the site being read, and the reader is not paid.</p>
-      <table><tr><th>Page</th><th>Sells from /h</th></tr>${(m.places as any[]).map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td><td>${usd(p.usdPerHour)}</td></tr>`).join('')}</table>
+      <table><tr><th>Page</th><th>Asks now /h</th></tr>${(m.places as any[]).map(p => `<tr><td><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a></td><td>${usd(p.usdPerHour)}${p.auto ? ' <span class="small muted" title="Automatic price: it follows the market">auto</span>' : ''}</td></tr>`).join('')}</table>
     </div>` : ''}
     <div class="card">
       <h2>Latest work</h2>
