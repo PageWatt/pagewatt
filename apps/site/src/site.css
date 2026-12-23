@@ -148,7 +148,7 @@ main { display: block; }
 .hero__copy .actions { margin-top: var(--pw-space-2); }
 .hero__facts { display: flex; flex-wrap: wrap; gap: var(--pw-space-2) var(--pw-space-5); margin-top: var(--pw-space-2); font-size: var(--pw-text-sm); color: var(--pw-text-muted); list-style: none; }
 .hero__facts li { display: inline-flex; align-items: center; gap: var(--pw-space-2); }
-.hero__facts svg { width: 16px; height: 16px; fill: none; stroke: var(--pw-ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero__facts svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--pw-ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hero::before { content: ""; position: absolute; inset: -20% -10% auto auto; width: 60vw; height: 60vw; max-width: 900px; max-height: 900px; background: radial-gradient(closest-side, color-mix(in srgb, var(--pw-accent) 14%, transparent), transparent); pointer-events: none; z-index: -1; }
 .page-hero { padding: clamp(3rem, 2rem + 4vw, 6rem) 0 clamp(2.5rem, 1.5rem + 3vw, 4.5rem); border-bottom: 1px solid var(--pw-border); }
 .page-hero__inner { display: grid; gap: var(--pw-space-5); max-width: 52rem; }
