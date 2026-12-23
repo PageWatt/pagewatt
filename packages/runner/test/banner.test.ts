@@ -79,3 +79,15 @@ describe('lend compute instead of ads', () => {
     expect(new TextEncoder().encode(INLINE_SNIPPET).length).toBeLessThan(300);
   });
 });
+
+describe("the visitor's limit", () => {
+  it('is labeled in every language of the banner', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LANGS, fromFile } = await import('../src/ui.ts');
+    for (const lang of LANGS.filter(l => l !== 'en')) {
+      const f = JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
+      expect(fromFile(f).limit, lang).toBeTruthy();
+      expect(f.points, lang).toHaveLength(5);
+    }
+  });
+});

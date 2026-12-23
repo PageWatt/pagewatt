@@ -16,7 +16,7 @@
   "Descarga un modelo de IA una sola vez (unos {mb} MB, desde Hugging Face).",
   "Solo ejecuta modelos de IA aprobados y aislados. Sin minería, sin datos personales.",
   "1 tarea de cada 100 (1 %) va a los trabajos de datos públicos de PageWatt, que mantienen sus servidores.",
-  "Verás un contador todo el tiempo y puedes parar con un clic."
+  "Verás un contador todo el tiempo, donde puedes bajar el límite o parar con un clic."
  ],
  "yes": {
   "lend": "Prestar cálculo",
@@ -29,7 +29,8 @@
   "ads": "No, mostrar anuncios"
  },
  "model": "Modelo",
- "fine": "Solo se procesa contenido público. Con la tecnología de PageWatt.", "privacy": "Privacidad",
+ "fine": "Solo se procesa contenido público. Con la tecnología de PageWatt.",
+ "privacy": "Privacidad",
  "pause": "Pausa",
  "resume": "Reanudar",
  "stop": "Parar",
@@ -40,5 +41,6 @@
  "wipe": "Borrar los datos de PageWatt de este sitio",
  "wipeConfirm": "¿Parar PageWatt y borrar todo lo que guardó en este navegador para este sitio (tu elección, la clave aleatoria de colaborador, los modelos de IA descargados)? Los demás sitios conservan su copia hasta que la borres allí.",
  "wiped": "PageWatt se ha detenido y sus datos para este sitio se han borrado.",
- "minimize": "Minimizar"
+ "minimize": "Minimizar",
+ "limit": "Tu límite"
 }

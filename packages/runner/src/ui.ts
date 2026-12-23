@@ -5,6 +5,7 @@
 // -link, -focus, -bar, -font and -radius on :root (documented in pagewatt.com/docs/consent/).
 
 import { cssVars, type BannerConfig, type NoLabel, type YesLabel } from './style.ts';
+import type { MeterHandlers } from './index.ts';
 
 export interface JobSummary { what: string; model: string; downloadMB: number }
 export interface ElsewhereSummary { exchange: boolean; market?: boolean; models: string[]; downloadMB: number }
@@ -73,6 +74,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--f); outline-off
 .bar i { display: block; height: 100%; background: var(--g); width: 0; }
 .full a { color: var(--k); font-size: 12px; } .full p { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .fine { color: var(--m); font-size: 12px; margin-top: 10px; } .fine a { color: var(--k); }
+.limit { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 12px; }
+.limit input { flex: 1; min-width: 0; accent-color: var(--a); }
+.limit output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 button.link { all: unset; color: var(--k); cursor: pointer; text-decoration: underline; font-size: 12px; }
 `;
 
@@ -158,10 +162,10 @@ export class UI {
    * The meter: always visible while consent is on. It is a small pill (measured use, Pause, Stop). A click on it
    * opens the details; the last button tucks it against the edge of the window, where the dot stays visible.
    */
-  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
+  showMeter(handlers: MeterHandlers, impactUrl?: string) {
     void this.ready.then(() => this.meter(handlers, impactUrl));
   }
-  private meter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string) {
+  private meter(handlers: MeterHandlers, impactUrl?: string) {
     this.mount();
     // Wherever the request was shown, the meter sits in a corner.
     const top = this.card.classList.contains('top'), t = this.t;
@@ -171,6 +175,7 @@ export class UI {
     this.card.innerHTML = `
       <div class="meter">
         <div class="full"><b class="status"></b><small class="detail"></small><div class="bar off"><i></i></div>
+          ${handlers.limit ? `<label class="limit"><span>${t.limit}</span><input type="range" min="0" max="${handlers.limit.max}" step="5" value="${handlers.limit.value}"><output>${handlers.limit.value}%</output></label>` : ''}
           <p>${impactUrl ? `<a href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${t.impactTitle}">${t.impact}</a>` : ''}${this.onManage ? `<button class="link" data-a="manage">${t.manage}</button>` : ''}<button class="link" data-a="wipe">${t.wipe}</button></p></div>
         <div class="pill"><button class="tog" aria-expanded="false"><b class="dot"></b><span>PageWatt</span><span class="use"></span></button>
           <button data-a="pause"></button>
@@ -202,6 +207,13 @@ export class UI {
     q('[data-a=wipe]').onclick = () => this.onWipe?.();
     const m = q('[data-a=manage]');
     if (m) m.onclick = () => this.onManage?.();
+    const range = this.card.querySelector<HTMLInputElement>('.limit input'), out = this.card.querySelector<HTMLOutputElement>('.limit output');
+    if (range && out && handlers.limit) {
+      const lim = handlers.limit;
+      range.setAttribute('aria-valuetext', `${range.value}%`);
+      range.oninput = () => { out.textContent = `${range.value}%`; range.setAttribute('aria-valuetext', `${range.value}%`); };
+      range.onchange = () => lim.set(Number(range.value));
+    }
   }
 
   /** active: compute is in use right now. use: what the pill says, e.g. "24%" (measured use). */
@@ -238,6 +250,7 @@ interface Words {
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string; manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize: string;
+  limit: string;
 }
 
 // The consent wording is PageWatt's reviewed text: sites choose the heading and button labels only.
@@ -255,7 +268,7 @@ const EN: Words = {
     `Downloads an AI model once (about ${mb} MB, from Hugging Face).`,
     'Runs only approved, sandboxed AI models. No mining, no personal data.',
     "1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep its servers running.",
-    'You see a meter the whole time and can stop with one click.'],
+    'You see a meter the whole time, where you can lower the limit or stop with one click.'],
   yes: { lend: 'Lend compute', 'lend-ads': 'Lend compute, hide ads', support: 'Support with compute' },
   no: { no: 'No thanks', later: 'Not now', ads: 'No, show ads' },
   model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.', privacy: 'Privacy',
@@ -263,7 +276,7 @@ const EN: Words = {
   impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)',
   manage: 'Manage downloads', wipe: 'Remove PageWatt data from this site',
   wipeConfirm: 'Stop PageWatt and remove everything it stored in this browser for this site (your choice, the random contributor key, downloaded AI models)? Other sites keep their own copy until you remove it there.',
-  wiped: 'PageWatt stopped and its data for this site was removed.', minimize: 'Minimize'
+  wiped: 'PageWatt stopped and its data for this site was removed.', minimize: 'Minimize', limit: 'Your limit'
 };
 
 
@@ -286,7 +299,7 @@ interface WordsFile {
   market: string; exchange: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
-  manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize?: string;
+  manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize?: string; limit?: string;
 }
 
 /** Fills {name} placeholders of an escaped template with values (already escaped by the caller, as for English). */
@@ -303,7 +316,7 @@ export function fromFile(f: WordsFile): Words {
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
     model: esc(f.model), fine: esc(f.fine), privacy: esc(f.privacy), pause: esc(f.pause), resume: esc(f.resume), stop: esc(f.stop), stopTitle: esc(f.stopTitle),
-    impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped, minimize: esc(f.minimize ?? EN.minimize)
+    impact: esc(f.impact), impactTitle: esc(f.impactTitle), manage: esc(f.manage), wipe: esc(f.wipe), wipeConfirm: f.wipeConfirm, wiped: f.wiped, minimize: esc(f.minimize ?? EN.minimize), limit: esc(f.limit ?? EN.limit)
   };
 }
 

@@ -72,9 +72,15 @@ export interface FleetHooks {
   clear(): void;
 }
 
+/** The meter's controls. limit: the visitor's own limit, from 0% (paused) to the site's cap (max). */
+export interface MeterHandlers {
+  pause: () => void; resume: () => void; stop: () => void;
+  limit?: { max: number; value: number; set: (percent: number) => void };
+}
+
 /** What the runner shows while consent is on. */
 export interface RunnerView {
-  showMeter(handlers: { pause: () => void; resume: () => void; stop: () => void }, impactUrl?: string): void;
+  showMeter(handlers: MeterHandlers, impactUrl?: string): void;
   /** use: a few characters for a small meter: "24%" (measured share of the time spent computing), "paused"… */
   setStatus(status: string, detail: string, active: boolean, fraction?: number, use?: string): void;
   hide(): void;
@@ -159,6 +165,8 @@ export class Runner {
   private wake = new AbortController();
   private done = Number(store.get('done') ?? 0);
   private cap: number;
+  /** The visitor's own limit for this site, in percent (0 = paused), or null: the site's cap. Set in the meter. */
+  private limit: number | null = !store.get('limit') ? null : Math.max(0, Math.min(100, Number(store.get('limit')) || 0));
 
   constructor(private opt: RunnerOptions) {
     this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
@@ -264,7 +272,9 @@ export class Runner {
   /** Kinds of work this visitor agreed to. */
   private scope = new Set<Scope>(['own']);
 
-  private capFor(b: Backend) { return b === 'wasm' ? Math.min(this.cap, 30) : this.cap; }
+  private capFor(b: Backend) { return Math.min(b === 'wasm' ? Math.min(this.cap, 30) : this.cap, this.limit ?? 100); }
+  /** The most the visitor's limit can be set to: the site's cap (the CPU fallback is held at 30% whatever the setting). */
+  private get maxLimit() { return this.cap; }
 
   private async siteJobs(): Promise<{ jobs: SiteJob[]; elsewhere: OtherWork[] }> {
     const r = await fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(this.opt.site)}/info`, { credentials: 'omit' });
@@ -302,7 +312,16 @@ export class Runner {
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
-      stop: () => this.stop()
+      stop: () => this.stop(),
+      limit: {
+        max: this.maxLimit, value: Math.min(this.limit ?? this.maxLimit, this.maxLimit),
+        set: v => {
+          this.limit = v >= this.maxLimit ? null : Math.max(0, Math.round(v));
+          store.set('limit', this.limit === null ? '' : String(this.limit)); // '' reads back as no limit
+          if (this.limit === 0) { this.sandbox?.kill('paused'); this.sandbox = null; }
+          this.wake.abort();
+        }
+      }
     }, this.opt.impact ? `${this.opt.impact}/#k=${encodeURIComponent(this.key)}` : undefined);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.wake.abort(); });
     void this.loop();
@@ -342,7 +361,7 @@ export class Runner {
     this.view.setStatus(text, detail, active, fraction, state === 'loading' ? (fraction === undefined ? '…' : `↓ ${Math.round(fraction * 100)}%`)
       : state === 'working' || state === 'resting' ? (n === undefined ? '…' : `${Math.round(n * 100)}%`) : state === 'error' ? 'error' : state === 'paused' ? 'paused' : 'idle');
   }
-  private get canWork() { return !this.stopped && !this.paused && document.visibilityState === 'visible' && !this.opt.gate?.(); }
+  private get canWork() { return !this.stopped && !this.paused && this.limit !== 0 && document.visibilityState === 'visible' && !this.opt.gate?.(); }
 
   private async idle(ms: number) {
     this.round.busy = 0; // a wait is not part of a round
@@ -354,6 +373,7 @@ export class Runner {
     let failures = 0;
     while (!this.stopped) {
       if (this.paused) { await this.idle(3600_000); continue; }
+      if (this.limit === 0) { this.status('paused', 'Paused', 'Your limit is set to 0%. Raise it to continue.', false); await this.idle(3600_000); continue; }
       if (document.visibilityState !== 'visible') {
         this.status('hidden', 'Paused while this tab is hidden', this.doneText(this.done), false);
         await this.idle(3600_000);

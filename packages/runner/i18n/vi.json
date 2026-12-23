@@ -16,7 +16,7 @@
   "Tải một mô hình AI một lần duy nhất (khoảng {mb} MB, từ Hugging Face).",
   "Chỉ chạy các mô hình AI đã được duyệt và cách ly. Không đào tiền ảo, không dữ liệu cá nhân.",
   "1 trên 100 tác vụ (1%) dành cho các công việc dữ liệu công khai của PageWatt, giúp duy trì máy chủ.",
-  "Đồng hồ đo luôn hiển thị và bạn có thể dừng chỉ với một cú nhấp."
+  "Đồng hồ đo luôn hiển thị, tại đó bạn có thể giảm giới hạn hoặc dừng chỉ với một cú nhấp."
  ],
  "yes": {
   "lend": "Cho mượn tính toán",
@@ -29,7 +29,8 @@
   "ads": "Không, hiện quảng cáo"
  },
  "model": "Mô hình",
- "fine": "Chỉ xử lý nội dung công khai. Vận hành bởi PageWatt.", "privacy": "Quyền riêng tư",
+ "fine": "Chỉ xử lý nội dung công khai. Vận hành bởi PageWatt.",
+ "privacy": "Quyền riêng tư",
  "pause": "Tạm dừng",
  "resume": "Tiếp tục",
  "stop": "Dừng",
@@ -40,5 +41,6 @@
  "wipe": "Xóa dữ liệu PageWatt của trang này",
  "wipeConfirm": "Dừng PageWatt và xóa mọi thứ nó đã lưu trong trình duyệt này cho trang này (lựa chọn của bạn, khóa người đóng góp ngẫu nhiên, các mô hình AI đã tải)? Các trang khác vẫn giữ bản sao của họ cho đến khi bạn xóa ở đó.",
  "wiped": "PageWatt đã dừng và dữ liệu của nó cho trang này đã bị xóa.",
- "minimize": "Thu nhỏ"
+ "minimize": "Thu nhỏ",
+ "limit": "Giới hạn của bạn"
 }

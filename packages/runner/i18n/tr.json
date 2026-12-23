@@ -16,7 +16,7 @@
   "Bir yapay zekâ modelini yalnızca bir kez indirir (yaklaşık {mb} MB, Hugging Face'ten).",
   "Yalnızca onaylı, yalıtılmış yapay zekâ modellerini çalıştırır. Madencilik yok, kişisel veri yok.",
   "Her 100 görevden 1'i (%1), sunucularını karşılayan PageWatt'ın açık veri işlerine gider.",
-  "Bir sayaç her zaman görünür ve tek tıkla durdurabilirsiniz."
+  "Bir sayaç her zaman görünür; orada sınırı düşürebilir veya tek tıkla durdurabilirsiniz."
  ],
  "yes": {
   "lend": "İşlem gücü ver",
@@ -29,7 +29,8 @@
   "ads": "Hayır, reklam göster"
  },
  "model": "Model",
- "fine": "Yalnızca herkese açık içerik işlenir. PageWatt ile çalışır.", "privacy": "Gizlilik",
+ "fine": "Yalnızca herkese açık içerik işlenir. PageWatt ile çalışır.",
+ "privacy": "Gizlilik",
  "pause": "Duraklat",
  "resume": "Devam et",
  "stop": "Durdur",
@@ -40,5 +41,6 @@
  "wipe": "Bu sitedeki PageWatt verilerini sil",
  "wipeConfirm": "PageWatt durdurulsun ve bu tarayıcıda bu site için sakladığı her şey (seçiminiz, rastgele katkı anahtarı, indirilen yapay zekâ modelleri) silinsin mi? Diğer siteler, siz orada silene kadar kendi kopyalarını tutar.",
  "wiped": "PageWatt durduruldu ve bu site için verileri silindi.",
- "minimize": "Küçült"
+ "minimize": "Küçült",
+ "limit": "Sınırınız"
 }

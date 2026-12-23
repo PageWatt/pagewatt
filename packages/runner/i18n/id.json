@@ -16,7 +16,7 @@
   "Mengunduh model AI satu kali saja (sekitar {mb} MB, dari Hugging Face).",
   "Hanya menjalankan model AI yang disetujui dan terisolasi. Tanpa penambangan, tanpa data pribadi.",
   "1 dari 100 tugas (1%) masuk ke pekerjaan data publik PageWatt, yang membiayai servernya.",
-  "Meteran selalu terlihat dan Anda bisa berhenti dengan satu klik."
+  "Meteran selalu terlihat; di sana Anda bisa menurunkan batas atau berhenti dengan satu klik."
  ],
  "yes": {
   "lend": "Pinjamkan komputasi",
@@ -29,7 +29,8 @@
   "ads": "Tidak, tampilkan iklan"
  },
  "model": "Model",
- "fine": "Hanya konten publik yang diproses. Didukung oleh PageWatt.", "privacy": "Privasi",
+ "fine": "Hanya konten publik yang diproses. Didukung oleh PageWatt.",
+ "privacy": "Privasi",
  "pause": "Jeda",
  "resume": "Lanjutkan",
  "stop": "Berhenti",
@@ -40,5 +41,6 @@
  "wipe": "Hapus data PageWatt dari situs ini",
  "wipeConfirm": "Hentikan PageWatt dan hapus semua yang disimpannya di browser ini untuk situs ini (pilihan Anda, kunci kontributor acak, model AI yang diunduh)? Situs lain menyimpan salinannya sampai Anda menghapusnya di sana.",
  "wiped": "PageWatt dihentikan dan datanya untuk situs ini telah dihapus.",
- "minimize": "Kecilkan"
+ "minimize": "Kecilkan",
+ "limit": "Batas Anda"
 }

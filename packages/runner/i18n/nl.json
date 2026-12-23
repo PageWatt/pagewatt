@@ -16,7 +16,7 @@
   "Downloadt één keer een AI-model (ongeveer {mb} MB, van Hugging Face).",
   "Draait alleen goedgekeurde, afgeschermde AI-modellen. Geen mining, geen persoonsgegevens.",
   "1 op de 100 taken (1%) gaat naar de openbare-datataken van PageWatt, die de servers betalen.",
-  "Je ziet de hele tijd een meter en stopt met één klik."
+  "Je ziet de hele tijd een meter, waar je de limiet verlaagt of met één klik stopt."
  ],
  "yes": {
   "lend": "Rekenkracht lenen",
@@ -29,7 +29,8 @@
   "ads": "Nee, toon advertenties"
  },
  "model": "Model",
- "fine": "Alleen openbare inhoud wordt verwerkt. Mogelijk gemaakt door PageWatt.", "privacy": "Privacy",
+ "fine": "Alleen openbare inhoud wordt verwerkt. Mogelijk gemaakt door PageWatt.",
+ "privacy": "Privacy",
  "pause": "Pauze",
  "resume": "Hervatten",
  "stop": "Stoppen",
@@ -40,5 +41,6 @@
  "wipe": "PageWatt-gegevens van deze site verwijderen",
  "wipeConfirm": "PageWatt stoppen en alles verwijderen wat het in deze browser voor deze site heeft opgeslagen (je keuze, de willekeurige bijdragerssleutel, gedownloade AI-modellen)? Andere sites houden hun kopie tot je die daar verwijdert.",
  "wiped": "PageWatt is gestopt en de gegevens voor deze site zijn verwijderd.",
- "minimize": "Minimaliseren"
+ "minimize": "Minimaliseren",
+ "limit": "Jouw limiet"
 }

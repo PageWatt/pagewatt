@@ -16,7 +16,7 @@
   "Pobiera model AI tylko raz (około {mb} MB, z Hugging Face).",
   "Uruchamia tylko zatwierdzone, odizolowane modele AI. Bez kopania kryptowalut, bez danych osobowych.",
   "1 zadanie na 100 (1%) trafia do zadań PageWatt na danych publicznych, które utrzymują jego serwery.",
-  "Licznik jest cały czas widoczny, a zatrzymasz go jednym kliknięciem."
+  "Licznik jest cały czas widoczny: możesz w nim obniżyć limit lub zatrzymać pracę jednym kliknięciem."
  ],
  "yes": {
   "lend": "Pożycz moc",
@@ -29,7 +29,8 @@
   "ads": "Nie, pokaż reklamy"
  },
  "model": "Model",
- "fine": "Przetwarzane są tylko treści publiczne. Działa dzięki PageWatt.", "privacy": "Prywatność",
+ "fine": "Przetwarzane są tylko treści publiczne. Działa dzięki PageWatt.",
+ "privacy": "Prywatność",
  "pause": "Pauza",
  "resume": "Wznów",
  "stop": "Zatrzymaj",
@@ -40,5 +41,6 @@
  "wipe": "Usuń dane PageWatt z tej strony",
  "wipeConfirm": "Zatrzymać PageWatt i usunąć wszystko, co zapisał w tej przeglądarce dla tej strony (twój wybór, losowy klucz współtwórcy, pobrane modele AI)? Inne strony zachowują swoją kopię, dopóki jej tam nie usuniesz.",
  "wiped": "PageWatt został zatrzymany, a jego dane dla tej strony usunięte.",
- "minimize": "Zminimalizuj"
+ "minimize": "Zminimalizuj",
+ "limit": "Twój limit"
 }
