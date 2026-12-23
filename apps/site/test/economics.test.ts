@@ -27,3 +27,13 @@ describe('advertising and PageWatt compared', () => {
     expect(compare({ ...DEFAULTS, visits: 0 }).per1000.ads).toBe(0);
   });
 });
+
+describe('cases where PageWatt fits', () => {
+  it('adds the work of ad-blocking visitors on top of unchanged ad revenue', () => {
+    const r = compare(DEFAULTS);
+    expect(r.blockers.lenders).toBeCloseTo(1680 * 0.3);
+    expect(r.blockers.total).toBeCloseTo(1680 * 0.3 * 3 / 60 * 0.3 * 0.15);
+    expect(r.all.total).toBeCloseTo(r.pagewatt);
+    expect(r.blockedVisits).toBe(15_000);
+  });
+});

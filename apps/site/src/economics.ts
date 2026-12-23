@@ -1,14 +1,18 @@
-// /economics/: the calculator, the scenarios and the scorecards. Every figure is recomputed from the inputs on the page
-// (economics-model.ts); the market price is read live from api.pagewatt.com until the reader changes it.
+// /economics/: what PageWatt brings a website, in the cases where it fits (a site without ads; the visitors who block a
+// site's ads; a site's own AI work), and the full comparison with advertising. Only visits from computers are counted:
+// PageWatt leaves phones out by default, so the comparison is made on the visits where it can run. Every figure is
+// recomputed from the inputs on the page (economics-model.ts); the market price is read live from api.pagewatt.com until
+// the reader changes it.
 import { compare, DEFAULTS, type Inputs, type OwnWork } from './economics-model.ts';
 
 const API = 'https://api.pagewatt.com';
 const TIERS = [10_000, 100_000, 1_000_000];
+type Case = 'free' | 'ads';
 /** Prices elsewhere for the site's own work (sources on the page). */
 const OWN = {
-  none: { unit: '', price: 0, amount: 0 },
-  transcribe: { unit: 'hours of audio', price: 0.36, amount: 50 },
-  embed: { unit: 'million tokens', price: 0.02, amount: 20 }
+  none: { unit: '', short: '', price: 0, amount: 0 },
+  transcribe: { unit: 'hours of audio', short: 'h of audio', price: 0.36, amount: 50 },
+  embed: { unit: 'million tokens', short: 'M tokens', price: 0.02, amount: 20 }
 } as const;
 
 const usd = (n: number) => {
@@ -18,6 +22,7 @@ const usd = (n: number) => {
   return '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 const num = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+const PERCENT = ['webgpu', 'consent', 'adblock', 'cap', 'busy'];
 
 export function start() {
   const form = document.querySelector<HTMLFormElement>('[data-econ]');
@@ -25,13 +30,15 @@ export function start() {
   const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | null;
   const val = (n: string) => Math.max(0, Number(field(n)?.value) || 0);
   const set = (k: string, v: string) => document.querySelectorAll(`[data-o="${k}"]`).forEach(el => { el.textContent = v; });
-  let priceTouched = false;
+  const html = (k: string, v: string) => { const el = document.querySelector(`[data-o="${k}"]`); if (el) el.innerHTML = v; };
+  let priceTouched = false, view: Case = location.hash === '#ads' ? 'ads' : 'free'; // #ads: a link straight to the site-with-ads case
 
   const read = (): Inputs => {
     const own = (field('own')?.value ?? 'none') as OwnWork;
     return {
       visits: val('visits'), pages: val('pages'), minutes: val('minutes'),
-      desktop: val('desktop') / 100, webgpu: val('webgpu') / 100, consent: val('consent') / 100, adblock: val('adblock') / 100,
+      desktop: 1, // the visits entered are visits from computers
+      webgpu: val('webgpu') / 100, consent: val('consent') / 100, adblock: val('adblock') / 100,
       slots: val('slots'), cpm: val('cpm'),
       cap: val('cap') / 100, speed: val('speed'), busy: val('busy') / 100, price: val('price'),
       own, ownAmount: own === 'none' ? 0 : val('ownAmount'), ownPrice: own === 'none' ? 0 : val('ownPrice'),
@@ -39,53 +46,78 @@ export function start() {
     };
   };
 
-  const bars = (rows: Array<{ name: string; ads: number; sold: number; own: number }>) => {
+  /** Horizontal bars: advertising (gray), capacity sold (blue), own work (violet), one row per option. */
+  const bars = (rows: Array<{ name: string; ads: number; sold: number; own: number; note?: string }>) => {
     const max = Math.max(...rows.map(r => r.ads + r.sold + r.own), 1e-9);
     const seg = (cls: string, v: number, label: string) => v > 0 ? `<i class="econ-bar__seg ${cls}" style="width:${(v / max * 100).toFixed(2)}%" title="${label}: ${usd(v)}"></i>` : '';
-    return rows.map(r => `<div class="econ-bar"><span class="econ-bar__name">${r.name}</span><span class="econ-bar__track">${seg('k-ads', r.ads, 'Advertising')}${seg('k-sold', r.sold, 'Capacity sold')}${seg('k-ownwork', r.own, 'Own work, at its price elsewhere')}</span><span class="econ-bar__value">${usd(r.ads + r.sold + r.own)}</span></div>`).join('');
+    return rows.map(r => `<div class="econ-bar"><span class="econ-bar__name">${r.name}</span><span class="econ-bar__track">${seg('k-ads', r.ads, 'Advertising')}${seg('k-sold', r.sold, 'Capacity sold')}${seg('k-ownwork', r.own, 'Own work, at its price elsewhere')}</span><span class="econ-bar__value">${usd(r.ads + r.sold + r.own)}${r.note ? ` <small>${r.note}</small>` : ''}</span></div>`).join('');
   };
 
   const update = () => {
-    const i = read(), r = compare(i);
+    const i = read(), r = compare(i), own = OWN[i.own];
     document.querySelectorAll<HTMLButtonElement>('[data-slots]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.slots) === i.slots)));
-    const own = OWN[i.own];
+    document.querySelectorAll<HTMLButtonElement>('[data-case]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.case === view)));
+    document.querySelectorAll<HTMLElement>('[data-show]').forEach(el => { el.hidden = el.dataset.show !== view; });
     form.querySelectorAll<HTMLElement>('[data-own-only]').forEach(el => { el.hidden = i.own === 'none'; });
-    form.querySelectorAll<HTMLElement>('[data-own-none]').forEach(el => { el.hidden = i.own !== 'none'; });
     set('ownUnit', own.unit);
 
-    set('ads', usd(r.adsOnly)); set('pagewatt', usd(r.pagewatt)); set('hybrid', usd(r.hybrid));
-    set('adsNote', `${num(i.slots)} ad slot${i.slots === 1 ? '' : 's'} per page, ${num(r.views)} page views, ${num(i.adblock * 100)}% blocked.`);
-    set('pagewattNote', `${num(r.lenders)} lending visits (${num(r.lendShare * 100, 1)}% of visits), ${num(r.referenceHours, 1)} reference hours.`);
-    set('hybridNote', `Ads for the ${num(100 - r.lendShare * 100, 1)}% of visits that do not lend, PageWatt for the others.`);
-    set('lenders', num(r.lenders)); set('refHours', num(r.referenceHours, 1)); set('credits', num(r.credits));
-    set('ownValue', usd(r.ownValue)); set('sold', usd(r.sold)); set('ownHours', num(r.ownHours, 1)); set('soldHours', num(r.soldHours, 1));
-    set('perAdVisit', usd(r.perAdVisit)); set('perLendingVisit', usd(r.perLendingVisit)); set('readerCostPerVisit', usd(r.readerCostPerVisit));
-    set('readerCost', usd(r.readerCost));
+    // A site without ads: every visitor can be offered PageWatt.
+    const a = r.all;
+    set('freeTotal', usd(a.total));
+    set('freeOwn', i.own === 'none' ? '–' : `${num(a.ownUnits, a.ownUnits < 10 ? 1 : 0)} ${own.short}`);
+    set('freeOwnNote', i.own === 'none' ? 'Choose the site\'s own AI work above.' : `Worth ${usd(a.ownValue)} at the price of a hosted service${a.ownUnits < i.ownAmount - 1e-9 ? `, out of the ${num(i.ownAmount)} needed` : ''}.`);
+    set('freeSold', usd(a.sold));
+    set('freeSoldNote', `${num(a.soldHours, 1)} reference hours, or ${num(a.credits)} credits through the exchange.`);
+    set('freeLenders', num(a.lenders));
+    set('freeLendersNote', `${num(r.lendShare * 100, 1)}% of visits from computers: with WebGPU, and whose reader agrees.`);
+
+    // A site with ads: only the visitors who block them are offered PageWatt.
+    const b = r.blockers;
+    set('addTotal', '+' + usd(b.total));
+    set('blocked', num(r.blockedVisits));
+    set('ads', usd(r.adsOnly));
+    set('adsNote', `${num(i.slots)} ad slot${i.slots === 1 ? '' : 's'} per page, ${num(r.views)} page views from computers, ${num(i.adblock * 100)}% blocked.`);
     set('ratio', r.perAdVisit > 0 ? `${num(r.perLendingVisit / r.perAdVisit * 100)}%` : '–');
 
-    const chart = document.querySelector('[data-o="bars"]');
-    if (chart) chart.innerHTML = bars([
-      { name: 'Advertising only', ads: r.adsOnly, sold: 0, own: 0 },
-      { name: 'PageWatt only', ads: 0, sold: r.sold, own: r.ownValue },
-      { name: 'Ads for readers who do not lend', ads: r.adsWithoutLenders, sold: r.sold, own: r.ownValue }
-    ]);
+    html('bars', view === 'free'
+      ? bars([{ name: 'Without PageWatt', ads: 0, sold: 0, own: 0 }, { name: 'With PageWatt', ads: 0, sold: a.sold, own: a.ownValue }])
+      : bars([{ name: 'Ads today', ads: r.adsOnly, sold: 0, own: 0 }, { name: 'Ads, and PageWatt for visitors who block them', ads: r.adsOnly, sold: b.sold, own: b.ownValue, note: r.adsOnly > 0 ? `+${num(b.total / r.adsOnly * 100, 1)}%` : '' }]));
 
-    const tiers = document.querySelector('[data-o="tiers"]');
-    if (tiers) tiers.innerHTML = [...TIERS, -1].map(v => {
-      const t = v < 0 ? r : compare({ ...i, visits: v });
-      const name = v < 0 ? 'Per 1,000 visits' : `${num(v)} visits`;
-      const [a, p, h] = v < 0 ? [r.per1000.ads, r.per1000.pagewatt, r.per1000.hybrid] : [t.adsOnly, t.pagewatt, t.hybrid];
-      return `<tr${v < 0 ? ' class="econ-total"' : ''}><th scope="row">${name}</th><td class="num">${usd(a)}</td><td class="num">${usd(p)}</td><td class="num">${usd(h)}</td><td class="num">${v < 0 ? '' : num(t.referenceHours, 1)}</td></tr>`;
-    }).join('');
+    set('perAdVisit', usd(r.perAdVisit)); set('perLendingVisit', usd(r.perLendingVisit));
+    set('readerCostPerVisit', usd(r.readerCostPerVisit)); set('readerCost', usd(r.readerCost));
+
+    const rows = [...TIERS, -1].map(v => ({ v, t: v < 0 ? r : compare({ ...i, visits: v }) }));
+    const per = (n: number) => i.visits > 0 ? n * 1000 / i.visits : 0;
+    const name = (v: number) => v < 0 ? 'Per 1,000 visits' : `${num(v)} visits`;
+    const tr = (v: number, cells: string[]) => `<tr${v < 0 ? ' class="econ-total"' : ''}><th scope="row">${name(v)}</th>${cells.map(c => `<td class="num">${c}</td>`).join('')}</tr>`;
+    if (view === 'free') {
+      html('tierHead', '<tr><th>Visits from computers per month</th><th class="num">Lending visits</th><th class="num">Reference hours</th><th class="num">Own work</th><th class="num">Sold</th><th class="num">Total</th></tr>');
+      html('tiers', rows.map(({ v, t }) => {
+        const c = v < 0 ? { lenders: per(t.all.lenders), referenceHours: per(t.all.referenceHours), ownValue: per(t.all.ownValue), sold: per(t.all.sold), total: per(t.all.total) } : t.all;
+        return tr(v, [num(c.lenders), num(c.referenceHours, 1), usd(c.ownValue), usd(c.sold), usd(c.total)]);
+      }).join(''));
+    } else {
+      html('tierHead', '<tr><th>Visits from computers per month</th><th class="num">Ads today</th><th class="num">Added by PageWatt</th><th class="num">Total</th><th class="num">Change</th></tr>');
+      html('tiers', rows.map(({ v, t }) => {
+        const ads = v < 0 ? per(t.adsOnly) : t.adsOnly, add = v < 0 ? per(t.blockers.total) : t.blockers.total;
+        return tr(v, [usd(ads), '+' + usd(add), usd(ads + add), ads > 0 ? `+${num(add / ads * 100, 1)}%` : '–']);
+      }).join(''));
+    }
+    html('replace', rows.map(({ v, t }) => {
+      const [x, y, z] = v < 0 ? [per(t.adsOnly), per(t.pagewatt), per(t.hybrid)] : [t.adsOnly, t.pagewatt, t.hybrid];
+      return tr(v, [usd(x), usd(y), usd(z)]);
+    }).join(''));
   };
 
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-slots]'))
-    b.addEventListener('click', () => { const s = field('slots'); if (s) { s.value = b.dataset.slots!; update(); } });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-case]'))
+    btn.addEventListener('click', () => { view = btn.dataset.case as Case; history.replaceState(null, '', view === 'ads' ? '#ads' : location.pathname); update(); });
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-slots]'))
+    btn.addEventListener('click', () => { const s = field('slots'); if (s) { s.value = btn.dataset.slots!; update(); } });
   field('own')?.addEventListener('change', () => {
     const o = OWN[(field('own')!.value as OwnWork)];
-    const a = field('ownAmount'), p = field('ownPrice');
-    if (a) a.value = String(o.amount);
-    if (p) p.value = String(o.price);
+    const amount = field('ownAmount'), price = field('ownPrice');
+    if (amount) amount.value = String(o.amount);
+    if (price) price.value = String(o.price);
   });
   field('price')?.addEventListener('input', () => { priceTouched = true; });
   form.addEventListener('input', update);
@@ -94,15 +126,15 @@ export function start() {
   form.querySelector('[data-reset]')?.addEventListener('click', () => {
     for (const [k, v] of Object.entries(DEFAULTS)) {
       const f = field(k);
-      if (!f || k === 'price') continue;
-      f.value = ['desktop', 'webgpu', 'consent', 'adblock', 'cap', 'busy'].includes(k) ? String(Math.round((v as number) * 100)) : String(v);
+      if (!f || k === 'price' || k === 'own') continue;
+      f.value = k === 'visits' ? '20000' : PERCENT.includes(k) ? String(Math.round((v as number) * 100)) : String(v);
     }
     update();
   });
   update();
 
   // The live market price per reference hour (last trade), unless the reader has typed one.
-  void fetch(`${API}/v1/market`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then((m: { usdPerReferenceHour?: number | null } | null) => {
+  void fetch(`${API}/v1/market`, { cache: 'no-store' }).then(res => res.ok ? res.json() : null).then((m: { usdPerReferenceHour?: number | null } | null) => {
     const p = m?.usdPerReferenceHour;
     if (typeof p !== 'number' || priceTouched) return;
     const f = field('price');

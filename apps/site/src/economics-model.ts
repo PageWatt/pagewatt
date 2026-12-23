@@ -10,6 +10,8 @@ export const PER_REFERENCE_HOUR = {
 } as const;
 export type OwnWork = 'none' | keyof typeof PER_REFERENCE_HOUR;
 
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
 export interface Inputs {
   /** Traffic */
   visits: number; pages: number; minutes: number;
@@ -25,6 +27,18 @@ export interface Inputs {
   watts: number; kwh: number;
 }
 
+/** What a number of lending visits is worth: the site's own work first (at its price elsewhere), the rest sold or exchanged. */
+export interface Capacity { lenders: number; referenceHours: number; ownHours: number; ownUnits: number; ownValue: number; soldHours: number; sold: number; credits: number; total: number }
+
+export function capacity(i: Inputs, lenders: number): Capacity {
+  const referenceHours = lenders * i.minutes / 60 * clamp01(i.cap) * i.speed * clamp01(i.busy);
+  const perHour = i.own === 'none' ? 0 : PER_REFERENCE_HOUR[i.own];
+  const ownHours = perHour > 0 ? Math.min(referenceHours, i.ownAmount / perHour) : 0;
+  const ownUnits = ownHours * perHour, ownValue = ownUnits * i.ownPrice;
+  const soldHours = referenceHours - ownHours, sold = soldHours * i.price;
+  return { lenders, referenceHours, ownHours, ownUnits, ownValue, soldHours, sold, credits: soldHours * 3600, total: ownValue + sold };
+}
+
 export interface Result {
   views: number; lenders: number; lendShare: number; referenceHours: number;
   /** Monthly amounts in USD */
@@ -36,9 +50,14 @@ export interface Result {
   perAdVisit: number; perLendingVisit: number;
   /** Electricity paid by readers who lend, per month and per lending visit, USD */
   readerCost: number; readerCostPerVisit: number;
+  /** All visitors offered PageWatt (a site without ads, or one replacing its ads) */
+  all: Capacity;
+  /** Only visitors who block ads are offered PageWatt: ad revenue is unchanged, everything they lend is added */
+  blockers: Capacity;
+  /** Visits that bring no advertising revenue today (ads blocked) */
+  blockedVisits: number;
 }
 
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 export function compare(i: Inputs): Result {
   const views = i.visits * i.pages;
@@ -67,7 +86,10 @@ export function compare(i: Inputs): Result {
     per1000: { ads: adsOnly * k, pagewatt: pagewatt * k, hybrid: hybrid * k },
     perAdVisit: i.pages * (1 - clamp01(i.adblock)) * i.slots * i.cpm / 1000,
     perLendingVisit: i.minutes / 60 * clamp01(i.cap) * i.speed * clamp01(i.busy) * i.price,
-    readerCost: lenders * readerCostPerVisit, readerCostPerVisit
+    readerCost: lenders * readerCostPerVisit, readerCostPerVisit,
+    all: capacity(i, lenders),
+    blockers: capacity(i, lenders * clamp01(i.adblock)),
+    blockedVisits: i.visits * clamp01(i.adblock)
   };
 }
 
