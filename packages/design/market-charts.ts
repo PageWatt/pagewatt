@@ -8,7 +8,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.char
 interface Point { at: number; referenceSeconds: number; usd: number; usdPerHour: number; minUsdPerHour: number; maxUsdPerHour: number; tasks: Record<string, number>; computers: number; readers: number }
 /** GET /v1/market/history?range=… */
 interface Candle { at: number; open: number; high: number; low: number; close: number; referenceSeconds: number }
-export interface MarketHistory { from: number; stepSeconds: number; points: Point[]; candleSeconds?: number; candles?: Candle[]; lastUsdPerHour?: number | null }
+export interface MarketHistory { from: number; stepSeconds: number; points: Point[]; candleSeconds?: number; candles?: Candle[]; lastUsdPerHour?: number | null; priorUsdPerHour?: number | null }
 
 const DAY = 86_400_000;
 const RANGES = { '1d': ['1d', 'in the last 24 hours'], '7d': ['7d', 'in the last 7 days'], '30d': ['30d', 'in the last 30 days'], all: ['All', 'so far'] } as const;
@@ -114,7 +114,8 @@ function candleChart(h: MarketHistory, now: number): string {
   const f: Frame = { h, step, n: Math.max(1, Math.floor((now - h.from) / step) + 1) };
   const covered = (p: Point) => cs.some(c => c.at >= p.at && c.at < p.at + h.stepSeconds * 1000);
   const old = h.points.filter(p => !covered(p));
-  const values = [...cs.flatMap(c => [c.high, c.low]), ...old.flatMap(p => [p.maxUsdPerHour, p.minUsdPerHour]), ...(last === null ? [] : [last])];
+  const prior = h.priorUsdPerHour ?? null;
+  const values = [...cs.flatMap(c => [c.high, c.low]), ...old.flatMap(p => [p.maxUsdPerHour, p.minUsdPerHour]), ...(last === null ? [] : [last]), ...(prior === null ? [] : [prior])];
   let lo = Math.min(...values), hi = Math.max(...values);
   const pad = hi > lo ? (hi - lo) * .15 : hi * .1 || .01;
   lo = Math.max(0, lo - pad); hi += pad;
@@ -134,14 +135,24 @@ function candleChart(h: MarketHistory, now: number): string {
     return place(at(c.at), 1, `<i class="wick" style="bottom:${pct(c.low)}%;height:${(y(c.high) - y(c.low)).toFixed(2)}%"></i><i class="body ${dir}" style="bottom:${pct(Math.min(c.open, c.close))}%;height:${body.toFixed(2)}%"></i>`,
       `<b>${esc(span(c.at, step))}</b>${dir === 'up' ? 'Rose' : dir === 'down' ? 'Fell' : 'Unchanged'}: ${usd(c.open)} → ${usd(c.close)}<br>Highest: ${usd(c.high)} · lowest: ${usd(c.low)}<br><small>${timeUnit(c.referenceSeconds)(c.referenceSeconds)} of work</small>`);
   }).join('');
+  // Periods without a trade: a flat gray mark at the last price, once a price is known (none is invented before it).
+  const traded = new Map(cs.map(c => [at(c.at), c])), first = cs.length ? at(cs[0]!.at) : f.n;
+  const quiet: string[] = [];
+  let price = prior;
+  for (let i = 0; i < f.n; i++) {
+    const c = traded.get(i);
+    if (c) { price = c.close; continue; }
+    if (price === null || old.some(p => i >= at(p.at) && i < at(p.at) + h.stepSeconds * 1000 / step) || (prior === null && i < first)) continue;
+    quiet.push(place(i, 1, `<i class="body none" style="bottom:${pct(price)}%"></i>`, `<b>${esc(span(h.from + i * step, step))}</b>No trade<br>Last price: ${usd(price)}`));
+  }
   const lastLine = last === null ? '' : `<i class="last-price" style="bottom:${pct(last)}%"><span>${usd(last)}</span></i>`;
   const ticks = [lo, (lo + hi) / 2, hi], dates = [0, 1, 2, 3].map(k => Math.round(k * (f.n - 1) / 3));
   const key = (cls: string) => `<i class="key candle-key ${cls}"></i>`;
   return `<figure class="chart-box wide"><figcaption><h3>Price per reference hour</h3><span class="chart-total">${last === null ? '' : `Last ${usd(last)}`}</span></figcaption>
-    <ul class="chart-legend"><li>${key('up')}Rose</li><li>${key('down')}Fell</li><li>${key('last')}Last price</li>${old.length ? `<li>${key('range')}Before candles</li>` : ''}</ul>
+    <ul class="chart-legend"><li>${key('up')}Rose</li><li>${key('down')}Fell</li><li>${key('none')}No trade</li><li>${key('last')}Last price</li>${old.length ? `<li>${key('range')}Before candles</li>` : ''}</ul>
     <div class="chart candles" aria-hidden="true">
       <div class="chart-y">${ticks.map(v => `<span style="top:${100 - y(v)}%">${usd(v)}</span>`).join('')}</div>
-      <div class="chart-plot">${ticks.map(v => `<i class="rule" style="top:${100 - y(v)}%"></i>`).join('')}${ranges}${candles}${lastLine}</div>
+      <div class="chart-plot">${ticks.map(v => `<i class="rule" style="top:${100 - y(v)}%"></i>`).join('')}${ranges}${quiet.join('')}${candles}${lastLine}</div>
       <div class="chart-x">${dates.map((i, k) => `<span class="${k === 3 ? 'end' : k ? '' : 'start'}" style="left:${k === 3 ? 100 : k ? (i + .5) / f.n * 100 : 0}%">${when(f, h.from + i * step, false)}</span>`).join('')}</div>
     </div><p class="small muted chart-note">${step < 3_600_000 ? `One candle per ${step / 60_000} minutes` : step < DAY ? `One candle per ${step / 3_600_000} hours` : step === DAY ? 'One candle per day' : 'One candle per period'}: the price of the first and last completed lease (body), the highest and lowest (line). Candles are recorded since 22 December 2026.</p></figure>`;
 }

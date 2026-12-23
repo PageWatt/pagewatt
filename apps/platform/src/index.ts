@@ -854,6 +854,8 @@ async function marketRoutes(req: Request, env: Env, parts: string[]): Promise<Re
       candleSeconds: h.candles?.step ?? null,
       candles: (h.candles?.points ?? []).map(c => ({ at: c.at * 1000, open: c.open / 1e6, high: c.high / 1e6, low: c.low / 1e6, close: c.close / 1e6, referenceSeconds: c.work / MILLI })),
       lastUsdPerHour: last === null ? null : last / 1e6,
+      // The price before the period shown: periods without trades are drawn at the last price.
+      priorUsdPerHour: h.candles?.before == null ? null : h.candles.before / 1e6,
       points: h.points.map(p => ({
         at: p.at * 1000, referenceSeconds: p.work / MILLI, usd: p.amount / 1e9, usdPerHour: p.price / 1e6, minUsdPerHour: p.lo / 1e6, maxUsdPerHour: p.hi / 1e6,
         tasks: Object.fromEntries(Object.entries(p.tasks).map(([k, v]) => [k, v / MILLI])), computers: p.computers / MILLI, readers: (p.work - p.computers) / MILLI

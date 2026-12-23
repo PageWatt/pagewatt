@@ -101,7 +101,7 @@ export const AUTO_DISCOUNT = 0.05;
 export interface HistoryPoint { at: number; work: number; amount: number; price: number; lo: number; hi: number; tasks: Record<string, number>; computers: number }
 /** A price candle (µUSD per reference hour) over `step` seconds from `at`; work in millicredits. */
 export interface Candle { at: number; open: number; high: number; low: number; close: number; work: number }
-export interface History { from: number; step: number; points: HistoryPoint[]; candles: { step: number; points: Candle[] } }
+export interface History { from: number; step: number; points: HistoryPoint[]; candles: { step: number; points: Candle[]; /** The last close before the period shown. */ before: number | null } }
 /** Candles are recorded per 15 minutes; the 1-day chart shows them per 30 minutes, longer ranges per period of the range. */
 export const CANDLE_SECONDS = 900;
 /** fleet: the part of a bid's quantity that connected computers may take (all of it when absent). */
@@ -742,7 +742,8 @@ export class Market {
       if (c && c.at === at) { c.high = Math.max(c.high, r.high); c.low = Math.min(c.low, r.low); c.close = r.close; c.work += r.work; }
       else candles.push({ ...r, at });
     }
-    const view = { from, step, points, candles: { step: cstep, points: candles } };
+    const before = this.sql.exec<{ close: number }>('SELECT close FROM candles WHERE at < ? ORDER BY at DESC LIMIT 1', from)[0]?.close ?? null;
+    const view = { from, step, points, candles: { step: cstep, points: candles, before } };
     this.historyCache.set(range, { until: this.now() + keep, view });
     return view;
   }

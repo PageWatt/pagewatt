@@ -101,6 +101,9 @@
 .candles .body.up { background: color-mix(in srgb, var(--candle-up) 22%, var(--pw-surface)); border: 1.5px solid var(--candle-up); }
 .candles .body.down { background: var(--candle-down); }
 .candles .body.flat { background: var(--pw-text-muted); }
+/* A period without a trade: a thin, faint mark at the last price, so the line of prices carries on. */
+.candles .body.none { height: 2px; min-height: 2px; margin-bottom: -1px; width: 100%; max-width: none; background: color-mix(in srgb, var(--pw-text-muted) 45%, transparent); border-radius: 0; }
+.key.candle-key.none { height: 2px; background: color-mix(in srgb, var(--pw-text-muted) 45%, transparent); border-radius: 0; vertical-align: 3px; }
 .candles .range { position: absolute; left: 50%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: color-mix(in srgb, var(--pw-text-muted) 35%, transparent); }
 .candles .avg { position: absolute; left: 50%; width: 7px; height: 7px; margin: 0 0 -3.5px -3.5px; border-radius: 50%; background: var(--pw-text-muted); }
 .last-price { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--pw-accent); pointer-events: none; z-index: 1; }
