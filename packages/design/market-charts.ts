@@ -178,7 +178,7 @@ function charts(h: MarketHistory, range: Range, now = Date.now()): string {
  * load reads GET /v1/market/history?range=…. Returns a function that reads the chosen period again.
  */
 export function marketCharts(el: HTMLElement, load: (range: string) => Promise<MarketHistory>): () => Promise<void> {
-  let range: Range = '7d', shown = '';
+  let range: Range = '1d', shown = ''; // the last 24 hours first: the market moves within a day
   el.innerHTML = `<div class="chart-ranges" role="group" aria-label="Period shown in the charts">${Object.entries(RANGES).map(([k, r]) => `<button type="button" data-range="${k}" aria-pressed="${k === range}">${r[0]}</button>`).join('')}</div><div data-plot></div>`;
   const plot = el.querySelector<HTMLElement>('[data-plot]')!, buttons = [...el.querySelectorAll<HTMLButtonElement>('[data-range]')];
   const draw = async () => {
