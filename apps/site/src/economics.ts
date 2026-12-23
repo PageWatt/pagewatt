@@ -60,6 +60,7 @@ export function start() {
     document.querySelectorAll<HTMLElement>('[data-show]').forEach(el => { el.hidden = el.dataset.show !== view; });
     form.querySelectorAll<HTMLElement>('[data-own-only]').forEach(el => { el.hidden = i.own === 'none'; });
     set('ownUnit', own.unit);
+    set('basis', `Figures per month for ${num(i.visits)} visits from computers, ${num(i.pages, 1)} pages and ${num(i.minutes, 1)} minutes per visit, ${num(i.consent * 100)}% of readers agreeing to lend, and the other assumptions below.`);
 
     // A site without ads: every visitor can be offered PageWatt.
     const a = r.all;
