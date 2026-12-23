@@ -10,16 +10,142 @@
 <!--@header-->
 <main id="main" class="paper">
 
-  <!-- ===== Title and abstract ===== -->
-  <section class="paper__title">
+  <!-- ===== Opening: what PageWatt is, what a reader sees ===== -->
+  <section class="hero">
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <span class="eyebrow reveal">Open-source protocol</span>
+        <h1 class="h1 reveal" style="--d:80">AI work done in readers' browsers, with their consent</h1>
+        <p class="lead reveal" style="--d:160">PageWatt lets a website ask its readers to lend part of their computer's graphics processor while they read. The lent capacity runs small AI models for the site, such as a search index or transcripts of its recordings, or for other sites and buyers.</p>
+        <div class="actions reveal" style="--d:240">
+          <a class="btn btn--primary btn--lg" href="/docs/quick-start/">Add PageWatt to a site <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          <a class="btn btn--lg" href="/demos/">See the demo sites</a>
+          <a class="link-arrow" href="/economics/">Economics for sites <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </div>
+        <ul class="hero__facts reveal" style="--d:320">
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Opt-in only</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>At most 30% of the GPU by default</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Stops when the tab is hidden</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>No arbitrary code</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Public data only on the open network</li>
+        </ul>
+      </div>
+
+      <div class="hero__visual reveal" style="--d:200">
+        <div class="mock" data-mock data-state="working" role="img" aria-label="Illustration: a reader is asked first, agrees, and a small meter shows the work being done. When the tab is hidden, the work pauses.">
+          <div class="mock__bar"><div class="mock__dots"><i></i><i></i><i></i></div><div class="mock__url"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>example.org/articles/lighthouses</div></div>
+          <div class="mock__page" aria-hidden="true">
+            <div class="mock__title"></div>
+            <div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div>
+            <div class="mock__media"></div>
+            <div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div><div class="mock__line"></div>
+          </div>
+          <div class="mock__tag" aria-hidden="true">Tab hidden: work paused</div>
+          <div class="consent" aria-hidden="true">
+            <span class="consent__brand"><svg viewBox="0 0 120 128"><path fill="currentColor" fill-rule="evenodd" d="M10 0h100a10 10 0 0 1 10 10v108a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0ZM6.5 24.5V118a3.5 3.5 0 0 0 3.5 3.5h100a3.5 3.5 0 0 0 3.5-3.5V24.5ZM73.9 33l-8 31.5h21.5l-40.8 48.7 8-31.6H33.2Z"/></svg>PageWatt</span>
+            <b>Support example.org without ads?</b>
+            <p>Instead of showing you ads, this site can borrow a small slice of your computer's graphics chip while you read. At most 30%, only while this tab is open and in view.</p>
+            <div class="consent__row"><span class="consent__btn consent__btn--yes">Lend compute</span><span class="consent__btn">No thanks</span></div>
+          </div>
+          <div class="meter" aria-hidden="true">
+            <span class="meter__dot"></span>
+            <div class="meter__text"><b>PageWatt</b> &middot; Working: <span data-job>search index</span><small data-count>48 tasks done</small></div>
+            <span class="meter__stop">Stop</span>
+            <div class="meter__bar" style="--fill:62%"><i></i></div>
+          </div>
+        </div>
+        <div class="mock-caption" aria-hidden="true"><span data-for="consent accept">1 &middot; Asked first</span><span data-for="working">2 &middot; Visible meter</span><span data-for="hidden">3 &middot; Paused when hidden</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== The network now ===== -->
+  <section class="section section--tight section--sunken" aria-labelledby="proof" data-live>
+    <div class="wrap">
+      <div>
+      <header class="usecases__head">
+                <h2 id="proof" class="h2">The network now</h2>
+        <p class="lead">The figures below are read from api.pagewatt.com when the page loads.</p>
+      </header>
+        <p class="small muted" data-live-status></p>
+      </div>
+      <div class="stats reveal">
+        <div class="stat"><span class="stat__label">For buyers <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="net.market">&mdash;</span><span class="stat__note" data-live-field="net.market.note">tasks completed for buyers through the market.</span></div>
+        <div class="stat"><span class="stat__label">Network <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="net.tasks">&mdash;</span><span class="stat__note"><span data-live-field="net.note">tasks completed by readers' browsers for sites and buyers.</span> <a href="/stats/">Network statistics &rarr;</a></span></div>
+        <div class="stat"><span class="stat__label">Market price <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.price">&mdash;</span><span class="stat__note" data-live-field="market.price.note">Most recent clearing price per reference GPU-hour.</span></div>
+        <div class="stat"><span class="stat__label">Last 24 h <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.day">&mdash;</span><span class="stat__note" data-live-field="market.day.note">Value traded on the market.</span></div>
+      </div>
+      <div>
+        <p class="mt-6"><a class="link-arrow" href="/stats/">Detailed network statistics <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+        <p class="small muted mt-6" data-project-line hidden>Software, last 30 days:
+          <span data-p-item hidden><a href="https://www.npmjs.com/package/pagewatt">npm</a> <span data-p="npm"></span></span>
+          <span data-p-item hidden>· <a href="https://pypi.org/project/pagewatt/">PyPI</a> <span data-p="pypi"></span></span>
+          <span data-p-item hidden>· <a href="https://github.com/PageWatt/pagewatt">GitHub</a> <span data-p="stars"></span> in total</span>
+          · <a href="/stats/#software">details</a></p>
+        <p class="small muted mt-6">Services: <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a> · <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> · <a href="/market/">market</a> · <a href="https://overnight.pagewatt.com/">overnight.pagewatt.com</a> · <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a></p>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ===== Three steps ===== -->
+  <section class="section section--tight" aria-labelledby="steps">
+    <div class="wrap">
+      <header class="usecases__head">
+        <span class="eyebrow">How it works</span>
+        <h2 id="steps" class="h2">Three steps</h2>
+      </header>
+      <div class="grid grid--3">
+        <article class="card"><span class="card__kicker">1 · The site</span><h3>Adds one script tag</h3><p>The site chooses the work, such as a search index of its pages or transcripts of its audio, in the dashboard, and adds the PageWatt script to its pages.</p></article>
+        <article class="card"><span class="card__kicker">2 · The reader</span><h3>Agrees, or not</h3><p>A banner states what would run, the size of the model to download and the limit on the GPU. Nothing runs before the reader agrees, and a refusal takes one click.</p></article>
+        <article class="card"><span class="card__kicker">3 · The browser</span><h3>Works while the page is read</h3><p>Small tasks run in a sandbox with no network access of their own, under a visible meter. The work stops when the tab is hidden, and the results are checked before the site receives them.</p></article>
+      </div>
+      <p class="mt-6"><a class="link-arrow" href="/how-it-works/">How it works in detail <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+    </div>
+  </section>
+
+  <!-- ===== Who it is for ===== -->
+  <section class="section section--tight" aria-labelledby="audiences">
+    <div class="wrap">
+      <header class="usecases__head">
+        <span class="eyebrow">Who it is for</span>
+        <h2 id="audiences" class="h2">Sites, organizations and buyers</h2>
+      </header>
+      <div class="grid grid--3">
+        <a class="card card--link" href="/for/site-owners/"><span class="card__kicker">Site owners</span><h3>AI work for a site by its own readers</h3><p>Semantic search, transcripts, image descriptions and other tasks, done by readers who agree. A separate page, Economics for sites, compares the value with advertising.</p></a>
+        <a class="card card--link" href="/for/enterprises/"><span class="card__kicker">Organizations</span><h3>Processing on the organization's own devices</h3><p>The coordinator can be self-hosted, and work runs on members' computers, including private data that never leaves the organization.</p></a>
+        <a class="card card--link" href="/for/buyers/"><span class="card__kicker">Buyers</span><h3>Batch work on public data</h3><p>Orders are matched with sites' idle capacity in an auction every ten seconds. Buyers pay sites directly, and PageWatt takes no fee.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Demo sites ===== -->
+  <section class="section section--tight" aria-labelledby="demos">
+    <div class="wrap">
+      <header class="usecases__head">
+        <span class="eyebrow">Examples</span>
+        <h2 id="demos" class="h2">Demo sites</h2>
+        <p class="lead">These sites are built from public-domain collections. Their notes, transcripts and descriptions are produced in readers' browsers.</p>
+      </header>
+      <div class="grid grid--3">
+        <a class="card card--link" href="https://artworks.pagewatt.com/"><span class="card__kicker">Images</span><h3>Artworks, described</h3><p>960 public-domain works from the Cleveland Museum of Art, described by a vision model so that they can be searched by subject.</p></a>
+        <a class="card card--link" href="https://audiobooks.pagewatt.com/"><span class="card__kicker">Audio</span><h3>Audiobooks with transcripts</h3><p>LibriVox recordings with timestamped transcripts: a phrase can be searched for and heard at the moment it is read.</p></a>
+        <a class="card card--link" href="https://poems.pagewatt.com/"><span class="card__kicker">Text</span><h3>Poems by Emily Dickinson</h3><p>Notes on each poem, a classification of its tone, and a search by meaning whose index is built by readers' browsers.</p></a>
+      </div>
+      <p class="mt-6"><a class="link-arrow" href="/demos/">All demo sites <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+    </div>
+  </section>
+
+  <!-- ===== About the protocol (the former title section) ===== -->
+  <section class="paper__title" aria-labelledby="about">
     <div class="wrap wrap--narrow">
-      <span class="eyebrow reveal">Overview</span>
-      <h1 class="h1 reveal" style="--d:80">PageWatt: a protocol for running AI jobs in web browsers</h1>
-      <div class="paper__abstract reveal" style="--d:160">
+      <span class="eyebrow">Overview</span>
+      <h2 id="about" class="h2">About the protocol</h2>
+      <div class="paper__abstract">
         <h2>Summary</h2>
         <p>PageWatt is a protocol for running small artificial intelligence jobs in the web browsers of people who agree to lend part of their computer's graphics processor. Most current browsers can run such models, and the graphics processor is largely idle while a person reads a page. A job is described in a document that names an approved runtime and a model identified by its cryptographic hash. A script on the page asks the visitor for consent, displays a meter while work is in progress, and runs the tasks in a sandbox that has no network access of its own. A server called the coordinator divides jobs into tasks suited to each device, checks the results by means of duplicate tasks and tasks with known answers, and signs an hourly receipt for work that is bought and sold. PageWatt is used on public websites, where readers lend computing power instead of seeing advertisements, and within organizations, which can run the coordinator themselves on their own devices. The same mechanism can carry computations other than machine learning, provided that their programs have been reviewed and added to the list of approved runtimes.</p>
       </div>
-      <p class="paper__links reveal" style="--d:240"><a href="/how-it-works/">How it works</a><a href="/docs/job-spec/">Job spec</a><a href="/docs/">Documentation</a><a href="/why/">Background</a></p>
+      <p class="paper__links"><a href="/how-it-works/">How it works</a><a href="/docs/job-spec/">Job spec</a><a href="/docs/">Documentation</a><a href="/why/">Background</a></p>
     </div>
   </section>
 
@@ -447,40 +573,11 @@
     </div>
   </section>
 
-  <!-- ===== 7. The live network ===== -->
-  <section class="section section--sunken" aria-labelledby="proof" data-live>
-    <div class="wrap">
-      <div class="wrap--narrow" style="margin-inline:auto">
-      <header class="paper__head">
-        <span class="paper__n">7</span>
-        <h2 id="proof" class="h2">Hosted network</h2>
-        <p class="lead">The figures below are read from api.pagewatt.com when the page loads.</p>
-      </header>
-        <p class="small muted" data-live-status></p>
-      </div>
-      <div class="stats reveal">
-        <div class="stat"><span class="stat__label">For buyers <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="net.market">&mdash;</span><span class="stat__note" data-live-field="net.market.note">tasks completed for buyers through the market.</span></div>
-        <div class="stat"><span class="stat__label">Network <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="net.tasks">&mdash;</span><span class="stat__note"><span data-live-field="net.note">tasks completed by readers' browsers for sites and buyers.</span> <a href="/stats/">Network statistics &rarr;</a></span></div>
-        <div class="stat"><span class="stat__label">Market price <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.price">&mdash;</span><span class="stat__note" data-live-field="market.price.note">Most recent clearing price per reference GPU-hour.</span></div>
-        <div class="stat"><span class="stat__label">Last 24 h <span class="live"><span class="dot dot--ok"></span>live</span></span><span class="stat__value" data-live-field="market.day">&mdash;</span><span class="stat__note" data-live-field="market.day.note">Value traded on the market.</span></div>
-      </div>
-      <div class="wrap--narrow" style="margin-inline:auto">
-        <p class="mt-6"><a class="link-arrow" href="/stats/">Detailed network statistics <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
-        <p class="small muted mt-6" data-project-line hidden>Software, last 30 days:
-          <span data-p-item hidden><a href="https://www.npmjs.com/package/pagewatt">npm</a> <span data-p="npm"></span></span>
-          <span data-p-item hidden>· <a href="https://pypi.org/project/pagewatt/">PyPI</a> <span data-p="pypi"></span></span>
-          <span data-p-item hidden>· <a href="https://github.com/PageWatt/pagewatt">GitHub</a> <span data-p="stars"></span> in total</span>
-          · <a href="/stats/#software">details</a></p>
-        <p class="small muted mt-6">Services: <a href="https://demo.pagewatt.com/">demo.pagewatt.com</a> · <a href="https://dashboard.pagewatt.com/">dashboard.pagewatt.com</a> · <a href="/market/">market</a> · <a href="https://overnight.pagewatt.com/">overnight.pagewatt.com</a> · <a href="https://impact.pagewatt.com/">impact.pagewatt.com</a></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== 8. Further reading ===== -->
+  <!-- ===== 7. Further reading ===== -->
   <section class="section" aria-labelledby="reading">
     <div class="wrap wrap--narrow">
       <header class="paper__head">
-        <span class="paper__n">8</span>
+        <span class="paper__n">7</span>
         <h2 id="reading" class="h2">Further reading</h2>
       </header>
       <ul class="paper__refs reveal">
