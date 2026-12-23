@@ -84,6 +84,8 @@ export interface RunnerView {
   /** use: a few characters for a small meter: "24%" (measured share of the time spent computing), "paused"… */
   setStatus(status: string, detail: string, active: boolean, fraction?: number, use?: string): void;
   hide(): void;
+  /** Shows a limit changed in another tab of the same site. */
+  setLimit?(value: number): void;
 }
 
 type Build = { model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
@@ -159,6 +161,8 @@ export function describeJob(j: { task: string; preset?: string }): string {
 export class Runner {
   private ui: UI;
   private view: RunnerView;
+  /** The listener for limits set in other tabs is added once. */
+  private syncing = false;
   private sandbox: Sandbox | null = null;
   private device!: Device;
   private key = contributorKey();
@@ -326,6 +330,15 @@ export class Runner {
       }
     }, this.opt.impact ? `${this.opt.impact}/#k=${encodeURIComponent(this.key)}` : undefined);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.wake.abort(); });
+    // A limit changed in another tab of the same site applies here at once (sites cannot share it: each has its own storage).
+    if (!this.syncing) window.addEventListener('storage', (e: StorageEvent) => {
+      if (e.key !== STORE + 'limit' || this.stopped) return;
+      this.limit = !e.newValue ? null : Math.max(0, Math.min(100, Number(e.newValue) || 0));
+      this.view.setLimit?.(Math.min(this.limit ?? this.maxLimit, this.maxLimit));
+      if (this.limit === 0) { this.sandbox?.kill('paused'); this.sandbox = null; }
+      this.wake.abort();
+    });
+    this.syncing = true;
     void this.loop();
   }
 

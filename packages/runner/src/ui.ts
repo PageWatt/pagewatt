@@ -217,6 +217,13 @@ export class UI {
     }
   }
 
+  /** Shows a limit set elsewhere (another tab of the same site) without calling the meter's handler again. */
+  setLimit(value: number) {
+    const range = this.card.querySelector<HTMLInputElement>('.limit input'), out = this.card.querySelector<HTMLOutputElement>('.limit output');
+    if (!range || !out) return;
+    range.value = String(value); out.textContent = `${range.value}%`; range.setAttribute('aria-valuetext', `${range.value}%`);
+  }
+
   /** active: compute is in use right now. use: what the pill says, e.g. "24%" (measured use). */
   setStatus(status: string, detail: string, active: boolean, fraction?: number, use = '') {
     const q = <T extends Element>(s: string) => this.card.querySelector<T>(s);
