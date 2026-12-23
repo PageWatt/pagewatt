@@ -31,6 +31,8 @@ function header() {
       document.body.style.overflow = open ? 'hidden' : '';
     };
     toggle.addEventListener('click', () => set(toggle.getAttribute('aria-expanded') !== 'true'));
+    // A link to a place on the same page (such as the footer) closes the menu.
+    nav.addEventListener('click', e => { if ((e.target as Element).closest('a[href^="#"]')) set(false); });
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.hasAttribute('data-open')) { set(false); toggle.focus(); } });
     const inner = $('.site-header__inner');
     const wide = matchMedia('(min-width: 961px)');

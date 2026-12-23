@@ -867,3 +867,8 @@ mark.hl { color: inherit; background: linear-gradient(var(--hl), var(--hl)) no-r
 .card > .sa { margin-top: auto; flex: none; }
 
 .link-row { display: flex; flex-wrap: wrap; gap: var(--pw-space-3) var(--pw-space-8); }
+
+/* "All pages" in the mobile menu: a shortcut to the footer's links */
+.site-nav__more { display: none; }
+.js .site-header[data-compact] .site-nav__more { display: list-item; list-style: none; }
+@media (max-width: 960px) { .js .site-nav__more { display: list-item; list-style: none; } }
