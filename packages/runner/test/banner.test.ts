@@ -103,3 +103,31 @@ describe('donated math work', () => {
     }
   });
 });
+
+describe('sites that show no ads', () => {
+  it('get an opening sentence without ads in every language', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LANGS, fromFile } = await import('../src/ui.ts');
+    const { parseConfig } = await import('../src/style.ts');
+    expect(parseConfig({ ads: 'none' })).toEqual({ noAds: true });
+    for (const lang of LANGS.filter(l => l !== 'en')) {
+      const f = JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
+      expect(f.plainGpu, lang).toBeTruthy();
+      expect(f.plainCpu, lang).toBeTruthy();
+      expect(fromFile(f).plain(true), lang).not.toBe(fromFile(f).lead(true));
+    }
+  });
+});
+
+describe('work for another site', () => {
+  it('names the sites the work is for, in every language', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LANGS, fromFile } = await import('../src/ui.ts');
+    for (const lang of LANGS.filter(l => l !== 'en')) {
+      const f = JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
+      expect(f.helps, lang).toContain('{sites}');
+      expect(f.helps, lang).toContain('{what}');
+      expect(fromFile(f).helps('image text to text', 'artworks.pagewatt.com'), lang).toContain('artworks.pagewatt.com');
+    }
+  });
+});

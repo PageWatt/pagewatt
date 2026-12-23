@@ -147,7 +147,7 @@ export interface Settlement {
   checks: Checks;
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
-export type Outside = { via: string; mode: 'exchange' | 'platform' | 'math'; /** An enrolled private-fleet device. */ device?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
+export type Outside = { via: string; mode: 'exchange' | 'platform' | 'math'; /** An enrolled private-fleet device. */ device?: boolean; /** Only jobs this queue's own readers could take (HELPS). */ ownOnly?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -720,6 +720,7 @@ export class Queue {
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
       // Donated math work (spec math.ts): only jobs open to it, and those jobs only to it.
       if (outside && (outside.mode === 'math') !== !!spec.modes?.includes('math')) continue;
+      if (outside && 'ownOnly' in outside && outside.ownOnly && spec.modes && !spec.modes.includes('own')) continue;
       let available = Infinity;
       if (outside?.mode === 'exchange') {
         available = this.available(row.id);

@@ -1,4 +1,10 @@
 /** PageWatt's own selling sites, listed on the market page: anyone can open them and lend, which takes open bids. */
+/**
+ * PageWatt's own website has no jobs of its own: its readers, when they agree, take the waiting work of these demo
+ * sites (only the jobs those sites' own readers could take, which the banner lists). Recorded as platform work.
+ */
+export const HELPS: Record<string, string[]> = { 'pagewatt-com': ['artworks-pagewatt-com', 'space-images-pagewatt-com'] };
+
 export const OWN_PAGES: Record<string, { name: string; url: string }> = {
   'demo-pagewatt-com': { name: "Aesop's Fables", url: 'https://demo.pagewatt.com/' },
   'tales-pagewatt-com': { name: "Grimms' Fairy Tales", url: 'https://tales.pagewatt.com/' },

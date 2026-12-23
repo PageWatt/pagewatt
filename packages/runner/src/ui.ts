@@ -7,7 +7,7 @@
 import { cssVars, type BannerConfig, type NoLabel, type YesLabel } from './style.ts';
 import type { MeterHandlers } from './index.ts';
 
-export interface JobSummary { what: string; model: string; downloadMB: number }
+export interface JobSummary { what: string; model: string; downloadMB: number; /** The other site the work is for. */ for?: string }
 export interface ElsewhereSummary { exchange: boolean; market?: boolean; math?: boolean; models: string[]; downloadMB: number }
 
 const DARK = `--b: var(--pagewatt-bg, #1c1c1b); --t: var(--pagewatt-text, #f1f1ec); --m: var(--pagewatt-muted, #a4a49d); --l: var(--pagewatt-border, #3a3a36);
@@ -124,14 +124,15 @@ export class UI {
     const what = [...new Set(jobs.map(j => j.what))].join(', ');
     const where = [extra.market ? t.market : '', extra.exchange ? t.exchange : '', extra.math ? t.math : ''].filter(Boolean).join(t.or);
     const gpu = device === 'GPU';
-    const intro = what ? t.builds(esc(what), where ? esc(where) : '') : t.gives(esc(where));
+    const sites = [...new Set(jobs.flatMap(j => j.for ? [j.for] : []))].join(', ');
+    const intro = !what ? t.gives(esc(where)) : sites ? t.helps(esc(what), esc(sites)) : t.builds(esc(what), where ? esc(where) : '');
     const heading = c.intro ? esc(c.intro) : c.ads ? t.adsHeading : t.heading(esc(site));
     const yes = t.yes[c.yes ?? (c.ads ? 'lend-ads' : 'lend')], no = t.no[c.no ?? (c.ads ? 'ads' : 'no')];
     this.card.innerHTML = `
       <div class="banner">
         <div class="brandline">${logo(16)}<span>PageWatt</span></div>
         <h2>${heading}</h2>
-        <p>${t.lead(gpu)} ${intro}</p>
+        <p>${c.noAds ? t.plain(gpu) : t.lead(gpu)} ${intro}</p>
         <ul>${t.points(cap, device, mb).filter((_, i) => i !== 1 || mb >= 1).map(p => `<li>${p}</li>`).join('')}</ul>
         <div class="row">
           <button class="primary" data-a="yes">${yes}</button>
@@ -244,8 +245,8 @@ const logo = (px: number) =>
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 interface Words {
-  heading(site: string): string; adsHeading: string; lead(gpu: boolean): string;
-  builds(what: string, where: string): string; gives(where: string): string;
+  heading(site: string): string; adsHeading: string; lead(gpu: boolean): string; plain(gpu: boolean): string;
+  builds(what: string, where: string): string; gives(where: string): string; helps(what: string, sites: string): string;
   market: string; exchange: string; math: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
@@ -259,8 +260,10 @@ const EN: Words = {
   heading: s => `Support ${s} without ads?`,
   adsHeading: 'Lend compute instead of seeing ads?',
   lead: gpu => `Instead of showing you ads, this site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
+  plain: gpu => `This site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
   builds: (what, where) => `It does this site's own AI work: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   gives: where => `This site gives that slice to ${where}.`,
+  helps: (what, sites) => `It does AI work for ${sites}: <b>${what}</b>.`,
   market: "buyers' jobs on public data or pseudonymized text fragments (this site may be paid)", exchange: "other sites' public pages (they pay this site in credits)",
   math: 'GIMPS (the Great Internet Mersenne Prime Search, a volunteer mathematics project: your browser tests possible factors of very large numbers, and nobody is paid)',
   or: ', or ',
@@ -296,7 +299,7 @@ function visitorLang(): string {
 
 /** A translation file: plain strings with {placeholders}; no markup (everything is escaped). */
 interface WordsFile {
-  heading: string; adsHeading: string; leadGpu: string; leadCpu: string; builds: string; buildsWhere: string; gives: string;
+  heading: string; adsHeading: string; leadGpu: string; leadCpu: string; plainGpu?: string; plainCpu?: string; builds: string; buildsWhere: string; gives: string; helps?: string;
   market: string; exchange: string; math?: string; or: string; deviceGpu: string; deviceCpu: string; points: string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
@@ -311,8 +314,10 @@ export function fromFile(f: WordsFile): Words {
   return {
     heading: site => fill(f.heading, { site }), adsHeading: esc(f.adsHeading),
     lead: gpu => esc(gpu ? f.leadGpu : f.leadCpu),
+    plain: gpu => { const p = gpu ? f.plainGpu : f.plainCpu; return p ? esc(p) : EN.plain(gpu); },
     builds: (what, where) => fill(f.builds, { what: `<b>${what}</b>` }) + (where ? ' ' + fill(f.buildsWhere, { where }) : ''),
     gives: where => fill(f.gives, { where }),
+    helps: (what, sites) => f.helps ? fill(f.helps, { what: `<b>${what}</b>`, sites }) : EN.helps(what, sites),
     market: f.market, exchange: f.exchange, math: f.math ?? EN.math, or: f.or,
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,

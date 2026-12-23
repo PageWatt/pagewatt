@@ -18,6 +18,8 @@ export interface BannerConfig {
   yes?: YesLabel; no?: NoLabel;
   /** The site offers "lend compute instead of seeing ads": the default heading and labels say so. */
   ads?: boolean;
+  /** The site shows no ads at all (data-ads="none"): the opening sentence does not mention ads. */
+  noAds?: boolean;
 }
 
 export const YES_LABELS = ['lend', 'lend-ads', 'support'] as const;
@@ -63,6 +65,7 @@ export function parseConfig(d: Record<string, string | undefined>): BannerConfig
   c.yes = pick(d.yes, YES_LABELS);
   c.no = pick(d.no, NO_LABELS);
   if (d.ads === '1' || d.ads === 'on') c.ads = true;
+  else if (d.ads === 'none') c.noAds = true;
   for (const k of Object.keys(c) as (keyof BannerConfig)[]) if (c[k] === undefined) delete c[k];
   return c;
 }
@@ -94,5 +97,6 @@ export function toAttributes(c: BannerConfig): Array<[string, string]> {
   if (c.yes !== 'lend') add('data-yes', c.yes);
   if (c.no !== 'no') add('data-no', c.no);
   if (c.ads) add('data-ads', '1');
+  else if (c.noAds) add('data-ads', 'none');
   return out;
 }

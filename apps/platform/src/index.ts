@@ -54,7 +54,7 @@ import { renderTranscript, TRANSCRIPT_FORMATS, type TranscriptFormat, type Windo
 import { escrowAccount, ISSUANCE, Ledger, siteAccount } from './ledger.ts';
 import { Contributors, validKeys, whoOf } from './impact.ts';
 import { body, CORS, fail, json, sameSecret, SITE_ID, type Env, tooMany } from './http.ts';
-import { OWN_PAGES } from './own-pages.ts';
+import { HELPS, OWN_PAGES } from './own-pages.ts';
 import { RANGES, type Range } from './market.ts';
 import { Owners, type Site } from './owners.ts';
 import { actionsOf, allowedWhileRestricted, can, currentMember, denied, ENROLL_FIRST, KEY_ROLES, type Action, type Principal } from './iam.ts';
@@ -426,7 +426,13 @@ export default {
         if (p.lease !== null) return json(p);
       }
       const own = await queue(env, r.site).lease(r);
-      if (own.lease !== null || !agreed.length) return json(own);
+      if (own.lease !== null) return json(own);
+      // PageWatt's own website: its readers take the demo sites' waiting work, which its banner listed (HELPS).
+      for (const h of HELPS[r.site] ?? []) {
+        const got: LeaseResponse = await queue(env, h).lease(r, { via: r.site, mode: 'platform', ownOnly: true });
+        if (got.lease !== null) return json(got);
+      }
+      if (!agreed.length) return json(own);
       // Selling sites: buyers' work this site won in the current auction (SPEC §3.3, §7).
       if (agreed.includes('market')) {
         const sold = await marketLease(env, r).catch(() => null);
@@ -517,6 +523,9 @@ export default {
     const siteId = parts[2], s = queue(env, siteId);
 
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info' && isBuyerSite(siteId)) return json({ jobs: [], elsewhere: [] });
+    // PageWatt's own website: the demo sites' work its readers may take, described to them as this site's work.
+    if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info' && HELPS[siteId])
+      return json({ jobs: (await Promise.all(HELPS[siteId].map(async h => (await queue(env, h).info()).map(j => ({ ...j, for: new URL(OWN_PAGES[h]!.url).hostname }))))).flat(), elsewhere: [] });
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') {
       // What a visitor's consent covers: this site's jobs, and what its idle capacity may go to.
       const seen = new Set<string>();

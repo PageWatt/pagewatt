@@ -87,7 +87,9 @@ export interface RunnerView {
 }
 
 type Build = { model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
-interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; tasks: number; done: number; alternates?: Build[] }
+interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; tasks: number; done: number; alternates?: Build[];
+  /** Set when the work belongs to another site (PageWatt's own website helping its demo sites): that site's host name. */
+  for?: string }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or buyers' jobs (market). */
 interface OtherWork { kind: 'exchange' | 'market' | 'math'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
 export type Scope = 'own' | 'exchange' | 'platform' | 'market' | 'math';
@@ -249,7 +251,7 @@ export class Runner {
     const backend = fitting[0]!.backend;
     const mb = (f: { job: { bytes: JobSpec['model']['bytes'] }; backend: Backend }) => Math.round((f.job.bytes[f.backend] ?? 0) / 1e6);
     const own = this.fitting(jobs);
-    const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f) }));
+    const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f), ...(f.job.for ? { for: f.job.for } : {}) }));
     const other = fitting.slice(own.length);
     const extra = { exchange: needed.has('exchange'), market: needed.has('market'), math: needed.has('math'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
