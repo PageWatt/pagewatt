@@ -23,8 +23,8 @@
         <div class="card download">
           <span class="card__kicker">Windows 10 and 11</span>
           <h3>pagewatt-worker.exe</h3>
-          <p>The program is a single file of about 26 KB, which requires no installation or administrator rights. It uses the copy of Microsoft Edge included with Windows, without opening a window, and displays an icon in the notification area.</p>
-          <p><a class="btn btn--primary" href="/downloads/pagewatt-worker.exe" download>Download for Windows</a></p>
+          <p>The program uses the copy of Microsoft Edge included with Windows, without opening a window, and displays an icon in the notification area. It is published in the Microsoft Store, where Microsoft signs it and installs its updates. It is also available as a single unsigned file of about 26 KB, which requires no installation or administrator rights.</p>
+          <p><a class="btn btn--primary" href="https://apps.microsoft.com/detail/9MZ6Z2QT92L1" rel="noopener">Get it from the Microsoft Store</a> <a class="btn" href="/downloads/pagewatt-worker.exe" download>Download the file</a></p>
           <p class="download__sum">SHA-256 <code><!--sha:pagewatt-worker.exe-->5f259423549d61639c29d52d8bdf426e6223e59543e49e6f5e32c803bccc861e<!--/sha--></code></p>
         </div>
         <div class="card download">
@@ -36,7 +36,7 @@
         </div>
       </div>
       <p class="download__note">A version for macOS is not available yet. The program requires a free PageWatt account, which is created on the dashboard by email, GitHub or Google. Checksums are listed in <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a>, and releases are published on <a href="https://github.com/PageWatt/pagewatt/releases">GitHub</a>.</p>
-      <p class="download__note"><b>Code signing policy.</b> Current releases are not signed. See the <a href="/code-signing/">code signing policy</a> and the <a href="/privacy/#desktop">privacy policy</a>.</p>
+      <p class="download__note"><b>Code signing policy.</b> The version in the <a href="https://apps.microsoft.com/detail/9MZ6Z2QT92L1" rel="noopener">Microsoft Store</a> is signed by Microsoft. The files offered for download on this page are not signed. See the <a href="/code-signing/">code signing policy</a> and the <a href="/privacy/#desktop">privacy policy</a>.</p>
     </div>
   </section>
 
@@ -92,8 +92,8 @@
     <div class="wrap split">
       <div class="split__sticky"><span class="eyebrow reveal">Support</span><h2 class="h2 reveal">Frequently asked questions</h2></div>
       <div class="faq reveal">
-        <details><summary>Why does Windows display "Windows protected your PC"?</summary><p>The program does not have a code signature and is therefore unknown to SmartScreen. To start it, click <b>More info</b> and then <b>Run anyway</b>. The file can be checked against the SHA-256 value above or built from <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/desktop">its source code</a> with <code>node apps/desktop/build.mjs</code>.</p></details>
-        <details><summary>How is the program paused, stopped or removed?</summary><p>Right-click the icon in the notification area and choose <b>Pause for 1 hour</b>, <b>Sign out</b> or <b>Quit</b>. The program can also be paused or removed from the Computers page of the dashboard, on any device. To delete it completely, quit the program, then delete the file and the folder <code>%LOCALAPPDATA%\PageWatt\Worker</code> (on Linux, <code>~/.local/share/pagewatt/worker</code>).</p></details>
+        <details><summary>Why does Windows display "Windows protected your PC"?</summary><p>The downloaded file does not have a code signature and is therefore unknown to SmartScreen. The version in the <a href="https://apps.microsoft.com/detail/9MZ6Z2QT92L1" rel="noopener">Microsoft Store</a> is signed and does not show this message. To start it, click <b>More info</b> and then <b>Run anyway</b>. The file can be checked against the SHA-256 value above or built from <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/desktop">its source code</a> with <code>node apps/desktop/build.mjs</code>.</p></details>
+        <details><summary>How is the program paused, stopped or removed?</summary><p>Right-click the icon in the notification area and choose <b>Pause for 1 hour</b>, <b>Sign out</b> or <b>Quit</b>. The program can also be paused or removed from the Computers page of the dashboard, on any device. The version from the Microsoft Store is removed in the Windows settings, under <b>Apps</b>. To delete the downloaded file completely, quit the program, then delete the file and the folder <code>%LOCALAPPDATA%\PageWatt\Worker</code> (on Linux, <code>~/.local/share/pagewatt/worker</code>).</p></details>
         <details><summary>Does it slow the computer down?</summary><p>By default, the program works only after 3 minutes without keyboard or mouse activity and uses the GPU 30% of the time. It pauses during full-screen games and presentations, and on laptops it waits until the charger is connected. These settings can be changed for each computer.</p></details>
         <details><summary>What does the program download?</summary><p>It downloads the AI models required by its tasks from public hosts (Hugging Face, jsDelivr) and keeps them in its own profile, so that each model is downloaded once. Models for small tasks are between 30 and 300 MB. Larger models can be allowed for the jobs of the user's own organization.</p></details>
         <details><summary>Is idle time detected on Linux?</summary><p>On X11, idle time is read with <code>xprintidle</code> if it is installed. It cannot be read on Wayland, where working hours can be set on the dashboard instead. The available options are <code>--status</code>, <code>--pause 60</code>, <code>--resume</code>, <code>--sign-out</code> and <code>--autostart on</code>.</p></details>

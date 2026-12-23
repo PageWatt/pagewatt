@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromL3, montmul, mul64, negInv32, toL3 } from '../src/cpu.ts';
-import { CLASSES, checkTask, classesFor, plan, reference, runCpu, type FactorTask } from '../src/index.ts';
+import { CLASSES, checkTask, classesFor, plan, reference, runCpu, tfResultLine, utcTimestamp, type FactorTask } from '../src/index.ts';
 
 // Published factors of small Mersenne numbers, from 2^31 to 2^83 (each is checked by the reference below).
 const KNOWN: Array<[number, string]> = [
@@ -30,6 +30,14 @@ describe('trial factoring', () => {
       const inv = 1n << 96n;
       const r = fromL3(montmul(toL3(a), toL3(b), toL3(q), negInv32(Number(q & 0xffffffffn))));
       expect((r * inv) % q).toBe((a * b) % q);
+      const s = fromL3(montmul(toL3(a), toL3(a), toL3(q), negInv32(Number(q & 0xffffffffn))));
+      expect(s < q && (s * inv) % q === (a * a) % q).toBe(true);
+    }
+    // The largest values: q just below 2^95, a = q − 1.
+    for (let i = 0; i < 200; i++) {
+      const q = (1n << 95n) - 1n - 2n * BigInt(rnd()), a = q - 1n - BigInt(i);
+      const s = fromL3(montmul(toL3(a), toL3(a), toL3(q), negInv32(Number(q & 0xffffffffn))));
+      expect(s < q && (s * (1n << 96n)) % q === (a * a) % q).toBe(true);
     }
   });
 
@@ -48,7 +56,7 @@ describe('trial factoring', () => {
   it('agrees with the reference on candidates near 2^64, 2^80 and 2^94 for a current-size exponent', () => {
     const p = 120_000_007; // prime
     for (const bits of [64, 80, 94]) {
-      const t = plan(p, bits, bits + 1, 300).next().value!;
+      const t = plan(p, bits, bits + 1, 600).next().value!;
       const ref = reference(t);
       expect(ref.tested).toBeGreaterThan(100);
       expect(runCpu(t)).toEqual(ref);
@@ -86,5 +94,25 @@ describe('the reviewed runtime file', () => {
     const { TRIAL_FACTOR } = await import('@pagewatt/spec');
     const file = readFileSync(new URL(`../runtime/${TRIAL_FACTOR.files.module}`, import.meta.url));
     expect(createHash('sha256').update(file).digest('hex')).toBe(TRIAL_FACTOR.files.sha256[TRIAL_FACTOR.files.module]);
+  });
+});
+
+describe('result lines', () => {
+  // Three no-factor lines that a GIMPS participant published on mersenneforum.org (Dec 2026), from another
+  // program: the builder must give the same checksums. The AID was already spent when it was published.
+  const sample = (bitlo: number, timestamp: string) => tfResultLine({
+    exponent: 270037489, bitlo, bithi: bitlo + 1, factors: [], rangecomplete: true,
+    program: { name: 'mfakto', version: '0.16.0-beta.5', kernel: 'cl_barrett32_87_gs_2' }, timestamp,
+    user: 'kriesel', computer: 'martinella-IrisXeIGP', aid: '38927E08718264B20D0264CF4349B712', os: { os: 'Windows', architecture: 'x86_64' }
+  });
+  it('reproduces published checksums and line format', () => {
+    expect(sample(77, '2026-12-06 11:09:12')).toBe('{"exponent":270037489, "worktype":"TF", "status":"NF", "bitlo":77, "bithi":78, "rangecomplete":true, "program":{"name":"mfakto", "version":"0.16.0-beta.5", "kernel":"cl_barrett32_87_gs_2"}, "timestamp":"2026-12-06 11:09:12", "user":"kriesel", "computer":"martinella-IrisXeIGP", "aid":"38927E08718264B20D0264CF4349B712", "os":{"os": "Windows", "architecture": "x86_64"}, "checksum":{"version":1, "checksum":"61FC03BD"}}');
+    expect(sample(78, '2026-12-08 02:04:38')).toContain('"checksum":"D9E8BBF0"');
+    expect(sample(79, '2026-12-11 09:46:35')).toContain('"checksum":"888C2005"');
+  });
+  it('lists factors in ascending order and marks the status F', () => {
+    const line = tfResultLine({ exponent: 67, bitlo: 39, bithi: 40, factors: ['761838257287'], rangecomplete: true,
+      program: { name: 'PageWatt', version: '1.1.0', kernel: 'wgsl_mont96_sieve16' }, timestamp: utcTimestamp(new Date(0)), os: { os: 'Browser', architecture: 'WebGPU' } });
+    expect(JSON.parse(line)).toMatchObject({ status: 'F', factors: ['761838257287'], program: { name: 'PageWatt' }, timestamp: '1970-01-01 00:00:00' });
   });
 });

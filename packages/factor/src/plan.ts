@@ -7,17 +7,26 @@
 // is then cut into pieces of at most PIECE candidates: one piece is one PageWatt task.
 //
 // Every candidate of a piece is q = q0 + i·step (i = 0 … n−1, step = 2p·4620). Before testing, a
-// candidate divisible by one of SIEVE_PRIMES is skipped (it can't be a prime factor). The GPU kernel, the
+// candidate divisible by one of SIEVE_PRIMES (every prime from 13 to 65,521) is skipped: it can't be a
+// prime factor, and about three candidates in four go this way. The GPU kernel, the
 // CPU port and the BigInt reference all apply exactly this rule, so they test exactly the same numbers.
 
 export const CLASSES = 4620;
-/** Odd primes after 11 used to skip candidates: the first 64 (13 … 331). */
+/** Largest number sieved by: candidates divisible by a prime below it are skipped. */
+export const SIEVE_LIMIT = 1 << 16;
+/** The primes from 13 to 65,521 (6,537 of them), by the sieve of Eratosthenes. */
 export const SIEVE_PRIMES: readonly number[] = (() => {
-  const out: number[] = [];
-  for (let n = 13; out.length < 64; n += 2) if ([...Array(Math.floor(Math.sqrt(n)) - 1)].every((_, i) => n % (i + 2) !== 0)) out.push(n);
+  const composite = new Uint8Array(SIEVE_LIMIT), out: number[] = [];
+  for (let n = 2; n < SIEVE_LIMIT; n++) {
+    if (composite[n]) continue;
+    if (n >= 13) out.push(n);
+    for (let m = n * n; m < SIEVE_LIMIT; m += n) composite[m] = 1;
+  }
   return out;
 })();
-/** Candidates per task at most: about 9 seconds on an Iris Xe laptop GPU at a 30% cap (48.8 million candidates/s at full speed, 23 Dec 2026). */
+/** In sieveTable: this prime never divides a candidate of the task. */
+export const NEVER = 0xffffffff;
+/** Candidates per task at most: a few seconds on an Iris Xe laptop GPU at a 30% cap (see bench/RESULTS.md for the measured speed). */
 export const PIECE = 1 << 27;
 /** Largest supported bit level: q < 2^95 keeps 2x < 2^96 in the 3-limb arithmetic. */
 export const MAX_BITS = 95;
@@ -75,14 +84,27 @@ export function checkTask(t: unknown): FactorTask {
     || typeof o.q0 !== 'string' || !/^\d{1,30}$/.test(o.q0) || typeof o.step !== 'string' || !/^\d{1,20}$/.test(o.step)) throw new Error('not a trial-factoring task');
   const q0 = BigInt(o.q0), step = BigInt(o.step);
   if (step !== 2n * BigInt(o.p) * BigInt(CLASSES) || (q0 - 1n) % (2n * BigInt(o.p)) !== 0n) throw new Error('task numbers are not of the form 2kp+1');
-  if (q0 <= 331n || q0 + BigInt(o.n - 1) * step >= 1n << BigInt(MAX_BITS)) throw new Error('task is outside the supported bit range');
+  if (q0 <= BigInt(SIEVE_LIMIT) || q0 + BigInt(o.n - 1) * step >= 1n << BigInt(MAX_BITS)) throw new Error('task is outside the supported bit range');
   return o;
 }
 
-/** Per-task sieve table: for each sieve prime r, [q0 mod r, step mod r]. */
+/** Per-task sieve table: for each sieve prime r, [r, f], where candidate i is divisible by r exactly when
+ * i ≡ f (mod r); f = NEVER when r divides the step (r = p), since then no candidate is divisible by r. */
 export function sieveTable(t: FactorTask): Uint32Array {
   const q0 = BigInt(t.q0), step = BigInt(t.step), out = new Uint32Array(SIEVE_PRIMES.length * 2);
-  SIEVE_PRIMES.forEach((r, i) => { out[2 * i] = Number(q0 % BigInt(r)); out[2 * i + 1] = Number(step % BigInt(r)); });
+  SIEVE_PRIMES.forEach((r, k) => {
+    const a = Number(q0 % BigInt(r)), b = Number(step % BigInt(r));
+    out[2 * k] = r;
+    // q0 + i·b ≡ 0 (mod r)  ⇔  i ≡ −a·b⁻¹ (mod r)
+    out[2 * k + 1] = b === 0 ? NEVER : ((r - a) % r) * inverse(b, r) % r;
+  });
+  return out;
+}
+
+/** b⁻¹ mod r for a prime r not dividing b (Fermat: b^(r−2)). */
+function inverse(b: number, r: number): number {
+  let out = 1, x = b % r, e = r - 2;
+  while (e > 0) { if (e & 1) out = out * x % r; x = x * x % r; e >>= 1; }
   return out;
 }
 

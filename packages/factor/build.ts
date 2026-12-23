@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const here = import.meta.dirname, out = join(here, 'runtime', `trial-factor-${VERSION}.js`);
 const bin = join(here, '..', '..', 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.CMD' : 'esbuild');
 execFileSync(bin, [join(here, 'src', 'runtime.ts'), '--bundle', '--format=esm', '--minify', '--target=es2022', '--legal-comments=none', `--outfile=${out}`], { stdio: 'inherit', shell: process.platform === 'win32' });

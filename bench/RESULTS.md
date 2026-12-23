@@ -495,3 +495,27 @@ Measured on the reference laptop (Intel Iris Xe, gen-12lp, Chrome, headless, no 
 One task is one piece of at most 2^27 candidates: about 9 s at a 30% cap on this GPU. Each result carries
 the number of candidates tested and a checksum (the sum mod 2^32 of the low 32 bits of 2^p·2^96 mod q), so
 two honest runs of a task always agree, even when no factor is found.
+
+### Version 1.1 (23 December 2026)
+
+After a review on mersenneforum.org, which compared the speed with mfakto's (about 810 million candidates/s
+on an Iris Xe for M270037489 from 2^79 to 2^80, deduced from published result times, with the CPU fully
+loaded), the kernel changed in two ways. The sieve now uses every prime from 13 to 65,521 and runs in
+workgroup memory: each workgroup marks the multiples in a bitmap of 2,048 candidates, then gathers the
+candidates left into a list shared evenly between its threads. Before, each thread computed 128 integer
+remainders per candidate. The five leading bits of p are also applied by doubling instead of squaring.
+A dedicated Montgomery squaring was tried and dropped: its carry chains were slower on this GPU than the
+three products it saves (110 against 156 million candidates/s).
+
+| Check (same laptop, median of 7 runs) | Result |
+|---|---|
+| Published factors, as above, up to 100 million candidates into a piece | 8 of 8 found on the GPU |
+| GPU against CPU port, 12 pieces of 20,000 candidates from 2^40 to 2^94, p up to 4,294,967,291 | identical factors, counts and checksums |
+| GPU speed, 2^24 candidates at 2^79 for p = 270,037,489, version 1.0 | 51 million candidates/s (46% left after the sieve) |
+| GPU speed, same piece, version 1.1 | 164 million candidates/s (24% left after the sieve) |
+| Sieve limit 2^15, 2^16, 2^17 | 157, about 160, 156 to 162 million candidates/s: 2^16 kept |
+
+Version 1.1 is therefore about a fifth of mfakto's speed on the same kind of GPU. At full speed it would take
+about 16 days for the range above, against 3.3 days for mfakto. Result lines (`tfResultLine` in
+`packages/factor/src/result.ts`) follow the JSON format of the existing GIMPS programs, and their checksum (a
+CRC-32 of the fields) reproduces those of three published mfakto lines.

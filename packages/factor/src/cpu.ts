@@ -2,7 +2,7 @@
 // trial factoring on devices without WebGPU, and lets the kernel's logic be tested in Node: kernel.ts is a
 // line-by-line translation of this file.
 
-import { type FactorResult, type FactorTask, SIEVE_PRIMES, sieveTable } from './plan.ts';
+import { type FactorResult, type FactorTask, sieveTable } from './plan.ts';
 
 type L3 = [number, number, number];
 
@@ -66,8 +66,11 @@ export function powTest(p: number, q: L3): { x: L3; one: boolean } {
   const qinv = negInv32(q[0]);
   let one: L3 = [1, 0, 0];
   for (let i = 0; i < 96; i++) one = dbl(one, q); // 2^96 mod q = Montgomery form of 1
+  // The five leading bits of p (16 … 31) by doubling, which is cheaper than five squarings; the rest bit by bit.
+  const top = 31 - Math.clz32(p);
   let x = one;
-  for (let b = 31 - Math.clz32(p); b >= 0; b--) {
+  for (let i = p >>> (top - 4); i > 0; i--) x = dbl(x, q);
+  for (let b = top - 5; b >= 0; b--) {
     x = montmul(x, x, q, qinv);
     if ((p >>> b) & 1) x = dbl(x, q);
   }
@@ -84,7 +87,7 @@ export function runCpu(t: FactorTask): FactorResult {
   let tested = 0, check = 0;
   for (let i = 0; i < t.n; i++) {
     let skip = false;
-    for (let s = 0; s < SIEVE_PRIMES.length && !skip; s++) skip = (sieve[2 * s]! + i % SIEVE_PRIMES[s]! * sieve[2 * s + 1]!) % SIEVE_PRIMES[s]! === 0;
+    for (let s = 0; s < sieve.length && !skip; s += 2) skip = i % sieve[s]! === sieve[s + 1]!;
     if (skip) continue;
     const q = q0 + BigInt(i) * step;
     const { x, one } = powTest(t.p, toL3(q));

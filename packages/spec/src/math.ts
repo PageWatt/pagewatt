@@ -17,14 +17,14 @@ export const TRIAL_FACTOR: RuntimeInfo = {
   format: 'program',
   // WebGPU only: the CPU port (200,000 candidates/s) would take about 11 minutes per task.
   backends: ['webgpu'],
-  version: '1.0.0',
-  url: 'https://cdn.pagewatt.com/runtimes/trial-factor-1.0.0.js',
-  files: { module: 'trial-factor-1.0.0.js', sha256: { 'trial-factor-1.0.0.js': 'f6298690278352cc0ea5c37b1e799b20edc0b8ad7878cbb68939be7f63e7a897' } },
+  version: '1.1.0',
+  url: 'https://cdn.pagewatt.com/runtimes/trial-factor-1.1.0.js',
+  files: { module: 'trial-factor-1.1.0.js', sha256: { 'trial-factor-1.1.0.js': 'ee48cb277dce13757515f32aeb9aa70b87ebff2c73d4513bdea84f3370ab9bf7' } },
   tasks: { 'trial-factor': { input: 'text', output: 'text' } }
 };
 export const TRIAL_FACTOR_RUNTIME = 'trial-factor@1';
 const SHA = TRIAL_FACTOR.files.sha256[TRIAL_FACTOR.files.module]!;
-const BYTES = 8_000;
+const BYTES = 10_000;
 
 /** Market and credit unit of trial factoring: candidate factors tested (before the sieve). */
 export const FACTOR_UNIT = { unit: 'candidate', marketUnit: 1e9, marketUnitLabel: '1 billion candidates' } as const;
