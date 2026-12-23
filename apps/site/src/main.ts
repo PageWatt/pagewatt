@@ -151,6 +151,7 @@ if ($('[data-impact]')) void import('./impact.ts').then(m => m.start());
 if ($('[data-project], [data-project-line]')) void import('./project.ts').then(m => m.start());
 if ($('[data-market]')) void import('./market.ts').then(m => m.start());
 if ($('[data-savings]')) void import('./savings.ts').then(m => m.start());
+if ($('[data-econ]')) void import('./economics.ts').then(m => m.start());
 
 // AskBot (/ask/): its code and styles load only on that page.
 const askPage = $('[data-ask-page]');

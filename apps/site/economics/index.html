@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advertising and PageWatt compared · PageWatt</title>
+<meta name="description" content="A calculator comparing the revenue of advertising with the value of PageWatt for a website, with scenarios by number of ad slots and by traffic, and the costs that do not appear in revenue.">
+<!--@head-->
+<style>
+.econ-group { border: 1px solid var(--pw-border); border-radius: var(--pw-radius-lg); background: var(--pw-surface); padding: var(--pw-space-6); display: grid; gap: var(--pw-space-4); margin: 0; }
+.econ-group legend { font-weight: var(--pw-weight-semibold); padding: 0 var(--pw-space-2); }
+.econ-group .calc__inputs select { width: 100%; font: inherit; font-size: 16px; padding: 0.55rem 0.75rem; border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-md); background: var(--pw-surface); color: var(--pw-text); }
+.econ-src { font-size: var(--pw-text-xs); color: var(--pw-text-muted); line-height: 1.5; }
+.econ-groups { display: grid; gap: var(--pw-space-5); }
+.econ-seg { display: inline-flex; border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-md); overflow: hidden; }
+.econ-seg button { font: inherit; font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); padding: 0.5rem 0.9rem; border: 0; border-right: 1px solid var(--pw-border); background: var(--pw-surface); color: var(--pw-text); cursor: pointer; }
+.econ-seg button:last-child { border-right: 0; }
+.econ-seg button[aria-pressed="true"] { background: var(--pw-text); color: var(--pw-bg); }
+.econ-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pw-space-3) var(--pw-space-6); margin: var(--pw-space-8) 0 var(--pw-space-4); font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); }
+.econ-chart { border: 1px solid var(--pw-border); border-radius: var(--pw-radius-lg); background: var(--pw-surface); padding: var(--pw-space-6); display: grid; gap: var(--pw-space-4); margin: var(--pw-space-6) 0; }
+.econ-bar { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr) 6rem; gap: var(--pw-space-4); align-items: center; font-size: var(--pw-text-sm); }
+.econ-bar__track { display: flex; gap: 2px; height: 22px; }
+.econ-bar__seg { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.econ-bar__value { font-variant-numeric: tabular-nums; font-weight: var(--pw-weight-semibold); text-align: right; }
+.k-ads { background: var(--pw-gray-400); } .k-sold { background: var(--pw-accent); } .k-ownwork { background: var(--pw-violet-600); }
+@media (max-width: 640px) { .econ-bar { grid-template-columns: 1fr auto; } .econ-bar__track { grid-column: 1 / -1; grid-row: 2; } }
+.econ-total th, .econ-total td { font-weight: var(--pw-weight-semibold); }
+.econ-compare td:first-child { font-weight: var(--pw-weight-semibold); white-space: nowrap; }
+</style>
+</head>
+<body>
+<!--@header-->
+<main id="main">
+  <section class="page-hero">
+    <div class="wrap wrap--narrow page-hero__inner">
+      <span class="eyebrow reveal">Site owners</span>
+      <h1 class="h1 reveal" style="--d:80">Advertising and PageWatt compared</h1>
+      <p class="lead reveal" style="--d:160">This page compares what a website receives from display advertising with what it receives from PageWatt, for a traffic and an audience entered below. The figures are estimates: every input can be changed, and the sources of the default values are listed under each one.</p>
+    </div>
+  </section>
+
+  <div class="wrap" style="padding-bottom: var(--pw-space-24)">
+  <form data-econ>
+    <div class="stats">
+      <div class="stat"><span class="stat__label">Advertising only</span><span class="stat__value" data-o="ads">–</span><span class="stat__note" data-o="adsNote">Per month.</span></div>
+      <div class="stat"><span class="stat__label">PageWatt only</span><span class="stat__value" data-o="pagewatt">–</span><span class="stat__note" data-o="pagewattNote">Per month.</span></div>
+      <div class="stat"><span class="stat__label">Both, without ads for lenders</span><span class="stat__value" data-o="hybrid">–</span><span class="stat__note" data-o="hybridNote">Per month.</span></div>
+      <div class="stat"><span class="stat__label">One lending visit</span><span class="stat__value" data-o="ratio">–</span><span class="stat__note">Value of a visit in which the reader lends, as a share of the advertising revenue of a visit with ads.</span></div>
+    </div>
+
+    <div class="econ-controls">
+      <span>Ad slots per page</span>
+      <span class="econ-seg" role="group" aria-label="Ad slots per page"><button type="button" data-slots="1">1</button><button type="button" data-slots="2">2</button><button type="button" data-slots="3">3</button><button type="button" data-slots="4">4</button></span>
+      <label>The site's own AI work
+        <select name="own" style="font: inherit; margin-left: var(--pw-space-2); padding: 0.4rem 0.6rem; border: 1px solid var(--pw-border-strong); border-radius: var(--pw-radius-md); background: var(--pw-surface); color: var(--pw-text);">
+          <option value="none">None: all capacity is sold</option>
+          <option value="transcribe">Transcription of its audio</option>
+          <option value="embed">Search index (embeddings)</option>
+        </select></label>
+    </div>
+
+    <div class="econ-chart" role="img" aria-label="Monthly value of each option; the same figures are in the table below">
+      <ul class="legend"><li><i class="k-ads"></i>Advertising revenue</li><li><i class="k-sold"></i>Capacity sold on the market</li><li><i class="k-ownwork"></i>The site's own work, at its price elsewhere</li></ul>
+      <div data-o="bars"></div>
+    </div>
+
+    <h2 class="h2 impact__h">Scorecard by traffic</h2>
+    <p class="market__lead">The same assumptions applied to three levels of monthly traffic, and per 1,000 visits.</p>
+    <div class="table-wrap"><table><thead><tr><th>Monthly traffic</th><th class="num">Advertising only</th><th class="num">PageWatt only</th><th class="num">Both</th><th class="num">Reference hours</th></tr></thead><tbody data-o="tiers"></tbody></table></div>
+
+    <h2 class="h2 impact__h">Per visit</h2>
+    <div class="stats">
+      <div class="stat"><span class="stat__label">A visit with ads</span><span class="stat__value" data-o="perAdVisit">–</span><span class="stat__note">Advertising revenue of one visit, after ad blocking.</span></div>
+      <div class="stat"><span class="stat__label">A lending visit</span><span class="stat__value" data-o="perLendingVisit">–</span><span class="stat__note">Market value of the work done during one visit in which the reader lends.</span></div>
+      <div class="stat"><span class="stat__label">Reader's electricity</span><span class="stat__value" data-o="readerCostPerVisit">–</span><span class="stat__note">Extra electricity used by the reader's computer during one lending visit.</span></div>
+      <div class="stat"><span class="stat__label">Readers' electricity</span><span class="stat__value" data-o="readerCost">–</span><span class="stat__note">The same for all lending visits of the month.</span></div>
+    </div>
+
+    <h2 class="h2 impact__h">Where the capacity goes</h2>
+    <p class="market__lead">Readers lend <b data-o="refHours">–</b> reference hours a month (<b data-o="lenders">–</b> lending visits). A reference hour is the work of a typical laptop graphics processor in one hour. <span data-own-only hidden>The capacity first covers the site's own work: <b data-o="ownHours">–</b> reference hours, worth <b data-o="ownValue">–</b> at the price of the same work from a hosted service. The remaining <b data-o="soldHours">–</b> reference hours are sold</span><span data-own-none>All of it is sold</span> on the market for <b data-o="sold">–</b>, or can be exchanged for <b data-o="credits">–</b> credits, which pay for the site's own work done later by other sites' readers.</p>
+
+    <h2 class="h2 impact__h">Assumptions</h2>
+    <p class="market__lead">The default values describe a small website with a general audience. <button type="button" class="btn btn--sm" data-reset>Restore the defaults</button></p>
+    <div class="econ-groups">
+      <fieldset class="econ-group"><legend>Traffic</legend><div class="calc__inputs">
+        <label><small>Visits per month</small><input name="visits" type="number" min="0" step="1000" value="50000"></label>
+        <label><small>Pages per visit</small><input name="pages" type="number" min="0" step="0.1" value="2"></label>
+        <label><small>Minutes per visit</small><input name="minutes" type="number" min="0" step="0.5" value="3"></label>
+        <label><small>Visits from computers (%)</small><input name="desktop" type="number" min="0" max="100" value="40"></label>
+      </div><p class="econ-src">About 39% of worldwide web traffic came from computers and 60% from phones in October 2026, according to <a href="https://gs.statcounter.com/platform-market-share/desktop-mobile-tablet/worldwide">StatCounter</a>. The share varies widely between sites.</p></fieldset>
+
+      <fieldset class="econ-group"><legend>Advertising</legend><div class="calc__inputs">
+        <label><small>Ad slots per page</small><input name="slots" type="number" min="0" max="12" value="2"></label>
+        <label><small>Earnings per 1,000 views of a slot ($)</small><input name="cpm" type="number" min="0" step="0.1" value="1.5"></label>
+        <label><small>Visitors who block ads (%)</small><input name="adblock" type="number" min="0" max="100" value="30"></label>
+      </div><p class="econ-src">Earnings are what the publisher receives after the advertising network's share; Google <a href="https://support.google.com/adsense/answer/180195">states</a> that AdSense publishers receive 68% of the revenue for content ads. Small sites commonly report $1 to $5 per 1,000 page views, with large differences between subjects and countries. GWI reported that 29.5% of internet users used an ad blocker at least sometimes in the second quarter of 2025 (<a href="https://backlinko.com/ad-blockers-users">Backlinko</a>).</p></fieldset>
+
+      <fieldset class="econ-group"><legend>PageWatt</legend><div class="calc__inputs">
+        <label><small>Browsers with WebGPU (%)</small><input name="webgpu" type="number" min="0" max="100" value="84"></label>
+        <label><small>Readers who accept (%)</small><input name="consent" type="number" min="0" max="100" value="10"></label>
+        <label><small>GPU limit (%)</small><input name="cap" type="number" min="0" max="100" value="30"></label>
+        <label><small>Speed of readers' GPUs (× reference)</small><input name="speed" type="number" min="0" step="0.1" value="1"></label>
+        <label><small>Time with work available (%)</small><input name="busy" type="number" min="0" max="100" value="100"></label>
+        <label><small>Market price per reference hour ($)</small><input name="price" type="number" min="0" step="0.01" value="0.15"></label>
+      </div><p class="econ-src">About 84% of page views worldwide came from browsers that support WebGPU in August 2026 (<a href="https://caniuse.com/webgpu">Can I use</a>). No acceptance rate has been measured yet: the 10% default is an assumption, and the site's own figure is shown in its dashboard once the banner is installed. Phones are left out by default. The GPU limit is 30% unless the site sets another with <code>data-cap</code>. The reference GPU is the Intel Iris Xe of the benchmark; many desktop graphics cards are several times faster. Price: <span data-o="livePrice">the default value, until the live price is read</span>. Most trades so far come from PageWatt's own standing orders, as described on the <a href="/transparency/">transparency page</a>.</p></fieldset>
+
+      <fieldset class="econ-group" data-own-only hidden><legend>The site's own AI work</legend><div class="calc__inputs">
+        <label><small>Needed per month (<span data-o="ownUnit">units</span>)</small><input name="ownAmount" type="number" min="0" value="0"></label>
+        <label><small>Price elsewhere per unit ($)</small><input name="ownPrice" type="number" min="0" step="0.001" value="0"></label>
+      </div><p class="econ-src">One reference hour transcribes about 23 hours of audio with Moonshine-tiny, or embeds about 35 million tokens with all-MiniLM-L6-v2 (measured in the <a href="https://github.com/PageWatt/pagewatt/blob/main/bench/RESULTS.md">benchmark</a>). OpenAI lists <a href="https://developers.openai.com/api/docs/models/whisper-1">whisper-1</a> at $0.006 per minute ($0.36 per hour) and text-embedding-3-small at $0.02 per million tokens; its newer transcription models cost less. The small models used in browsers are less accurate than the large models behind these prices, so the value of the site's own work is an upper bound.</p></fieldset>
+
+      <fieldset class="econ-group"><legend>Reader's side</legend><div class="calc__inputs">
+        <label><small>Extra power while lending (W)</small><input name="watts" type="number" min="0" step="1" value="5"></label>
+        <label><small>Electricity price per kWh ($)</small><input name="kwh" type="number" min="0" step="0.01" value="0.2"></label>
+      </div><p class="econ-src">An estimate for a laptop graphics processor used at 30%. A reader also downloads each model once (79 to 290 MB for the current jobs), which the banner states before the reader agrees.</p></fieldset>
+    </div>
+  </form>
+
+  <h2 class="h2 impact__h">Costs that do not appear in revenue</h2>
+  <p class="market__lead">The <a href="/why/">background page</a> describes the costs of advertising for readers. It competes for their attention, since advertisements are placed within or beside the text. It affects their privacy, because many advertising networks follow people from one site to another. It also takes time, as the scripts involved can slow the loading of a page. The project considers attention the most significant of these costs: an advertisement is designed to draw the reader away from the content, while a single display usually earns the publisher a fraction of a cent.</p>
+  <div class="table-wrap"><table class="econ-compare"><thead><tr><th>Aspect</th><th>Display advertising</th><th>PageWatt</th></tr></thead><tbody>
+    <tr><td>Attention</td><td>Advertisements appear on every page, within or beside the text, and are designed to draw the eye.</td><td>A banner asks once. A reader who lends sees a small meter; a reader who refuses is not asked again for a while.</td></tr>
+    <tr><td>Privacy</td><td>Many advertising networks follow readers from one site to another to target advertisements.</td><td>Readers are identified only by a random key stored in their browser. Only public content is processed, and no personal data is collected.</td></tr>
+    <tr><td>Page loading</td><td>Advertising scripts and auctions run while the page loads.</td><td>One deferred script of about 32 KB (compressed). The work runs in a separate worker, after the reader agrees.</td></tr>
+    <tr><td>Ad blockers</td><td>Visitors who block advertisements bring no revenue.</td><td>Visitors who block advertisements can still choose to lend.</td></tr>
+    <tr><td>Phones</td><td>Advertisements are shown on phones as well as on computers.</td><td>Phones are left out by default, which limits PageWatt to visits from computers.</td></tr>
+    <tr><td>Reader's resources</td><td>Data for advertisements and their scripts on every page.</td><td>Electricity while lending, and a one-time model download stated in the banner.</td></tr>
+    <tr><td>Intermediaries</td><td>Networks and exchanges keep part of what advertisers pay.</td><td>Buyers pay sites directly and PageWatt takes no fee. One task in 100 goes to PageWatt's own public-data jobs.</td></tr>
+    <tr><td>What the site receives</td><td>Money.</td><td>Work for the site itself (search, transcripts, descriptions), money from sales on the market, or credits.</td></tr>
+  </tbody></table></div>
+
+  <h2 class="h2 impact__h">Reading these figures</h2>
+  <p class="market__lead">With the default assumptions, display advertising brings a website much more money than the sale of its readers' capacity. Per visit, the work of a reader who lends is worth an amount of the same order as the advertising revenue of a visit (the share is shown above as "One lending visit"), but only a share of visits lend: phones are left out, and only some readers accept. PageWatt is worth most to a site that has AI work of its own, such as audio to transcribe or a collection to index, since the work then replaces a paid service. A site can also combine the two, showing advertisements only to readers who do not lend. The acceptance rate is the least known of the inputs, and the figure measured on a site's own pages should replace the default once it is available.</p>
+  </div>
+</main>
+<!--@footer-->
+</body>
+</html>

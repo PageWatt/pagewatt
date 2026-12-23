@@ -1,0 +1,82 @@
+// The comparison of advertising and PageWatt on /economics/: a plain model, every input visible on the page.
+// Measured figures come from bench/RESULTS.md (reference laptop, Iris Xe GPU) and packages/spec/src/credits.ts.
+
+/** Reference speeds at 100% of the reference GPU: what one reference hour produces. */
+export const PER_REFERENCE_HOUR = {
+  /** Moonshine-tiny: 23 seconds of audio per second → 23 hours of audio per reference hour. */
+  transcribe: 23,
+  /** all-MiniLM-L6-v2: 50,400 characters per second, about 5.2 characters per token → millions of tokens per reference hour. */
+  embed: 50_400 * 3600 / 5.2 / 1e6
+} as const;
+export type OwnWork = 'none' | keyof typeof PER_REFERENCE_HOUR;
+
+export interface Inputs {
+  /** Traffic */
+  visits: number; pages: number; minutes: number;
+  /** Shares, 0 to 1 */
+  desktop: number; webgpu: number; consent: number; adblock: number;
+  /** Advertising: slots per page, publisher earnings per 1,000 views of one slot (USD) */
+  slots: number; cpm: number;
+  /** PageWatt: GPU cap (0 to 1), speed relative to the reference GPU, share of lending time with work, market price per reference hour */
+  cap: number; speed: number; busy: number; price: number;
+  /** The site's own AI work per month (audio hours or millions of tokens) and its price elsewhere per unit */
+  own: OwnWork; ownAmount: number; ownPrice: number;
+  /** Reader's side: extra power drawn while lending (W), electricity price per kWh */
+  watts: number; kwh: number;
+}
+
+export interface Result {
+  views: number; lenders: number; lendShare: number; referenceHours: number;
+  /** Monthly amounts in USD */
+  adsOnly: number; adsWithoutLenders: number; ownValue: number; sold: number; pagewatt: number; hybrid: number;
+  ownHours: number; soldHours: number; credits: number;
+  /** Per 1,000 visits, USD */
+  per1000: { ads: number; pagewatt: number; hybrid: number };
+  /** Per single visit of each kind, USD */
+  perAdVisit: number; perLendingVisit: number;
+  /** Electricity paid by readers who lend, per month and per lending visit, USD */
+  readerCost: number; readerCostPerVisit: number;
+}
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+export function compare(i: Inputs): Result {
+  const views = i.visits * i.pages;
+  // Readers who lend: desktop visits whose browser has WebGPU and whose reader accepts (phones are left out by default).
+  const lenders = i.visits * clamp01(i.desktop) * clamp01(i.webgpu) * clamp01(i.consent);
+  const lendShare = i.visits > 0 ? lenders / i.visits : 0;
+  const lendingHours = lenders * i.minutes / 60;
+  const referenceHours = lendingHours * clamp01(i.cap) * i.speed * clamp01(i.busy);
+  // Advertising: views of pages whose ads are not blocked.
+  const adsOnly = views * (1 - clamp01(i.adblock)) * i.slots * i.cpm / 1000;
+  // Ads removed for readers who lend (taken evenly from all visitors, blockers included).
+  const adsWithoutLenders = adsOnly * (1 - lendShare);
+  // Capacity first covers the site's own work (valued at what it would cost elsewhere); the rest is sold.
+  const perHour = i.own === 'none' ? 0 : PER_REFERENCE_HOUR[i.own];
+  const ownHours = perHour > 0 ? Math.min(referenceHours, i.ownAmount / perHour) : 0;
+  const ownValue = ownHours * perHour * i.ownPrice;
+  const soldHours = referenceHours - ownHours;
+  const sold = soldHours * i.price;
+  const pagewatt = ownValue + sold;
+  const hybrid = adsWithoutLenders + pagewatt;
+  const k = i.visits > 0 ? 1000 / i.visits : 0;
+  const readerCostPerVisit = i.minutes / 60 * i.watts / 1000 * i.kwh;
+  return {
+    views, lenders, lendShare, referenceHours, adsOnly, adsWithoutLenders, ownValue, sold, pagewatt, hybrid, ownHours, soldHours,
+    credits: soldHours * 3600, // 1 credit = 1 second of reference work, if the surplus goes to the exchange instead
+    per1000: { ads: adsOnly * k, pagewatt: pagewatt * k, hybrid: hybrid * k },
+    perAdVisit: i.pages * (1 - clamp01(i.adblock)) * i.slots * i.cpm / 1000,
+    perLendingVisit: i.minutes / 60 * clamp01(i.cap) * i.speed * clamp01(i.busy) * i.price,
+    readerCost: lenders * readerCostPerVisit, readerCostPerVisit
+  };
+}
+
+/** Defaults: sources are listed on the page next to each input. */
+export const DEFAULTS: Inputs = {
+  visits: 50_000, pages: 2, minutes: 3,
+  desktop: 0.4, webgpu: 0.84, consent: 0.1, adblock: 0.3,
+  slots: 2, cpm: 1.5,
+  cap: 0.3, speed: 1, busy: 1, price: 0.15,
+  own: 'none', ownAmount: 0, ownPrice: 0,
+  watts: 5, kwh: 0.2
+};
