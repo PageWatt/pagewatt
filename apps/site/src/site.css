@@ -851,3 +851,13 @@ mark.hl { color: inherit; background: linear-gradient(var(--hl), var(--hl)) no-r
 .sa__neg { color: var(--pw-danger, #c2410c); background: color-mix(in srgb, var(--pw-danger, #c2410c) 12%, transparent); }
 @keyframes sa-label { 0%, 13% { opacity: 0; transform: scale(.8); } 17%, 62% { opacity: 1; transform: none; } 70%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sa__pos, .sa__neg { opacity: 1; } }
+
+/* Artworks card: a status line until the description appears */
+.sa__out { display: grid; align-items: center; }
+.sa__out > * { grid-area: 1 / 1; }
+.sa__busy { font-size: 11.5px; color: var(--pw-text-muted); animation: sa-busy 6s infinite; }
+.sa__busy i { font-style: normal; animation: sa-dot 1.2s infinite; }
+.sa__busy i:nth-child(2) { animation-delay: .2s; } .sa__busy i:nth-child(3) { animation-delay: .4s; }
+@keyframes sa-busy { 0%, 54% { opacity: 1; } 58%, 100% { opacity: 0; } }
+@keyframes sa-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sa__busy { display: none; } }
