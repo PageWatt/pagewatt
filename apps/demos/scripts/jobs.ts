@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { JobSpec } from '@pagewatt/spec';
 import { lectures, poems } from './texts.ts';
 import { readFables } from '../../demo/scripts/fables.ts';
+import { AUDIOBOOKS, SPACE, audiobooks, spaceImages } from './public-domain.ts';
 
 const root = join(import.meta.dirname, '../../..'), API = 'https://api.pagewatt.com/v1';
 const token = readFileSync(join(root, 'apps/platform/.prod.vars'), 'utf8').match(/ADMIN_TOKEN=(.+)/)![1]!.trim();
@@ -31,6 +32,11 @@ const source = (url: string) => ({ type: 'sitemap', url: `${url}/sitemap.xml`, e
 const audio = [['03', 'jorinda-and-jorindel'], ['05', 'old-sultan'], ['06', 'the-straw-the-coal-and-the-bean'], ['11', 'the-willow-wren-and-the-bear']]
   .map(([n, slug]) => ({ ref: `${T}/tales/${slug}`, url: `${T}/tales/${slug}`, title: slug!, input: `${T}/audio/fairytales_${n}_grimm_64kb.mp3` }));
 
+// Every chapter of the audiobooks (cut into 30-second windows by the platform), and every space image through the site's
+// /img/ route (NASA's server sends no CORS header, so readers' browsers could not read the pixels directly).
+const chapters = audiobooks().flatMap(b => b.chapters.map(c => ({ ref: `${AUDIOBOOKS}/b/${b.slug}?c=${c.n}`, url: `${AUDIOBOOKS}/b/${b.slug}`, title: `${b.title}, ${c.title}`, input: c.url })));
+const pictures = spaceImages().pictures.map(p => ({ ref: `${SPACE}/i/${encodeURIComponent(p.id)}`, url: `${SPACE}/i/${encodeURIComponent(p.id)}`, title: p.title, input: `${SPACE}/img/${encodeURIComponent(p.id)}` }));
+
 const orders = [
   { site: 'poems-pagewatt-com', usdPerHour: 0.16, dailyUsd: 0.05, spec: example('generate-qwen2.5-0.5b', { name: 'poem-notes', source: source(P),
     params: { prompt: 'Say in one short, plain sentence what this poem is about.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 40 } }), inputs: poemInputs },
@@ -43,18 +49,28 @@ const orders = [
     params: { prompt: 'Say in one short, plain sentence what happens in this fable.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 48 } }), inputs: fables },
   { site: 'demo-pagewatt-com', usdPerHour: 0.12, dailyUsd: 0.003, spec: example('sentiment-distilbert', { name: 'fable-tone', source: source(A) }), inputs: fables },
   { site: 'tales-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.04, spec: example('transcribe-moonshine-tiny', { name: 'tales-transcripts', source: { type: 'urls', urls: audio.map(a => a.input), extract: 'audio' } as JobSpec['source'] }), inputs: audio },
-  { site: 'poems-pagewatt-com', usdPerHour: 0.13, dailyUsd: 0.003, spec: example('sentiment-distilbert', { name: 'poem-tone', source: source(P) }), inputs: poemInputs }
+  { site: 'poems-pagewatt-com', usdPerHour: 0.13, dailyUsd: 0.003, spec: example('sentiment-distilbert', { name: 'poem-tone', source: source(P) }), inputs: poemInputs },
+  { site: 'audiobooks-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.1, spec: example('transcribe-moonshine-tiny', { name: 'audiobook-transcripts', source: { type: 'urls', urls: chapters.map(c => c.input), extract: 'audio' } as JobSpec['source'] }), inputs: chapters },
+  // Florence-2 has no measured reference speed yet, so it can't be traded: the site's own readers do this job (own mode)
+  // until the platform has estimated its speed from 20 tasks; then it can go on the market like the others.
+  { site: 'space-images-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'space-image-descriptions', source: { type: 'urls', urls: pictures.map(p => p.input), extract: 'image' } as JobSpec['source'] }), inputs: pictures }
 ];
 // Below what most orders offer when little work waits, so that a reader of any of the sites finds some.
-const asks: Record<string, number> = { 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1 };
+const asks: Record<string, number> = { 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06 };
 
 const house = await call('GET', '/admin/house');
 const org = house.bids[0]?.payer.org; // the organization that already holds PageWatt's standing bid
 if (!org) throw new Error('no standing bid to copy the organization from: give one with apps/platform/scripts/house.ts first');
 const place = process.argv[2] === 'place';
-for (const o of orders) {
+for (const o of orders as Array<(typeof orders)[number] & { own?: boolean }>) {
   const rounds = (await call('GET', `/sites/${o.site}/jobs`)).jobs.filter((j: any) => j.name === o.spec.name && j.state !== 'cancelled');
   const found = rounds.find((j: any) => house.bids.some((b: any) => b.job === j.id)) ?? rounds[0];
+  if (o.own) {
+    if (found) { console.log(`${o.spec.name}: already running for the site's own readers`); continue; }
+    console.log(`${o.spec.name}: ${o.inputs.length} inputs, for the site's own readers${place ? '' : ' (not placed)'}`);
+    if (place) await call('POST', `/sites/${o.site}/jobs`, { spec: { ...o.spec, modes: ['own'] }, inputs: o.inputs });
+    continue;
+  }
   if (found && house.bids.some((b: any) => b.site === o.site && (b.job === found.id || b.template === found.id))) { console.log(`${o.spec.name}: already on the market`); continue; }
   console.log(`${o.spec.name}: ${o.inputs.length} inputs, base $${o.usdPerHour}, $${o.dailyUsd} a day${place ? '' : ' (not placed)'}`);
   if (!place) continue;

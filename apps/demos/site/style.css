@@ -14,3 +14,19 @@ li { margin: 6px 0; }
 .filter button[aria-pressed=true] { background: var(--pw-accent); border-color: var(--pw-accent); color: var(--pw-on-accent); }
 footer { margin-top: 40px; border-top: 1px solid var(--pw-border); font: 13px/1.5 var(--pw-font-sans); color: var(--pw-text-muted); }
 :root { --pagewatt-text: var(--pw-text); --pagewatt-muted: var(--pw-text-muted); --pagewatt-border: var(--pw-border-strong); --pagewatt-bg: var(--pw-surface); --pagewatt-link: var(--pw-link); --pagewatt-focus: var(--pw-focus); }
+.search { display: flex; gap: 8px; margin: 16px 0; }
+.search input { flex: 1; min-width: 0; font: 16px var(--pw-font-sans); padding: 8px 12px; border: 1px solid var(--pw-border-strong); border-radius: 8px; background: var(--pw-surface); color: var(--pw-text); }
+.search button { font: 600 15px var(--pw-font-sans); padding: 8px 16px; border: 0; border-radius: 8px; background: var(--pw-accent); color: var(--pw-on-accent); cursor: pointer; }
+.books, .topics { font-size: 17px; } .topics { columns: 2 220px; }
+.chapter { margin-top: 28px; } .chapter h2 { font-size: 20px; margin-bottom: 8px; }
+audio { width: 100%; color-scheme: light dark; }
+.transcript p { font-size: 16px; margin: 6px 0; }
+.transcript p:target { background: color-mix(in srgb, var(--pw-accent) 12%, transparent); border-radius: 4px; }
+button.time { font: 12px var(--pw-font-mono, monospace); color: var(--pw-link); background: none; border: 1px solid var(--pw-border); border-radius: 4px; padding: 1px 5px; cursor: pointer; }
+.hits li { margin: 12px 0; } .hits small { font-size: 15px; }
+.grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.grid li { margin: 0; } .grid a { display: block; text-decoration: none; color: var(--pw-text); font: 13px/1.35 var(--pw-font-sans); }
+.grid img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #000; }
+.grid span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
+.picture img { display: block; max-width: 100%; height: auto; border-radius: 8px; background: #000; margin: 12px 0; }
+.picture h2 { font-size: 18px; }

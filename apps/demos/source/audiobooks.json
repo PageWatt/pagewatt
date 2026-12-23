@@ -1,0 +1,818 @@
+[
+ {
+  "slug": "the-time-machine",
+  "title": "The Time Machine",
+  "author": "H. G. Wells",
+  "year": "1895",
+  "seconds": 14969,
+  "librivox": "https://librivox.org/the-time-machine-by-hg-wells/",
+  "archive": "https://archive.org/details/time_machine_0805_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/35",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "Chapter 01",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_01_ae_64kb.mp3",
+    "seconds": 1172
+   },
+   {
+    "n": 2,
+    "title": "Chapter 01",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_01_tbol3_64kb.mp3",
+    "seconds": 1462
+   },
+   {
+    "n": 3,
+    "title": "Chapter 02",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_02_64kb.mp3",
+    "seconds": 901
+   },
+   {
+    "n": 4,
+    "title": "Chapter 03",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_03_64kb.mp3",
+    "seconds": 1023
+   },
+   {
+    "n": 5,
+    "title": "Chapter 04",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_04_64kb.mp3",
+    "seconds": 1907
+   },
+   {
+    "n": 6,
+    "title": "Chapter 05",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_05_64kb.mp3",
+    "seconds": 2394
+   },
+   {
+    "n": 7,
+    "title": "Chapter 06",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_06_64kb.mp3",
+    "seconds": 776
+   },
+   {
+    "n": 8,
+    "title": "Chapter 07",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_07_64kb.mp3",
+    "seconds": 931
+   },
+   {
+    "n": 9,
+    "title": "Chapter 08",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_08_64kb.mp3",
+    "seconds": 1027
+   },
+   {
+    "n": 10,
+    "title": "Chapter 09",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_09_64kb.mp3",
+    "seconds": 1274
+   },
+   {
+    "n": 11,
+    "title": "Chapter 10",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_10_64kb.mp3",
+    "seconds": 459
+   },
+   {
+    "n": 12,
+    "title": "Chapter 11",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_11_64kb.mp3",
+    "seconds": 793
+   },
+   {
+    "n": 13,
+    "title": "Chapter 12",
+    "url": "https://archive.org/download/time_machine_0805_librivox/timemachinewells_12__64kb.mp3",
+    "seconds": 853
+   }
+  ]
+ },
+ {
+  "slug": "a-christmas-carol",
+  "title": "A Christmas Carol",
+  "author": "Charles Dickens",
+  "year": "1843",
+  "seconds": 11669,
+  "librivox": "https://librivox.org/a-christmas-carol-by-charles-dickens/",
+  "archive": "https://archive.org/details/A_Christmas_Carol",
+  "gutenberg": "https://www.gutenberg.org/etext/46",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "Preface and Stave 1",
+    "url": "https://archive.org/download/A_Christmas_Carol/A_Christmas_Carol_Preface_and_Stave_1_Dickens_64kb.mp3",
+    "seconds": 2680
+   },
+   {
+    "n": 2,
+    "title": "Stave 2",
+    "url": "https://archive.org/download/A_Christmas_Carol/A_Christmas_Carol_Stave_2_Dickens_64kb.mp3",
+    "seconds": 2660
+   },
+   {
+    "n": 3,
+    "title": "Stave 3",
+    "url": "https://archive.org/download/A_Christmas_Carol/A_Christmas_Carol_Stave_3_Dickens_64kb.mp3",
+    "seconds": 2674
+   },
+   {
+    "n": 4,
+    "title": "Stave 4",
+    "url": "https://archive.org/download/A_Christmas_Carol/A_Christmas_Carol_Stave_4_Dickens_64kb.mp3",
+    "seconds": 2529
+   },
+   {
+    "n": 5,
+    "title": "Stave 5",
+    "url": "https://archive.org/download/A_Christmas_Carol/A_Christmas_Carol_Stave_5_Dickens_64kb.mp3",
+    "seconds": 1126
+   }
+  ]
+ },
+ {
+  "slug": "alices-adventures-in-wonderland",
+  "title": "Alice's Adventures in Wonderland",
+  "author": "Lewis Carroll",
+  "year": "1865",
+  "seconds": 10731,
+  "librivox": "https://librivox.org/alices-adventures-in-wonderland-by-lewis-carroll/",
+  "archive": "https://archive.org/details/alice_in_wonderland_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/11",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "wonderland_ch_01",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3",
+    "seconds": 640
+   },
+   {
+    "n": 2,
+    "title": "wonderland_ch_02",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_02_64kb.mp3",
+    "seconds": 735
+   },
+   {
+    "n": 3,
+    "title": "wonderland_ch_03",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_03_64kb.mp3",
+    "seconds": 1064
+   },
+   {
+    "n": 4,
+    "title": "wonderland_ch_04",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_04_64kb.mp3",
+    "seconds": 1192
+   },
+   {
+    "n": 5,
+    "title": "wonderland_ch_05",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_05_64kb.mp3",
+    "seconds": 809
+   },
+   {
+    "n": 6,
+    "title": "wonderland_ch_06",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_06_64kb.mp3",
+    "seconds": 775
+   },
+   {
+    "n": 7,
+    "title": "wonderland_ch_07",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_07_64kb.mp3",
+    "seconds": 1046
+   },
+   {
+    "n": 8,
+    "title": "wonderland_ch_08",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_08_64kb.mp3",
+    "seconds": 799
+   },
+   {
+    "n": 9,
+    "title": "wonderland_ch_09",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_09_64kb.mp3",
+    "seconds": 908
+   },
+   {
+    "n": 10,
+    "title": "wonderland_ch_10",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_10_64kb.mp3",
+    "seconds": 1368
+   },
+   {
+    "n": 11,
+    "title": "wonderland_ch_11",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_11_64kb.mp3",
+    "seconds": 619
+   },
+   {
+    "n": 12,
+    "title": "wonderland_ch_12",
+    "url": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_12_64kb.mp3",
+    "seconds": 772
+   }
+  ]
+ },
+ {
+  "slug": "the-strange-case-of-dr-jekyll-and-mr-hyde",
+  "title": "The Strange Case of Dr. Jekyll and Mr. Hyde",
+  "author": "Robert Louis Stevenson",
+  "year": "1886",
+  "seconds": 11305,
+  "librivox": "https://librivox.org/the-strange-case-of-dr-jekyll-mr-hyde-by-robert-louis-stevenson/",
+  "archive": "https://archive.org/details/jekyll_and_hyde_librivox",
+  "gutenberg": "https://www.gutenberg.org/ebooks/43",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "Chapter 01 to 03",
+    "url": "https://archive.org/download/jekyll_and_hyde_librivox/jekyllandhyde_01-03_stevenson_64kb.mp3",
+    "seconds": 2583
+   },
+   {
+    "n": 2,
+    "title": "Chapter 04 to 07",
+    "url": "https://archive.org/download/jekyll_and_hyde_librivox/jekyllandhyde_04-07_stevenson_64kb.mp3",
+    "seconds": 2331
+   },
+   {
+    "n": 3,
+    "title": "Chapter 08 to 09",
+    "url": "https://archive.org/download/jekyll_and_hyde_librivox/jekyllandhyde_08-09_stevenson_64kb.mp3",
+    "seconds": 3153
+   },
+   {
+    "n": 4,
+    "title": "Chapter 10",
+    "url": "https://archive.org/download/jekyll_and_hyde_librivox/jekyllandhyde_10_stevenson_64kb.mp3",
+    "seconds": 3238
+   }
+  ]
+ },
+ {
+  "slug": "metamorphosis",
+  "title": "Metamorphosis",
+  "author": "Franz Kafka",
+  "year": "1915",
+  "seconds": 9265,
+  "librivox": "https://librivox.org/the-metamorphosis-by-franz-kafka/",
+  "archive": "https://archive.org/details/metamorphosis_librivox",
+  "gutenberg": "https://www.kafka.org/index.php?id=162,170,0,0,1,0",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "I",
+    "url": "https://archive.org/download/metamorphosis_librivox/metamorphosis_1_kafka_64kb.mp3",
+    "seconds": 2992
+   },
+   {
+    "n": 2,
+    "title": "II",
+    "url": "https://archive.org/download/metamorphosis_librivox/metamorphosis_2_kafka_64kb.mp3",
+    "seconds": 3231
+   },
+   {
+    "n": 3,
+    "title": "III",
+    "url": "https://archive.org/download/metamorphosis_librivox/metamorphosis_3_kafka_64kb.mp3",
+    "seconds": 3042
+   }
+  ]
+ },
+ {
+  "slug": "the-call-of-the-wild",
+  "title": "The Call of the Wild",
+  "author": "Jack London",
+  "year": "1903",
+  "seconds": 12216,
+  "librivox": "https://librivox.org/call-of-the-wild-by-jack-london/",
+  "archive": "https://archive.org/details/call_of_the_wild",
+  "gutenberg": "https://www.gutenberg.org/etext/215",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "Chapter 1",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_1_london_64kb.mp3",
+    "seconds": 1446
+   },
+   {
+    "n": 2,
+    "title": "Chapter 2",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_2_london_64kb.mp3",
+    "seconds": 1345
+   },
+   {
+    "n": 3,
+    "title": "Chapter 3",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_3_london_64kb.mp3",
+    "seconds": 1728
+   },
+   {
+    "n": 4,
+    "title": "Chapter 4",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_4_london_64kb.mp3",
+    "seconds": 1027
+   },
+   {
+    "n": 5,
+    "title": "Chapters 5 and 6",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_5-6_london_64kb.mp3",
+    "seconds": 3709
+   },
+   {
+    "n": 6,
+    "title": "Chapter 7",
+    "url": "https://archive.org/download/call_of_the_wild/call_of_the_wild_7_london_64kb.mp3",
+    "seconds": 2969
+   }
+  ]
+ },
+ {
+  "slug": "the-wonderful-wizard-of-oz",
+  "title": "The Wonderful Wizard of Oz",
+  "author": "L. Frank Baum",
+  "year": "1900",
+  "seconds": 13491,
+  "librivox": "https://librivox.org/the-wonderful-wizard-of-oz/",
+  "archive": "https://archive.org/details/wizard_of_oz",
+  "gutenberg": "https://www.gutenberg.org/etext/55",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "00 - Introduction",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_00_baum_64kb.mp3",
+    "seconds": 94
+   },
+   {
+    "n": 2,
+    "title": "01 - TheCyclone",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_01_baum_64kb.mp3",
+    "seconds": 384
+   },
+   {
+    "n": 3,
+    "title": "02 - The Council with the Munchkins",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_02_baum_64kb.mp3",
+    "seconds": 702
+   },
+   {
+    "n": 4,
+    "title": "03 - How Dorothy Saved the Scarecrow",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_03_baum_64kb.mp3",
+    "seconds": 682
+   },
+   {
+    "n": 5,
+    "title": "04 - The Road Through the Forest",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_04_baum_64kb.mp3",
+    "seconds": 478
+   },
+   {
+    "n": 6,
+    "title": "05 - The Rescue of the Tin Woodman",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_05_baum_64kb.mp3",
+    "seconds": 679
+   },
+   {
+    "n": 7,
+    "title": "06 - The Cowardly Lion",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_06_baum_64kb.mp3",
+    "seconds": 527
+   },
+   {
+    "n": 8,
+    "title": "07 - The Journey to the Great Oz",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_07_baum_64kb.mp3",
+    "seconds": 608
+   },
+   {
+    "n": 9,
+    "title": "08 - The Deadly Poppy Field",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_08_baum_64kb.mp3",
+    "seconds": 655
+   },
+   {
+    "n": 10,
+    "title": "09 - The Queen of the Field Mice",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_09_baum_64kb.mp3",
+    "seconds": 464
+   },
+   {
+    "n": 11,
+    "title": "10 - The Guardian of the Gates",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_10_baum_64kb.mp3",
+    "seconds": 656
+   },
+   {
+    "n": 12,
+    "title": "11 - The Emerald City of Oz",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_11_baum_64kb.mp3",
+    "seconds": 1164
+   },
+   {
+    "n": 13,
+    "title": "12 - The Search for the Wicked Witch",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_12_baum_64kb.mp3",
+    "seconds": 1222
+   },
+   {
+    "n": 14,
+    "title": "13 - The Rescue",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_13_baum_64kb.mp3",
+    "seconds": 414
+   },
+   {
+    "n": 15,
+    "title": "14 - The Winged Monkeys",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_14_baum_64kb.mp3",
+    "seconds": 632
+   },
+   {
+    "n": 16,
+    "title": "15 - The Discovery of Oz the Terrible",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_15_baum_64kb.mp3",
+    "seconds": 913
+   },
+   {
+    "n": 17,
+    "title": "16 - The Magic Art of the Great Humbug",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_16_baum_64kb.mp3",
+    "seconds": 340
+   },
+   {
+    "n": 18,
+    "title": "17 - How the Balloon Was Launched",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_17_baum_64kb.mp3",
+    "seconds": 394
+   },
+   {
+    "n": 19,
+    "title": "18 - Away to the South",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_18_baum_64kb.mp3",
+    "seconds": 406
+   },
+   {
+    "n": 20,
+    "title": "19 - Attacked by the Fighting Trees",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_19_baum_64kb.mp3",
+    "seconds": 354
+   },
+   {
+    "n": 21,
+    "title": "20 - The Dainty China Country",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_20_baum_64kb.mp3",
+    "seconds": 547
+   },
+   {
+    "n": 22,
+    "title": "21 - The Lion Becomes the King of Beasts",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_21_baum_64kb.mp3",
+    "seconds": 334
+   },
+   {
+    "n": 23,
+    "title": "22 - The Country of the Quadlings",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_22_baum_64kb.mp3",
+    "seconds": 346
+   },
+   {
+    "n": 24,
+    "title": "23 - Glinda The Good Witch Grants Dorothy's Wish",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_23_baum_64kb.mp3",
+    "seconds": 436
+   },
+   {
+    "n": 25,
+    "title": "24 - Home Again",
+    "url": "https://archive.org/download/wizard_of_oz/wizardofoz_24_baum_64kb.mp3",
+    "seconds": 60
+   }
+  ]
+ },
+ {
+  "slug": "a-study-in-scarlet",
+  "title": "A Study in Scarlet",
+  "author": "Sir Arthur Conan Doyle",
+  "year": "1887",
+  "seconds": 15232,
+  "librivox": "https://librivox.org/a-study-in-scarlet-by-sir-arthur-conan-doyle/",
+  "archive": "https://archive.org/details/studyinscarlet_0811_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/244",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "1-1 Mr. Sherlock Holmes",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-1_doyle_64kb.mp3",
+    "seconds": 985
+   },
+   {
+    "n": 2,
+    "title": "1-2 The Science of Deduction",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-2_doyle_64kb.mp3",
+    "seconds": 1216
+   },
+   {
+    "n": 3,
+    "title": "1-3 The Lauriston Garden Mystery",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-3_doyle_64kb.mp3",
+    "seconds": 1359
+   },
+   {
+    "n": 4,
+    "title": "1-4 What John Rance Had to Tell",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-4_doyle_64kb.mp3",
+    "seconds": 867
+   },
+   {
+    "n": 5,
+    "title": "1-5 Our Advertisement Brings a Visitor",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-5_doyle_64kb.mp3",
+    "seconds": 865
+   },
+   {
+    "n": 6,
+    "title": "1-6 Tobias Gregson Shows What He Can Do",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-6_doyle_64kb.mp3",
+    "seconds": 1187
+   },
+   {
+    "n": 7,
+    "title": "1-7 Light in the Darkness",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_1-7_doyle_64kb.mp3",
+    "seconds": 1151
+   },
+   {
+    "n": 8,
+    "title": "2-1 On the Great Alkali Plain",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-1_doyle_64kb.mp3",
+    "seconds": 1325
+   },
+   {
+    "n": 9,
+    "title": "2-2 The Flower of Utah",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-2_doyle_64kb.mp3",
+    "seconds": 926
+   },
+   {
+    "n": 10,
+    "title": "2-3 John Ferrier Talks with the Prophet",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-3_doyle_64kb.mp3",
+    "seconds": 674
+   },
+   {
+    "n": 11,
+    "title": "2-4 A Flight for Life",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-4_doyle_64kb.mp3",
+    "seconds": 1173
+   },
+   {
+    "n": 12,
+    "title": "2-5 The Avenging Angels",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-5_doyle_64kb.mp3",
+    "seconds": 1244
+   },
+   {
+    "n": 13,
+    "title": "2-6 A Continuation of the Reminiscences of John Watson, M.D.",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-6_doyle_64kb.mp3",
+    "seconds": 1491
+   },
+   {
+    "n": 14,
+    "title": "2-7 The Conclusion",
+    "url": "https://archive.org/download/studyinscarlet_0811_librivox/studyscarlet_2-7_doyle_64kb.mp3",
+    "seconds": 769
+   }
+  ]
+ },
+ {
+  "slug": "the-art-of-war",
+  "title": "The Art of War",
+  "author": "Sun Tzu 孙武",
+  "year": "1910",
+  "seconds": 4334,
+  "librivox": "https://librivox.org/the-art-of-war-by-sun-tzu/",
+  "archive": "https://archive.org/details/art_of_war_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/17405",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "1 Laying Plans - 2 Waging War",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_01-02_sun_tzu_64kb.mp3",
+    "seconds": 506
+   },
+   {
+    "n": 2,
+    "title": "3 Attack By Stratagem - 4 Tactical Dispositions",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_03-04_sun_tzu_64kb.mp3",
+    "seconds": 465
+   },
+   {
+    "n": 3,
+    "title": "5 Energy - 6 Weak Points and Strong",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_05-06_sun_tzu_64kb.mp3",
+    "seconds": 636
+   },
+   {
+    "n": 4,
+    "title": "7 Maneuvering - 8 Variation in Tactics",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_07-08_sun_tzu_64kb.mp3",
+    "seconds": 530
+   },
+   {
+    "n": 5,
+    "title": "9 The Army on the March - 10 Terrain",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_09-10_sun_tzu_64kb.mp3",
+    "seconds": 882
+   },
+   {
+    "n": 6,
+    "title": "11 The Nine Situations",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_11_sun_tzu_64kb.mp3",
+    "seconds": 776
+   },
+   {
+    "n": 7,
+    "title": "12 The Attack By Fire - 13 The Use of Spies",
+    "url": "https://archive.org/download/art_of_war_librivox/art_of_war_12-13_sun_tzu_64kb.mp3",
+    "seconds": 539
+   }
+  ]
+ },
+ {
+  "slug": "heart-of-darkness",
+  "title": "Heart of Darkness",
+  "author": "Joseph Conrad",
+  "year": "1902",
+  "seconds": 15012,
+  "librivox": "https://librivox.org/heart-of-darkness-by-joseph-conrad",
+  "archive": "https://archive.org/details/heart_of_darkness",
+  "gutenberg": "https://www.gutenberg.org/etext/219",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "Chapter 1 Part 1",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_1a_conrad_64kb.mp3",
+    "seconds": 2650
+   },
+   {
+    "n": 2,
+    "title": "Chapter 1 Part 2",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_1b_conrad_64kb.mp3",
+    "seconds": 2854
+   },
+   {
+    "n": 3,
+    "title": "Chapter 2 Part 1",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_2a_conrad_64kb.mp3",
+    "seconds": 2213
+   },
+   {
+    "n": 4,
+    "title": "Chapter 2 Part 2",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_2b_conrad_64kb.mp3",
+    "seconds": 2555
+   },
+   {
+    "n": 5,
+    "title": "Chapter 3 Part 1",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_3a_conrad_64kb.mp3",
+    "seconds": 1821
+   },
+   {
+    "n": 6,
+    "title": "Chapter 3 Part 2",
+    "url": "https://archive.org/download/heart_of_darkness/heart_of_darkness_3b_conrad_64kb.mp3",
+    "seconds": 2919
+   }
+  ]
+ },
+ {
+  "slug": "the-sign-of-the-four",
+  "title": "The Sign of the Four",
+  "author": "Sir Arthur Conan Doyle",
+  "year": "1890",
+  "seconds": 15448,
+  "librivox": "https://librivox.org/the-sign-of-the-four-by-sir-arthur-conan-doyle",
+  "archive": "https://archive.org/details/sign_of_four_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/2097",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "01 - The Science of Deduction",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_01__doyle_64kb.mp3",
+    "seconds": 1160
+   },
+   {
+    "n": 2,
+    "title": "02 - The Statement of the Case",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_02__doyle_64kb.mp3",
+    "seconds": 770
+   },
+   {
+    "n": 3,
+    "title": "03 - In Quest of a Solution",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_03__doyle_64kb.mp3",
+    "seconds": 716
+   },
+   {
+    "n": 4,
+    "title": "04 - The Story of the Bald-Headed Man",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_04__doyle_64kb.mp3",
+    "seconds": 1417
+   },
+   {
+    "n": 5,
+    "title": "05 - The Tragedy of Pondicherry Lodge",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_05__doyle_64kb.mp3",
+    "seconds": 968
+   },
+   {
+    "n": 6,
+    "title": "06 - Sherlock Holmes Gives a Demonstration",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_06__doyle_64kb.mp3",
+    "seconds": 1141
+   },
+   {
+    "n": 7,
+    "title": "07 - The Episode of the Barrel",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_07__doyle_64kb.mp3",
+    "seconds": 1499
+   },
+   {
+    "n": 8,
+    "title": "08 - The Baker Street Irregulars",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_08__doyle_64kb.mp3",
+    "seconds": 1232
+   },
+   {
+    "n": 9,
+    "title": "09 - A Break in the Chain",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_09__doyle_64kb.mp3",
+    "seconds": 1258
+   },
+   {
+    "n": 10,
+    "title": "10 - The End of the Islander",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_10__doyle_64kb.mp3",
+    "seconds": 1178
+   },
+   {
+    "n": 11,
+    "title": "11 - The Great Agra Treasure",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_11__doyle_64kb.mp3",
+    "seconds": 761
+   },
+   {
+    "n": 12,
+    "title": "12 - The Strange Story of Jonathan Small",
+    "url": "https://archive.org/download/sign_of_four_librivox/signoffour_12__doyle_64kb.mp3",
+    "seconds": 3342
+   }
+  ]
+ },
+ {
+  "slug": "the-happy-prince-and-other-tales",
+  "title": "The Happy Prince and Other Tales",
+  "author": "Oscar Wilde",
+  "year": "1888",
+  "seconds": 6100,
+  "librivox": "https://librivox.org/the-happy-prince-and-other-tales-by-oscar-wilde/",
+  "archive": "https://archive.org/details/hpot_librivox",
+  "gutenberg": "https://www.gutenberg.org/etext/902",
+  "chapters": [
+   {
+    "n": 1,
+    "title": "01_happy_prince",
+    "url": "https://archive.org/download/hpot_librivox/hpot_01_happy_prince_64kb.mp3",
+    "seconds": 1319
+   },
+   {
+    "n": 2,
+    "title": "02_nightingale_rose",
+    "url": "https://archive.org/download/hpot_librivox/hpot_02_nightingale_rose_64kb.mp3",
+    "seconds": 861
+   },
+   {
+    "n": 3,
+    "title": "03_selfish_giant",
+    "url": "https://archive.org/download/hpot_librivox/hpot_03_selfish_giant_64kb.mp3",
+    "seconds": 600
+   },
+   {
+    "n": 4,
+    "title": "04_devoted_friend",
+    "url": "https://archive.org/download/hpot_librivox/hpot_04_devoted_friend_64kb.mp3",
+    "seconds": 1567
+   },
+   {
+    "n": 5,
+    "title": "05_remarkable_rocket",
+    "url": "https://archive.org/download/hpot_librivox/hpot_05_remarkable_rocket_64kb.mp3",
+    "seconds": 1753
+   }
+  ]
+ }
+]

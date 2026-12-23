@@ -1,16 +1,19 @@
-// Builds dist/poems, dist/candle and dist/shared. The AI notes are not in the pages: site/notes.js reads /notes.json.
+// Builds dist/poems, dist/candle, dist/audiobooks, dist/space-images and dist/shared. The AI notes are not in the pages:
+// site/notes.js (audiobooks.js, space-images.js) reads /notes.json.
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
 import { wipeFiles } from '../../../packages/design/wipe.ts';
 import { lectures, poems } from './texts.ts';
+import { buildAudiobooks, buildSpaceImages } from './public-domain.ts';
 
 const app = join(import.meta.dirname, '..'), dist = join(app, 'dist'), brand = join(app, '../../brand');
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const brandHead = readFileSync(join(brand, 'head.html'), 'utf8');
 const MARKET = 'https://pagewatt.com/market/';
 
-function site(dir: string, name: string, source: string) {
+export type SiteBuilder = typeof site;
+function site(dir: string, name: string, source: string, script = 'notes.js', about = '') {
   const out = join(dist, dir), host = `${dir}.pagewatt.com`, paths: string[] = [];
   mkdirSync(out, { recursive: true });
   for (const [f, text] of Object.entries(wipeFiles(host))) writeFileSync(join(out, f), text);
@@ -21,11 +24,11 @@ function site(dir: string, name: string, source: string) {
       writeFileSync(file, `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">${themeHeadScript()}<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
-<link rel="stylesheet" href="/style.css"><script src="/theme.js" defer></script><script src="/notes.js" defer></script>
+<link rel="stylesheet" href="/style.css"><script src="/theme.js" defer></script><script src="/${script}" defer></script>
 <script src="https://cdn.pagewatt.com/runner.js" data-site="${dir}-pagewatt-com" data-name="${esc(name)}" defer></script>
 ${brandHead}</head><body><nav><a href="/">${esc(name)}</a>${themeSwitchHtml}</nav>
 <main>${main}</main>
-<footer><p>${source}</p><p>This is a demonstration site of <a href="https://pagewatt.com/">PageWatt</a>. The notes marked AI are written by small AI models and can be wrong. They are produced by PageWatt's own standing orders on the <a href="${MARKET}">live market</a>, in the browsers and computers that lend it processing power. No money is paid for this work. <a href="/wipe">Remove my data</a>.</p></footer></body></html>
+<footer><p>${source}</p><p>This is a demonstration site of <a href="https://pagewatt.com/">PageWatt</a>. The notes marked AI are written by small AI models and can be wrong. They are produced by PageWatt's own standing orders on the <a href="${MARKET}">live market</a>, in the browsers and computers that lend it processing power. No money is paid for this work.${about} <a href="/wipe">Remove my data</a>.</p></footer></body></html>
 `);
     },
     finish() {
@@ -40,7 +43,7 @@ mkdirSync(join(dist, 'shared'), { recursive: true });
 cpSync(join(brand, 'web'), join(dist, 'shared'), { recursive: true });
 writeFileSync(join(dist, 'shared/style.css'), themeCss() + readFileSync(join(app, 'site/style.css'), 'utf8'));
 writeFileSync(join(dist, 'shared/theme.js'), themeSwitchScript());
-copyFileSync(join(app, 'site/notes.js'), join(dist, 'shared/notes.js'));
+for (const f of ['notes.js', 'audiobooks.js', 'space-images.js']) copyFileSync(join(app, 'site', f), join(dist, 'shared', f));
 
 const P = poems(), poemSite = site('poems', 'Poems by Emily Dickinson', 'Poems by Emily Dickinson, three series, 1890 to 1896. Public domain, from Project Gutenberg.');
 mkdirSync(join(dist, 'poems/p'), { recursive: true });
@@ -64,4 +67,6 @@ L.forEach((l, i) => candle.page(`/${l.slug}`, `${l.title} · The Chemical Histor
   `<article><h1>${l.title}</h1><p><em>${esc(l.about)}</em></p>${l.parts.map(p => `<section><p class="note" data-part="${p.ref}"></p>${p.paragraphs.map(x => `<p>${esc(x)}</p>`).join('')}</section>`).join('')}</article>
 ${L[i + 1] ? `<p><a href="/${L[i + 1]!.slug}">Next: ${L[i + 1]!.title}</a></p>` : ''}`));
 candle.finish();
+buildAudiobooks(site);
+buildSpaceImages(site);
 console.log(`${P.length} poems; ${L.length} lectures in ${L.reduce((s, l) => s + l.parts.length, 0)} parts → dist/`);
