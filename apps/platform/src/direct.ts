@@ -15,6 +15,7 @@
 //   cannot shut a buyer out of the market.
 
 import type { Db } from './db.ts';
+import { OWN_PAGES } from './own-pages.ts';
 
 export const STATEMENT_CENTS = 500;
 /** How much one buyer may owe one seller when it has not chosen (cents), and the most it may choose. */
@@ -90,6 +91,9 @@ export class Direct {
    * PageWatt's own bids, which pay nobody); outside buyers then get no credit with it (limit 0) until it has some.
    */
   async sellerTerms(site: string, own: string[] = []): Promise<{ org: string | null; limit: number }> {
+    // PageWatt's demo pages are run by the platform, whichever organization lists them in its dashboard: nobody is owed
+    // for their work, as for any platform-run site.
+    if (site in OWN_PAGES) return { org: null, limit: TAB_LIMIT_CENTS * NANO };
     const org = site.startsWith('fleet-')
       ? (await this.db.first<{ org: string }>('SELECT org FROM fleet_settings WHERE site = ?', site))?.org ?? null
       : (await this.db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null;

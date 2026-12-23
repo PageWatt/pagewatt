@@ -230,6 +230,7 @@ const ICONS: Record<string, string> = {
   market: '<path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   review: '<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/>',
+  demos: '<path d="M4 5h16v11H4z"/><path d="M10 8.5l4 2.5-4 2.5z"/><path d="M8 20h8"/>',
   sites: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
   controls: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="19" cy="7" r="2"/>',
   alerts: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
@@ -239,7 +240,7 @@ const ICONS: Record<string, string> = {
 };
 const NAV: Array<[string, Array<[string, string]>]> = [
   ['Monitor', [['overview', 'Overview'], ['growth', 'Growth'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
-  ['Directory', [['users', 'Users'], ['orgs', 'Organizations'], ['devices', 'Devices'], ['sites', 'Websites']]],
+  ['Directory', [['users', 'Users'], ['orgs', 'Organizations'], ['devices', 'Devices'], ['sites', 'Websites'], ['demos', 'Demo sites']]],
   ['Operate', [['review', 'Review queue'], ['messages', 'Messages'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
   ['Records', [['audit', 'Audit log'], ['history', 'History']]]
 ];
@@ -319,6 +320,7 @@ async function route() {
     else if (p === 'messages') await messagesPage();
     else if (p === 'sites' && arg) await sitePage(decodeURIComponent(arg));
     else if (p === 'sites') await listPage('sites');
+    else if (p === 'demos') await demosPage();
     else if (p === 'controls') await controlsPage();
     else if (p === 'alerts') await alertsPage();
     else if (p === 'audit') await auditPage();
@@ -820,6 +822,32 @@ const orderAction = (id: string, action: string, name: string) => act({
 }, note => api('POST', `/controls/orders/${encodeURIComponent(id)}/${action}`, { note }), action === 'approve' ? 'Order approved: bid placed.' : `Order ${action === 'reject' ? 'rejected' : 'killed'}.`);
 
 // ---- Sites (§9.2, §9.5) ----
+
+// PageWatt's own demonstration sites. The platform runs them (their work is placed by apps/demos/scripts/jobs.ts), so
+// they belong to no organization and appear in no dashboard: this page is where they are looked after.
+const DEMOS: Array<[string, string, string]> = [
+  ['demo-pagewatt-com', 'demo.pagewatt.com', 'Public-domain articles, search index built by readers'],
+  ['tales-pagewatt-com', 'tales.pagewatt.com', "Grimms' Fairy Tales, the test site set up as an owner would"],
+  ['poems-pagewatt-com', 'poems.pagewatt.com', 'Poems by Emily Dickinson, AI notes and tone'],
+  ['candle-pagewatt-com', 'candle.pagewatt.com', 'The Chemical History of a Candle, summaries and questions'],
+  ['audiobooks-pagewatt-com', 'audiobooks.pagewatt.com', 'LibriVox recordings with transcripts'],
+  ['space-images-pagewatt-com', 'space-images.pagewatt.com', 'NASA images with AI descriptions']
+];
+async function demosPage() {
+  const all = await Promise.all(DEMOS.map(([id]) => api('GET', `/sites/${encodeURIComponent(id)}`).catch(() => null)));
+  const rows = DEMOS.flatMap(([id, domain, what], i) => {
+    const jobs = ((all[i]?.jobs ?? []) as Any[]).filter(j => j.state !== 'cancelled');
+    const site = `<a href="#/sites/${encodeURIComponent(id)}">${esc(domain)}</a><span class="sub">${esc(what)}</span>`;
+    const open = `<a class="btn small" href="https://${domain}/" target="_blank" rel="noopener">Open site</a>`;
+    if (!jobs.length) return [[site, '<span class="muted">No job</span>', '', '', '', open]];
+    return jobs.map((j, k) => {
+      const p = j.tasks ? 100 * j.done / j.tasks : 0;
+      return [k ? '' : site, `${esc(j.name)} ${stateBadge(j.state)}`, num(j.tasks), num(j.done), `<div class="bar"><i style="width:${p}%"></i></div>`, k ? '' : open];
+    });
+  });
+  $app.innerHTML = `${head('Demo sites', 'The demonstration sites run by the platform. They belong to no organization, so they are listed here rather than in a dashboard. Their standing orders and asks are kept by <span class="mono">node apps/demos/scripts/jobs.ts place</span>.', { at: Date.now() })}
+    ${panel('Sites and jobs', table(['Site', 'Job', ['Tasks', 'r'], ['Done', 'r'], 'Progress', ''], rows), { flush: true })}`;
+}
 
 async function sitePage(id: string) {
   const s = await api('GET', `/sites/${encodeURIComponent(id)}`);

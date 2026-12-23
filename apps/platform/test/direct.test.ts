@@ -217,6 +217,7 @@ describe('direct payments', () => {
     await p.owners.markVerified(site);
     expect((await p.direct.sellerTerms(site.id)).limit).toBeGreaterThan(0); // an ordinary seller: the default credit
     expect(await p.direct.sellerTerms(site.id, [bare.id])).toEqual({ org: bare.id, limit: 0 }); // own, no details: none
+    expect((await p.direct.sellerTerms('poems-pagewatt-com', [bare.id])).org).toBeNull(); // a demo page: run by the platform
   });
 
   it('accepts only https payment links and sensible limits', () => {
