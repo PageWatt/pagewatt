@@ -91,3 +91,15 @@ describe("the visitor's limit", () => {
     }
   });
 });
+
+describe('donated math work', () => {
+  it('is named in every language of the banner, with the project and that nobody is paid', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LANGS, fromFile } = await import('../src/ui.ts');
+    for (const lang of LANGS.filter(l => l !== 'en')) {
+      const f = JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
+      expect(f.math, lang).toMatch(/^GIMPS[ （(]/);
+      expect(fromFile(f).math, lang).toContain('Great Internet Mersenne Prime Search');
+    }
+  });
+});

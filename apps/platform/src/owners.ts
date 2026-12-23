@@ -31,7 +31,7 @@ export interface Me extends Owner {
 export const PENDING_MINUTES = 10;
 export interface SessionInfo { id: string; created: number | null; last_seen: number | null; expires: number; country: string | null; device: string | null; current: boolean }
 /** org: the organization that owns the site; owner: the person who added it. */
-export interface Site { id: string; owner: string; org: string; domain: string; verify_token: string; verified: number; verified_at: number | null; created: number; idle?: 'bank' | 'off' }
+export interface Site { id: string; owner: string; org: string; domain: string; verify_token: string; verified: number; verified_at: number | null; created: number; idle?: 'bank' | 'off' | 'math' }
 export interface ApiKeyInfo { prefix: string; label: string; role: KeyRole; created: number; last_used: number | null; created_by_email?: string | null }
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]{2,}$/;
@@ -196,7 +196,7 @@ export class Owners {
     return { ok: true };
   }
 
-  async setIdle(site: string, choice: 'bank' | 'off') { await this.db.run('UPDATE sites SET idle = ? WHERE id = ?', choice, site); }
+  async setIdle(site: string, choice: 'bank' | 'off' | 'math') { await this.db.run('UPDATE sites SET idle = ? WHERE id = ?', choice, site); }
 
   async removeSite(site: Site) {
     await this.db.batch([

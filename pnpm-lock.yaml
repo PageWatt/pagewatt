@@ -138,6 +138,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261210.1
         version: 5.20261210.1
+      '@pagewatt/factor':
+        specifier: workspace:*
+        version: link:../../packages/factor
       '@pagewatt/fhe':
         specifier: workspace:*
         version: link:../../packages/fhe
@@ -197,7 +200,11 @@ importers:
 
   packages/design: {}
 
-  packages/factor: {}
+  packages/factor:
+    devDependencies:
+      '@pagewatt/spec':
+        specifier: workspace:*
+        version: link:../spec
 
   packages/fhe:
     dependencies:

@@ -8,6 +8,7 @@
  "gives": "Bu site bu kısmı şunlara verir: {where}.",
  "market": "herkese açık veriler veya takma adlandırılmış metin parçaları üzerinde çalışan ücretli müşteriler (site ücret alır)",
  "exchange": "herkese açık sayfalarıyla diğer siteler (bu siteye kredi öderler)",
+ "math": "GIMPS (Great Internet Mersenne Prime Search, gönüllü bir matematik projesi: tarayıcınız çok büyük sayıların olası bölenlerini test eder ve kimseye ödeme yapılmaz)",
  "or": " veya ",
  "deviceGpu": "GPU'nuzun",
  "deviceCpu": "işlemcinizin",

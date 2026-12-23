@@ -22,11 +22,11 @@ export interface LeaseRequest {
    * Work beyond this site's own jobs that the visitor's consent covers: other sites' jobs (exchange),
    * buyers' jobs (market) and the platform share. Absent: this site's own jobs only.
    */
-  accept?: Array<'exchange' | 'platform' | 'market'>;
+  accept?: Array<'exchange' | 'platform' | 'market' | 'math'>;
 }
 
 /** Whose work a lease is: the site's own, another site's (paid in credits), the platform share, or a buyer's. */
-export type LeaseMode = 'own' | 'exchange' | 'platform' | 'market';
+export type LeaseMode = 'own' | 'exchange' | 'platform' | 'market' | 'math';
 
 export interface LeasedTask { id: string; input: WireInput }
 

@@ -8,6 +8,7 @@
  "gives": "이 사이트는 이 자원을 다음에 제공합니다: {where}.",
  "market": "공개 데이터나 가명 처리된 텍스트 조각을 다루는 유료 고객(사이트가 대가를 받음)",
  "exchange": "공개 페이지를 다루는 다른 사이트(이 사이트에 크레딧으로 지불)",
+ "math": "GIMPS(Great Internet Mersenne Prime Search, 자원봉사 수학 프로젝트: 브라우저가 매우 큰 수의 약수 후보를 검사하며, 누구에게도 대가가 지급되지 않습니다)",
  "or": " 또는 ",
  "deviceGpu": "GPU",
  "deviceCpu": "프로세서",

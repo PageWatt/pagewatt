@@ -8,6 +8,7 @@
  "gives": "Deze site geeft dat deel aan {where}.",
  "market": "betalende klanten, met openbare gegevens of gepseudonimiseerde tekstfragmenten (de site wordt betaald)",
  "exchange": "andere sites, met hun openbare pagina's (zij betalen deze site in credits)",
+ "math": "GIMPS (Great Internet Mersenne Prime Search, een vrijwilligersproject in de wiskunde: uw browser test mogelijke delers van zeer grote getallen, en niemand wordt betaald)",
  "or": " of ",
  "deviceGpu": "GPU",
  "deviceCpu": "processor",

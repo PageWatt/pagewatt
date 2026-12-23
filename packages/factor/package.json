@@ -9,5 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@pagewatt/spec": "workspace:*"
   }
 }

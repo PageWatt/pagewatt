@@ -29,6 +29,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** "direct": buyers pay the winning sites themselves and PageWatt only keeps the tabs (direct.ts). Otherwise Stripe (money.ts). */
   SETTLEMENT?: string;
+  /** "on" offers "Donate to math research" (GIMPS trial factoring, spec math.ts). Off until GIMPS accepts PageWatt's program. */
+  MATH_DONATION?: string;
   /** Stripe secret key (sk_test_… until the legal check). */
   STRIPE_SECRET_KEY?: string;
   /** "1" allows a live Stripe key. Never set before the legal check (CLAUDE.md principle 6). */

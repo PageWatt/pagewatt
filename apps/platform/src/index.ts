@@ -63,7 +63,7 @@ import { deletionRoutes, purgeDeleted } from './deletion.ts';
 import { audit, orgRoutes, orgsFor, shareRoutes } from './org-routes.ts';
 import { promptRoutes, promptSpecAsync, readDraft, recipeRoutes } from './prompts.ts';
 import { modelProblems, modelRoutes, refreshSpeeds } from './models.ts';
-import { PROMPT_TEMPLATES } from '@pagewatt/spec';
+import { MATH_SITE, PROMPT_TEMPLATES, factorSpec } from '@pagewatt/spec';
 import { buyRoutes } from './buy.ts';
 import { payRoutes, runBilling, sellProblem } from './pay.ts';
 import { syncSeller } from './direct-routes.ts';
@@ -136,10 +136,12 @@ async function idleChoice(owners: Owners | null, site: string): Promise<IdleChoi
   const hit = idleCache.get(site);
   if (hit && hit.until > Date.now()) return hit.choice;
   const row = owners ? await owners.verifiedSite(site) : null;
-  const choice: IdleChoice = row?.idle === 'bank' ? 'bank' : 'off';
+  const choice: IdleChoice = row?.idle === 'bank' ? 'bank' : row?.idle === 'math' ? 'math' : 'off';
   idleCache.set(site, { choice, until: Date.now() + 60_000 });
   return choice;
 }
+const mathOn = (env: Env) => env.MATH_DONATION === 'on';
+const MATH_LATER = "Donating to math research is not available yet: it starts once the Great Internet Mersenne Prime Search accepts PageWatt's trial-factoring program.";
 const kindsFor = (choice: IdleChoice): Array<'exchange'> => (choice === 'bank' ? ['exchange'] : []);
 
 /** Open work elsewhere that this device can run, for the kinds the site allows and the visitor accepted. */
@@ -325,6 +327,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
     const ledger = new Ledger(d1(env.DB));
     return json({
       idle: site.idle ?? 'bank',
+      mathAvailable: mathOn(env),
       balance: await ledger.balance(siteAccount(site.id)),
       days: await ledger.capacity(site.id, 14),
       entries: await ledger.entries(siteAccount(site.id), 30)
@@ -351,7 +354,8 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
   if (what === 'idle' && req.method === 'PUT') {
     const no = need('site.manage'); if (no) return no;
     const choice = (await body<{ choice?: string }>(req))?.choice;
-    if (choice !== 'bank' && choice !== 'off') return fail(400, 'choice: bank or off');
+    if (choice !== 'bank' && choice !== 'off' && choice !== 'math') return fail(400, 'choice: bank, math or off');
+    if (choice === 'math' && !mathOn(env)) return fail(409, MATH_LATER);
     await owners.setIdle(site.id, choice);
     idleCache.delete(site.id);
     await audit(env, req, me, 'site.idle', site.domain, choice);
@@ -427,6 +431,11 @@ export default {
       if (agreed.includes('market')) {
         const sold = await marketLease(env, r).catch(() => null);
         if (sold) return json(sold);
+      }
+      // Donated to math research (spec math.ts): the platform's trial-factoring queue, when switched on.
+      if (agreed.includes('math') && mathOn(env) && (await idleChoice(owners, r.site)) === 'math') {
+        const got: LeaseResponse = await queue(env, MATH_SITE).lease(r, { via: r.site, mode: 'math' });
+        if (got.lease !== null) return json(got);
       }
       // The site has nothing to do: its visitor helps elsewhere, as its owner chose and the visitor agreed.
       const accept = agreed.filter((k): k is 'exchange' => k === 'exchange');
@@ -522,6 +531,11 @@ export default {
           seen.add(`market|${i.model.sha256}`);
           other.push({ kind: 'market', task: i.task, preset: i.preset, model: i.model.id, dtype: i.model.dtype, bytes: i.model.bytes });
         }
+      }
+      // Donated math work, when the owner chose it: the banner must say so before any of it runs.
+      if (mathOn(env) && (await idleChoice(owners, siteId)) === 'math') {
+        const m = factorSpec('trial-factor').model;
+        other.push({ kind: 'math', task: 'trial-factor', preset: undefined, model: m.id, dtype: m.dtype, bytes: m.bytes });
       }
       return json({ jobs: await s.info(), elsewhere: other });
     }

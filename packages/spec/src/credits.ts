@@ -7,6 +7,7 @@ import { fheTaskCredits, type ParamName } from '@pagewatt/fhe/job';
 import { audioSeconds } from './audio.ts';
 import type { JobSpec } from './index.ts';
 import { taskInfo } from './index.ts';
+import { TRIAL_FACTOR, factorUnits, isFactorJob } from './math.ts';
 import { GENERATE_DEFAULT_TOKENS, decodeGenerateInput, type GenerateMode } from './generate.ts';
 
 /** Amounts are stored in thousandths of a credit, so the ledger adds up exactly. */
@@ -16,7 +17,7 @@ export interface ReferenceSpeed {
   model: string;
   /** Input units per busy second on the reference device (GPU at 100%, rests excluded). */
   perSecond: number;
-  unit: 'character' | 'audio-second' | 'image';
+  unit: 'character' | 'audio-second' | 'image' | 'candidate';
   source: string;
   /** Estimated from early completed tasks (SPEC §5.1), not yet confirmed by a bench run or the admin. */
   estimated?: boolean;
@@ -29,6 +30,8 @@ export interface ReferenceSpeed {
  * is keyed "<sha256>|<prompt>", since a page of OCR takes far longer than a one-line caption.
  */
 export const REFERENCE_SPEEDS: Record<string, ReferenceSpeed> = {
+  // Trial factoring (math.ts), Iris Xe at 100%: 2^27 candidates in 2.68 s (bench/RESULTS.md, 23 Dec 2026).
+  [TRIAL_FACTOR.files.sha256[TRIAL_FACTOR.files.module]!]: { model: 'pagewatt/trial-factor', perSecond: 50_000_000, unit: 'candidate', source: 'Iris Xe GPU 100%: 50M candidates/s' },
   // 9,692 tokens/s at 100% GPU × 5.20 characters per token on the bench corpus.
   b7265138b11ea94973b05d5ac5b655a6414c98e9ad84ad26c34a2c3296a03313: { model: 'Xenova/all-MiniLM-L6-v2', perSecond: 50_400, unit: 'character', source: 'M1 GPU 100%' },
   ec70ce0115f0b947bcd91ef30320cc753cbb848c6209c7748ef23952af068754: { model: 'Xenova/opus-mt-en-fr', perSecond: 1_067, unit: 'character', source: 'M1 GPU 30%: 320 chars/s' },
@@ -115,12 +118,14 @@ export const hasMeasuredSpeed = (job: Pick<JobSpec, 'model' | 'params'>) => { co
 
 /** Unit of the reference speed for a job (what taskUnits counts). */
 export function speedUnit(job: JobSpec): ReferenceSpeed['unit'] {
+  if (isFactorJob(job)) return 'candidate';
   const kind = taskInfo(job).input;
   return kind === 'text' ? 'character' : kind === 'audio' ? 'audio-second' : 'image';
 }
 
 /** Work in one task, in the unit of its reference speed (generate: input characters + the token allowance). */
 export function taskUnits(job: JobSpec, input: string): number {
+  if (isFactorJob(job)) return factorUnits(input);
   const kind = taskInfo(job).input;
   if (job.preset === 'generate' || (job.runtime !== 'transformers.js@3' && job.task === 'text-generation')) {
     const max = Number(job.params?.max_new_tokens ?? GENERATE_DEFAULT_TOKENS[(job.params?.output as GenerateMode) ?? 'text'] ?? 160);
@@ -146,4 +151,4 @@ export const formatCredits = (milli: number) =>
   (milli / MILLI).toLocaleString('en-US', { minimumFractionDigits: milli % MILLI ? 2 : 0, maximumFractionDigits: 3 });
 
 /** What a site does with its visitors' capacity when its own queue is empty. */
-export type IdleChoice = 'bank' | 'off';
+export type IdleChoice = 'bank' | 'off' | 'math';

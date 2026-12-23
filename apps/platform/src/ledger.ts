@@ -4,7 +4,7 @@
 import type { Db } from './db.ts';
 
 /** sold: a seller's visitors' work for market buyers; market: work a site's job got from the market. */
-export type CapacityKind = 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market';
+export type CapacityKind = 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market' | 'math';
 export const siteAccount = (site: string) => `site:${site}`;
 export const escrowAccount = (site: string, job: string) => `escrow:${site}:${job}`;
 export const ISSUANCE = 'issuance';

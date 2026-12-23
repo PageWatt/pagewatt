@@ -8,6 +8,7 @@
  "gives": "Trang web này dành phần đó cho {where}.",
  "market": "khách hàng trả phí, với dữ liệu công khai hoặc các đoạn văn bản đã được ẩn danh hóa (trang web được trả tiền)",
  "exchange": "các trang web khác, với trang công khai của họ (họ trả cho trang này bằng tín dụng)",
+ "math": "GIMPS (Great Internet Mersenne Prime Search, một dự án toán học tình nguyện: trình duyệt của bạn kiểm tra các ước số có thể có của những số rất lớn, và không ai được trả tiền)",
  "or": ", hoặc ",
  "deviceGpu": "GPU",
  "deviceCpu": "bộ xử lý",

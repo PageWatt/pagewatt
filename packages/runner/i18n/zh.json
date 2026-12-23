@@ -8,6 +8,7 @@
  "gives": "本网站将这部分算力提供给{where}。",
  "market": "付费客户处理公开数据或假名化文本片段（本网站获得报酬）",
  "exchange": "其他网站处理其公开页面（它们以积分支付本网站）",
+ "math": "GIMPS（Great Internet Mersenne Prime Search，一个志愿者数学项目：您的浏览器检验超大数的可能因数，任何人都不获得报酬）",
  "or": "，或",
  "deviceGpu": "GPU",
  "deviceCpu": "处理器",

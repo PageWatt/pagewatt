@@ -78,3 +78,13 @@ describe('trial factoring', () => {
     expect(() => checkTask({ ...good, q0: '1e30' })).toThrow();
   });
 });
+
+describe('the reviewed runtime file', () => {
+  it('matches the sha256 pinned in @pagewatt/spec, so browsers accept it', async () => {
+    const { createHash } = await import('node:crypto');
+    const { readFileSync } = await import('node:fs');
+    const { TRIAL_FACTOR } = await import('@pagewatt/spec');
+    const file = readFileSync(new URL(`../runtime/${TRIAL_FACTOR.files.module}`, import.meta.url));
+    expect(createHash('sha256').update(file).digest('hex')).toBe(TRIAL_FACTOR.files.sha256[TRIAL_FACTOR.files.module]);
+  });
+});

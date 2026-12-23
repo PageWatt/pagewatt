@@ -9,4 +9,5 @@ copyFileSync(join(root, 'packages', 'runner', 'dist', 'manage.js'), join(dist, '
 copyFileSync(join(root, 'packages', 'widgets', 'dist', 'search.js'), join(dist, 'search.js'));
 copyFileSync(join(here, 'public', '_headers'), join(dist, '_headers'));
 cpSync(join(root, 'packages', 'runner', 'i18n'), join(dist, 'i18n'), { recursive: true }); // banner translations, loaded by runner.js when needed
+cpSync(join(root, 'packages', 'factor', 'runtime'), join(dist, 'runtimes'), { recursive: true }); // reviewed trial-factoring runtime, pinned by sha256 in @pagewatt/spec
 console.log('cdn dist ready');

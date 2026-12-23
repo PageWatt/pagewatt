@@ -8,6 +8,7 @@ import { isFetchableUrl, isFheJob, levelOf, privacyProblems, type FleetData, typ
 import { validateGenerateParams } from './generate.ts';
 import { imagePresetProblems } from './image.ts';
 import { GGUF_QUANT, MLC_QUANT, Q4F16_LLM_PROBLEM, WEBLLM, WEBLLM_LIBS, WLLAMA } from './llm-runtimes.ts';
+import { FACTOR_UNIT, TRIAL_FACTOR, TRIAL_FACTOR_RUNTIME, isFactorJob, validateFactorJob } from './math.ts';
 
 export const SPEC_VERSION = 'pagewatt/job@0.2';
 
@@ -22,7 +23,8 @@ export type ParamValue = string | number | boolean | string[];
 export interface ModelRef {
   /** Hugging Face repo id, e.g. "Xenova/all-MiniLM-L6-v2". */
   id: string;
-  source: 'huggingface';
+  /** "program": a reviewed PageWatt runtime with no model files (trial factoring, math.ts). */
+  source: 'huggingface' | 'program';
   /** Git commit of the model repo. */
   revision: string;
   /** Every file the runtime may fetch, with its sha256. The runner refuses anything else. */
@@ -68,7 +70,8 @@ export interface JobSpec {
     main_weight?: number;
   };
   priority?: 'low' | 'normal' | 'high';
-  modes?: Array<'own' | 'exchange' | 'speedrun' | 'market'>;
+  /** "math": donated idle capacity, trial-factoring jobs only (math.ts). */
+  modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'math'>;
   /** Privacy level (SPEC §6.5). Default "open": public content, any consenting visitor. */
   privacy?: PrivacyLevel;
   /** Fragmented jobs only: the fragment format of the inputs. */
@@ -121,14 +124,14 @@ export interface TaskInfo {
   batch?: boolean;
 }
 
-export type RuntimeKind = 'transformers' | 'wllama' | 'webllm' | 'fhe';
+export type RuntimeKind = 'transformers' | 'wllama' | 'webllm' | 'fhe' | 'factor';
 /** Model file format a runtime reads: ONNX (transformers.js), GGUF (llama.cpp), MLC (WebLLM). */
 export type ModelFormat = 'onnx' | 'gguf' | 'mlc';
 
 export interface RuntimeInfo {
   kind: RuntimeKind;
   /** Model file format; "fhe": no model files (encrypted jobs, SPEC §6.6). */
-  format: ModelFormat | 'fhe';
+  format: ModelFormat | 'fhe' | 'program';
   /** Backends the runtime can use. */
   backends: Backend[];
   /** Exact, pinned module URL. The only code allowed to execute jobs. */
@@ -204,7 +207,9 @@ export const RUNTIMES: Record<string, RuntimeInfo> = {
   },
   // Large language models (SPEC §5.1): GGUF on CPU/GPU, MLC on GPU. Text generation only.
   'wllama@4': WLLAMA,
-  'webllm@0.2': WEBLLM
+  'webllm@0.2': WEBLLM,
+  // Trial factoring for GIMPS (math.ts): PageWatt's own reviewed program, no model.
+  [TRIAL_FACTOR_RUNTIME]: TRIAL_FACTOR
 };
 
 export function taskInfo(job: Pick<JobSpec, 'runtime' | 'task'>): TaskInfo {
@@ -246,6 +251,7 @@ export const INPUT_UNITS: Record<InputKind, WorkUnit> = {
 
 export function workUnit(job: Pick<JobSpec, 'runtime' | 'task' | 'preset'>): WorkUnit {
   if (job.runtime === 'fhe') return { ...FHE_UNIT } as unknown as WorkUnit;
+  if (isFactorJob(job)) return { ...FACTOR_UNIT } as unknown as WorkUnit;
   if (job.preset) { const { task: _t, ...u } = PRESETS[job.preset]; return u; }
   return INPUT_UNITS[taskInfo(job).input];
 }
@@ -310,6 +316,12 @@ export function validateJob(input: unknown): ValidationResult {
   const j = input;
   // Encrypted jobs (privacy "encrypted", runtime "fhe", SPEC §6.6) have their own shape: no model, a fixed
   // reviewed program. One validator for them, in @pagewatt/fhe.
+  // Trial-factoring jobs (math.ts) have one fixed shape.
+  if (isFactorJob(j)) {
+    const errs = validateFactorJob(j);
+    if (typeof j.name !== 'string' || !NAME.test(j.name)) errs.push('name: lowercase letters, digits and dashes, max 63');
+    return { ok: errs.length === 0, errors: errs };
+  }
   if (isFheJob(j)) {
     const r = validateFheJob(j);
     if (typeof j.name !== 'string' || !NAME.test(j.name)) r.errors.push('name: lowercase letters, digits and dashes, max 63');
@@ -351,7 +363,7 @@ export function validateJob(input: unknown): ValidationResult {
     else for (const [b, d] of Object.entries(m.dtype)) {
       if (b !== 'webgpu' && b !== 'wasm') errors.push(`model.dtype.${b}: unknown backend`);
       else if (runtime && !runtime.backends.includes(b)) errors.push(`model.dtype.${b}: ${String(j.runtime)} does not run on ${b}`);
-      else checkDType(d, `model.dtype.${b}`, errors, runtime?.format === 'fhe' ? undefined : runtime?.format);
+      else checkDType(d, `model.dtype.${b}`, errors, runtime?.format === 'fhe' || runtime?.format === 'program' ? undefined : runtime?.format);
     }
     if (runtime?.format === 'gguf' && isObj(m.files) && !Object.keys(m.files).some(f => f.endsWith('.gguf')))
       errors.push('model.files: a wllama job needs a .gguf file');
@@ -454,6 +466,7 @@ export function validateJob(input: unknown): ValidationResult {
 /** True when each model.sha256 (main and alternates) is the hash of its files manifest. */
 export async function checkModelHash(job: JobSpec): Promise<boolean> {
   // Encrypted jobs have no model files: model.sha256 is the evaluation key's hash, checked by the worker.
+  if (isFactorJob(job)) return Object.keys(job.model?.files ?? {}).length === 0 && job.model?.sha256 === TRIAL_FACTOR.files.sha256[TRIAL_FACTOR.files.module];
   if (job.runtime === 'fhe') return Object.keys(job.model?.files ?? {}).length === 0 && job.model?.sha256 === (job as unknown as { fhe?: { eval_key_sha256?: string } }).fhe?.eval_key_sha256;
   for (const model of [job.model, ...(job.alternates ?? []).map(a => a.model)]) {
     const entries = Object.entries(model.files).map(([path, sha256]) => ({ path, sha256 }));
@@ -486,9 +499,10 @@ export * from './prompts.ts';
 
 /** Kind of a job's results: the task's output kind, or for preset "generate" the job's output.kind (text or json). */
 export function outputKind(job: Pick<JobSpec, 'runtime' | 'task' | 'preset' | 'output'>): OutputKind {
-  if (job.runtime === 'fhe') return 'text'; // a base64 ciphertext
+  if (job.runtime === 'fhe' || isFactorJob(job)) return 'text'; // a base64 ciphertext; a trial-factoring result as JSON
   return job.preset === 'generate' ? job.output.kind : taskInfo(job).output;
 }
 export * from './image.ts';
+export * from './math.ts';
 export * from './llm-runtimes.ts';
 export * from './hf.ts';

@@ -8,6 +8,7 @@
  "gives": "Situs ini memberikan bagian itu kepada {where}.",
  "market": "pelanggan berbayar, dengan data publik atau potongan teks yang disamarkan (situs dibayar)",
  "exchange": "situs lain, dengan halaman publik mereka (mereka membayar situs ini dengan kredit)",
+ "math": "GIMPS (Great Internet Mersenne Prime Search, proyek matematika sukarela: browser Anda menguji kemungkinan faktor dari bilangan yang sangat besar, dan tidak ada yang dibayar)",
  "or": ", atau ",
  "deviceGpu": "GPU",
  "deviceCpu": "prosesor",

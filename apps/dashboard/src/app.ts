@@ -637,23 +637,26 @@ function verifyCard(site: any): string {
 const credits = (milli: number) => (milli / 1000).toLocaleString('en-US', { maximumFractionDigits: milli % 1000 ? 2 : 0 });
 
 function capacityCard(cap: any, siteId = 'site'): string {
-  const kinds = ['own', 'earned', 'bought', 'platform'] as const;
+  const kinds = ['own', 'earned', 'bought', 'math', 'platform'] as const;
   const days = [...new Set<string>(cap.days.map((d: any) => d.day))];
   const cell = (day: string, kind: string) => { const r = cap.days.find((d: any) => d.day === day && d.kind === kind); return r ? `${credits(r.milli)} <span class="muted small">(${r.tasks})</span>` : '—'; };
-  const choice = (v: string, title: string, text: string) =>
-    `<label class="choice"><input type="radio" name="idle" value="${v}" ${cap.idle === v ? 'checked' : ''}><span><b>${title}</b> <span class="muted small">${text}</span></span></label>`;
+  const choice = (v: string, title: string, text: string, off = false) =>
+    `<label class="choice${off ? ' muted' : ''}"><input type="radio" name="idle" value="${v}" ${cap.idle === v ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>${title}</b> <span class="muted small">${text}</span></span></label>`;
   return `
     <div class="card">
       <h2>Capacity and credits</h2>
       <p>Balance: <b>${credits(cap.balance)} ${term('credit', 'credits')}</b> <span class="muted small">(1 credit = 1 reference second, a standard unit of GPU work; credits are not money and can't be transferred)</span></p>
       <p class="muted small">When your own jobs are finished, the computing power lent by your readers can be used as follows:</p>
       ${choice('bank', 'Bank it', "it processes jobs for other sites, and you earn credits that can be spent on help for your own jobs.")}
+      ${choice('math', 'Donate to math research', cap.mathAvailable
+        ? 'readers\' graphics processors test possible factors of Mersenne numbers for <a href="https://www.mersenne.org/" target="_blank" rel="noopener">GIMPS</a>, a volunteer mathematics project. Nobody is paid and no credits are earned. The banner names the project before any such work starts.'
+        : 'not available yet. Readers\' graphics processors will test possible factors of Mersenne numbers for <a href="https://www.mersenne.org/" target="_blank" rel="noopener">GIMPS</a>, a volunteer mathematics project, once GIMPS accepts PageWatt\'s program.', !cap.mathAvailable)}
       ${choice('off', 'Stop', 'readers work only for this site (the default).')}
       <div id="idle-msg"></div>
       <p class="muted small">Readers are told about this in the consent banner before anything runs. The banner also tells them that
       1 task in 100 (1%) goes to PageWatt's own public-data jobs, which keep the service free for your own traffic.</p>
       ${days.length ? `<details class="collapsible sub"><summary><h3>Capacity per day</h3><span class="muted small">${days.length} day${days.length === 1 ? '' : 's'} · credits of work (tasks)</span></summary>
-        ${pagedTable('capacity', ['Day', 'Own work', 'Earned', 'Bought', 'PageWatt 1%'],
+        ${pagedTable('capacity', ['Day', 'Own work', 'Earned', 'Bought', 'Donated to math', 'PageWatt 1%'],
           days.map(d => [d, ...kinds.map(k => cell(d, k))]),
           days.map(d => [d, ...kinds.map(k => { const r = cap.days.find((x: any) => x.day === d && x.kind === k); return r ? r.milli / 1000 : 0; })]),
           `pagewatt-capacity-${siteId}.csv`)}</details>` : ''}

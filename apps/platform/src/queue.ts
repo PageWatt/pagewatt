@@ -12,7 +12,7 @@ import {
   type Backend, type CreateJobRequest, type JobSpec, type JobStatus, type LeaseRequest, type LeaseResponse,
   type LeaseMode, type OutputKind, type SubmitRequest, type SubmitResponse, type TextMetric
 } from '@pagewatt/spec';
-import { MAX_SOURCE_URLS, sourceProblems, type OrderSource } from '@pagewatt/spec';
+import { MAX_SOURCE_URLS, isFactorJob, sourceProblems, type OrderSource } from '@pagewatt/spec';
 import { decodeEntities, extractPage, onDomain, parseSitemap } from './extract.ts';
 
 /** URLs a crawl may read: the site's verified domain, or for a buyer order's source any public https URL. */
@@ -147,7 +147,7 @@ export interface Settlement {
   checks: Checks;
 }
 /** A visitor of another site (via). Market leases take one job, up to `limit` millicredits of work (a market claim). */
-export type Outside = { via: string; mode: 'exchange' | 'platform'; /** An enrolled private-fleet device. */ device?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
+export type Outside = { via: string; mode: 'exchange' | 'platform' | 'math'; /** An enrolled private-fleet device. */ device?: boolean } | { via: string; mode: 'market'; job: string; limit: number; openOnly?: boolean; device?: boolean };
 
 /** A job open to outside capacity, for the exchange directory. */
 export interface OpenWork {
@@ -718,6 +718,8 @@ export class Queue {
       // Fleet devices and capacity providers selling idle time take open-level work only.
       if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
+      // Donated math work (spec math.ts): only jobs open to it, and those jobs only to it.
+      if (outside && (outside.mode === 'math') !== !!spec.modes?.includes('math')) continue;
       let available = Infinity;
       if (outside?.mode === 'exchange') {
         available = this.available(row.id);
@@ -805,7 +807,7 @@ export class Queue {
     const gen = spec.preset === 'generate' ? generateParams(spec.params) : null;
         const metric = textMetric(spec);
     // Encrypted results: SEAL evaluation is deterministic, so honest duplicates match byte for byte.
-    const same = (a: unknown, b: unknown) => spec.runtime === 'fhe' ? a === b : (gen ? sameGenerated(gen, a, b, spec.verification.tolerance) : sameResult(kind, a, b, tolerance, metric));
+    const same = (a: unknown, b: unknown) => spec.runtime === 'fhe' || isFactorJob(spec) ? a === b : (gen ? sameGenerated(gen, a, b, spec.verification.tolerance) : sameResult(kind, a, b, tolerance, metric));
     const maxBytes = spec.output.max_bytes ?? DEFAULT_MAX_OUTPUT;
     const inLease = new Set<string>(JSON.parse(lease.tasks));
     // Transcripts stuck in a loop (a known Whisper failure) are rejected, never stored.

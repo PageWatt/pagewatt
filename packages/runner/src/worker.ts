@@ -7,7 +7,7 @@
 //   - public image URLs that are inputs of the batch being run.
 // It never talks to the job queue: the page leases and submits; the worker only computes.
 
-import { RUNTIMES, WEBLLM_LIBS, checkModelHash, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
+import { RUNTIMES, WEBLLM_LIBS, checkModelHash, isFactorJob, isPublicUrl, sha256Hex, validateJob, type Backend, type JobSpec } from '@pagewatt/spec';
 import {
   chatTaskFrom, generateTaskFrom, loadTask, loadWebLlmGenerator, loadWllamaGenerator,
   type LoadedTask, type TransformersModule, type WebLlmModule, type WllamaModule
@@ -174,6 +174,11 @@ async function runtime(name: string): Promise<unknown> {
     runtimes[name] = { mod: await import(/* @vite-ignore */ moduleUrl), wasmUrl };
     return runtimes[name];
   }
+  // Trial factoring (spec math.ts): PageWatt's own reviewed program, one verified file, nothing else fetched.
+  if (info.kind === 'factor') {
+    runtimes[name] = await import(/* @vite-ignore */ await runtimeFile(name, info.files.module, 'text/javascript'));
+    return runtimes[name];
+  }
   if (info.kind === 'webllm') {
     runtimes[name] = await import(/* @vite-ignore */ await runtimeFile(name, info.files.module, 'text/javascript'));
     return runtimes[name];
@@ -243,14 +248,35 @@ async function loadLlm(job: JobSpec, backend: Backend): Promise<LoadedTask> {
   return job.preset === 'generate' ? generateTaskFrom(gen, job, backend) : chatTaskFrom(gen, job, backend);
 }
 
+// ---- Trial factoring for GIMPS (runtime "trial-factor@1", spec math.ts) ----
+type FactorModule = {
+  checkTask(t: unknown): unknown;
+  gpuFactor(device: unknown): Promise<{ run(t: unknown): Promise<unknown> }>;
+};
+let factorLoaded: { run(input: string): Promise<string> } | null = null;
+async function loadFactor(job: JobSpec): Promise<number> {
+  if (factorLoaded) return 0;
+  const t0 = performance.now();
+  const mod = (await runtime(job.runtime)) as FactorModule;
+  const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<{ requestDevice(): Promise<unknown> } | null> } }).gpu;
+  const adapter = await gpu?.requestAdapter();
+  if (!adapter) throw new Error('no WebGPU adapter for trial factoring');
+  const factor = await mod.gpuFactor(await adapter.requestDevice());
+  // The result's key order is fixed (factors, tested, check), so two honest browsers send the same text.
+  factorLoaded = { run: async input => JSON.stringify(await factor.run(mod.checkTask(JSON.parse(input)))) };
+  return (performance.now() - t0) / 1000;
+}
+
 // ---- Tasks ----
 let loaded: LoadedTask | null = null;
 
 async function load(job: JobSpec, backend: Backend, fheKey?: string): Promise<number> {
   const check = validateJob(job);
   if (!check.ok) throw new Error('invalid job spec: ' + check.errors.join('; '));
-  if (job.runtime === 'fhe') { if (loaded) { await loaded.dispose(); loaded = null; } return loadFhe(job as unknown as FheJob, fheKey); }
+  if (job.runtime === 'fhe') { if (loaded) { await loaded.dispose(); loaded = null; } factorLoaded = null; return loadFhe(job as unknown as FheJob, fheKey); }
   fheLoaded = null;
+  if (isFactorJob(job)) { if (loaded) { await loaded.dispose(); loaded = null; } return loadFactor(job); }
+  factorLoaded = null;
   if (job.model.source !== 'huggingface') throw new Error('unsupported model source');
   if (!(await checkModelHash(job))) throw new Error('model.sha256 does not match model.files');
   if (loaded && loaded.job.model.sha256 === job.model.sha256 && loaded.backend === backend && loaded.job.task === job.task
@@ -268,6 +294,14 @@ async function load(job: JobSpec, backend: Backend, fheKey?: string): Promise<nu
 }
 
 async function run(inputs: Array<string | Float32Array>): Promise<{ outcomes: RunOutcome[]; busySeconds: number }> {
+  if (factorLoaded) {
+    const t0 = performance.now(), outcomes: RunOutcome[] = [];
+    for (const x of inputs) {
+      try { if (typeof x !== 'string') throw new Error('trial-factoring inputs are JSON text'); outcomes.push({ output: await factorLoaded.run(x) }); }
+      catch (e) { outcomes.push({ error: String((e as Error)?.message ?? e).slice(0, 200) }); }
+    }
+    return { outcomes, busySeconds: (performance.now() - t0) / 1000 };
+  }
   if (fheLoaded) {
     const t0 = performance.now(), fhe = fheLoaded;
     const outcomes: RunOutcome[] = inputs.map(x => {

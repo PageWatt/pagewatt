@@ -8,6 +8,7 @@
  "gives": "Diese Website gibt diesen Anteil an {where}.",
  "market": "zahlenden Kunden bei Aufgaben mit öffentlichen Daten oder pseudonymisierten Textfragmenten (die Website wird bezahlt)",
  "exchange": "anderen Websites bei ihren öffentlichen Seiten (sie bezahlen diese Website in Credits)",
+ "math": "GIMPS (Great Internet Mersenne Prime Search, ein ehrenamtliches Mathematikprojekt: Ihr Browser prüft mögliche Teiler sehr großer Zahlen, und niemand wird bezahlt)",
  "or": " oder ",
  "deviceGpu": "GPU",
  "deviceCpu": "Prozessors",

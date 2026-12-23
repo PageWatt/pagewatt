@@ -36,7 +36,7 @@ async function fetchText(url: string): Promise<string | null> {
 /** A ledger movement or capacity count, as kept for retry. */
 type LedgerItem =
   | { op: 'transfer'; from: string; to: string; milli: number; kind: string; memo: string }
-  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market'; milli: number; tasks: number }
+  | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market' | 'math'; milli: number; tasks: number }
   | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number; fleet?: boolean }
   | { op: 'device'; contributor: string; tasks: number; milli: number; busyMs: number }
   | { op: 'checks'; day: string; checks: Checks };
@@ -206,7 +206,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     } else if (s.mode === 'market') {
       items.push({ op: 'record', site: s.via, kind: 'sold', milli: s.milli, tasks: s.tasks });
       items.push({ op: 'record', site, kind: 'market', milli: s.milli, tasks: s.tasks });
-    } else if (s.mode === 'platform') items.push({ op: 'record', site: s.via, kind: 'platform', milli: s.milli, tasks: s.tasks });
+    } else if (s.mode === 'math') items.push({ op: 'record', site: s.via, kind: 'math', milli: s.milli, tasks: s.tasks });
+    else if (s.mode === 'platform') items.push({ op: 'record', site: s.via, kind: 'platform', milli: s.milli, tasks: s.tasks });
     for (const item of items) await this.apply(item, true);
   }
 
