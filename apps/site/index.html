@@ -29,6 +29,8 @@
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>Only verified AI models from <a href="https://huggingface.co/">Hugging Face</a>, in a sandbox: no arbitrary code, nothing in the background</span></li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Public data only on the open network</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>No token or cryptocurrency</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span><a href="/docs/banner/">Customizable banner</a> (colors, font, position) in 16 languages</span></li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>No personal data of readers is stored (<a href="/privacy/">GDPR privacy policy</a>)</span></li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Models pinned by SHA-256 hash</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Orders and receipts signed with Ed25519</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>Optional end-to-end encryption (AES-GCM) for private fleets, <a href="/security/">security model</a></span></li>
@@ -41,7 +43,7 @@
       </div>
 
       <div class="hero__visual reveal" style="--d:200">
-        <div class="mock" data-mock data-state="working" role="img" aria-label="Illustration: a reader is asked first, agrees, and a small meter shows the work being done. When the tab is hidden, the work pauses.">
+        <div class="mock" data-mock data-state="working" role="img" aria-label="Illustration: a reader is asked first, agrees, and a small meter shows the work being done. When the tab is hidden, the work pauses. The reader can lower the limit or minimize the meter to a small dot.">
           <div class="mock__bar"><div class="mock__dots"><i></i><i></i><i></i></div><div class="mock__url"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>example.org/articles/lighthouses</div></div>
           <div class="mock__page" aria-hidden="true">
             <div class="mock__title"></div>
@@ -61,9 +63,10 @@
             <div class="meter__text"><b>PageWatt</b> &middot; Working: <span data-job>search index</span><small data-count>48 tasks done</small></div>
             <span class="meter__stop">Stop</span>
             <div class="meter__bar" style="--fill:62%"><i></i></div>
+            <div class="meter__limit"><span>GPU limit</span><span class="meter__range"><i></i></span><b data-limit>30%</b><span class="meter__min">Minimize</span></div>
           </div>
         </div>
-        <div class="mock-caption" aria-hidden="true"><span data-for="consent accept">1 &middot; Asked first</span><span data-for="working">2 &middot; Visible meter</span><span data-for="hidden">3 &middot; Paused when hidden</span></div>
+        <div class="mock-caption" aria-hidden="true"><span data-for="consent accept">1 &middot; Asked first</span><span data-for="working">2 &middot; Visible meter</span><span data-for="hidden">3 &middot; Paused when hidden</span><span data-for="lower mini">4 &middot; Not invasive</span></div>
       </div>
     </div>
   </section>

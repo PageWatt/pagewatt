@@ -180,7 +180,16 @@ main { display: block; }
 .mock[data-state="accept"] .consent__btn--yes { transform: scale(0.95); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pw-accent) 40%, transparent); }
 
 .meter { position: absolute; right: 16px; bottom: 16px; width: min(78%, 290px); padding: 10px 12px; border-radius: 12px; background: var(--pw-bg-raised); border: 1px solid var(--pw-border-strong); box-shadow: var(--pw-shadow-md); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; opacity: 0; transform: translateY(16px); transition: opacity var(--pw-duration-slow) var(--pw-ease-out), transform var(--pw-duration-slow) var(--pw-ease-out); }
-.mock[data-state="working"] .meter, .mock[data-state="hidden"] .meter { opacity: 1; transform: none; }
+.mock[data-state="working"] .meter, .mock[data-state="hidden"] .meter, .mock[data-state="lower"] .meter, .mock[data-state="mini"] .meter { opacity: 1; transform: none; }
+.meter__limit { grid-column: 1 / -1; display: none; align-items: center; gap: 8px; font-size: 11px; color: var(--pw-text-muted); margin-top: 4px; }
+.meter__limit b { font-weight: 600; color: var(--pw-text); min-width: 2.4em; }
+.meter__range { flex: 1; height: 4px; border-radius: 2px; background: var(--pw-border); position: relative; }
+.meter__range i { position: absolute; top: 50%; left: var(--lim, 30%); width: 12px; height: 12px; border-radius: 50%; background: var(--pw-accent, #2563eb); transform: translate(-50%, -50%); transition: left 900ms var(--pw-ease-out); }
+.meter__min { padding: 3px 7px; border-radius: 6px; border: 1px solid var(--pw-border-strong); }
+.mock[data-state="lower"] .meter__limit { display: flex; }
+.mock[data-state="lower"] .meter__dot, .mock[data-state="mini"] .meter__dot { background: var(--pw-ok); }
+.mock[data-state="mini"] .meter { width: 30px; height: 30px; padding: 0; border-radius: 50%; grid-template-columns: 1fr; place-items: center; }
+.mock[data-state="mini"] .meter > :not(.meter__dot) { display: none; }
 .meter__dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pw-text-subtle); position: relative; }
 .mock[data-state="working"] .meter__dot { background: var(--pw-ok); }
 .mock[data-state="working"] .meter__dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--pw-ok); opacity: 0; animation: ping 1.6s var(--pw-ease-out) infinite; }
