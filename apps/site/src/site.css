@@ -783,3 +783,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 @keyframes sa-side { 0%, 10% { transform: translateX(calc(var(--dx) * -1)); opacity: .5; } 40%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 .sa__match { grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--pw-ok); opacity: 0; animation: sa-ok 6s infinite; }
 @media (prefers-reduced-motion: reduce) { .sa__q { background-size: 0% 100%; } .sa__res i { opacity: 1; } .sa__pc i { background: var(--pw-ok); } .sa__match { opacity: 1; } }
+
+/* Facts under the opening, in columns across the page */
+.hero__facts--wide { display: block; columns: 3; column-gap: var(--pw-space-8); margin-top: clamp(2rem, 1rem + 3vw, 3.5rem); padding-top: var(--pw-space-6); border-top: 1px solid var(--pw-border); }
+.hero__facts--wide li { display: flex; align-items: flex-start; break-inside: avoid; margin-bottom: var(--pw-space-3); }
+.hero__facts--wide svg { margin-top: 3px; }
+@media (max-width: 960px) { .hero__facts--wide { columns: 2; } }
+@media (max-width: 600px) { .hero__facts--wide { columns: 1; } }
