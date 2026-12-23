@@ -210,6 +210,15 @@ describe('direct payments', () => {
     expect(await orgBlockers(p.db, own.id, p.now())).toEqual([]);
   });
 
+  it("lets PageWatt's own organizations sell without payment details, with no credit for outside buyers", async () => {
+    const p = platform();
+    const bare = await p.org('Bare');
+    const site = await p.owners.addSite(bare.id, 'bare.example', bare.person); if ('error' in site) throw new Error(site.error);
+    await p.owners.markVerified(site);
+    expect((await p.direct.sellerTerms(site.id)).limit).toBeGreaterThan(0); // an ordinary seller: the default credit
+    expect(await p.direct.sellerTerms(site.id, [bare.id])).toEqual({ org: bare.id, limit: 0 }); // own, no details: none
+  });
+
   it('accepts only https payment links and sensible limits', () => {
     expect(cleanDetails({ link: 'javascript:alert(1)' })).toHaveProperty('error');
     expect(cleanDetails({ link: 'http://pay.example' })).toHaveProperty('error');

@@ -85,11 +85,17 @@ export class Direct {
   async acceptTerms(org: string) { await this.db.run('UPDATE orgs SET direct_terms = COALESCE(direct_terms, ?) WHERE id = ?', this.now(), org); }
 
   /** The organization paid for a selling site's work and its limit per buyer (nano-dollars); org null when nobody is. */
-  async sellerTerms(site: string): Promise<{ org: string | null; limit: number }> {
+  /**
+   * own: PageWatt's own organizations. One of them may sell without payment details (its sites and computers serve
+   * PageWatt's own bids, which pay nobody); outside buyers then get no credit with it (limit 0) until it has some.
+   */
+  async sellerTerms(site: string, own: string[] = []): Promise<{ org: string | null; limit: number }> {
     const org = site.startsWith('fleet-')
       ? (await this.db.first<{ org: string }>('SELECT org FROM fleet_settings WHERE site = ?', site))?.org ?? null
       : (await this.db.first<{ org: string | null }>('SELECT org FROM sites WHERE id = ? AND verified = 1', site))?.org ?? null;
-    return { org, limit: (org ? (await this.details(org)).limitCents : TAB_LIMIT_CENTS) * NANO };
+    if (!org) return { org, limit: TAB_LIMIT_CENTS * NANO };
+    const d = await this.details(org);
+    return { org, limit: own.includes(org) && !d.link && !d.note ? 0 : d.limitCents * NANO };
   }
   /** The organization behind a bid's owner ("buyer:<org>" or "site:<id>"), or null. */
   async payerOf(owner: string): Promise<string | null> {

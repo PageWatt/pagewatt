@@ -203,5 +203,8 @@ export async function payProblem(env: Env, org: string): Promise<string | null> 
 }
 /** Why an organization cannot sell capacity now, or null. */
 export async function sellProblem(env: Env, org: string): Promise<string | null> {
-  return env.DB && isDirect(env) ? new Direct(d1(env.DB)).sellProblem(org) : null;
+  if (!env.DB || !isDirect(env)) return null;
+  // PageWatt's own organizations sell to its own bids, which pay nobody: no payment details needed (see sellerTerms).
+  if ((await ownOrgs(env)).includes(org)) return null;
+  return new Direct(d1(env.DB)).sellProblem(org);
 }

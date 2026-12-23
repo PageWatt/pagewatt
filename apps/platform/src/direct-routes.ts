@@ -56,7 +56,7 @@ async function names(env: Env, tabs: Tab[], payments: PaymentRow[] = [], admin =
 /** Tells the market who is paid for a site's work and its limit per buyer (after selling starts). */
 export async function syncSeller(env: Env, site: string) {
   if (!isDirect(env) || !env.DB) return;
-  const t = await new Direct(d1(env.DB)).sellerTerms(site);
+  const t = await new Direct(d1(env.DB)).sellerTerms(site, await ownOrgs(env));
   await marketDO(env).directSync({ terms: [[site, t.org, t.limit]] });
 }
 
@@ -84,10 +84,10 @@ export async function runDirect(env: Env, now = Date.now()) {
   }
   const payers: Array<[string, string]> = [];
   for (const b of info.unknown) { const p = await direct.payerOf(b.owner); if (p) payers.push([b.bid, p]); }
-  const terms: Array<[string, string | null, number]> = [];
-  for (const site of info.sellers) { const t = await direct.sellerTerms(site); terms.push([site, t.org, t.limit]); }
+  const terms: Array<[string, string | null, number]> = [], own = await ownOrgs(env);
+  for (const site of info.sellers) { const t = await direct.sellerTerms(site, own); terms.push([site, t.org, t.limit]); }
   const auto = await direct.autoConfirm();
-  await m.directSync({ own: await ownOrgs(env), payers, terms, paid: await direct.paidTotals() });
+  await m.directSync({ own, payers, terms, paid: await direct.paidTotals() });
 
   const s = await direct.statements();
   let stopped = 0;
