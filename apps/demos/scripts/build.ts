@@ -1,6 +1,6 @@
 // Builds dist/poems, dist/candle, dist/audiobooks, dist/space-images, dist/artworks, dist/math and dist/shared. The AI notes are not in the pages:
 // site/notes.js (audiobooks.js, pictures.js, math.js) reads /notes.json or runs on demand.
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { themeCss, themeHeadScript, themeSwitchHtml, themeSwitchScript } from '../../../packages/design/static.ts';
 import { wipeFiles } from '../../../packages/design/wipe.ts';
@@ -45,6 +45,8 @@ cpSync(join(brand, 'web'), join(dist, 'shared'), { recursive: true });
 writeFileSync(join(dist, 'shared/style.css'), themeCss() + readFileSync(join(app, 'site/style.css'), 'utf8'));
 writeFileSync(join(dist, 'shared/theme.js'), themeSwitchScript());
 for (const f of ['notes.js', 'audiobooks.js', 'pictures.js', 'math.js']) copyFileSync(join(app, 'site', f), join(dist, 'shared', f));
+// Static copies made by scripts/wordpress.ts and scripts/wiki.ts (not rebuilt here: they need WordPress Playground).
+for (const d of ['wordpress', 'wiki']) if (existsSync(join(app, 'static', d))) cpSync(join(app, 'static', d), join(dist, d), { recursive: true });
 
 const P = poems(), poemSite = site('poems', 'Poems by Emily Dickinson', 'Poems by Emily Dickinson, three series, 1890 to 1896. Public domain, from Project Gutenberg.');
 mkdirSync(join(dist, 'poems/p'), { recursive: true });

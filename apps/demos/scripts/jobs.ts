@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { JobSpec } from '@pagewatt/spec';
-import { lectures, poems } from './texts.ts';
+import { lectures, poems, walden } from './texts.ts';
 import { readFables } from '../../demo/scripts/fables.ts';
 import { ART, AUDIOBOOKS, SPACE, artImage, artworks, audiobooks, spaceImages } from './public-domain.ts';
 
@@ -37,6 +37,14 @@ const audio = [['03', 'jorinda-and-jorindel'], ['05', 'old-sultan'], ['06', 'the
 const chapters = audiobooks().flatMap(b => b.chapters.map(c => ({ ref: `${AUDIOBOOKS}/b/${b.slug}?c=${c.n}`, url: `${AUDIOBOOKS}/b/${b.slug}`, title: `${b.title}, ${c.title}`, input: c.url })));
 const pictures = spaceImages().pictures.map(p => ({ ref: `${SPACE}/i/${encodeURIComponent(p.id)}`, url: `${SPACE}/i/${encodeURIComponent(p.id)}`, title: p.title, input: `${SPACE}/img/${encodeURIComponent(p.id)}` }));
 
+// Walden on wordpress.pagewatt.com: each chapter in passages of at most about 1,500 characters, for the search page.
+const W = 'https://wordpress.pagewatt.com';
+const waldenPassages = walden().flatMap(c => {
+  const parts: string[][] = [[]];
+  for (const p of c.paragraphs) { if (parts.at(-1)!.length && [...parts.at(-1)!, p].join(' ').length > 1500) parts.push([]); parts.at(-1)!.push(p); }
+  return parts.map((ps, k) => ({ ref: `${W}/${c.slug}/#${k + 1}`, title: c.title, url: `${W}/${c.slug}/`, input: ps.join('\n').slice(0, 2000) }));
+});
+
 const arts = artworks().artworks.map(a => ({ ref: `${ART}/i/${a.id}`, url: `${ART}/i/${a.id}`, title: a.title, input: artImage(a) }));
 
 // The mix follows what a browser does well for a buyer: mostly transcription and embeddings (search indexes the sites
@@ -44,6 +52,7 @@ const arts = artworks().artworks.map(a => ({ ref: `${ART}/i/${a.id}`, url: `${AR
 const orders = [
   { site: 'poems-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.08, spec: example('embed-minilm', { name: 'poem-search', source: source(P) }), inputs: poemInputs },
   { site: 'candle-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, spec: example('embed-minilm', { name: 'candle-search', source: source(C) }), inputs: passages },
+  { site: 'wordpress-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, spec: example('embed-minilm', { name: 'walden-search', source: { type: 'sitemap', url: `${W}/wp-sitemap.xml`, extract: 'main-text' } as JobSpec['source'] }), inputs: waldenPassages },
   { site: 'poems-pagewatt-com', usdPerHour: 0.16, dailyUsd: 0.02, spec: example('generate-qwen2.5-0.5b', { name: 'poem-notes', source: source(P),
     params: { prompt: 'Say in one short, plain sentence what this poem is about.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 40 } }), inputs: poemInputs },
   { site: 'candle-pagewatt-com', usdPerHour: 0.18, dailyUsd: 0.02, spec: example('generate-qwen2.5-0.5b', { name: 'candle-summaries', source: source(C),
@@ -63,7 +72,7 @@ const orders = [
   { site: 'artworks-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'artwork-descriptions', source: { type: 'urls', urls: arts.map(a => a.input), extract: 'image' } as JobSpec['source'] }), inputs: arts }
 ];
 // Below what most orders offer when little work waits, so that a reader of any of the sites finds some.
-const asks: Record<string, number> = { 'pagewatt-com': 0.06, 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06, 'artworks-pagewatt-com': 0.06 };
+const asks: Record<string, number> = { 'pagewatt-com': 0.06, 'wordpress-pagewatt-com': 0.08, 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06, 'artworks-pagewatt-com': 0.06 };
 
 const house = await call('GET', '/admin/house');
 const org = house.bids[0]?.payer.org; // the organization that already holds PageWatt's standing bid

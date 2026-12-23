@@ -45,3 +45,21 @@ export function lectures(): Lecture[] {
     return { slug, title: `Lecture ${i + 1}`, about: about[0]!.toUpperCase() + about.slice(1), parts };
   });
 }
+
+export interface Chapter { slug: string; title: string; paragraphs: string[] }
+const WALDEN_CHAPTERS = ['Economy', 'Where I Lived, and What I Lived For', 'Reading', 'Sounds', 'Solitude', 'Visitors', 'The Bean-Field', 'The Village',
+  'The Ponds', 'Baker Farm', 'Higher Laws', 'Brute Neighbors', 'House-Warming', 'Former Inhabitants and Winter Visitors', 'Winter Animals',
+  'The Pond in Winter', 'Spring', 'Conclusion'];
+/** Henry David Thoreau, Walden (1854): the eighteen chapters, without the essay printed after them. */
+export function walden(): Chapter[] {
+  const lines = read('thoreau-walden.txt').split('\n');
+  const start = lines.indexOf('Economy', lines.indexOf('WALDEN', 70)), end = lines.indexOf('ON THE DUTY OF CIVIL DISOBEDIENCE', start);
+  const body = lines.slice(start, end), heads: number[] = [];
+  for (const t of WALDEN_CHAPTERS) heads.push(body.indexOf(t, heads.at(-1) ?? 0));
+  if (heads.some(h => h < 0)) throw new Error('Walden: a chapter heading was not found');
+  return WALDEN_CHAPTERS.map((title, i) => {
+    const text = body.slice(heads[i]! + 1, heads[i + 1] ?? body.length).join('\n');
+    const paragraphs = text.split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').replace(/_([^_]+)_/g, '$1').trim()).filter(p => p.length > 1);
+    return { slug: slugOf(title), title, paragraphs };
+  });
+}

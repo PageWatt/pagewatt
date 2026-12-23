@@ -14,6 +14,8 @@ const SITES: Record<string, { dir: string; id: string; jobs: string[] }> = {
   'audiobooks.pagewatt.com': { dir: 'audiobooks', id: 'audiobooks-pagewatt-com', jobs: ['audiobook-transcripts'] },
   'space-images.pagewatt.com': { dir: 'space-images', id: 'space-images-pagewatt-com', jobs: ['space-image-descriptions'] },
   'artworks.pagewatt.com': { dir: 'artworks', id: 'artworks-pagewatt-com', jobs: ['artwork-descriptions'] },
+  // Static copies of a WordPress site and a MediaWiki wiki that run PageWatt's plugin and extension (scripts/wordpress.ts, scripts/wiki.ts).
+  'wordpress.pagewatt.com': { dir: 'wordpress', id: 'wordpress-pagewatt-com', jobs: [] },
   // One page that runs the trial-factoring program on demand; no jobs.
   'math.pagewatt.com': { dir: 'math', id: 'math-pagewatt-com', jobs: [] },
   // Only /notes.json: the pages are served by apps/demo.
