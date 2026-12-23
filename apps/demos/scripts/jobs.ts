@@ -59,7 +59,7 @@ const orders = [
   { site: 'artworks-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'artwork-descriptions', source: { type: 'urls', urls: arts.map(a => a.input), extract: 'image' } as JobSpec['source'] }), inputs: arts }
 ];
 // Below what most orders offer when little work waits, so that a reader of any of the sites finds some.
-const asks: Record<string, number> = { 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06, 'artworks-pagewatt-com': 0.06 };
+const asks: Record<string, number> = { 'pagewatt-com': 0.06, 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06, 'artworks-pagewatt-com': 0.06 };
 
 const house = await call('GET', '/admin/house');
 const org = house.bids[0]?.payer.org; // the organization that already holds PageWatt's standing bid

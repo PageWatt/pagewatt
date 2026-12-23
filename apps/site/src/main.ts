@@ -1,5 +1,6 @@
 import { initThemeSwitch } from '@pagewatt/design/theme';
 import { foldWhenFull } from '@pagewatt/design/fold';
+import { isExternal } from './links.ts';
 import { reducedMotion } from './util.ts';
 
 // pagewatt.com: the small script every page loads. Everything here is progressive: pages read fine
@@ -7,6 +8,12 @@ import { reducedMotion } from './util.ts';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
 const $$ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document) => [...root.querySelectorAll<T>(s)];
+
+// ---- Links added by scripts (market, AskBot, stats): external ones open in a new tab, like the pages' own ----
+document.addEventListener('click', e => {
+  const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (a && !a.target && isExternal(a.href)) { a.target = '_blank'; a.rel = 'noopener'; }
+});
 
 // ---- Header: border once scrolled, mobile menu, dropdown ----
 function header() {

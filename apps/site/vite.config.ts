@@ -3,6 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { wipePlugin } from '../../packages/design/wipe.ts';
 import { FEATURES, type Feature } from './src/features.ts';
+import { externalLinks } from './src/links.ts';
 import { buildAskIndex, collectPassages } from './src/ask/build.ts';
 
 // pagewatt.com: a static multi-page site. Every page is a plain HTML file (index.html in a folder per
@@ -121,7 +122,7 @@ function layout(): Plugin {
           .replace('<!--@header-->', mark(partial('header')))
           .replace('<!--@footer-->', mark(partial('footer')))
           .replace('<!--@docs-nav-->', mark(partial('docs-nav')));
-        const flagged = docsPager(applyFlags(out, where), url);
+        const flagged = externalLinks(docsPager(applyFlags(out, where), url));
         if (ctx.server === undefined) problems.push(...badLinks(flagged, where, hiddenUrls()));
         return flagged;
       }

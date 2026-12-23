@@ -2,10 +2,12 @@
 /**
  * PageWatt's own website has no jobs of its own: its readers, when they agree, take the waiting work of these demo
  * sites (only the jobs those sites' own readers could take, which the banner lists). Recorded as platform work.
+ * When that work is done, it sells on the market like the demo sites (its house ask in apps/demos/scripts/jobs.ts).
  */
 export const HELPS: Record<string, string[]> = { 'pagewatt-com': ['artworks-pagewatt-com', 'space-images-pagewatt-com'] };
 
 export const OWN_PAGES: Record<string, { name: string; url: string }> = {
+  'pagewatt-com': { name: 'PageWatt website', url: 'https://pagewatt.com/' },
   'demo-pagewatt-com': { name: "Aesop's Fables", url: 'https://demo.pagewatt.com/' },
   'tales-pagewatt-com': { name: "Grimms' Fairy Tales", url: 'https://tales.pagewatt.com/' },
   'poems-pagewatt-com': { name: 'Poems by Emily Dickinson', url: 'https://poems.pagewatt.com/' },

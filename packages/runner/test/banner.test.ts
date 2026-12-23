@@ -127,7 +127,7 @@ describe('work for another site', () => {
       const f = JSON.parse(readFileSync(new URL(`../i18n/${lang}.json`, import.meta.url), 'utf8'));
       expect(f.helps, lang).toContain('{sites}');
       expect(f.helps, lang).toContain('{what}');
-      expect(fromFile(f).helps('image text to text', 'artworks.pagewatt.com'), lang).toContain('artworks.pagewatt.com');
+      expect(fromFile(f).helps('image text to text', 'artworks.pagewatt.com', ''), lang).toContain('artworks.pagewatt.com');
     }
   });
 });

@@ -523,9 +523,6 @@ export default {
     const siteId = parts[2], s = queue(env, siteId);
 
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info' && isBuyerSite(siteId)) return json({ jobs: [], elsewhere: [] });
-    // PageWatt's own website: the demo sites' work its readers may take, described to them as this site's work.
-    if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info' && HELPS[siteId])
-      return json({ jobs: (await Promise.all(HELPS[siteId].map(async h => (await queue(env, h).info()).map(j => ({ ...j, for: new URL(OWN_PAGES[h]!.url).hostname }))))).flat(), elsewhere: [] });
     if (req.method === 'GET' && parts.length === 4 && parts[3] === 'info') {
       // What a visitor's consent covers: this site's jobs, and what its idle capacity may go to.
       const seen = new Set<string>();
@@ -546,7 +543,12 @@ export default {
         const m = factorSpec('trial-factor').model;
         other.push({ kind: 'math', task: 'trial-factor', preset: undefined, model: m.id, dtype: m.dtype, bytes: m.bytes });
       }
-      return json({ jobs: await s.info(), elsewhere: other });
+      // PageWatt's own website: the demo sites' work its readers may take, each job naming the site it is for.
+      const helps = HELPS[siteId];
+      const jobs = helps
+        ? (await Promise.all(helps.map(async h => (await queue(env, h).info()).map(j => ({ ...j, for: new URL(OWN_PAGES[h]!.url).hostname }))))).flat()
+        : await s.info();
+      return json({ jobs, elsewhere: other });
     }
     // Encrypted jobs' evaluation keys (SPEC §6.6). Public by nature (rotation keys, no decryption), content-addressed.
     if (req.method === 'GET' && parts.length === 5 && parts[3] === 'fhe-keys') {

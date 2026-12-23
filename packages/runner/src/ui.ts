@@ -125,7 +125,7 @@ export class UI {
     const where = [extra.market ? t.market : '', extra.exchange ? t.exchange : '', extra.math ? t.math : ''].filter(Boolean).join(t.or);
     const gpu = device === 'GPU';
     const sites = [...new Set(jobs.flatMap(j => j.for ? [j.for] : []))].join(', ');
-    const intro = !what ? t.gives(esc(where)) : sites ? t.helps(esc(what), esc(sites)) : t.builds(esc(what), where ? esc(where) : '');
+    const intro = !what ? t.gives(esc(where)) : sites ? t.helps(esc(what), esc(sites), where ? esc(where) : '') : t.builds(esc(what), where ? esc(where) : '');
     const heading = c.intro ? esc(c.intro) : c.ads ? t.adsHeading : t.heading(esc(site));
     const yes = t.yes[c.yes ?? (c.ads ? 'lend-ads' : 'lend')], no = t.no[c.no ?? (c.ads ? 'ads' : 'no')];
     this.card.innerHTML = `
@@ -246,7 +246,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 interface Words {
   heading(site: string): string; adsHeading: string; lead(gpu: boolean): string; plain(gpu: boolean): string;
-  builds(what: string, where: string): string; gives(where: string): string; helps(what: string, sites: string): string;
+  builds(what: string, where: string): string; gives(where: string): string; helps(what: string, sites: string, where: string): string;
   market: string; exchange: string; math: string; or: string;
   points(cap: number, device: string, mb: number): string[];
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
@@ -263,7 +263,7 @@ const EN: Words = {
   plain: gpu => `This site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
   builds: (what, where) => `It does this site's own AI work: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   gives: where => `This site gives that slice to ${where}.`,
-  helps: (what, sites) => `It does AI work for ${sites}: <b>${what}</b>.`,
+  helps: (what, sites, where) => `It does AI work for ${sites}: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   market: "buyers' jobs on public data or pseudonymized text fragments (this site may be paid)", exchange: "other sites' public pages (they pay this site in credits)",
   math: 'GIMPS (the Great Internet Mersenne Prime Search, a volunteer mathematics project: your browser tests possible factors of very large numbers, and nobody is paid)',
   or: ', or ',
@@ -317,7 +317,7 @@ export function fromFile(f: WordsFile): Words {
     plain: gpu => { const p = gpu ? f.plainGpu : f.plainCpu; return p ? esc(p) : EN.plain(gpu); },
     builds: (what, where) => fill(f.builds, { what: `<b>${what}</b>` }) + (where ? ' ' + fill(f.buildsWhere, { where }) : ''),
     gives: where => fill(f.gives, { where }),
-    helps: (what, sites) => f.helps ? fill(f.helps, { what: `<b>${what}</b>`, sites }) : EN.helps(what, sites),
+    helps: (what, sites, where) => f.helps ? fill(f.helps, { what: `<b>${what}</b>`, sites }) + (where ? ' ' + fill(f.buildsWhere, { where }) : '') : EN.helps(what, sites, where),
     market: f.market, exchange: f.exchange, math: f.math ?? EN.math, or: f.or,
     points: (cap, device, mb) => f.points.map(p => fill(p, { cap, mb, device: esc(device === 'GPU' ? f.deviceGpu : f.deviceCpu) })),
     yes: e(f.yes) as Record<YesLabel, string>, no: e(f.no) as Record<NoLabel, string>,
