@@ -831,7 +831,9 @@ const DEMOS: Array<[string, string, string]> = [
   ['poems-pagewatt-com', 'poems.pagewatt.com', 'Poems by Emily Dickinson, AI notes and tone'],
   ['candle-pagewatt-com', 'candle.pagewatt.com', 'The Chemical History of a Candle, summaries and questions'],
   ['audiobooks-pagewatt-com', 'audiobooks.pagewatt.com', 'LibriVox recordings with transcripts'],
-  ['space-images-pagewatt-com', 'space-images.pagewatt.com', 'NASA images with AI descriptions']
+  ['space-images-pagewatt-com', 'space-images.pagewatt.com', 'NASA images with AI descriptions'],
+  ['artworks-pagewatt-com', 'artworks.pagewatt.com', 'Cleveland Museum of Art images with AI descriptions'],
+  ['math-pagewatt-com', 'math.pagewatt.com', 'Trial factoring test page; its queue holds the GIMPS work (switched off)']
 ];
 async function demosPage() {
   const all = await Promise.all(DEMOS.map(([id]) => api('GET', `/sites/${encodeURIComponent(id)}`).catch(() => null)));

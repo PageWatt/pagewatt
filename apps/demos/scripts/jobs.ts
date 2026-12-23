@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { JobSpec } from '@pagewatt/spec';
 import { lectures, poems } from './texts.ts';
 import { readFables } from '../../demo/scripts/fables.ts';
-import { AUDIOBOOKS, SPACE, audiobooks, spaceImages } from './public-domain.ts';
+import { ART, AUDIOBOOKS, SPACE, artImage, artworks, audiobooks, spaceImages } from './public-domain.ts';
 
 const root = join(import.meta.dirname, '../../..'), API = 'https://api.pagewatt.com/v1';
 const token = readFileSync(join(root, 'apps/platform/.prod.vars'), 'utf8').match(/ADMIN_TOKEN=(.+)/)![1]!.trim();
@@ -37,6 +37,8 @@ const audio = [['03', 'jorinda-and-jorindel'], ['05', 'old-sultan'], ['06', 'the
 const chapters = audiobooks().flatMap(b => b.chapters.map(c => ({ ref: `${AUDIOBOOKS}/b/${b.slug}?c=${c.n}`, url: `${AUDIOBOOKS}/b/${b.slug}`, title: `${b.title}, ${c.title}`, input: c.url })));
 const pictures = spaceImages().pictures.map(p => ({ ref: `${SPACE}/i/${encodeURIComponent(p.id)}`, url: `${SPACE}/i/${encodeURIComponent(p.id)}`, title: p.title, input: `${SPACE}/img/${encodeURIComponent(p.id)}` }));
 
+const arts = artworks().artworks.map(a => ({ ref: `${ART}/i/${a.id}`, url: `${ART}/i/${a.id}`, title: a.title, input: artImage(a) }));
+
 const orders = [
   { site: 'poems-pagewatt-com', usdPerHour: 0.16, dailyUsd: 0.05, spec: example('generate-qwen2.5-0.5b', { name: 'poem-notes', source: source(P),
     params: { prompt: 'Say in one short, plain sentence what this poem is about.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 40 } }), inputs: poemInputs },
@@ -53,10 +55,11 @@ const orders = [
   { site: 'audiobooks-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.1, spec: example('transcribe-moonshine-tiny', { name: 'audiobook-transcripts', source: { type: 'urls', urls: chapters.map(c => c.input), extract: 'audio' } as JobSpec['source'] }), inputs: chapters },
   // Florence-2 has no measured reference speed yet, so it can't be traded: the site's own readers do this job (own mode)
   // until the platform has estimated its speed from 20 tasks; then it can go on the market like the others.
-  { site: 'space-images-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'space-image-descriptions', source: { type: 'urls', urls: pictures.map(p => p.input), extract: 'image' } as JobSpec['source'] }), inputs: pictures }
+  { site: 'space-images-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'space-image-descriptions', source: { type: 'urls', urls: pictures.map(p => p.input), extract: 'image' } as JobSpec['source'] }), inputs: pictures },
+  { site: 'artworks-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'artwork-descriptions', source: { type: 'urls', urls: arts.map(a => a.input), extract: 'image' } as JobSpec['source'] }), inputs: arts }
 ];
 // Below what most orders offer when little work waits, so that a reader of any of the sites finds some.
-const asks: Record<string, number> = { 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06 };
+const asks: Record<string, number> = { 'demo-pagewatt-com': 0.05, 'poems-pagewatt-com': 0.08, 'tales-pagewatt-com': 0.09, 'candle-pagewatt-com': 0.1, 'audiobooks-pagewatt-com': 0.06, 'space-images-pagewatt-com': 0.06, 'artworks-pagewatt-com': 0.06 };
 
 const house = await call('GET', '/admin/house');
 const org = house.bids[0]?.payer.org; // the organization that already holds PageWatt's standing bid

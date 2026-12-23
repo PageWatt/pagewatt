@@ -13,7 +13,11 @@ const hours = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Mat
 export interface Chapter { n: number; title: string; url: string; seconds: number }
 export interface Book { slug: string; title: string; author: string; year: string; seconds: number; librivox: string; archive: string; gutenberg: string; chapters: Chapter[] }
 export interface Picture { id: string; topic: string; title: string; date: string; center: string; description: string; preview: string }
-export const AUDIOBOOKS = 'https://audiobooks.pagewatt.com', SPACE = 'https://space-images.pagewatt.com';
+export const AUDIOBOOKS = 'https://audiobooks.pagewatt.com', SPACE = 'https://space-images.pagewatt.com', ART = 'https://artworks.pagewatt.com';
+export interface Artwork { id: number; topic: string; title: string; artist: string; date: string; medium: string; department: string; image: string; url: string; description: string }
+export const artworks = (): { topics: Array<{ slug: string; name: string }>; artworks: Artwork[] } => source('artworks.json');
+/** The image through this site (Cleveland's CDN sends no CORS header, so readers' browsers could not read the pixels). */
+export const artImage = (a: Artwork) => `${ART}/img/${a.image.replace('https://openaccess-cdn.clevelandart.org/', '')}`;
 export const audiobooks = (): Book[] => (source('audiobooks.json') as Book[]).map(b => {
   // A project may hold two readings of a chapter (The Time Machine): the second says so.
   const seen = new Set<string>();
@@ -53,7 +57,7 @@ ${b.chapters.map(c => `<section class="chapter" id="c${c.n}"><h2>${esc(c.title)}
 
 export function buildSpaceImages(site: SiteBuilder) {
   const { topics, pictures } = spaceImages();
-  const s = site('space-images', 'Space images, described', 'Images from the NASA Image and Video Library. NASA does not endorse this site, which is not affiliated with NASA.', 'space-images.js');
+  const s = site('space-images', 'Space images, described', 'Images from the NASA Image and Video Library. NASA does not endorse this site, which is not affiliated with NASA.', 'pictures.js');
   const card = (p: Picture) => `<li data-id="${esc(p.id)}"><a href="/i/${encodeURIComponent(p.id)}"><img src="${esc(p.preview)}" alt="" loading="lazy" decoding="async" width="160" height="160"><span>${esc(p.title)}</span></a></li>`;
   s.page('/', 'Space images, described', 'Images of space from NASA, with descriptions written by a small vision model, searchable by what they show.', `<h1>Space images, described</h1>
 <p>${pictures.length} public-domain images from the NASA Image and Video Library. A small vision model writes a description of each image, so that the collection can be searched by what the pictures show, beyond their titles.</p>
@@ -78,4 +82,35 @@ export function buildSpaceImages(site: SiteBuilder) {
   }
   s.finish();
   writeFileSync(join(dist, 'space-images/pictures.json'), JSON.stringify(pictures.map(p => ({ id: p.id, title: p.title, topic: p.topic, preview: p.preview, description: p.description }))));
+}
+
+export function buildArtworks(site: SiteBuilder) {
+  const { topics, artworks: list } = artworks();
+  const s = site('artworks', 'Artworks, described', 'Images and records from the Cleveland Museum of Art Open Access collection, dedicated to the public domain (CC0). The museum does not endorse this site, which is not affiliated with it.', 'pictures.js');
+  const card = (a: Artwork) => `<li data-id="${a.id}"><a href="/i/${a.id}"><img src="${esc(a.image)}" alt="" loading="lazy" decoding="async" width="160" height="160"><span>${esc(a.title)}</span></a></li>`;
+  s.page('/', 'Artworks, described', 'Public-domain artworks from the Cleveland Museum of Art, with descriptions written by a small vision model, searchable by what they show.', `<h1>Artworks, described</h1>
+<p>${list.length} public-domain artworks from the Cleveland Museum of Art. The museum's records give each work's title, artist, date and technique. A small vision model writes a description of what each image shows, so that the collection can also be searched by subject.</p>
+<form class="search" action="/search" role="search"><input type="search" name="q" placeholder="Search, for example: a boat in a storm" aria-label="Search the artworks"><button>Search</button></form>
+<ul class="topics">${topics.map(t => `<li><a href="/t/${t.slug}">${esc(t.name)}</a> <small>${list.filter(a => a.topic === t.slug).length}</small></li>`).join('')}</ul>`);
+  s.page('/search', 'Search · Artworks, described', 'Search public-domain artworks by what they show.', `<h1>Search the artworks</h1>
+<form class="search" action="/search" role="search"><input type="search" name="q" aria-label="Search the artworks"><button>Search</button></form>
+<p data-results-status></p><ul class="grid" data-results></ul>`);
+  mkdirSync(join(dist, 'artworks/t'), { recursive: true });
+  mkdirSync(join(dist, 'artworks/i'), { recursive: true });
+  for (const t of topics) {
+    const items = list.filter(a => a.topic === t.slug);
+    s.page(`/t/${t.slug}`, `${t.name} · Artworks, described`, `${items.length} public-domain artworks: ${t.name.toLowerCase()}, with descriptions.`,
+      `<h1>${esc(t.name)}</h1><ul class="grid">${items.map(card).join('')}</ul>`);
+  }
+  for (const a of list) {
+    const facts = [a.artist, a.date, a.medium].filter(Boolean).map(esc).join(' · ');
+    const topic = topics.find(t => t.slug === a.topic)!;
+    s.page(`/i/${a.id}`, `${a.title} · Artworks, described`, [a.title, a.artist, a.date].filter(Boolean).join(', ').slice(0, 150),
+      `<article class="picture"><h1>${esc(a.title)}</h1><img src="${esc(a.image)}" alt="">
+<p class="note" data-picture="${a.id}"></p>
+<p>${facts}</p>${a.description ? `<h2>Description by the museum</h2><p>${esc(a.description)}</p>` : ''}
+<p><small>${esc(a.department)} · <a href="${esc(a.url)}" rel="noopener">Cleveland Museum of Art</a> · <a href="/t/${a.topic}">${esc(topic.name)}</a></small></p></article>`);
+  }
+  s.finish();
+  writeFileSync(join(dist, 'artworks/pictures.json'), JSON.stringify(list.map(a => ({ id: String(a.id), title: a.title, topic: a.topic, preview: a.image, description: [a.artist, a.date, a.medium, a.description].filter(Boolean).join('. ') }))));
 }

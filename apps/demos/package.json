@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "Demo sites (poems, candle, audiobooks and space-images .pagewatt.com) whose AI notes, transcripts and image descriptions are produced by readers who lend compute.",
+  "description": "Demo sites (poems, candle, audiobooks, space-images, artworks and math .pagewatt.com) whose AI notes, transcripts and image descriptions are produced by readers who lend compute.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.ts",

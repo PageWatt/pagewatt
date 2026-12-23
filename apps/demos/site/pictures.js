@@ -1,9 +1,12 @@
-// space-images.pagewatt.com: shows the descriptions that readers' browsers write for NASA images, and searches them
-// with NASA's own titles and descriptions. Image refs are https://space-images.pagewatt.com/i/<id>. Text only, never HTML.
+// space-images.pagewatt.com and artworks.pagewatt.com: shows the descriptions that readers' browsers write for each
+// picture, and searches them with the source's own titles and descriptions. Picture refs are https://<site>/i/<id>.
+// Text only, never HTML.
 (async () => {
-  const REF = 'https://space-images.pagewatt.com/i/';
+  const SITES = { 'artworks.pagewatt.com': 'artwork-descriptions', 'space-images.pagewatt.com': 'space-image-descriptions' };
+  const host = SITES[location.hostname] ? location.hostname : document.querySelector('nav a')?.textContent?.startsWith('Artworks') ? 'artworks.pagewatt.com' : 'space-images.pagewatt.com';
+  const REF = `https://${host}/i/`, JOB = SITES[host];
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const notes = () => fetch('/notes.json').then(r => r.json()).then(n => n['space-image-descriptions']?.results || {}).catch(() => ({}));
+  const notes = () => fetch('/notes.json').then(r => r.json()).then(n => n[JOB]?.results || {}).catch(() => ({}));
   const text = out => typeof out === 'string' ? out.trim() : out && typeof out.text === 'string' ? out.text.trim() : '';
 
   // A picture page: the AI description, and a smaller preview if the medium size does not exist.
