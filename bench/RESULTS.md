@@ -477,3 +477,21 @@ Findings:
 Limits: one laptop and one connection; loading includes the download, which varies with the connection; rejected
 results and unfinished tasks at the end of a visit are not counted. The hosted network's measured shares of useful
 results, copies and tests are published at [pagewatt.com/stats](https://pagewatt.com/stats/#verification).
+
+## Trial factoring for GIMPS (23 December 2026)
+
+`packages/factor`: trial factoring of Mersenne numbers M(p) = 2^p − 1, by candidates q = 2kp + 1 in 960 of
+4620 classes, a sieve of the 64 odd primes from 13 to 331, and 3 × 32-bit Montgomery arithmetic (q < 2^95).
+The WebGPU kernel, its plain JavaScript port and a BigInt reference test exactly the same candidates.
+Measured on the reference laptop (Intel Iris Xe, gen-12lp, Chrome, headless, no cap):
+
+| Check | Result |
+|---|---|
+| Published factors of M59, M67, M83, M97, M101 (2), M103, M109, from 2^39 to 2^83 | 8 of 8 found on the GPU, including one 100 million candidates into a piece |
+| GPU against CPU port, 12 pieces of up to 20,000 candidates from 2^40 to 2^94 | identical factors, counts and checksums |
+| GPU speed, one piece of 2^27 candidates at 2^74 for p = 120,000,007 | 2.68 s: 50 million candidates/s (46% left after the sieve) |
+| CPU port speed (JavaScript, one thread) | 200,000 candidates/s |
+
+One task is one piece of at most 2^27 candidates: about 9 s at a 30% cap on this GPU. Each result carries
+the number of candidates tested and a checksum (the sum mod 2^32 of the low 32 bits of 2^p·2^96 mod q), so
+two honest runs of a task always agree, even when no factor is found.

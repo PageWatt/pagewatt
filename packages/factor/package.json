@@ -1,0 +1,13 @@
+{
+  "name": "@pagewatt/factor",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Trial factoring of Mersenne numbers for GIMPS: task planning, a WebGPU kernel, a CPU port and a BigInt reference.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}
