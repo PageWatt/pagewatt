@@ -15,7 +15,12 @@
 .econ-seg button { font: inherit; font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); padding: 0.5rem 0.9rem; border: 0; border-right: 1px solid var(--pw-border); background: var(--pw-surface); color: var(--pw-text); cursor: pointer; }
 .econ-seg button:last-child { border-right: 0; }
 .econ-seg button[aria-pressed="true"] { background: var(--pw-text); color: var(--pw-bg); }
-.econ-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pw-space-3) var(--pw-space-6); margin: var(--pw-space-8) 0 var(--pw-space-4); font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); }
+.econ-controls { display: grid; gap: var(--pw-space-4); margin: var(--pw-space-8) 0 var(--pw-space-4); font-size: var(--pw-text-sm); font-weight: var(--pw-weight-semibold); }
+/* Two rows: the type of site, then each label kept on the same line as its field. */
+.econ-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pw-space-3) var(--pw-space-8); }
+.econ-pair { display: inline-flex; align-items: center; gap: var(--pw-space-2); white-space: nowrap; }
+.econ-pair[hidden] { display: none; }
+.econ-pair .econ-select { margin-left: 0; }
 .econ-chart { border: 1px solid var(--pw-border); border-radius: var(--pw-radius-lg); background: var(--pw-surface); padding: var(--pw-space-6); display: grid; gap: var(--pw-space-4); margin: var(--pw-space-6) 0; }
 .econ-bar { display: grid; grid-template-columns: minmax(9rem, 16rem) minmax(0, 1fr) 6rem; gap: var(--pw-space-4); align-items: center; font-size: var(--pw-text-sm); }
 .econ-bar__track { display: flex; gap: 2px; height: 22px; }
@@ -47,16 +52,17 @@
   <div class="wrap" style="padding-bottom: var(--pw-space-24)">
   <form data-econ>
     <div class="econ-controls">
-      <span class="econ-seg econ-seg--lg" role="group" aria-label="Type of site"><button type="button" data-case="free">My site has no ads</button><button type="button" data-case="ads">My site shows ads</button></span>
-      <label>Visits from computers per month <input name="visits" type="number" min="0" step="1000" value="20000" class="econ-select econ-visits"></label>
-      <label>The site's own AI work
-        <select name="own" class="econ-select">
-          <option value="none">None</option>
-          <option value="transcribe">Transcription of its audio</option>
-          <option value="embed">Search index (embeddings)</option>
-        </select></label>
-      <span data-show="ads">Ad slots per page</span>
-      <span class="econ-seg" role="group" aria-label="Ad slots per page" data-show="ads"><button type="button" data-slots="1">1</button><button type="button" data-slots="2">2</button><button type="button" data-slots="3">3</button><button type="button" data-slots="4">4</button></span>
+      <div class="econ-row"><span class="econ-seg econ-seg--lg" role="group" aria-label="Type of site"><button type="button" data-case="free">My site has no ads</button><button type="button" data-case="ads">My site shows ads</button></span></div>
+      <div class="econ-row">
+        <label class="econ-pair">Visits from computers per month <input name="visits" type="number" min="0" step="1000" value="20000" class="econ-select econ-visits"></label>
+        <label class="econ-pair">The site's own AI work
+          <select name="own" class="econ-select">
+            <option value="none">None</option>
+            <option value="transcribe">Transcription of its audio</option>
+            <option value="embed">Search index (embeddings)</option>
+          </select></label>
+        <span class="econ-pair" data-show="ads">Ad slots per page <span class="econ-seg" role="group" aria-label="Ad slots per page"><button type="button" data-slots="1">1</button><button type="button" data-slots="2">2</button><button type="button" data-slots="3">3</button><button type="button" data-slots="4">4</button></span></span>
+      </div>
     </div>
 
     <div data-show="free">
