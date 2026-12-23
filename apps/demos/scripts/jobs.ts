@@ -39,20 +39,24 @@ const pictures = spaceImages().pictures.map(p => ({ ref: `${SPACE}/i/${encodeURI
 
 const arts = artworks().artworks.map(a => ({ ref: `${ART}/i/${a.id}`, url: `${ART}/i/${a.id}`, title: a.title, input: artImage(a) }));
 
+// The mix follows what a browser does well for a buyer: mostly transcription and embeddings (search indexes the sites
+// use), little text generation, which a browser decodes far more slowly than a server does.
 const orders = [
-  { site: 'poems-pagewatt-com', usdPerHour: 0.16, dailyUsd: 0.05, spec: example('generate-qwen2.5-0.5b', { name: 'poem-notes', source: source(P),
+  { site: 'poems-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.08, spec: example('embed-minilm', { name: 'poem-search', source: source(P) }), inputs: poemInputs },
+  { site: 'candle-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, spec: example('embed-minilm', { name: 'candle-search', source: source(C) }), inputs: passages },
+  { site: 'poems-pagewatt-com', usdPerHour: 0.16, dailyUsd: 0.02, spec: example('generate-qwen2.5-0.5b', { name: 'poem-notes', source: source(P),
     params: { prompt: 'Say in one short, plain sentence what this poem is about.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 40 } }), inputs: poemInputs },
-  { site: 'candle-pagewatt-com', usdPerHour: 0.18, dailyUsd: 0.07, spec: example('generate-qwen2.5-0.5b', { name: 'candle-summaries', source: source(C),
+  { site: 'candle-pagewatt-com', usdPerHour: 0.18, dailyUsd: 0.02, spec: example('generate-qwen2.5-0.5b', { name: 'candle-summaries', source: source(C),
     params: { prompt: 'Summarize this passage of a science lecture in one plain sentence.\n\n{text}', output: 'text', max_new_tokens: 48 } }),
     inputs: passages },
-  { site: 'candle-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.04, spec: example('generate-qwen2.5-0.5b', { name: 'candle-questions', source: source(C),
+  { site: 'candle-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.01, spec: example('generate-qwen2.5-0.5b', { name: 'candle-questions', source: source(C),
     params: { prompt: 'Write one short question that this passage of a science lecture answers.\n\n{text}', output: 'text', max_new_tokens: 32 } }), inputs: passages },
-  { site: 'demo-pagewatt-com', usdPerHour: 0.17, dailyUsd: 0.05, spec: example('generate-qwen2.5-0.5b', { name: 'fable-notes', source: source(A),
+  { site: 'demo-pagewatt-com', usdPerHour: 0.17, dailyUsd: 0.02, spec: example('generate-qwen2.5-0.5b', { name: 'fable-notes', source: source(A),
     params: { prompt: 'Say in one short, plain sentence what happens in this fable.\n\nTitle: {title}\n\n{text}', output: 'text', max_new_tokens: 48 } }), inputs: fables },
   { site: 'demo-pagewatt-com', usdPerHour: 0.12, dailyUsd: 0.003, spec: example('sentiment-distilbert', { name: 'fable-tone', source: source(A) }), inputs: fables },
   { site: 'tales-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.04, spec: example('transcribe-moonshine-tiny', { name: 'tales-transcripts', source: { type: 'urls', urls: audio.map(a => a.input), extract: 'audio' } as JobSpec['source'] }), inputs: audio },
   { site: 'poems-pagewatt-com', usdPerHour: 0.13, dailyUsd: 0.003, spec: example('sentiment-distilbert', { name: 'poem-tone', source: source(P) }), inputs: poemInputs },
-  { site: 'audiobooks-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.1, spec: example('transcribe-moonshine-tiny', { name: 'audiobook-transcripts', source: { type: 'urls', urls: chapters.map(c => c.input), extract: 'audio' } as JobSpec['source'] }), inputs: chapters },
+  { site: 'audiobooks-pagewatt-com', usdPerHour: 0.14, dailyUsd: 0.25, spec: example('transcribe-moonshine-tiny', { name: 'audiobook-transcripts', source: { type: 'urls', urls: chapters.map(c => c.input), extract: 'audio' } as JobSpec['source'] }), inputs: chapters },
   // Florence-2 has no measured reference speed yet, so it can't be traded: the site's own readers do this job (own mode)
   // until the platform has estimated its speed from 20 tasks; then it can go on the market like the others.
   { site: 'space-images-pagewatt-com', usdPerHour: 0.15, dailyUsd: 0.08, own: true, spec: example('alt-text-florence2-detailed', { name: 'space-image-descriptions', source: { type: 'urls', urls: pictures.map(p => p.input), extract: 'image' } as JobSpec['source'] }), inputs: pictures },
@@ -74,7 +78,13 @@ for (const o of orders as Array<(typeof orders)[number] & { own?: boolean }>) {
     if (place) await call('POST', `/sites/${o.site}/jobs`, { spec: { ...o.spec, modes: ['own'] }, inputs: o.inputs });
     continue;
   }
-  if (found && house.bids.some((b: any) => b.site === o.site && (b.job === found.id || b.template === found.id))) { console.log(`${o.spec.name}: already on the market`); continue; }
+  const bid = found && house.bids.find((b: any) => b.site === o.site && (b.job === found.id || b.template === found.id));
+  if (bid && bid.dailyUsd === o.dailyUsd && bid.usdPerHour === o.usdPerHour) { console.log(`${o.spec.name}: already on the market`); continue; }
+  if (bid) { // same job, new price or budget: the standing bid is replaced
+    console.log(`${o.spec.name}: base $${bid.usdPerHour} → $${o.usdPerHour}, $${bid.dailyUsd} → $${o.dailyUsd} a day${place ? '' : ' (not placed)'}`);
+    if (place) { await call('DELETE', `/admin/house/bids/${bid.id}`); await call('POST', '/admin/house/bids', { site: o.site, job: bid.job, org, usdPerHour: o.usdPerHour, dailyUsd: o.dailyUsd }); }
+    continue;
+  }
   console.log(`${o.spec.name}: ${o.inputs.length} inputs, base $${o.usdPerHour}, $${o.dailyUsd} a day${place ? '' : ' (not placed)'}`);
   if (!place) continue;
   const job = found?.id ?? (await call('POST', `/sites/${o.site}/jobs`, { spec: o.spec, inputs: o.inputs })).id;

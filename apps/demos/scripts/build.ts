@@ -50,6 +50,9 @@ const P = poems(), poemSite = site('poems', 'Poems by Emily Dickinson', 'Poems b
 mkdirSync(join(dist, 'poems/p'), { recursive: true });
 poemSite.page('/', 'Poems by Emily Dickinson', 'Poems by Emily Dickinson, with notes written by a small language model.', `<h1>Poems by Emily Dickinson</h1>
 <p>${P.length} poems. A small language model writes a note on each poem, and a second model estimates its tone.</p>
+<h2>Search by meaning</h2>
+<p>The search compares the meaning of a question with each poem, using an index built by readers' browsers.</p>
+<pagewatt-search site="poems-pagewatt-com"></pagewatt-search><script src="https://cdn.pagewatt.com/search.js" defer></script>
 <p class="filter" data-tones hidden></p>
 <ul class="poems">${P.map(p => `<li data-ref="${p.slug}"><a href="/p/${p.slug}">${esc(p.title)}</a></li>`).join('')}</ul>`);
 P.forEach((p, i) => {
@@ -63,6 +66,9 @@ poemSite.finish();
 const L = lectures(), candle = site('candle', 'The Chemical History of a Candle', 'Michael Faraday, The Chemical History of a Candle, lectures given in 1860 and 1861, edited by William Crookes. Public domain, from Project Gutenberg.');
 candle.page('/', 'The Chemical History of a Candle', 'Six lectures by Michael Faraday, with short summaries written by a small language model.', `<h1>The Chemical History of a Candle</h1>
 <p>Six lectures for young people by Michael Faraday. A small language model writes a summary for each part of the text.</p>
+<h2>Search by meaning</h2>
+<p>The search compares the meaning of a question with each part of the lectures, using an index built by readers' browsers.</p>
+<pagewatt-search site="candle-pagewatt-com"></pagewatt-search><script src="https://cdn.pagewatt.com/search.js" defer></script>
 <ul>${L.map(l => `<li><a href="/${l.slug}">${l.title}</a><br><small>${esc(l.about)}</small></li>`).join('')}</ul>`);
 L.forEach((l, i) => candle.page(`/${l.slug}`, `${l.title} · The Chemical History of a Candle`, l.about.slice(0, 150),
   `<article><h1>${l.title}</h1><p><em>${esc(l.about)}</em></p>${l.parts.map(p => `<section><p class="note" data-part="${p.ref}"></p>${p.paragraphs.map(x => `<p>${esc(x)}</p>`).join('')}</section>`).join('')}</article>
