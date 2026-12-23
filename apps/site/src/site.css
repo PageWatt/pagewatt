@@ -865,3 +865,5 @@ mark.hl { color: inherit; background: linear-gradient(var(--hl), var(--hl)) no-r
 /* Animations sit at the bottom of their cards, so they line up across a row */
 .card:has(> .sa) { display: flex; flex-direction: column; }
 .card > .sa { margin-top: auto; flex: none; }
+
+.link-row { display: flex; flex-wrap: wrap; gap: var(--pw-space-3) var(--pw-space-8); }
