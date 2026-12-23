@@ -832,3 +832,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .sa__tag { padding: 3px 8px; border-radius: 999px; font-size: 10.5px; color: var(--pw-ok); border: 1px solid color-mix(in srgb, var(--pw-ok) 40%, transparent); background: color-mix(in srgb, var(--pw-ok) 8%, transparent); opacity: 0; animation: sa-line 6s infinite; }
 .sa__tag--2 { animation-delay: 0.4s; color: var(--pw-text-muted); border-color: var(--pw-border-strong); background: var(--pw-surface); }
 @media (prefers-reduced-motion: reduce) { .sa__cap, .sa__hit, .sa__tag { opacity: 1; } .sa__scan { display: none; } .sa__track em { left: 48%; } }
+
+/* Highlights in the protocol summary, drawn when the summary scrolls into view */
+mark.hl { color: inherit; background: linear-gradient(color-mix(in srgb, var(--pw-accent, #2563eb) 30%, transparent), color-mix(in srgb, var(--pw-accent, #2563eb) 30%, transparent)) no-repeat 0 88% / 0% 45%; border-radius: 2px; padding: 0 1px; transition: background-size 900ms var(--pw-ease-out, ease-out); transition-delay: calc(200ms + var(--n, 0) * 350ms); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.reveal.is-in mark.hl, .no-js mark.hl { background-size: 100% 45%; }
+@media (prefers-reduced-motion: reduce) { mark.hl { transition: none; background-size: 100% 45%; } }
