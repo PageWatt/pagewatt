@@ -47,13 +47,11 @@ function mock(el: HTMLElement) {
       show(tasks, Math.min(1, (i + 1) / 16));
     }
     state('hidden'); await sleep(2400); if (!alive()) return;
-    state('working');
-    for (let i = 14; i < 16; i++) { await sleep(420); if (!alive()) return; tasks += 2; show(tasks, (i + 1) / 16); }
-    await sleep(800); if (!alive()) return;
-    // Not invasive: the reader lowers the limit, then minimizes the meter to a dot.
+    // Not invasive: work resumes, the reader lowers the limit, then minimizes the meter to a dot.
     const range = $('.meter__range', el), limit = $('[data-limit]', el);
     range?.style.setProperty('--lim', '30%'); if (limit) limit.textContent = '30%';
-    state('lower'); await sleep(900); if (!alive()) return;
+    state('lower');
+    for (let i = 14; i < 16; i++) { await sleep(420); if (!alive()) return; tasks += 2; show(tasks, (i + 1) / 16); }
     range?.style.setProperty('--lim', '10%'); if (limit) limit.textContent = '10%';
     await sleep(1800); if (!alive()) return;
     state('mini'); await sleep(2600); if (!alive()) return;
