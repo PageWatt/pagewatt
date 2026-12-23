@@ -58,7 +58,7 @@ r = litellm.embedding(model=&quot;pagewatt/embed&quot;, input=[&quot;text from a
                       budget_usd=1,                        # required: the most this call may spend
                       api_key=&quot;buyer-key.json&quot;)            # or PAGEWATT_KEY_FILE</code></pre></div>
 <p>A call without <code>budget_usd</code> or <code>ref</code> is refused before anything is sent. The optional parameters are <code>usd_per_hour</code> (by default the last market price), <code>wait_seconds</code> (3600 by default; the order continues after a timeout) and <code>job</code> (a job spec to be used instead of a preset).</p>
-<h2>OpenAI batch files</h2>
+<h2 id="openai-batch">OpenAI batch files</h2>
 <p>Existing files in the OpenAI batch format can be used. <code>from_openai_batch</code> (Python) or <code>fromOpenAIBatch</code> (JavaScript) converts <code>/v1/embeddings</code> and <code>/v1/chat/completions</code> lines to order inputs. <code>to_openai_batch</code> or <code>toOpenAIBatch</code> writes the batch output file from the results and marks unfinished lines as <code>not_finished</code>. Each line must refer to a public page, given by <code>custom_id</code> if it is an https URL or otherwise by <code>body.metadata.pagewatt_ref</code>. The model used is the one named in the PageWatt job, and <code>body.model</code> is ignored.</p>
 <h2>Price estimates and results</h2>
 <ul>
