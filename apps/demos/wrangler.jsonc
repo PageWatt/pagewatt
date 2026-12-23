@@ -7,7 +7,7 @@
   "routes": [{ "pattern": "poems.pagewatt.com", "custom_domain": true }, { "pattern": "candle.pagewatt.com", "custom_domain": true },
     { "pattern": "audiobooks.pagewatt.com", "custom_domain": true }, { "pattern": "space-images.pagewatt.com", "custom_domain": true },
     { "pattern": "artworks.pagewatt.com", "custom_domain": true }, { "pattern": "math.pagewatt.com", "custom_domain": true },
-    { "pattern": "wordpress.pagewatt.com", "custom_domain": true },
+    { "pattern": "wordpress.pagewatt.com", "custom_domain": true }, { "pattern": "wiki.pagewatt.com", "custom_domain": true },
     { "pattern": "demo.pagewatt.com/notes.json", "zone_name": "pagewatt.com" }],
   // The platform's site queues, read only: /notes.json serves the two sites' own job results.
   "durable_objects": { "bindings": [{ "name": "SITES", "class_name": "SiteQueue", "script_name": "pagewatt-platform" }] },

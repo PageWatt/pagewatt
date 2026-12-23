@@ -15,5 +15,6 @@ export const OWN_PAGES: Record<string, { name: string; url: string }> = {
   'audiobooks-pagewatt-com': { name: 'Audiobooks with transcripts', url: 'https://audiobooks.pagewatt.com/' },
   'space-images-pagewatt-com': { name: 'Space images, described', url: 'https://space-images.pagewatt.com/' },
   'artworks-pagewatt-com': { name: 'Artworks, described', url: 'https://artworks.pagewatt.com/' },
-  'wordpress-pagewatt-com': { name: 'Walden, a WordPress site', url: 'https://wordpress.pagewatt.com/' }
+  'wordpress-pagewatt-com': { name: 'Walden, a WordPress site', url: 'https://wordpress.pagewatt.com/' },
+  'wiki-pagewatt-com': { name: 'The sea and its lights, a MediaWiki wiki', url: 'https://wiki.pagewatt.com/' }
 };

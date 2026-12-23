@@ -1,6 +1,7 @@
 // Shared by wordpress.ts and wiki.ts: starts a PHP site in WordPress Playground (PHP in WebAssembly, nothing is installed)
 // and saves a static copy of its pages, styles, scripts, fonts and images. Paths are saved the way the demos Worker
-// serves them: /a/b/ as a/b.html, / as index.html, files with an extension under their own name, query strings dropped.
+// serves them: /a/b/ as a/b.html, / as index.html, files with an extension under their own name, query strings dropped,
+// and a colon (MediaWiki's Special:…, which Windows does not allow in file names) as a tilde.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,7 +26,7 @@ export function playground(args: string[], cwd: string): { server: ChildProcess;
 
 /** The file a URL path is saved to, under the site's folder. */
 export function fileFor(path: string): string {
-  const p = decodeURIComponent(path);
+  const p = decodeURIComponent(path).replace(/:/g, '~');
   if (p === '/' || p === '') return 'index.html';
   return /\.[a-z0-9]+$/i.test(p) ? p.slice(1) : `${p.replace(/^\/|\/$/g, '')}.html`;
 }
@@ -78,7 +79,10 @@ export async function mirror(o: MirrorOptions): Promise<{ pages: number; files: 
     if (/text\/html|text\/css|javascript|xml|json|svg/.test(type)) {
       let text = await r.text();
       if (/text\/html/.test(type)) {
-        for (const m of text.matchAll(/(?:href|src|srcset|data-src)=["']([^"']+)["']/g)) for (const part of m[1]!.split(',')) add(part.trim().split(/\s+/)[0]!, path);
+        for (const m of text.matchAll(/(href|src|srcset|data-src)=["']([^"']+)["']/g)) {
+          // Only srcset lists several URLs, separated by commas.
+          for (const part of m[1] === 'srcset' ? m[2]!.split(',') : [m[2]!]) add(part.trim().split(/\s+/)[0]!, path);
+        }
         for (const m of text.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) if (!m[1]!.startsWith('data:')) add(m[1]!, path);
         if (o.page) text = o.page(path, text);
         pages++; paths.push(path);

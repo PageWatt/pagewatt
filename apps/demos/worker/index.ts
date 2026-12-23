@@ -16,6 +16,7 @@ const SITES: Record<string, { dir: string; id: string; jobs: string[] }> = {
   'artworks.pagewatt.com': { dir: 'artworks', id: 'artworks-pagewatt-com', jobs: ['artwork-descriptions'] },
   // Static copies of a WordPress site and a MediaWiki wiki that run PageWatt's plugin and extension (scripts/wordpress.ts, scripts/wiki.ts).
   'wordpress.pagewatt.com': { dir: 'wordpress', id: 'wordpress-pagewatt-com', jobs: [] },
+  'wiki.pagewatt.com': { dir: 'wiki', id: 'wiki-pagewatt-com', jobs: [] },
   // One page that runs the trial-factoring program on demand; no jobs.
   'math.pagewatt.com': { dir: 'math', id: 'math-pagewatt-com', jobs: [] },
   // Only /notes.json: the pages are served by apps/demo.
@@ -81,6 +82,7 @@ export default {
     const url = new URL(req.url), site = SITES[url.hostname];
     if (!site) return new Response('Not found', { status: 404 });
     if (url.pathname === '/notes.json') return cachedNotes(env, ctx, url.origin, site);
+    if (site.dir === 'wiki' && url.pathname === '/') return Response.redirect(`${url.origin}/wiki/Main_Page`, 301);
     const book = url.hostname === 'audiobooks.pagewatt.com' && url.pathname.match(/^\/transcripts\/([a-z0-9-]{1,80})\.json$/);
     if (book) {
       // One book's windows: refs of https://audiobooks.pagewatt.com/b/<book>?c=<chapter>#t=<start>,<end>.
@@ -92,7 +94,9 @@ export default {
     if (img) return nasaImage(decodeURIComponent(img[1]!), ctx);
     const art = url.hostname === 'artworks.pagewatt.com' && url.pathname.match(/^\/img\/([\w.-]{1,40}\/[\w.-]{1,80}_web\.jpg)$/);
     if (art) return artImage(art[1]!, ctx);
-    const path = url.pathname === '/' ? '/index.html' : /\.[a-z0-9]+$/.test(url.pathname) ? url.pathname : `${url.pathname.replace(/\/$/, '')}.html`;
+    // A colon is saved as a tilde (scripts/snapshot.ts): MediaWiki's Special: pages.
+    const named = url.pathname.replace(/:|%3A/gi, '~');
+    const path = named === '/' ? '/index.html' : /\.[a-z0-9]+$/.test(named) ? named : `${named.replace(/\/$/, '')}.html`;
     const own = await env.ASSETS.fetch(new URL(`/${site.dir}${path}`, url.origin));
     if (own.status !== 404) return own;
     // Image pages whose NASA id has a dot (/i/abc.def): the page is /i/abc.def.html.

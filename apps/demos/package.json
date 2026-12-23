@@ -11,6 +11,12 @@
     "deploy": "node scripts/build.ts && wrangler deploy",
     "typecheck": "tsc -p worker"
   },
-  "dependencies": { "@pagewatt/spec": "workspace:*" },
-  "devDependencies": { "@cloudflare/workers-types": "^5.20261210.1" }
+  "dependencies": {
+    "@pagewatt/spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@php-wasm/node": "3.1.71",
+    "@php-wasm/universal": "3.1.71"
+  }
 }

@@ -44,7 +44,6 @@ writeFileSync(join(work, 'about.html'), about);
 writeFileSync(join(work, 'search.html'), search);
 writeFileSync(join(work, 'blueprint.json'), JSON.stringify({ steps: [{ step: 'activatePlugin', pluginPath: '/wordpress/wp-content/plugins/pagewatt/pagewatt.php' }, { step: 'runPHP', code: setup }] }));
 
-if (process.argv[2] === "serve") { const s = playground([`--port=${port}`, `--mount-dir "${plugin}" /wordpress/wp-content/plugins/pagewatt`, `--mount-dir "${work}" /data`, `"--blueprint=${join(work, "blueprint.json")}"`], work); await s.ready; console.log("serving " + base); await new Promise(r => setTimeout(r, 170_000)); s.stop(); process.exit(0); }
 const wp = playground([`--port=${port}`, `--mount-dir "${plugin}" /wordpress/wp-content/plugins/pagewatt`, `--mount-dir "${work}" /data`, `"--blueprint=${join(work, 'blueprint.json')}"`], work);
 try {
   await wp.ready;
