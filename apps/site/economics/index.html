@@ -141,6 +141,11 @@
         <label><small>Extra power while lending (W)</small><input name="watts" type="number" min="0" step="1" value="5"></label>
         <label><small>Electricity price per kWh ($)</small><input name="kwh" type="number" min="0" step="0.01" value="0.2"></label>
       </div><p class="econ-src">An estimate for a laptop graphics processor used at 30%. A reader also downloads each model once (79 to 290 MB for the current jobs), which the banner states before the reader agrees.</p></fieldset>
+
+      <fieldset class="econ-group"><legend>Environment</legend><div class="calc__inputs">
+        <label><small>Display ads, gCO2e per 1,000 views</small><input name="adCo2" type="number" min="0" step="10" value="670"></label>
+        <label><small>Electricity, gCO2e per kWh</small><input name="grid" type="number" min="0" step="10" value="458"></label>
+      </div><p class="econ-src">A study by Ebiquity and Scope3 of 116 billion display impressions from 43 advertisers in 11 markets found an average of 670 grams of CO2e per 1,000 impressions in 2023 (<a href="https://ebiquity.com/wp-content/uploads/2023/01/Ebiquity_Scope3_CO2PM.pdf">report</a>); Scope3 has also reported about 333 grams for digital impressions in general. Ember estimates that the world's average kilowatt-hour of electricity emitted 458 grams of CO2e in 2025 (<a href="https://ember-energy.org/latest-insights/global-electricity-review-2026/major-countries-and-regions">Global Electricity Review 2026</a>); the figure is much lower in countries with low-carbon electricity.</p></fieldset>
     </div>
   </form>
 
@@ -155,7 +160,24 @@
     <tr><td>Reader's resources</td><td>Data for advertisements and their scripts on every page.</td><td>Electricity while lending, and a one-time model download stated in the banner.</td></tr>
     <tr><td>Intermediaries</td><td>Networks and exchanges keep part of what advertisers pay.</td><td>Buyers pay sites directly and PageWatt takes no fee. One task in 100 goes to PageWatt's own public-data jobs.</td></tr>
     <tr><td>What the site receives</td><td>Money.</td><td>Work for the site itself (search, transcripts, descriptions), money from sales on the market, or credits.</td></tr>
+    <tr><td>Public interest</td><td>Advertising revenue can be donated by the site, as any income can.</td><td>A site can give its readers' idle capacity directly to projects that use the results, such as volunteer research. A donation to mathematics research (trial factoring for GIMPS, the Great Internet Mersenne Prime Search) is in preparation and is not yet available.</td></tr>
   </tbody></table></div>
+
+  <h2 class="h2 impact__h">Environmental cost</h2>
+  <p class="market__lead">Both advertising and PageWatt use electricity, and the emissions below are estimates of the same order of precision as the inputs above. For advertising, published estimates include the auctions that select each advertisement, its delivery over the network and its display; Scope3 attributes most of the emissions of programmatic advertising to the selection of advertisements. For PageWatt, the estimate is the extra electricity drawn by the reader's graphics processor while it lends.</p>
+  <div class="stats">
+    <div class="stat"><span class="stat__label">A visit with ads</span><span class="stat__value" data-o="co2AdVisit">–</span><span class="stat__note">CO2e of the ad views of one visit, after ad blocking.</span></div>
+    <div class="stat"><span class="stat__label">A lending visit</span><span class="stat__value" data-o="co2LendVisit">–</span><span class="stat__note">CO2e of the electricity used by the reader's GPU during one visit.</span></div>
+    <div class="stat"><span class="stat__label">Ads per month</span><span class="stat__value" data-o="co2AdsMonth">–</span><span class="stat__note">For the visits from computers entered above.</span></div>
+    <div class="stat"><span class="stat__label">PageWatt per month</span><span class="stat__value" data-o="co2PwMonth">–</span><span class="stat__note">If every visitor is offered PageWatt.</span></div>
+  </div>
+  <div class="econ-chart" role="img" aria-label="Monthly emissions of advertising and of PageWatt; the same figures are in the boxes above">
+    <ul class="legend"><li><i class="k-ads"></i>Advertising</li><li><i class="k-sold"></i>PageWatt</li></ul>
+    <div data-o="co2bars"></div>
+  </div>
+  <p class="market__lead econ-lead">Per visit, the electricity of a reader who lends for a few minutes at the GPU limit is responsible for much less CO2e than the advertisements of a visit, mainly because each advertisement is selected through auctions between many servers. A site that removes its advertisements for readers who lend also removes the emissions of those advertisements.</p>
+  <p class="market__lead econ-lead">The comparison per unit of work is less favorable. A browser at the 30% limit emits about <b data-o="co2RefHour">–</b> of CO2e per reference hour of work, and a graphics processor in a data center, which is designed for this work and runs continuously, probably does the same work with several times less electricity. PageWatt therefore does not save energy for a task that would be done in a data center in any case. Its work runs on computers that are already switched on and already built, so it requires no additional hardware, whose manufacture accounts for a large part of the environmental cost of computing.</p>
+  <p class="market__lead econ-lead">Two costs are not included. Each model is downloaded once per browser (79 to 290 MB for the current jobs); estimates of the energy used by networks per gigabyte vary by more than a factor of ten, and the download of a 290 MB model corresponds to about 1 to 8 grams of CO2e. The servers that coordinate the work also use electricity, which is small compared with the work done in browsers. On a global scale, Pärssinen and others estimated in 2018 that online advertising used between 20 and 282 TWh of electricity in 2016, corresponding to between 12 and 159 million tonnes of CO2e (<a href="https://research.aalto.fi/en/publications/environmental-impact-assessment-of-online-advertising/">Environmental Impact Assessment Review</a>).</p>
   </div>
 </main>
 <!--@footer-->

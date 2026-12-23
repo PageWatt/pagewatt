@@ -37,3 +37,14 @@ describe('cases where PageWatt fits', () => {
     expect(r.blockedVisits).toBe(15_000);
   });
 });
+
+describe('environmental cost', () => {
+  it('compares the emissions of ads and of lending, by hand', () => {
+    const r = compare(DEFAULTS);
+    expect(r.co2.perAdVisit).toBeCloseTo(2 * 0.7 * 2 * 0.67); // 1.876 g: four ad views, 30% blocked
+    expect(r.co2.perLendingVisit).toBeCloseTo(3 / 60 * 5 / 1000 * 458); // 0.1145 g: 3 minutes at 5 W
+    expect(r.co2.adsMonth).toBeCloseTo(100_000 * 0.7 * 2 * 0.67);
+    expect(r.co2.pagewattMonth).toBeCloseTo(1680 * 3 / 60 * 5 / 1000 * 458);
+    expect(r.co2.perReferenceHour).toBeCloseTo(5 / 0.3 / 1000 * 458); // 7.6 g
+  });
+});

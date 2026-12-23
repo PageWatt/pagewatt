@@ -25,6 +25,8 @@ export interface Inputs {
   own: OwnWork; ownAmount: number; ownPrice: number;
   /** Reader's side: extra power drawn while lending (W), electricity price per kWh */
   watts: number; kwh: number;
+  /** Environment: emissions of display advertising per 1,000 impressions (gCO2e), of electricity per kWh (gCO2e) */
+  adCo2: number; grid: number;
 }
 
 /** What a number of lending visits is worth: the site's own work first (at its price elsewhere), the rest sold or exchanged. */
@@ -56,6 +58,8 @@ export interface Result {
   blockers: Capacity;
   /** Visits that bring no advertising revenue today (ads blocked) */
   blockedVisits: number;
+  /** Emissions in grams of CO2e: per visit with ads, per lending visit, and per month for each option */
+  co2: { perAdVisit: number; perLendingVisit: number; adsMonth: number; pagewattMonth: number; perReferenceHour: number };
 }
 
 
@@ -89,7 +93,15 @@ export function compare(i: Inputs): Result {
     readerCost: lenders * readerCostPerVisit, readerCostPerVisit,
     all: capacity(i, lenders),
     blockers: capacity(i, lenders * clamp01(i.adblock)),
-    blockedVisits: i.visits * clamp01(i.adblock)
+    blockedVisits: i.visits * clamp01(i.adblock),
+    co2: {
+      perAdVisit: i.pages * (1 - clamp01(i.adblock)) * i.slots * i.adCo2 / 1000,
+      perLendingVisit: i.minutes / 60 * i.watts / 1000 * i.grid,
+      adsMonth: views * (1 - clamp01(i.adblock)) * i.slots * i.adCo2 / 1000,
+      pagewattMonth: lendingHours * i.watts / 1000 * i.grid,
+      // Energy of one reference hour in a browser: the reference GPU at the cap draws `watts` and does `cap` of its full speed.
+      perReferenceHour: i.cap > 0 && i.speed > 0 ? i.watts / (clamp01(i.cap) * i.speed) / 1000 * i.grid : 0
+    }
   };
 }
 
@@ -100,5 +112,6 @@ export const DEFAULTS: Inputs = {
   slots: 2, cpm: 1.5,
   cap: 0.3, speed: 1, busy: 1, price: 0.15,
   own: 'none', ownAmount: 0, ownPrice: 0,
-  watts: 5, kwh: 0.2
+  watts: 5, kwh: 0.2,
+  adCo2: 670, grid: 458
 };

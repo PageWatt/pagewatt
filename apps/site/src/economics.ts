@@ -42,7 +42,7 @@ export function start() {
       slots: val('slots'), cpm: val('cpm'),
       cap: val('cap') / 100, speed: val('speed'), busy: val('busy') / 100, price: val('price'),
       own, ownAmount: own === 'none' ? 0 : val('ownAmount'), ownPrice: own === 'none' ? 0 : val('ownPrice'),
-      watts: val('watts'), kwh: val('kwh')
+      watts: val('watts'), kwh: val('kwh'), adCo2: val('adCo2'), grid: val('grid')
     };
   };
 
@@ -86,6 +86,14 @@ export function start() {
 
     set('perAdVisit', usd(r.perAdVisit)); set('perLendingVisit', usd(r.perLendingVisit));
     set('readerCostPerVisit', usd(r.readerCostPerVisit)); set('readerCost', usd(r.readerCost));
+
+    // Environmental cost: grams of CO2e.
+    const g = (n: number) => n >= 1e6 ? `${num(n / 1e6, 2)} t` : n >= 1000 ? `${num(n / 1000, n < 1e4 ? 1 : 0)} kg` : `${num(n, n < 1 ? 3 : n < 10 ? 2 : 0)} g`;
+    set('co2AdVisit', g(r.co2.perAdVisit)); set('co2LendVisit', g(r.co2.perLendingVisit));
+    set('co2AdsMonth', g(r.co2.adsMonth)); set('co2PwMonth', g(r.co2.pagewattMonth)); set('co2RefHour', g(r.co2.perReferenceHour));
+    const top = Math.max(r.co2.adsMonth, r.co2.pagewattMonth, 1e-9);
+    html('co2bars', [['Advertising', 'k-ads', r.co2.adsMonth], ['PageWatt', 'k-sold', r.co2.pagewattMonth]].map(([name, cls, v]) =>
+      `<div class="econ-bar"><span class="econ-bar__name">${name}</span><span class="econ-bar__track">${(v as number) > 0 ? `<i class="econ-bar__seg ${cls}" style="width:${((v as number) / top * 100).toFixed(2)}%"></i>` : ''}</span><span class="econ-bar__value">${g(v as number)}</span></div>`).join(''));
 
     const rows = [...TIERS, -1].map(v => ({ v, t: v < 0 ? r : compare({ ...i, visits: v }) }));
     const per = (n: number) => i.visits > 0 ? n * 1000 / i.visits : 0;
