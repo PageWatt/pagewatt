@@ -790,3 +790,18 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .hero__facts--wide svg { margin-top: 3px; }
 @media (max-width: 960px) { .hero__facts--wide { columns: 2; } }
 @media (max-width: 600px) { .hero__facts--wide { columns: 1; } }
+
+/* Site owners card: search, then a podcast transcript */
+.sa--search, .sa--org, .sa--book { height: 128px; }
+.sa--search { gap: 6px; }
+.sa__pod { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.sa__play { width: 0; height: 0; border-left: 8px solid var(--pw-text-muted); border-top: 5px solid transparent; border-bottom: 5px solid transparent; flex: none; }
+.sa__wave { display: flex; align-items: center; gap: 2px; height: 14px; flex: 1; }
+.sa__wave i { width: 3px; height: calc(var(--h) * 1px); border-radius: 2px; background: var(--pw-border-strong); animation: sa-wave 6s infinite; }
+.sa__wave i:nth-child(-n+10) { animation-name: sa-wave-a; }
+@keyframes sa-wave-a { 0%, 50% { background: var(--pw-border-strong); } 60%, 92% { background: var(--pw-accent, #2563eb); } 100% { background: var(--pw-border-strong); } }
+@keyframes sa-wave { 0%, 100% { background: var(--pw-border-strong); } }
+.sa__line { font-size: 11px; color: var(--pw-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; animation: sa-line 6s infinite; }
+.sa__line b { font-weight: 600; color: var(--pw-text); margin-right: 4px; }
+@keyframes sa-line { 0%, 55% { opacity: 0; transform: translateY(3px); } 62%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sa__line { opacity: 1; } .sa__wave i:nth-child(-n+10) { background: var(--pw-accent, #2563eb); } }
