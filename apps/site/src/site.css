@@ -861,3 +861,7 @@ mark.hl { color: inherit; background: linear-gradient(var(--hl), var(--hl)) no-r
 @keyframes sa-busy { 0%, 54% { opacity: 1; } 58%, 100% { opacity: 0; } }
 @keyframes sa-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sa__busy { display: none; } }
+
+/* Animations sit at the bottom of their cards, so they line up across a row */
+.card:has(> .sa) { display: flex; flex-direction: column; }
+.card > .sa { margin-top: auto; flex: none; }
