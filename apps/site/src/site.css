@@ -204,8 +204,9 @@ main { display: block; }
 .mock__tag { position: absolute; top: 54px; right: 16px; padding: 5px 10px; border-radius: var(--pw-radius-pill); background: var(--pw-bg-inverse); color: var(--pw-text-inverse); font-size: 11px; font-weight: 600; opacity: 0; transform: translateY(-6px); transition: opacity var(--pw-duration), transform var(--pw-duration) var(--pw-ease-out); }
 .mock[data-state="hidden"] .mock__tag { opacity: 1; transform: none; }
 .mock-caption { display: flex; justify-content: center; gap: var(--pw-space-2); margin-top: var(--pw-space-4); flex-wrap: wrap; }
-.mock-caption span { font-size: var(--pw-text-xs); padding: 4px 10px; border-radius: var(--pw-radius-pill); border: 1px solid var(--pw-border); color: var(--pw-text-muted); transition: all var(--pw-duration); }
-.mock-caption span[data-on] { color: var(--pw-text); border-color: var(--pw-text); background: var(--pw-surface); }
+.mock-caption button { font: inherit; cursor: pointer; background: transparent; font-size: var(--pw-text-xs); padding: 4px 10px; border-radius: var(--pw-radius-pill); border: 1px solid var(--pw-border); color: var(--pw-text-muted); transition: all var(--pw-duration); }
+.mock-caption button:hover { color: var(--pw-text); }
+.mock-caption button[data-on] { color: var(--pw-text); border-color: var(--pw-text); background: var(--pw-surface); }
 
 /* ---- Grids and cards ---- */
 .grid { display: grid; gap: var(--pw-space-5); }

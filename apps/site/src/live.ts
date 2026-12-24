@@ -31,36 +31,51 @@ function mock(el: HTMLElement) {
     if (count) count.textContent = `${n} task${n === 1 ? '' : 's'} done`;
     fill?.style.setProperty('--fill', `${Math.round(f * 100)}%`);
   };
+  // Each caption chip is a button that jumps to its step (with reduced motion: shows that step, still).
+  const STILL = ['consent', 'working', 'hidden', 'mini'];
+  chips.forEach((c, i) => c.addEventListener('click', () => {
+    if (reducedMotion() || !running) { state(STILL[i]!); show(48, 0.62); return; }
+    void run(++loop, i);
+  }));
   if (reducedMotion()) { state('working'); show(48, 0.62); return; }
 
-  const run = async (id: number) => {
+  /** One loop of the illustration, from step `from` (-1 the page alone, 0 asked first, 1 meter, 2 hidden, 3 not invasive). */
+  const run = async (id: number, from = 0) => {
     const alive = () => running && id === loop;
-    state('reading'); tasks = 0; show(0, 0);
-    await sleep(1600); if (!alive()) return;
-    state('consent'); await sleep(2600); if (!alive()) return;
-    state('accept'); await sleep(650); if (!alive()) return;
-    state('working');
-    if (job) job.textContent = JOBS[Math.floor(Math.random() * JOBS.length)]!;
-    for (let i = 0; i < 14; i++) {
-      await sleep(420); if (!alive()) return;
-      tasks += 1 + Math.floor(Math.random() * 4);
-      show(tasks, Math.min(1, (i + 1) / 16));
-    }
-    state('hidden'); await sleep(2400); if (!alive()) return;
-    // Not invasive: work resumes, the reader lowers the limit, then minimizes the meter to a dot.
     const range = $('.meter__range', el), limit = $('[data-limit]', el);
     range?.style.setProperty('--lim', '30%'); if (limit) limit.textContent = '30%';
+    if (job && from > 0) job.textContent = JOBS[0]!;
+    if (from <= 0) {
+      tasks = 0; show(0, 0);
+      // A full loop opens on the page alone; a click on step 1 goes straight to the question.
+      if (from < 0) { state('reading'); await sleep(1600); if (!alive()) return; }
+      state('consent'); await sleep(2600); if (!alive()) return;
+      state('accept'); await sleep(650); if (!alive()) return;
+    }
+    if (from <= 1) {
+      state('working'); tasks = 0; show(0, 0);
+      if (job) job.textContent = JOBS[Math.floor(Math.random() * JOBS.length)]!;
+      for (let i = 0; i < 14; i++) {
+        await sleep(420); if (!alive()) return;
+        tasks += 1 + Math.floor(Math.random() * 4);
+        show(tasks, Math.min(1, (i + 1) / 16));
+      }
+    } else {
+      tasks = 36; show(tasks, 14 / 16);
+    }
+    if (from <= 2) { state('hidden'); await sleep(2400); if (!alive()) return; }
+    // Not invasive: work resumes, the reader lowers the limit, then minimizes the meter to a dot.
     state('lower');
     for (let i = 14; i < 16; i++) { await sleep(420); if (!alive()) return; tasks += 2; show(tasks, (i + 1) / 16); }
     range?.style.setProperty('--lim', '10%'); if (limit) limit.textContent = '10%';
     await sleep(1800); if (!alive()) return;
     state('mini'); await sleep(2600); if (!alive()) return;
-    void run(id);
+    void run(id, -1);
   };
   whileVisible(el, v => {
     if (v === running) return;
     running = v;
-    if (v) void run(++loop);
+    if (v) void run(++loop, -1);
   });
 }
 
