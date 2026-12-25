@@ -46,5 +46,17 @@
  "wipeConfirm": "Arrêter PageWatt et supprimer tout ce qu'il a stocké dans ce navigateur pour ce site (votre choix, la clé de contributeur aléatoire, les modèles d'IA téléchargés) ? Les autres sites gardent leur copie tant que vous ne la supprimez pas là-bas.",
  "wiped": "PageWatt est arrêté et ses données pour ce site sont supprimées.",
  "minimize": "Réduire",
- "limit": "Votre limite"
+ "limit": "Votre limite",
+ "leadMobile": "Au lieu de vous montrer des publicités, ce site peut emprunter une petite part de la puce graphique de votre appareil pendant votre lecture.",
+ "plainMobile": "Ce site peut emprunter une petite part de la puce graphique de votre appareil pendant votre lecture.",
+ "rules": {
+  "battery": "Sur batterie, il utilise au plus {cap} % et s'arrête quand la charge passe sous {level} %.",
+  "batteryOff": "Il se met en pause quand cet ordinateur fonctionne sur batterie.",
+  "mobileBattery": "Sur ce téléphone ou cette tablette, il s'arrête quand la batterie passe sous {level} %.",
+  "mobileCharging": "Sur ce téléphone ou cette tablette, il ne fonctionne que pendant la charge.",
+  "mobileData": "Sur les données mobiles, il télécharge au plus {mb} Mo par modèle.",
+  "mobileDataOff": "Il se met en pause sur les données mobiles."
+ },
+ "onlyCharging": "Seulement en charge",
+ "onlyWifi": "Seulement en Wi-Fi"
 }

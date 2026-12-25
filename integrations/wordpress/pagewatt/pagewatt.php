@@ -3,7 +3,7 @@
  * Plugin Name:       PageWatt
  * Plugin URI:        https://pagewatt.com/docs/wordpress/
  * Description:       Readers who agree lend a limited part of their browser's GPU, which builds a search by meaning for the site. Nothing runs without the reader's consent.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            PageWatt
@@ -30,6 +30,12 @@ const DEFAULTS = array(
 	'site'     => '',
 	'verify'   => '',
 	'cap'      => 30,
+	// Devices (pagewatt.com/docs/devices/): a computer on battery, phones and tablets, mobile data.
+	'cap_battery' => 15,
+	'cap_mobile'  => 10,
+	'battery'     => 'on',
+	'mobile'      => 'on',
+	'mobile_data' => 'on',
 	'position' => 'bottom-right',
 	'job'      => 'latest',
 	'link'     => 1,
@@ -91,10 +97,17 @@ function runner_attributes( string $tag, string $handle ): string {
 	$attributes = array(
 		'data-site'     => $s['site'],
 		'data-name'     => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
-		'data-cap'      => (string) $s['cap'],
-		'data-position' => $s['position'],
-		'data-api'      => api(),
+		'data-cap'         => (string) $s['cap'],
+		'data-cap-battery' => (string) $s['cap_battery'],
+		'data-cap-mobile'  => (string) $s['cap_mobile'],
+		'data-battery'     => $s['battery'],
+		'data-mobile'      => $s['mobile'],
+		'data-mobile-data' => $s['mobile_data'],
+		'data-position'    => $s['position'],
+		'data-api'         => api(),
 	);
+	/** Other runner attributes (data-min-battery, data-min-battery-mobile, data-mobile-data-mb…) can be added here. */
+	$attributes = (array) apply_filters( 'pagewatt_runner_attributes', $attributes );
 	$html = '';
 	foreach ( $attributes as $name => $value ) {
 		$html .= sprintf( ' %s="%s"', $name, esc_attr( $value ) );
@@ -180,6 +193,11 @@ function sanitize( $input ): array {
 		'site'     => $site,
 		'verify'   => preg_match( '/^pagewatt-verify=[A-Za-z0-9_-]{8,128}$/', $verify ) ? $verify : '',
 		'cap'      => max( 5, min( 100, (int) ( $text( 'cap' ) !== '' ? $text( 'cap' ) : DEFAULTS['cap'] ) ) ),
+		'cap_battery' => max( 5, min( 100, (int) ( $text( 'cap_battery' ) !== '' ? $text( 'cap_battery' ) : DEFAULTS['cap_battery'] ) ) ),
+		'cap_mobile'  => max( 5, min( 30, (int) ( $text( 'cap_mobile' ) !== '' ? $text( 'cap_mobile' ) : DEFAULTS['cap_mobile'] ) ) ),
+		'battery'     => in_array( $text( 'battery' ), array( 'on', 'off' ), true ) ? $text( 'battery' ) : DEFAULTS['battery'],
+		'mobile'      => in_array( $text( 'mobile' ), array( 'on', 'charging', 'off' ), true ) ? $text( 'mobile' ) : DEFAULTS['mobile'],
+		'mobile_data' => in_array( $text( 'mobile_data' ), array( 'on', 'off' ), true ) ? $text( 'mobile_data' ) : DEFAULTS['mobile_data'],
 		'position' => in_array( $text( 'position' ), POSITIONS, true ) ? $text( 'position' ) : DEFAULTS['position'],
 		'job'      => preg_match( '/^[A-Za-z0-9-]{1,64}$/', $job ) ? $job : DEFAULTS['job'],
 		'link'     => empty( $input['link'] ) ? 0 : 1,
@@ -251,9 +269,38 @@ function settings_page(): void {
 					<p class="description"><?php esc_html_e( 'If it is empty, the plugin adds nothing to the site.', 'pagewatt' ); ?></p></td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="pagewatt-cap"><?php esc_html_e( 'Largest share of the GPU used, in percent', 'pagewatt' ); ?></label></th>
+					<th scope="row"><label for="pagewatt-cap"><?php esc_html_e( 'Largest share of the GPU used on a computer that is plugged in, in percent', 'pagewatt' ); ?></label></th>
 					<td><input id="pagewatt-cap" type="number" min="5" max="100" name="<?php echo esc_attr( $name( 'cap' ) ); ?>" value="<?php echo esc_attr( (string) $s['cap'] ); ?>">
 					<p class="description"><?php esc_html_e( 'Readers see this value before they accept. Work on the processor is always limited to 30%.', 'pagewatt' ); ?></p></td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Computers on battery', 'pagewatt' ); ?></th>
+					<td><select id="pagewatt-battery" name="<?php echo esc_attr( $name( 'battery' ) ); ?>" aria-label="<?php esc_attr_e( 'Computers on battery', 'pagewatt' ); ?>">
+						<option value="on"<?php selected( $s['battery'], 'on' ); ?>><?php esc_html_e( 'Lend while on battery', 'pagewatt' ); ?></option>
+						<option value="off"<?php selected( $s['battery'], 'off' ); ?>><?php esc_html_e( 'Pause while on battery', 'pagewatt' ); ?></option>
+					</select>
+					<label for="pagewatt-cap-battery"><?php esc_html_e( 'at most', 'pagewatt' ); ?></label>
+					<input id="pagewatt-cap-battery" type="number" min="5" max="100" name="<?php echo esc_attr( $name( 'cap_battery' ) ); ?>" value="<?php echo esc_attr( (string) $s['cap_battery'] ); ?>"> %
+					<p class="description"><?php esc_html_e( 'Work stops when the battery falls below 30%. Browsers that cannot report the battery count as plugged in.', 'pagewatt' ); ?></p></td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Phones and tablets', 'pagewatt' ); ?></th>
+					<td><select id="pagewatt-mobile" name="<?php echo esc_attr( $name( 'mobile' ) ); ?>" aria-label="<?php esc_attr_e( 'Phones and tablets', 'pagewatt' ); ?>">
+						<option value="on"<?php selected( $s['mobile'], 'on' ); ?>><?php esc_html_e( 'Lend, also on battery', 'pagewatt' ); ?></option>
+						<option value="charging"<?php selected( $s['mobile'], 'charging' ); ?>><?php esc_html_e( 'Lend only while charging', 'pagewatt' ); ?></option>
+						<option value="off"<?php selected( $s['mobile'], 'off' ); ?>><?php esc_html_e( 'Never ask on phones and tablets', 'pagewatt' ); ?></option>
+					</select>
+					<label for="pagewatt-cap-mobile"><?php esc_html_e( 'at most', 'pagewatt' ); ?></label>
+					<input id="pagewatt-cap-mobile" type="number" min="5" max="30" name="<?php echo esc_attr( $name( 'cap_mobile' ) ); ?>" value="<?php echo esc_attr( (string) $s['cap_mobile'] ); ?>"> %
+					<p class="description"><?php esc_html_e( 'On battery, work stops below 50%. Only devices with WebGPU take part, and work slows down by itself when the device gets warm.', 'pagewatt' ); ?></p></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="pagewatt-mobile-data"><?php esc_html_e( 'Mobile data', 'pagewatt' ); ?></label></th>
+					<td><select id="pagewatt-mobile-data" name="<?php echo esc_attr( $name( 'mobile_data' ) ); ?>">
+						<option value="on"<?php selected( $s['mobile_data'], 'on' ); ?>><?php esc_html_e( 'Lend on mobile data, with downloads of at most 50 MB', 'pagewatt' ); ?></option>
+						<option value="off"<?php selected( $s['mobile_data'], 'off' ); ?>><?php esc_html_e( 'Pause on mobile data', 'pagewatt' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Applies where the browser reports the connection type (Chrome and Edge on Android).', 'pagewatt' ); ?></p></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="pagewatt-position"><?php esc_html_e( 'Position of the request', 'pagewatt' ); ?></label></th>

@@ -46,5 +46,17 @@
  "wipeConfirm": "PageWatt durdurulsun ve bu tarayıcıda bu site için sakladığı her şey (seçiminiz, rastgele katkı anahtarı, indirilen yapay zekâ modelleri) silinsin mi? Diğer siteler, siz orada silene kadar kendi kopyalarını tutar.",
  "wiped": "PageWatt durduruldu ve bu site için verileri silindi.",
  "minimize": "Küçült",
- "limit": "Sınırınız"
+ "limit": "Sınırınız",
+ "leadMobile": "Bu site size reklam göstermek yerine, siz okurken cihazınızın grafik çipinin küçük bir kısmını ödünç alabilir.",
+ "plainMobile": "Bu site, siz okurken cihazınızın grafik çipinin küçük bir kısmını ödünç alabilir.",
+ "rules": {
+  "battery": "Pilde en fazla %{cap} kullanır ve şarj %{level} altına düşünce durur.",
+  "batteryOff": "Bu bilgisayar pille çalışırken duraklar.",
+  "mobileBattery": "Bu telefon veya tablette pil %{level} altına düşünce durur.",
+  "mobileCharging": "Bu telefon veya tablette yalnızca cihaz şarj olurken çalışır.",
+  "mobileData": "Mobil veride model başına en fazla {mb} MB indirir.",
+  "mobileDataOff": "Mobil veride duraklar."
+ },
+ "onlyCharging": "Yalnızca şarj olurken",
+ "onlyWifi": "Yalnızca Wi-Fi'da"
 }

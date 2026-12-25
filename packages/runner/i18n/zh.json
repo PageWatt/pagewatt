@@ -46,5 +46,17 @@
  "wipeConfirm": "停止 PageWatt，并删除它在此浏览器中为本网站保存的所有内容（您的选择、随机贡献者密钥、已下载的 AI 模型）？其他网站会保留各自的副本，直到您在那里删除。",
  "wiped": "PageWatt 已停止，其在本网站的数据已删除。",
  "minimize": "最小化",
- "limit": "你的上限"
+ "limit": "你的上限",
+ "leadMobile": "本网站可以在您阅读时借用您设备图形芯片的一小部分，而不是向您展示广告。",
+ "plainMobile": "本网站可以在您阅读时借用您设备图形芯片的一小部分。",
+ "rules": {
+  "battery": "使用电池时最多占用 {cap}%，电量低于 {level}% 时停止。",
+  "batteryOff": "这台电脑使用电池时会暂停。",
+  "mobileBattery": "在这部手机或平板上，电量低于 {level}% 时停止。",
+  "mobileCharging": "在这部手机或平板上，仅在充电时运行。",
+  "mobileData": "使用移动数据时，每个模型最多下载 {mb} MB。",
+  "mobileDataOff": "使用移动数据时暂停。"
+ },
+ "onlyCharging": "仅在充电时",
+ "onlyWifi": "仅在 Wi-Fi 下"
 }

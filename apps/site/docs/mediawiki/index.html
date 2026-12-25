@@ -19,7 +19,7 @@
 <article class="prose">
 <h2>Features</h2>
 <ul>
-<li>The runner is added to public article views, with the consent banner, the meter and the pause and stop buttons. It is off on phones by default.</li>
+<li>The runner is added to public article views, with the consent banner, the meter and the pause and stop buttons. Phones and tablets use at most 10% by default, and the variables <code>$wgPageWattMobile</code>, <code>$wgPageWattCapMobile</code>, <code>$wgPageWattBattery</code>, <code>$wgPageWattCapBattery</code> and <code>$wgPageWattMobileData</code> set the rules for them (see <a href="/docs/devices/">Phones, tablets and laptops</a>).</li>
 <li>A <strong>Lend compute</strong> link in the footer allows readers who refused to change their choice.</li>
 <li><code>Special:PageWattSitemap</code> lists the 1,000 most recently changed public articles.</li>
 <li><code>Special:PageWattSearch</code> provides semantic search with <code>&lt;pagewatt-search job="latest"&gt;</code>.</li>
@@ -38,7 +38,12 @@ $wgPageWattSiteId = &#x27;your-site-id&#x27;;</code></pre></div></li>
 <h2>Settings</h2>
 <div class="table-wrap"><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>$wgPageWattSiteId</code></td><td><code>''</code></td><td>Site id. If it is empty, the extension has no effect.</td></tr>
-<tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Maximum share of a reader's GPU, in percent (5–100). CPU use is always limited to 30%.</td></tr>
+<tr><td><code>$wgPageWattCap</code></td><td><code>30</code></td><td>Maximum share of a reader's GPU on a computer that is plugged in, in percent (5–100). CPU use is always limited to 30%.</td></tr>
+<tr><td><code>$wgPageWattCapBattery</code></td><td><code>15</code></td><td>Maximum share on a computer running on battery, in percent (5–100). Work stops below 30% charge.</td></tr>
+<tr><td><code>$wgPageWattBattery</code></td><td><code>true</code></td><td>Computers lend while on battery. <code>false</code> pauses work until the computer is plugged in.</td></tr>
+<tr><td><code>$wgPageWattMobile</code></td><td><code>"on"</code></td><td>Phones and tablets: <code>"on"</code> (also on battery, stopping below 50% charge), <code>"charging"</code> (only while charging) or <code>"off"</code> (never asked).</td></tr>
+<tr><td><code>$wgPageWattCapMobile</code></td><td><code>10</code></td><td>Maximum share on a phone or tablet, in percent (5–30).</td></tr>
+<tr><td><code>$wgPageWattMobileData</code></td><td><code>true</code></td><td>Work runs on mobile data, with AI model downloads of at most 50 MB. <code>false</code> pauses work on mobile data.</td></tr>
 <tr><td><code>$wgPageWattSearchJob</code></td><td><code>'latest'</code></td><td>Index used by the search page</td></tr>
 <tr><td><code>$wgPageWattFooterLink</code></td><td><code>true</code></td><td>Display of the Lend compute link in the footer</td></tr>
 <tr><td><code>$wgPageWattApi</code></td><td><code>https://api.pagewatt.com</code></td><td>Address of the coordinator, to be changed only for a self-hosted installation</td></tr>

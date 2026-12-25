@@ -119,7 +119,6 @@ async function setup() {
     : 'Tip: you can install this page as an app from the address bar.';
   const key = localStorage.getItem(STORE + 'key');
   if (key) $<HTMLAnchorElement>('impact').href = `${IMPACT}/#k=${encodeURIComponent(key)}`;
-  $('plugged').querySelector('input')!.addEventListener('change', renderChecks);
   $('start').addEventListener('click', () => void start());
   $('org-in').addEventListener('click', () => void signIn());
   // "Manage downloads": the same panel as on websites (models and job data on this device), loaded on demand.
@@ -132,8 +131,7 @@ async function setup() {
 function blocker(): string | null {
   if (!paired()) return 'Sign in with your organization first: overnight mode works only for an organization\'s private fleet.';
   if (!device.backends.length) return "This browser can't run the AI models (no WebAssembly).";
-  if (!battery && device.mobile) return "This browser can't tell whether the device is charging, so overnight mode can't run here. Try Chrome or Edge on Android.";
-  if (!battery && !$('plugged').querySelector('input')!.checked) return 'Tick "This computer is plugged in" first.';
+  // A browser that can't report charging (Safari, Firefox) is trusted, as on websites (SPEC §11): start it only while plugged in.
   return null;
 }
 
@@ -147,11 +145,10 @@ function renderChecks() {
   $('checks').innerHTML = [
     device.backends.includes('webgpu') ? row(true, 'Graphics chip available (WebGPU).') : device.backends.length ? row(null, 'No WebGPU here: it would use the processor, capped at 30%.') : row(false, "Can't run AI models in this browser."),
     battery ? (battery.charging ? row(true, `Charging (${Math.round(battery.level * 100)}%).`) : row(false, 'Not charging: it waits until you plug in.'))
-      : row(null, device.mobile ? "Can't tell whether it is charging." : "Can't tell whether it is plugged in."),
+      : row(null, device.mobile ? "This browser can't tell whether it is charging: start it only while the device is plugged in." : "This browser can't tell whether it is plugged in: start it only while the computer is plugged in."),
     net,
     'wakeLock' in navigator ? row(true, 'Can keep the screen on while it works.') : row(null, "Can't keep the screen on: set the screen to stay on while charging, or work stops when it turns off.")
   ].join('');
-  $('plugged').hidden = !!battery || device.mobile;
   const why = blocker();
   $<HTMLButtonElement>('start').disabled = !!why;
   $('why').textContent = why ?? (gate() ? `${gate()}: you can start now, it begins when ready.` : '');

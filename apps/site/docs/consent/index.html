@@ -47,22 +47,22 @@
 <div class="table-wrap"><table>
 <tr><th>Form</th><th>Content</th></tr>
 <tr><td>Label (default)</td><td>A status dot, the measured use, for example "PageWatt · 24%", and buttons to pause, stop and minimize</td></tr>
-<tr><td>Open</td><td>Also the current work ("Working: a search index", "Helping another site", "Working for a buyer"), the usage limit, a <strong>Your limit</strong> slider, the number of tasks done, the progress of a download, an <strong>Impact</strong> link to the reader's private contribution page, and the link <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>). It opens and closes with a click on the label.</td></tr>
+<tr><td>Open</td><td>Also the current work ("Working: a search index", "Helping another site", "Working for a buyer"), the usage limit, a <strong>Your limit</strong> slider, the <strong>Only while charging</strong> and <strong>Only on Wi-Fi</strong> choices on phones, tablets and laptops (see <a href="/docs/devices/#choices-of-the-reader">Phones, tablets and laptops</a>), the number of tasks done, the progress of a download, an <strong>Impact</strong> link to the reader's private contribution page, and the link <strong>Remove PageWatt data from this site</strong> (see <a href="/docs/wipe/">Data removal</a>). It opens and closes with a click on the label.</td></tr>
 <tr><td>Minimized</td><td>Only the status dot, against the edge of the window. A click brings back the label and its buttons. This form is remembered on the site.</td></tr>
 </table></div>
 <p>The percentage is the share of time spent computing during the last cycle of work and rest, including the exchange with the server. It is measured in the browser and normally stays below the limit accepted by the reader. During a download, the label shows its progress. <strong>Stop</strong> ends the work at once, and the site does not ask again.</p>
-<p>The <strong>Your limit</strong> slider lets the reader lower the share of the device used, in steps of 5%, from the maximum set by the site (<code>data-cap</code>, 30% by default) down to 0%, which pauses the work. The setting is stored in the browser for that site and applies from the next task. On a device without WebGPU, work on the processor stays at 30% at most, whatever the site's maximum.</p>
+<p>The <strong>Your limit</strong> slider lets the reader lower the share of the device used, in steps of 5%, from the maximum set by the site for the device (<code>data-cap</code>, 30% by default on a computer that is plugged in, 10% on a phone or tablet) down to 0%, which pauses the work. The setting is stored in the browser for that site and applies from the next task. On a device without WebGPU, work on the processor stays at 30% at most, whatever the site's maximum.</p>
 <h2>Colors</h2>
 <p>The banner and the meter use light or dark colors according to the setting of the device (<code>prefers-color-scheme</code>). A site can change them by setting custom properties on <code>:root</code>: <code>--pagewatt-bg</code>, <code>--pagewatt-text</code>, <code>--pagewatt-muted</code>, <code>--pagewatt-border</code>, <code>--pagewatt-accent</code> and <code>--pagewatt-on-accent</code> (the <strong>Lend compute</strong> button), <code>--pagewatt-link</code>, <code>--pagewatt-focus</code>, <code>--pagewatt-bar</code> (the progress bar and the active dot), <code>--pagewatt-font</code> and <code>--pagewatt-radius</code>. The <strong>Banner</strong> card of the dashboard also sets the position, size, theme, language (English, French) and heading, as described in <a href="/docs/banner/">Banner customization</a>. The explanation, the buttons and the meter cannot be removed.</p>
 <h2>Rules applied by the runner</h2>
 <ul>
 <li>Work runs only while the tab is visible and pauses when it is hidden.</li>
-<li>GPU use is limited to 30% by default (<code>data-cap</code>, from 5 to 100). Work on the CPU is limited to 30%.</li>
-<li>Phones are excluded by default.</li>
+<li>GPU use is limited to 30% by default on a computer that is plugged in (<code>data-cap</code>, from 5 to 100), 15% on a laptop running on battery and 10% on a phone or tablet. Work on the CPU is limited to 30%, and is not used on phones and tablets.</li>
+<li>A low battery, an unplugged phone (where the site asks for it), mobile data and data saver can pause the work, as described in <a href="/docs/devices/">Phones, tablets and laptops</a>. When the browser cannot report the battery or the connection, work runs.</li>
 <li>Models must be within the download limit of the site (320 MB per model by default) and suited to the memory class of the device.</li>
 </ul>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/wordpress/"><small>Previous</small>WordPress plugin</a><a class="next" href="/docs/banner/"><small>Next</small>Customize the banner</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/wordpress/"><small>Previous</small>WordPress plugin</a><a class="next" href="/docs/devices/"><small>Next</small>Phones, tablets and laptops</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

@@ -46,5 +46,17 @@
  "wipeConfirm": "PageWatt stoppen en alles verwijderen wat het in deze browser voor deze site heeft opgeslagen (je keuze, de willekeurige bijdragerssleutel, gedownloade AI-modellen)? Andere sites houden hun kopie tot je die daar verwijdert.",
  "wiped": "PageWatt is gestopt en de gegevens voor deze site zijn verwijderd.",
  "minimize": "Minimaliseren",
- "limit": "Jouw limiet"
+ "limit": "Jouw limiet",
+ "leadMobile": "In plaats van advertenties te tonen, kan deze site tijdens het lezen een klein deel van de grafische chip van je apparaat lenen.",
+ "plainMobile": "Deze site kan tijdens het lezen een klein deel van de grafische chip van je apparaat lenen.",
+ "rules": {
+  "battery": "Op de accu gebruikt het hooguit {cap}% en stopt het als de lading onder {level}% komt.",
+  "batteryOff": "Het pauzeert zolang deze computer op de accu werkt.",
+  "mobileBattery": "Op deze telefoon of tablet stopt het als de batterij onder {level}% komt.",
+  "mobileCharging": "Op deze telefoon of tablet werkt het alleen tijdens het opladen.",
+  "mobileData": "Via mobiele data downloadt het hooguit {mb} MB per model.",
+  "mobileDataOff": "Het pauzeert via mobiele data."
+ },
+ "onlyCharging": "Alleen tijdens opladen",
+ "onlyWifi": "Alleen via wifi"
 }

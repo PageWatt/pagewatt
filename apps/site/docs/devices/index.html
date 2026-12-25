@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phones, tablets and laptops · PageWatt docs</title>
+<meta name="description" content="How PageWatt works on computers plugged in or on battery, on phones and tablets, and on mobile data: the default limits, what each browser reports, the settings for site owners and the choices for readers.">
+<!--@head-->
+</head>
+<body>
+<!--@header-->
+<div class="docs">
+<!--@docs-nav-->
+<main id="main" class="docs-main" data-doc>
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Guides</span></nav>
+<h1>Phones, tablets and laptops</h1>
+<p class="lead">Since December 2026, PageWatt runs on every kind of device with WebGPU: computers that are plugged in, laptops on battery, phones and tablets, on Wi-Fi or on mobile data. Each kind of device has its own limit, and the battery and the connection can pause the work. This page describes the default rules, what browsers report, and the settings available to site owners and readers.</p>
+</header>
+<article class="prose">
+<h2>Default limits</h2>
+<p>The runner reads the state of the device when the page opens and again whenever it changes. A reader who plugs in a laptop, unplugs a phone or leaves Wi-Fi sees the meter follow within about a second.</p>
+<div class="table-wrap"><table>
+<tr><th>Device</th><th>Largest share of the GPU</th><th>Battery</th><th>Mobile data</th></tr>
+<tr><td>Computer plugged in</td><td>30%</td><td>No limit</td><td>Rarely relevant</td></tr>
+<tr><td>Laptop on battery</td><td>15%</td><td>Work stops below 30% charge</td><td>As for phones</td></tr>
+<tr><td>Phone or tablet</td><td>10% (a site may set up to 30%)</td><td>On battery, work stops below 50% charge</td><td>Each AI model may download at most 50 MB; models already downloaded run</td></tr>
+</table></div>
+<p>When data saver is turned on in the browser, work pauses on every device. Phones and tablets take part only when their browser offers WebGPU: the slower fallback on the processor, which computers can use, is not used on them, because it heats the device for little work.</p>
+<p>The limits are defaults chosen before measurements on phones were available. They are set in one place in the runner (<code>DEFAULT_CAPS</code> in <code>packages/spec/src/devices.ts</code>) and will be adjusted after the measurements recorded in <code>bench/RESULTS.md</code>.</p>
+
+<h2>What browsers report</h2>
+<p>Browsers do not all report the battery and the connection. When a reading is not available, it does not pause the work: only a state that the browser reports can stop it.</p>
+<div class="table-wrap"><table>
+<tr><th>Browser</th><th>Battery</th><th>Connection type and data saver</th><th>Result</th></tr>
+<tr><td>Chrome, Edge and other Chromium browsers on Android</td><td>Yes</td><td>Yes</td><td>All rules apply</td></tr>
+<tr><td>Chrome and Edge on computers</td><td>Yes</td><td>Data saver only</td><td>Battery rules apply to laptops</td></tr>
+<tr><td>Safari on iPhone, iPad and Mac</td><td>No</td><td>No</td><td>Work runs at the device's limit (10% on iPhone and iPad), without battery or connection checks</td></tr>
+<tr><td>Firefox</td><td>No</td><td>No</td><td>As for Safari, where WebGPU is available</td></tr>
+</table></div>
+<p>A computer without a battery reports that it is charging at 100%, which counts as plugged in. iPads present themselves to websites as Mac computers; the runner recognizes them by their touch screen and applies the rules for tablets. Android tablets are recognized as well, although Chrome does not describe them as mobile devices.</p>
+
+<h2>Heat</h2>
+<p>No mobile browser reports the temperature of the device. A phone that gets warm slows its graphics chip down, so the same tasks take longer. On phones and tablets, the runner compares the speed of each task with the best speed of the visit. When the work becomes 40% slower, it halves its share, down to a quarter of the limit. If the work is still slow at a quarter, it pauses for two minutes, and the meter shows "Paused to let the device cool down". When the speed comes back, the share returns to the limit step by step.</p>
+
+<h2>Choices of the reader</h2>
+<p>The banner states the rules that apply to the device before the reader agrees, for example "On this phone or tablet it stops when the battery falls below 50%. On mobile data it downloads at most 50 MB per model." After agreeing, the reader can open the meter and tick:</p>
+<ul>
+<li><strong>Only while charging</strong>, shown on phones, tablets and laptops. Work pauses whenever the device runs on battery.</li>
+<li><strong>Only on Wi-Fi</strong>, shown on phones and tablets, and on computers whose browser reports the connection. Work pauses on mobile data.</li>
+</ul>
+<p>These choices only make the rules stricter. They are stored in the browser for each site (<code>pagewatt:chargingOnly</code> and <code>pagewatt:wifiOnly</code>), like the <strong>Your limit</strong> slider, and are removed with the other data described in <a href="/docs/wipe/">Data removal</a>. The meter shows the reason whenever work waits: "Waiting for the charger", "Paused: battery below 50%", "Paused on mobile data" or "Paused: data saver is on".</p>
+
+<h2>Settings for site owners</h2>
+<p>A site sets its rules with attributes of the script tag. Values that are not valid are ignored, and the default applies.</p>
+<div class="table-wrap"><table>
+<tr><th>Attribute</th><th>Values</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>data-cap</code></td><td>5 to 100</td><td>30</td><td>Largest share on a computer that is plugged in</td></tr>
+<tr><td><code>data-cap-battery</code></td><td>5 to 100</td><td>15</td><td>Largest share on a computer running on battery (never above <code>data-cap</code>)</td></tr>
+<tr><td><code>data-battery</code></td><td><code>on</code>, <code>off</code></td><td><code>on</code></td><td><code>off</code> pauses computers while they run on battery</td></tr>
+<tr><td><code>data-min-battery</code></td><td>0 to 95</td><td>30</td><td>Charge below which a computer on battery stops</td></tr>
+<tr><td><code>data-mobile</code></td><td><code>on</code>, <code>charging</code>, <code>off</code></td><td><code>on</code></td><td>Phones and tablets lend also on battery, only while charging, or are never asked</td></tr>
+<tr><td><code>data-cap-mobile</code></td><td>5 to 30</td><td>10</td><td>Largest share on a phone or tablet</td></tr>
+<tr><td><code>data-min-battery-mobile</code></td><td>0 to 95</td><td>50</td><td>Charge below which a phone or tablet on battery stops</td></tr>
+<tr><td><code>data-mobile-data</code></td><td><code>on</code>, <code>off</code></td><td><code>on</code></td><td><code>off</code> pauses work on mobile data</td></tr>
+<tr><td><code>data-mobile-data-mb</code></td><td>0 to 2000</td><td>50</td><td>Largest download of one AI model on mobile data, in MB</td></tr>
+</table></div>
+<p>For example, a site that wants phones to lend only while charging, at 5%, adds <code>data-mobile="charging" data-cap-mobile="5"</code>. The <a href="/docs/wordpress/">WordPress plugin</a> and the <a href="/docs/mediawiki/">MediaWiki extension</a> offer the main settings in their own configuration. With <code>data-mobile="charging"</code>, phones whose browser cannot report charging, such as iPhones, still take part, since an unknown reading counts as allowed.</p>
+
+<h2>AI model downloads</h2>
+<p>Each AI model is downloaded once per website, checked against its pinned SHA-256 hash and kept in the browser's cache storage for that website. Later visits to the same website use the stored copy. After the reader agrees, the runner asks the browser to keep this storage when space runs low (<code>navigator.storage.persist()</code>); Chrome, Edge and Safari decide without asking the reader, and the request is not made in Firefox, which would show a prompt.</p>
+<p>A model stored for one website cannot be used by another. Browsers keep the storage and the HTTP cache of each website apart, so that a website cannot learn which other sites a reader has visited, and no web page can work around this. A reader who lends on several websites can share one copy of each model with the <a href="/docs/browser-extension/">browser extension</a> on computers, or with the <a href="/download/">desktop worker</a>. On phones and tablets, each website keeps its own copy, which is why the download limit on mobile data is low.</p>
+</article>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/browser-extension/"><small>Next</small>Browser extension</a></nav>
+</main>
+<aside class="toc" data-toc aria-label="On this page"></aside>
+</div>
+<!--@footer-->
+</body>
+</html>

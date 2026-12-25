@@ -46,5 +46,17 @@
  "wipeConfirm": "Hentikan PageWatt dan hapus semua yang disimpannya di browser ini untuk situs ini (pilihan Anda, kunci kontributor acak, model AI yang diunduh)? Situs lain menyimpan salinannya sampai Anda menghapusnya di sana.",
  "wiped": "PageWatt dihentikan dan datanya untuk situs ini telah dihapus.",
  "minimize": "Kecilkan",
- "limit": "Batas Anda"
+ "limit": "Batas Anda",
+ "leadMobile": "Alih-alih menampilkan iklan, situs ini dapat meminjam sebagian kecil chip grafis perangkat Anda selama Anda membaca.",
+ "plainMobile": "Situs ini dapat meminjam sebagian kecil chip grafis perangkat Anda selama Anda membaca.",
+ "rules": {
+  "battery": "Saat memakai baterai, ia menggunakan paling banyak {cap}% dan berhenti saat daya turun di bawah {level}%.",
+  "batteryOff": "Ia berhenti sementara selama komputer ini memakai baterai.",
+  "mobileBattery": "Di ponsel atau tablet ini, ia berhenti saat baterai turun di bawah {level}%.",
+  "mobileCharging": "Di ponsel atau tablet ini, ia hanya bekerja saat perangkat diisi daya.",
+  "mobileData": "Dengan data seluler, ia mengunduh paling banyak {mb} MB per model.",
+  "mobileDataOff": "Ia berhenti sementara saat memakai data seluler."
+ },
+ "onlyCharging": "Hanya saat diisi daya",
+ "onlyWifi": "Hanya lewat Wi-Fi"
 }

@@ -12,7 +12,7 @@ export interface Device extends DeviceProfile {
 
 export async function detectDevice(): Promise<Device> {
   const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean }; gpu?: any };
-  const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent);
+  const mobile = isMobile(nav);
   const memoryGB = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null;
   let webgpu = false, shaderF16 = false, gpuMaxBufferMB: number | undefined;
   try {
@@ -32,4 +32,15 @@ export async function detectDevice(): Promise<Device> {
   const backends: Backend[] = webgpu ? ['webgpu', 'wasm'] : typeof WebAssembly === 'object' ? ['wasm'] : [];
   const crossOriginIsolated = (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true;
   return { backends, mobile, memoryGB, shaderF16, gpuMaxBufferMB, crossOriginIsolated, fhe, label: webgpu ? 'GPU' : 'CPU' };
+}
+
+/**
+ * Phones and tablets. Android tablets report userAgentData.mobile = false and iPads ask for desktop pages
+ * (a "Macintosh" user agent with a touch screen), so both are checked as well.
+ */
+function isMobile(nav: Navigator & { userAgentData?: { mobile?: boolean; platform?: string } }): boolean {
+  const ua = navigator.userAgent;
+  if (nav.userAgentData?.mobile || nav.userAgentData?.platform === 'Android') return true;
+  if (/Android|iPhone|iPad|iPod|Mobi/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
 }

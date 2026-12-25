@@ -2,14 +2,16 @@
 // within the cap, and returns the results. SPEC.md §4.3 and §11.
 //
 // Rules enforced here (CLAUDE.md): nothing runs without an explicit yes; the meter is visible
-// whenever work may run; work stops while the tab is hidden; off on mobile by default.
+// whenever work may run; work stops while the tab is hidden. Which devices lend and how much (computers
+// plugged in or on battery, phones and tablets, mobile data) follows the site's DevicePolicy (SPEC §11).
 
 import {
-  fitsDevice, leaseRateKey, parseAudioRef, taskInfo,
-  type Backend, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest, type SubmitResponse
+  capOf, fitsDevice, leaseRateKey, mayRun, parseAudioRef, taskInfo,
+  type Backend, type Decision, type DevicePolicy, type JobSpec, type LeaseRequest, type LeaseResponse, type SubmitRequest, type SubmitResponse
 } from '@pagewatt/spec';
 import { AUDIO_RATE } from '@pagewatt/recipes';
 import { detectDevice, type Device } from './device.ts';
+import { watchPower, type Power } from './power.ts';
 import { Sandbox } from './sandbox.ts';
 import type { Mirror, SandboxInput } from './protocol.ts';
 import { UI, type JobSummary } from './ui.ts';
@@ -49,6 +51,12 @@ export interface RunnerOptions {
   banner?: BannerConfig;
   /** This device accepts large models (up to 5 GB): overnight mode and private fleets, never a site's banner by default. */
   largeModels?: boolean;
+  /**
+   * Which devices lend and how much: computers plugged in or on battery, phones and tablets, mobile data
+   * (snippet data-* attributes, parsePolicy). Unset (apps with their own rules: overnight, fleets): no
+   * device rules, and the banner never asks on a phone or tablet.
+   */
+  devices?: DevicePolicy;
   /** Browser extension ids to look for (default: the published ones). */
   extensions?: string[];
   /** Loads the "Manage downloads" panel (manage-ui.ts) when the visitor asks: runner.js imports cdn.pagewatt.com/manage.js. */
@@ -76,7 +84,10 @@ export interface FleetHooks {
 export interface MeterHandlers {
   pause: () => void; resume: () => void; stop: () => void;
   limit?: { max: number; value: number; set: (percent: number) => void };
+  /** The visitor's own device choices (phones, tablets and laptops): only while charging, only on Wi-Fi. */
+  prefs?: { charging?: Toggle; wifi?: Toggle };
 }
+export interface Toggle { value: boolean; set: (on: boolean) => void }
 
 /** What the runner shows while consent is on. */
 export interface RunnerView {
@@ -114,6 +125,8 @@ const MAX_CHUNK = 8;
  */
 const SLOW_TASK_SECONDS = 180;
 const STORE = 'pagewatt:';
+/** A line of the banner about this device's battery and mobile data (ui.ts Words.rule). */
+export type DeviceRule = [key: 'battery' | 'batteryOff' | 'mobileBattery' | 'mobileCharging' | 'mobileData' | 'mobileDataOff', values: Record<string, number>];
 const DECLINE_DAYS = 30;
 
 /** After a wipe, nothing is written again on this page (work in flight can't re-create keys). */
@@ -174,8 +187,15 @@ export class Runner {
   /** The visitor's own limit for this site, in percent (0 = paused), or null: the site's cap. Set in the meter. */
   private limit: number | null = !store.get('limit') ? null : Math.max(0, Math.min(100, Number(store.get('limit')) || 0));
 
+  /** The site's device rules, the battery and network readings, the extension's cap and the heat guard's share. */
+  private policy: DevicePolicy | null;
+  private power: Power | null = null;
+  private extCap = 100;
+  private heat = 1;
+
   constructor(private opt: RunnerOptions) {
-    this.cap = Math.min(100, Math.max(5, opt.cap ?? 30));
+    this.policy = opt.devices ?? null;
+    this.cap = Math.min(100, Math.max(5, opt.devices?.caps.plugged ?? opt.cap ?? 30));
     this.ui = new UI(opt.banner);
     this.view = opt.view ?? this.ui;
     this.ui.onWipe = () => { if (this.ui.confirmWipe()) void this.wipe().then(r => this.ui.wiped(freedText(r))); };
@@ -224,12 +244,13 @@ export class Runner {
 
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
-    this.device = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
-    const capable = !this.device.mobile && this.device.backends.length > 0;
+    await this.prepareDevice();
+    // Phones and tablets lend only on sites with device rules that allow them, and only with WebGPU (no CPU fallback: heat).
+    const capable = this.device.backends.length > 0 && (!this.device.mobile || (this.policy !== null && this.policy.mobile !== 'off'));
     // Before any network call: a visitor who chose to lend on a capable device keeps the deal.
     this.setLending(capable && !!(consentScope(store.get('consent')) || store.get('global')), true);
     emit(document, 'ready', this.lendState());
-    if (!capable) return; // off on mobile by default; a device that can't lend doesn't count as lending
+    if (!capable) return; // a device that can't lend (or that the site leaves out) doesn't count as lending
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
     const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
@@ -258,7 +279,8 @@ export class Runner {
     const summary: JobSummary[] = own.map(f => ({ what: describeJob(f.job), model: f.job.model, downloadMB: mb(f), ...(f.job.for ? { for: f.job.for } : {}) }));
     const other = fitting.slice(own.length);
     const extra = { exchange: needed.has('exchange'), market: needed.has('market'), math: needed.has('math'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
-    const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', this.capFor(backend), summary, extra);
+    const first = this.policy ? (this.device.mobile ? this.cap : Math.min(this.policy.caps.plugged, this.extCap)) : this.capFor(backend);
+    const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', backend === 'wasm' ? Math.min(first, 30) : first, summary, extra, { rules: this.deviceRules(), mobile: this.device.mobile });
     store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
     if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
   }
@@ -270,7 +292,52 @@ export class Runner {
     store.set('global', this.global ? '1' : '');
     if (!this.global) return this.halt();
     this.scope = new Set(SCOPES.filter(k => c.scope.includes(k)));
+    this.extCap = c.cap;
     this.cap = Math.min(this.opt.cap ?? 30, c.cap);
+    this.applyDevice();
+  }
+
+  /** Detects the device once and, on sites with device rules, starts watching its battery and network. */
+  private async prepareDevice() {
+    if (this.device) return;
+    const d = { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
+    if (d.mobile && this.policy) d.backends = d.backends.filter(b => b === 'webgpu');
+    this.device = d;
+    if (this.policy) {
+      this.power = await watchPower(d.mobile ? 'mobile' : 'desktop', () => { this.applyDevice(); this.recheck(); });
+      this.applyDevice();
+    }
+  }
+
+  /** The visitor's own device choices (meter), kept for this site. */
+  private get prefs() { return { chargingOnly: store.get('chargingOnly') === '1', wifiOnly: store.get('wifiOnly') === '1' }; }
+  private decision(): Decision | null { return this.policy && this.power ? mayRun(this.policy, this.power.read(), this.prefs) : null; }
+  /** Applies the device rules' cap and download budget for the current battery and network. */
+  private applyDevice() {
+    const d = this.decision();
+    if (!d || !this.policy || !this.power) return;
+    this.cap = Math.min(capOf(this.policy, this.power.read()), this.extCap);
+    if (d.ok) this.device.downloadBudgetMB = d.budgetMB;
+  }
+  /** Why work waits now: the app's gate, then the device rules (battery, charger, mobile data). */
+  private waitReason(): string | null {
+    const g = this.opt.gate?.();
+    if (g) return g;
+    const d = this.decision();
+    return d && !d.ok ? d.reason : null;
+  }
+
+  /** What the banner says about this device: the battery and mobile-data rules that apply to it. */
+  private deviceRules(): DeviceRule[] {
+    const p = this.policy, now = this.power?.read();
+    if (!p || !now) return [];
+    if (this.device.mobile) return [
+      p.mobile === 'charging' ? ['mobileCharging', {}] : ['mobileBattery', { level: p.minBattery.mobile }],
+      p.mobileData ? ['mobileData', { mb: p.mobileDataMB }] : ['mobileDataOff', {}]];
+    // A computer with a battery (a laptop): on battery now, or not full. Desktops report charging at 100%.
+    const laptop = now.charging === false || (now.level !== null && now.level < 100);
+    if (!laptop) return [];
+    return [p.battery ? ['battery', { cap: Math.min(p.caps.battery, this.extCap), level: p.minBattery.desktop }] : ['batteryOff', {}]];
   }
 
   /** Whether this page view has been counted on the impact page yet. */
@@ -278,7 +345,10 @@ export class Runner {
   /** Kinds of work this visitor agreed to. */
   private scope = new Set<Scope>(['own']);
 
-  private capFor(b: Backend) { return Math.min(b === 'wasm' ? Math.min(this.cap, 30) : this.cap, this.limit ?? 100); }
+  private capFor(b: Backend) {
+    const cap = Math.min(b === 'wasm' ? Math.min(this.cap, 30) : this.cap, this.limit ?? 100);
+    return this.heat < 1 ? Math.max(1, Math.round(cap * this.heat)) : cap;
+  }
   /** The most the visitor's limit can be set to: the site's cap (the CPU fallback is held at 30% whatever the setting). */
   private get maxLimit() { return this.cap; }
 
@@ -313,8 +383,19 @@ export class Runner {
     const given = consentScope(store.get('consent'));
     if (this.global) { /* the scope is the extension's */ } else if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
     this.stopped = false;
-    this.device ??= { ...(await detectDevice()), largeModels: this.opt.largeModels === true };
+    await this.prepareDevice();
     this.setLending(true);
+    // Ask the browser to keep downloaded models (no prompt in Chrome, Edge or Safari; Firefox would ask, so not there).
+    if (!/Firefox\//.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => false);
+    const toggle = (key: 'chargingOnly' | 'wifiOnly'): Toggle => ({
+      value: store.get(key) === '1',
+      set: on => { store.set(key, on ? '1' : ''); this.applyDevice(); this.recheck(); }
+    });
+    const now = this.power?.read();
+    const prefs = !now ? undefined : {
+      ...(this.device.mobile || now.charging === false || (now.level !== null && now.level < 100) ? { charging: toggle('chargingOnly') } : {}),
+      ...(this.device.mobile || now.network !== null ? { wifi: toggle('wifiOnly') } : {})
+    };
     this.view.showMeter({
       pause: () => { this.paused = true; this.sandbox?.kill('paused'); this.sandbox = null; this.status('paused', 'Paused', 'Press Resume to continue.', false); },
       resume: () => { this.paused = false; this.wake.abort(); },
@@ -327,7 +408,8 @@ export class Runner {
           if (this.limit === 0) { this.sandbox?.kill('paused'); this.sandbox = null; }
           this.wake.abort();
         }
-      }
+      },
+      prefs
     }, this.opt.impact ? `${this.opt.impact}/#k=${encodeURIComponent(this.key)}` : undefined);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.wake.abort(); });
     // A limit changed in another tab of the same site applies here at once (sites cannot share it: each has its own storage).
@@ -361,7 +443,7 @@ export class Runner {
 
   /** The gate's conditions changed: stop at once if they fail, or carry on if they pass again. */
   recheck() {
-    if (this.opt.gate?.()) { this.sandbox?.kill('waiting'); this.sandbox = null; }
+    if (this.waitReason()) { this.sandbox?.kill('waiting'); this.sandbox = null; }
     this.wake.abort();
   }
 
@@ -376,7 +458,7 @@ export class Runner {
     this.view.setStatus(text, detail, active, fraction, state === 'loading' ? (fraction === undefined ? '…' : `↓ ${Math.round(fraction * 100)}%`)
       : state === 'working' || state === 'resting' ? (n === undefined ? '…' : `${Math.round(n * 100)}%`) : state === 'error' ? 'error' : state === 'paused' ? 'paused' : 'idle');
   }
-  private get canWork() { return !this.stopped && !this.paused && this.limit !== 0 && document.visibilityState === 'visible' && !this.opt.gate?.(); }
+  private get canWork() { return !this.stopped && !this.paused && this.limit !== 0 && document.visibilityState === 'visible' && !this.waitReason(); }
 
   private async idle(ms: number) {
     this.round.busy = 0; // a wait is not part of a round
@@ -394,7 +476,7 @@ export class Runner {
         await this.idle(3600_000);
         continue;
       }
-      const wait = this.opt.gate?.();
+      const wait = this.waitReason();
       if (wait) {
         this.status('gated', wait, this.doneText(this.done), false);
         await this.idle(3600_000); // recheck() wakes it
@@ -410,7 +492,7 @@ export class Runner {
         await this.work(lease);
         failures = 0;
       } catch (e) {
-        if (this.stopped || this.paused || this.opt.gate?.()) continue;
+        if (this.stopped || this.paused || this.waitReason()) continue;
         failures++;
         this.status('error', 'Having trouble', String((e as Error).message ?? e).slice(0, 120), false);
         await this.idle(Math.min(300, 10 * 2 ** failures) * 1000);
@@ -421,7 +503,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: this.cap, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
+      device: { backends: this.device.backends, cap: Math.max(1, Math.round(this.cap * this.heat)), downloadBudgetMB: this.device.downloadBudgetMB, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'platform' | 'market' | 'math' => k !== 'own')
     };
@@ -479,6 +561,7 @@ export class Runner {
         results.push({ id, output: fleet && level === 'private-fleet' ? await fleet.output(job, id, o.output) : o.output });
       }
       this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
+      if (this.device.mobile && r.busySeconds > 0.05) await this.heatGuard(rateKey, chunk.length / r.busySeconds);
       // The cap: rest so that work is at most cap% of the time.
       if (this.canWork) {
         this.status('resting', `Resting (${cap}% cap)`, this.doneText(this.done + results.length), false);
@@ -510,6 +593,27 @@ export class Runner {
       this.fheKeys.set(sha, p);
     }
     return p;
+  }
+
+  /**
+   * Phones and tablets report no temperature, so heat shows as the same work getting slower (the chip
+   * throttles). 40% slower than the best speed of this page view: half the cap, down to a quarter; still slow
+   * at a quarter: a two-minute pause. Back at speed: the cap comes back step by step.
+   */
+  private speed = new Map<string, { best: number; avg: number; calm: number }>();
+  private async heatGuard(key: string, rate: number) {
+    const m = this.speed.get(key) ?? { best: rate, avg: rate, calm: 0 };
+    m.avg = m.avg * 0.7 + rate * 0.3;
+    m.best = Math.max(m.best, m.avg);
+    this.speed.set(key, m);
+    if (m.calm > 0) { m.calm--; return; }
+    if (m.avg < m.best / 1.4) {
+      m.calm = 4;
+      if (this.heat > 0.25) { this.heat /= 2; return; }
+      this.status('gated', 'Paused to let the device cool down', this.doneText(this.done), false);
+      await this.idle(120_000);
+      m.avg = m.best;
+    } else if (m.avg > m.best / 1.1 && this.heat < 1) { this.heat = Math.min(1, this.heat * 2); m.calm = 4; }
   }
 
   private learnRate(key: string, rate: number) {

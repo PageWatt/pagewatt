@@ -45,7 +45,7 @@
     <div class="wrap wrap--narrow page-hero__inner">
       <span class="eyebrow reveal">Site owners</span>
       <h1 class="h1 reveal" style="--d:80">The economics of PageWatt for a website</h1>
-      <p class="lead reveal" style="--d:160">PageWatt runs on computers: phones are left out by default. This page therefore counts only visits from computers, for advertising as well as for PageWatt. On these visits, PageWatt brings a site less money than advertising shown to every visitor, because only the readers who agree lend. It is useful in three cases: a site without advertising, which receives AI work that it would otherwise pay for; a site with advertising, for the visitors who block it; and any site with AI work of its own, such as audio to transcribe.</p>
+      <p class="lead reveal" style="--d:160">PageWatt also runs on phones and tablets since December 2026, at 10% of the GPU by default, but their speed has not been measured yet. This page therefore counts only visits from computers, for advertising as well as for PageWatt, and its figures for PageWatt are a lower bound. On these visits, PageWatt brings a site less money than advertising shown to every visitor, because only the readers who agree lend. It is useful in three cases: a site without advertising, which receives AI work that it would otherwise pay for; a site with advertising, for the visitors who block it; and any site with AI work of its own, such as audio to transcribe.</p>
     </div>
   </section>
 
@@ -115,7 +115,7 @@
       <fieldset class="econ-group"><legend>Traffic</legend><div class="calc__inputs">
         <label><small>Pages per visit</small><input name="pages" type="number" min="0" step="0.1" value="2"></label>
         <label><small>Minutes per visit</small><input name="minutes" type="number" min="0" step="0.5" value="3"></label>
-      </div><p class="econ-src">Only visits from computers are counted, for advertising as well as for PageWatt, since PageWatt leaves phones out by default. About 39% of worldwide web traffic came from computers in October 2026, according to <a href="https://gs.statcounter.com/platform-market-share/desktop-mobile-tablet/worldwide">StatCounter</a>, so 20,000 visits from computers correspond to about 50,000 visits in all for a site with a general audience. Documentation and technical sites are read mostly on computers.</p></fieldset>
+      </div><p class="econ-src">Only visits from computers are counted, for advertising as well as for PageWatt, since the speed of phones and tablets has not been measured yet. About 39% of worldwide web traffic came from computers in October 2026, according to <a href="https://gs.statcounter.com/platform-market-share/desktop-mobile-tablet/worldwide">StatCounter</a>, so 20,000 visits from computers correspond to about 50,000 visits in all for a site with a general audience. Documentation and technical sites are read mostly on computers.</p></fieldset>
 
       <fieldset class="econ-group" data-own-only hidden><legend>The site's own AI work</legend><div class="calc__inputs">
         <label><small>Needed per month (<span data-o="ownUnit">units</span>)</small><input name="ownAmount" type="number" min="0" value="0"></label>
@@ -154,9 +154,9 @@
   <div class="table-wrap"><table class="econ-compare"><thead><tr><th>Aspect</th><th>Display advertising</th><th>PageWatt</th></tr></thead><tbody>
     <tr><td>Attention</td><td>Advertisements appear on every page, within or beside the text, and are designed to draw the eye.</td><td>A banner asks once. A reader who lends sees a small meter; a reader who refuses is not asked again for a while.</td></tr>
     <tr><td>Privacy</td><td>Many advertising networks follow readers from one site to another to target advertisements.</td><td>Readers are identified only by a random key stored in their browser. Only public content is processed, and no personal data is collected.</td></tr>
-    <tr><td>Page loading</td><td>Advertising scripts and auctions run while the page loads.</td><td>One deferred script of about 32 KB (compressed). The work runs in a separate worker, after the reader agrees.</td></tr>
+    <tr><td>Page loading</td><td>Advertising scripts and auctions run while the page loads.</td><td>One deferred script of about 35 KB (compressed). The work runs in a separate worker, after the reader agrees.</td></tr>
     <tr><td>Ad blockers</td><td>Visitors who block advertisements bring no revenue.</td><td>Visitors who block advertisements can still choose to lend.</td></tr>
-    <tr><td>Phones</td><td>Advertisements are shown on phones as well as on computers.</td><td>Phones are left out by default, which limits PageWatt to visits from computers.</td></tr>
+    <tr><td>Phones</td><td>Advertisements are shown on phones as well as on computers.</td><td>Phones and tablets lend at most 10% of their GPU, pause when the battery runs low, and download at most 50 MB per model on mobile data. Their speed has not been measured yet, so this page does not count them.</td></tr>
     <tr><td>Reader's resources</td><td>Data for advertisements and their scripts on every page.</td><td>Electricity while lending, and a one-time model download stated in the banner.</td></tr>
     <tr><td>Intermediaries</td><td>Networks and exchanges keep part of what advertisers pay.</td><td>Buyers pay sites directly and PageWatt takes no fee. One task in 100 goes to PageWatt's own public-data jobs.</td></tr>
     <tr><td>What the site receives</td><td>Money.</td><td>Work for the site itself (search, transcripts, descriptions), money from sales on the market, or credits.</td></tr>

@@ -49,7 +49,12 @@ current index until the new one is finished, then switches to it.
 | Setting | Default | |
 |---|---|---|
 | `$wgPageWattSiteId` | `''` | Site id from the dashboard. Empty: the extension does nothing. |
-| `$wgPageWattCap` | `30` | Largest share of a reader's GPU used, in percent (5–100). CPU work is always capped at 30%. |
+| `$wgPageWattCap` | `30` | Largest share of a reader's GPU used on a computer that is plugged in, in percent (5–100). CPU work is always capped at 30%. |
+| `$wgPageWattCapBattery` | `15` | Largest share on a computer running on battery, in percent (5–100). Work stops below 30% battery. |
+| `$wgPageWattBattery` | `true` | Computers lend while on battery. `false` pauses work until the computer is plugged in. |
+| `$wgPageWattMobile` | `"on"` | Phones and tablets: `"on"` (also on battery, stopping below 50%), `"charging"` (only while charging) or `"off"` (never asked). |
+| `$wgPageWattCapMobile` | `10` | Largest share on a phone or tablet, in percent (5–30). |
+| `$wgPageWattMobileData` | `true` | Work runs on mobile data, with AI model downloads of at most 50 MB. `false` pauses work on mobile data. |
 | `$wgPageWattSearchJob` | `'latest'` | Index used by Special:PageWattSearch: a job id, or `latest` for the newest one. |
 | `$wgPageWattFooterLink` | `true` | Show **Lend compute** in the footer. |
 | `$wgPageWattApi` | `https://api.pagewatt.com` | Platform API (change only for a self-hosted collector). |

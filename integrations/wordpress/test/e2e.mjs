@@ -15,9 +15,9 @@ update_option('blogname', 'Harbor "News" & Co');
 update_option('permalink_structure', '/%postname%/'); flush_rewrite_rules();
 foreach (array(array('open', 'publish', ''), array('secret', 'publish', 'pass'), array('members', 'private', ''), array('search', 'publish', '')) as $p)
   wp_insert_post(array('post_title' => $p[0], 'post_name' => $p[0], 'post_type' => 'page', 'post_status' => $p[1], 'post_password' => $p[2], 'post_content' => 'search' === $p[0] ? '[pagewatt_search placeholder="Find &quot;it&quot;"]' : 'Text'));
-$bad = PageWatt\\sanitize(array('site' => 'x"><script>', 'verify' => '<b>', 'cap' => '900', 'position' => 'evil', 'job' => '../x', 'link' => '1'));
+$bad = PageWatt\\sanitize(array('site' => 'x"><script>', 'verify' => '<b>', 'cap' => '900', 'position' => 'evil', 'job' => '../x', 'link' => '1', 'cap_mobile' => '80', 'mobile' => 'always', 'battery' => 'x'));
 $odd = PageWatt\\sanitize('not an array');
-update_option('pagewatt', PageWatt\\sanitize(array('site' => 'harbor-news', 'verify' => 'pagewatt-verify=abcDEF123456', 'cap' => '25', 'position' => 'center', 'job' => '', 'link' => '1')));
+update_option('pagewatt', PageWatt\\sanitize(array('site' => 'harbor-news', 'verify' => 'pagewatt-verify=abcDEF123456', 'cap' => '25', 'position' => 'center', 'job' => '', 'link' => '1', 'mobile' => 'charging', 'cap_mobile' => '12')));
 wp_set_current_user(1);
 require_once ABSPATH . 'wp-admin/includes/admin.php';
 ob_start(); PageWatt\\settings_page(); $page = ob_get_clean();
@@ -45,6 +45,7 @@ try {
   const tag = (html, file) => html.match(new RegExp(`<script[^>]*${file}[^>]*>`))?.[0] ?? '';
   const open = await get('/open/'), runner = tag(open.text, 'runner\\.js');
   ok('a public page has the runner, deferred, with the settings', /defer/.test(runner) && /data-site="harbor-news"/.test(runner) && /data-cap="25"/.test(runner) && /data-position="center"/.test(runner), runner || open.text);
+  ok('the tag carries the device rules', /data-mobile="charging"/.test(runner) && /data-cap-mobile="12"/.test(runner) && /data-cap-battery="15"/.test(runner) && /data-battery="on"/.test(runner) && /data-mobile-data="on"/.test(runner), runner);
   ok('the site name is escaped in the tag', /data-name="Harbor &quot;News&quot; &amp; Co"/.test(runner), runner);
   ok('the footer has the link', /class="pagewatt-lend"/.test(open.text));
   ok('the home page has the runner', tag((await get('/')).text, 'runner\\.js') !== '');
@@ -59,7 +60,7 @@ try {
   const map = await get('/wp-sitemap.xml');
   ok('WordPress has a sitemap for the index', map.status === 200 && /<sitemapindex/.test(map.text), map.status);
   const [bad, odd, page] = JSON.parse((await get('/check.json')).text);
-  ok('invalid settings fall back to safe values', bad.site === '' && bad.verify === '' && bad.cap === 100 && bad.position === 'bottom-right' && bad.job === 'latest' && odd.site === '' && odd.cap === 30, JSON.stringify([bad, odd]));
+  ok('invalid settings fall back to safe values', bad.site === '' && bad.verify === '' && bad.cap === 100 && bad.position === 'bottom-right' && bad.job === 'latest' && odd.site === '' && odd.cap === 30 && bad.cap_mobile === 30 && bad.mobile === 'on' && bad.battery === 'on' && odd.cap_mobile === 10, JSON.stringify([bad, odd]));
   ok('the settings page shows the saved values, the sitemap and a protected form', /value="harbor-news"/.test(page) && /value="25"/.test(page) && /<option value="center"\s+selected/.test(page) && /wp-sitemap\.xml/.test(page) && /_wpnonce/.test(page) && /type="submit"/.test(page), page);
   ok('the settings page needs an administrator', /wp-login|log in/i.test((await get('/wp-admin/options-general.php?page=pagewatt')).text));
   ok('no PHP error or warning', !/PHP (Fatal|Warning|Notice|Deprecated)[^\n]*pagewatt/i.test(log) && !/<b>(Warning|Notice|Fatal error)<\/b>/.test(open.text + search), log.match(/PHP [^\n]*/)?.[0]);

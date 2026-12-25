@@ -2,3 +2,9 @@
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
+
+/*.js
+  Content-Type: text/javascript; charset=utf-8
+
+/i18n/*
+  Content-Type: application/json; charset=utf-8

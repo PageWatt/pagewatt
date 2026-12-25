@@ -22,7 +22,8 @@ Questions and suggestions are discussed on the [forum](https://github.com/PageWa
 ## Principles
 
 1. **Consent.** No work runs before the visitor has agreed. A meter with pause and stop buttons remains
-   visible, and work stops when the tab is hidden. Phones are excluded by default.
+   visible, and work stops when the tab is hidden. Each kind of device has its own limit: 30% of the GPU on a
+   computer that is plugged in, 15% on battery, 10% on a phone or tablet, and a low battery pauses the work.
 2. **Privacy levels.** Each job has a level that determines which browsers may receive its data: *open*
    (public content, any browser), *private fleet* (only the organization's own devices), *fragmented*
    (pseudonymized fragments, which give partial privacy and are not encryption) or *encrypted*

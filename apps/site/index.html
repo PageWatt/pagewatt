@@ -54,7 +54,7 @@
     <div class="wrap">
       <ul class="hero__facts hero__facts--wide reveal" style="--d:320">
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Opt-in only</li>
-          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>At most 30% of the GPU by default</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>At most 30% of the GPU on computers and 10% on <a href="/docs/devices/">phones and tablets</a></span></li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Stops when the tab is hidden</li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg><span>Only verified AI models from <a href="/docs/models/">Hugging Face</a></span></li>
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>Runs in a sandbox: no arbitrary code, nothing in the background</li>
@@ -488,7 +488,7 @@
           <div class="scrolly__step" data-step="2">
             <span class="scrolly__num">2. Meter</span>
             <h3>Display of activity</h3>
-            <p>A small meter remains in a corner of the page while work is in progress. It shows the measured use, with buttons to pause and stop, and can be minimized to a dot. By default, at most 30% of the GPU is used, or 30% of the CPU on devices without a supported GPU. Work stops when the tab is hidden, and phones are excluded unless the reader enables them.</p>
+            <p>A small meter remains in a corner of the page while work is in progress. It shows the measured use, with buttons to pause and stop, and can be minimized to a dot. By default, at most 30% of the GPU is used, or 30% of the CPU on devices without a supported GPU. Work stops when the tab is hidden. Phones and tablets use at most 10% of the GPU, and a low battery pauses the work.</p>
           </div>
           <div class="scrolly__step" data-step="3">
             <span class="scrolly__num">3. Processing</span>
@@ -554,7 +554,7 @@
       </header>
       </div>
       <div class="principles reveal">
-        <div class="principle"><span class="principle__n">5.1</span><h3>Consent</h3><p>No task runs before the user has agreed. A meter with pause and stop buttons remains visible, work stops when the tab is hidden, and phones are excluded by default.</p></div>
+        <div class="principle"><span class="principle__n">5.1</span><h3>Consent</h3><p>No task runs before the user has agreed. A meter with pause and stop buttons remains visible, work stops when the tab is hidden, and each kind of device (computer plugged in, laptop on battery, phone or tablet) has its own limit.</p></div>
         <div class="principle"><span class="principle__n">5.2</span><h3>Limits on resource use</h3><p>By default, at most 30% of the GPU or 30% of the CPU is used. The size of model downloads is limited, to 320 MB by default, and is stated in the banner.</p></div>
         <div class="principle"><span class="principle__n">5.3</span><h3>Exclusion of arbitrary code</h3><p>A job refers to a reviewed runtime and to model files identified by their hashes. It runs in a Web Worker without network access of its own, and only the page communicates with the coordinator.</p></div>
         <div class="principle"><span class="principle__n">5.4</span><h3>Restriction to visible data</h3><p>The owner of a device can read anything sent to it. For this reason the open network processes only public content, and private data stays within an organization's own installation.<!--@if privateFleet--> On the hosted network, private jobs are sent only to the organization's own devices.<!--@endif--></p></div>

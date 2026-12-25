@@ -5,7 +5,7 @@
 // -link, -focus, -bar, -font and -radius on :root (documented in pagewatt.com/docs/consent/).
 
 import { cssVars, type BannerConfig, type NoLabel, type YesLabel } from './style.ts';
-import type { MeterHandlers } from './index.ts';
+import type { DeviceRule, MeterHandlers, Toggle } from './index.ts';
 
 export interface JobSummary { what: string; model: string; downloadMB: number; /** The other site the work is for. */ for?: string }
 export interface ElsewhereSummary { exchange: boolean; market?: boolean; math?: boolean; models: string[]; downloadMB: number }
@@ -74,6 +74,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--f); outline-off
 .bar i { display: block; height: 100%; background: var(--g); width: 0; }
 .full a { color: var(--k); font-size: 12px; } .full p { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .fine { color: var(--m); font-size: 12px; margin-top: 10px; } .fine a { color: var(--k); }
+.prefs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; font-size: 12px; }
+.prefs label { display: flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.prefs input { accent-color: var(--a); margin: 0; }
+@media (pointer: coarse) { .prefs label { min-height: 40px; } .prefs input { width: 18px; height: 18px; } }
 .limit { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 12px; }
 .limit input { flex: 1; min-width: 0; accent-color: var(--a); }
 .limit output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -114,10 +118,10 @@ export class UI {
   hide() { this.host.remove(); }
 
   /** The opt-in. Nothing runs until the visitor presses the yes button. */
-  askConsent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
-    return this.ready.then(() => this.consent(site, device, cap, jobs, extra));
+  askConsent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary, about: DeviceAbout = { rules: [], mobile: false }): Promise<boolean> {
+    return this.ready.then(() => this.consent(site, device, cap, jobs, extra, about));
   }
-  private consent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary): Promise<boolean> {
+  private consent(site: string, device: string, cap: number, jobs: JobSummary[], extra: ElsewhereSummary, about: DeviceAbout): Promise<boolean> {
     this.mount();
     const t = this.t, c = this.cfg;
     const mb = Math.max(0, extra.downloadMB, ...jobs.map(j => j.downloadMB));
@@ -132,8 +136,8 @@ export class UI {
       <div class="banner">
         <div class="brandline">${logo(16)}<span>PageWatt</span></div>
         <h2>${heading}</h2>
-        <p>${c.noAds ? t.plain(gpu) : t.lead(gpu)} ${intro}</p>
-        <ul>${t.points(cap, device, mb).filter((_, i) => i !== 1 || mb >= 1).map(p => `<li>${p}</li>`).join('')}</ul>
+        <p>${c.noAds ? t.plain(gpu, about.mobile) : t.lead(gpu, about.mobile)} ${intro}</p>
+        <ul>${t.points(cap, device, mb).filter((_, i) => i !== 1 || mb >= 1).map(p => `<li>${p}</li>`).join('')}${about.rules.length ? `<li>${about.rules.map(([k, v]) => t.rule(k, v)).join(' ')}</li>` : ''}</ul>
         <div class="row">
           <button class="primary" data-a="yes">${yes}</button>
           <button data-a="no">${no}</button>
@@ -176,6 +180,7 @@ export class UI {
     this.card.innerHTML = `
       <div class="meter">
         <div class="full"><b class="status"></b><small class="detail"></small><div class="bar off"><i></i></div>
+          ${handlers.prefs ? `<div class="prefs">${handlers.prefs.charging ? `<label><input type="checkbox" data-p="charging"${handlers.prefs.charging.value ? ' checked' : ''}> ${t.onlyCharging}</label>` : ''}${handlers.prefs.wifi ? `<label><input type="checkbox" data-p="wifi"${handlers.prefs.wifi.value ? ' checked' : ''}> ${t.onlyWifi}</label>` : ''}</div>` : ''}
           ${handlers.limit ? `<label class="limit"><span>${t.limit}</span><input type="range" min="0" max="${handlers.limit.max}" step="5" value="${handlers.limit.value}"><output>${handlers.limit.value}%</output></label>` : ''}
           <p>${impactUrl ? `<a href="${esc(impactUrl)}" target="_blank" rel="noopener" title="${t.impactTitle}">${t.impact}</a>` : ''}${this.onManage ? `<button class="link" data-a="manage">${t.manage}</button>` : ''}<button class="link" data-a="wipe">${t.wipe}</button></p></div>
         <div class="pill"><button class="tog" aria-expanded="false"><b class="dot"></b><span>PageWatt</span><span class="use"></span></button>
@@ -208,6 +213,10 @@ export class UI {
     q('[data-a=wipe]').onclick = () => this.onWipe?.();
     const m = q('[data-a=manage]');
     if (m) m.onclick = () => this.onManage?.();
+    for (const [k, tg] of Object.entries(handlers.prefs ?? {}) as Array<[string, Toggle | undefined]>) {
+      const box = this.card.querySelector<HTMLInputElement>(`[data-p=${k}]`);
+      if (box && tg) box.onchange = () => tg.set(box.checked);
+    }
     const range = this.card.querySelector<HTMLInputElement>('.limit input'), out = this.card.querySelector<HTMLOutputElement>('.limit output');
     if (range && out && handlers.limit) {
       const lim = handlers.limit;
@@ -215,7 +224,9 @@ export class UI {
       range.oninput = () => { out.textContent = `${range.value}%`; range.setAttribute('aria-valuetext', `${range.value}%`); };
       range.onchange = () => lim.set(Number(range.value));
     }
+    if (this.last) this.setStatus(...this.last);
   }
+  private last?: [string, string, boolean, number | undefined, string];
 
   /** Shows a limit set elsewhere (another tab of the same site) without calling the meter's handler again. */
   setLimit(value: number) {
@@ -227,6 +238,7 @@ export class UI {
   /** active: compute is in use right now. use: what the pill says, e.g. "24%" (measured use). */
   setStatus(status: string, detail: string, active: boolean, fraction?: number, use = '') {
     const q = <T extends Element>(s: string) => this.card.querySelector<T>(s);
+    this.last = [status, detail, active, fraction, use]; // shown once the meter is drawn (it waits for the translation)
     if (!q('.meter')) return;
     q('.status')!.textContent = status;
     q('.detail')!.textContent = detail;
@@ -252,7 +264,8 @@ const logo = (px: number) =>
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 interface Words {
-  heading(site: string): string; adsHeading: string; lead(gpu: boolean): string; plain(gpu: boolean): string;
+  heading(site: string): string; adsHeading: string; lead(gpu: boolean, mobile?: boolean): string; plain(gpu: boolean, mobile?: boolean): string;
+  rule(key: DeviceRule[0], v: Record<string, number>): string; onlyCharging: string; onlyWifi: string;
   builds(what: string, where: string): string; gives(where: string): string; helps(what: string, sites: string, where: string): string;
   market: string; exchange: string; math: string; or: string;
   points(cap: number, device: string, mb: number): string[];
@@ -266,8 +279,17 @@ interface Words {
 const EN: Words = {
   heading: s => `Support ${s} without ads?`,
   adsHeading: 'Lend compute instead of seeing ads?',
-  lead: gpu => `Instead of showing you ads, this site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
-  plain: gpu => `This site can borrow a small slice of your computer's ${gpu ? 'graphics chip' : 'processor'} while you read.`,
+  lead: (gpu, mobile) => `Instead of showing you ads, this site can borrow a small slice of your ${mobile ? "device's" : "computer's"} ${gpu ? 'graphics chip' : 'processor'} while you read.`,
+  plain: (gpu, mobile) => `This site can borrow a small slice of your ${mobile ? "device's" : "computer's"} ${gpu ? 'graphics chip' : 'processor'} while you read.`,
+  rule: (k, v) => ({
+    battery: `On battery it uses at most ${v.cap}% and stops when the charge falls below ${v.level}%.`,
+    batteryOff: 'It pauses while this computer runs on battery.',
+    mobileBattery: `On this phone or tablet it stops when the battery falls below ${v.level}%.`,
+    mobileCharging: 'On this phone or tablet it works only while the device is charging.',
+    mobileData: `On mobile data it downloads at most ${v.mb} MB per model.`,
+    mobileDataOff: 'It pauses on mobile data.'
+  })[k],
+  onlyCharging: 'Only while charging', onlyWifi: 'Only on Wi-Fi',
   builds: (what, where) => `It does this site's own AI work: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
   gives: where => `This site gives that slice to ${where}.`,
   helps: (what, sites, where) => `It does AI work for ${sites}: <b>${what}</b>.${where ? ` When this site has nothing to do, the same slice helps ${where}.` : ''}`,
@@ -304,6 +326,9 @@ function visitorLang(): string {
   return 'en';
 }
 
+/** What the banner says about the device: a phone or tablet, and its battery and mobile-data rules. */
+export interface DeviceAbout { rules: DeviceRule[]; mobile: boolean }
+
 /** A translation file: plain strings with {placeholders}; no markup (everything is escaped). */
 interface WordsFile {
   heading: string; adsHeading: string; leadGpu: string; leadCpu: string; plainGpu?: string; plainCpu?: string; builds: string; buildsWhere: string; gives: string; helps?: string;
@@ -311,6 +336,10 @@ interface WordsFile {
   yes: Record<YesLabel, string>; no: Record<NoLabel, string>;
   model: string; fine: string; privacy: string; pause: string; resume: string; stop: string; stopTitle: string; impact: string; impactTitle: string;
   manage: string; wipe: string; wipeConfirm: string; wiped: string; minimize?: string; limit?: string;
+  /** Phones and tablets ("your device's graphics chip"). */
+  leadMobile?: string; plainMobile?: string;
+  /** Battery and mobile-data lines ({cap}, {level}, {mb}) and the meter's two device choices. */
+  rules?: Partial<Record<DeviceRule[0], string>>; onlyCharging?: string; onlyWifi?: string;
 }
 
 /** Fills {name} placeholders of an escaped template with values (already escaped by the caller, as for English). */
@@ -320,8 +349,10 @@ export function fromFile(f: WordsFile): Words {
   const e = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, esc(v)]));
   return {
     heading: site => fill(f.heading, { site }), adsHeading: esc(f.adsHeading),
-    lead: gpu => esc(gpu ? f.leadGpu : f.leadCpu),
-    plain: gpu => { const p = gpu ? f.plainGpu : f.plainCpu; return p ? esc(p) : EN.plain(gpu); },
+    lead: (gpu, mobile) => mobile && gpu ? (f.leadMobile ? esc(f.leadMobile) : EN.lead(gpu, mobile)) : esc(gpu ? f.leadGpu : f.leadCpu),
+    plain: (gpu, mobile) => { const p = mobile && gpu ? f.plainMobile : gpu ? f.plainGpu : f.plainCpu; return p ? esc(p) : EN.plain(gpu, mobile); },
+    rule: (k, v) => { const r = f.rules?.[k]; return r ? fill(r, v) : EN.rule(k, v); },
+    onlyCharging: esc(f.onlyCharging ?? EN.onlyCharging), onlyWifi: esc(f.onlyWifi ?? EN.onlyWifi),
     builds: (what, where) => fill(f.builds, { what: `<b>${what}</b>` }) + (where ? ' ' + fill(f.buildsWhere, { where }) : ''),
     gives: where => fill(f.gives, { where }),
     helps: (what, sites, where) => f.helps ? fill(f.helps, { what: `<b>${what}</b>`, sites }) + (where ? ' ' + fill(f.buildsWhere, { where }) : '') : EN.helps(what, sites, where),

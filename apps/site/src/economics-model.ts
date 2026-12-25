@@ -65,7 +65,7 @@ export interface Result {
 
 export function compare(i: Inputs): Result {
   const views = i.visits * i.pages;
-  // Readers who lend: desktop visits whose browser has WebGPU and whose reader accepts (phones are left out by default).
+  // Readers who lend: desktop visits whose browser has WebGPU and whose reader accepts (phones and tablets lend too, but are not counted until their speed is measured).
   const lenders = i.visits * clamp01(i.desktop) * clamp01(i.webgpu) * clamp01(i.consent);
   const lendShare = i.visits > 0 ? lenders / i.visits : 0;
   const lendingHours = lenders * i.minutes / 60;

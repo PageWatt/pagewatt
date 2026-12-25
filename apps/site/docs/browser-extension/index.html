@@ -37,7 +37,7 @@
 <tr><td>Lend on every website</td><td>Websites that use PageWatt run tasks without showing a request, within the kinds of work and the GPU limit selected in the extension. A lower limit set by the website still applies.</td></tr>
 <tr><td>Do not ask</td><td>No request is shown. Websites where lending was already accepted are not affected.</td></tr>
 </table></div>
-<p>The other rules of the <a href="/docs/consent/">consent banner and meter</a> do not change. The meter is visible on each page, work stops when the page is hidden, and phones and tablets do not take part. A website on which <strong>Stop</strong> was pressed does not start again by itself. When the choice is withdrawn in the extension, work stops at once on every open page where it was based on that choice.</p>
+<p>The other rules of the <a href="/docs/consent/">consent banner and meter</a> do not change. The meter is visible on each page, work stops when the page is hidden, and the limits for laptops on battery apply (see <a href="/docs/devices/">Phones, tablets and laptops</a>). The extension exists only for computers, so on phones and tablets each website asks on its own. A website on which <strong>Stop</strong> was pressed does not start again by itself. When the choice is withdrawn in the extension, work stops at once on every open page where it was based on that choice.</p>
 <h2>Shared models</h2>
 <p>The extension downloads model files from Hugging Face at the exact version named by a job, and keeps a file only if its SHA-256 hash is the expected one. The page checks the hash again before using the file. The extension stores these files but does not run them. The space used is limited to 2 GB by default, and the files that have not been used for the longest time are deleted first. The AI runtimes, about 22 MB, are still stored separately for each website.</p>
 <h2 id="install">Installation</h2>
@@ -63,7 +63,7 @@
 <h2>Building from source</h2>
 <p>The <a href="https://github.com/PageWatt/pagewatt/tree/main/apps/extension">source code</a> is built with <code>pnpm --filter @pagewatt/extension run build</code>. The folder <code>apps/extension/dist</code> can then be loaded as described above. It has the same identifier as the published package. A site that uses another build adds its identifier to the script tag of the runner, as <code>data-extension="identifier"</code>.</p>
 </article>
-<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/consent/"><small>Previous</small>Consent banner and meter</a><a class="next" href="/docs/banner/"><small>Next</small>Banner customization</a></nav>
+<nav class="pager" aria-label="Previous and next"><a class="prev" href="/docs/devices/"><small>Previous</small>Phones, tablets and laptops</a><a class="next" href="/docs/banner/"><small>Next</small>Banner customization</a></nav>
 </main>
 <aside class="toc" data-toc aria-label="On this page"></aside>
 </div>

@@ -1,6 +1,6 @@
 // /economics/: what PageWatt brings a website, in the cases where it fits (a site without ads; the visitors who block a
 // site's ads; a site's own AI work), and the full comparison with advertising. Only visits from computers are counted:
-// PageWatt leaves phones out by default, so the comparison is made on the visits where it can run. Every figure is
+// phones and tablets lend since 25 Dec 2026 but their speed is not measured yet, so the figures are a lower bound. Every figure is
 // recomputed from the inputs on the page (economics-model.ts); the market price is read live from api.pagewatt.com until
 // the reader changes it.
 import { compare, DEFAULTS, type Inputs, type OwnWork } from './economics-model.ts';

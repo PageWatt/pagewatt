@@ -42,7 +42,7 @@
             <tr><td>GPU</td><td>At most 30% by default, and only while the tab is open and visible. Work pauses when the reader changes tabs.</td></tr>
             <tr><td>CPU</td><td>Used only if the browser does not support WebGPU, and limited to 30%.</td></tr>
             <tr><td>Download</td><td>The AI model is downloaded once per site, because browsers keep a separate cache for each site. The banner states the size, which is about 90 MB for search. The default limit is 320 MB per model.</td></tr>
-            <tr><td>Battery</td><td>The work uses power. Phones are excluded by default.</td></tr>
+            <tr><td>Battery</td><td>The work uses power. A laptop on battery uses at most 15% and stops below 30% charge; a phone or tablet uses at most 10% and, on battery, stops below 50% charge. The meter offers "Only while charging".</td></tr>
             <tr><td>Noise</td><td>Sustained CPU work can make a fan audible. Both GPU and CPU use are limited to 30%.</td></tr>
             <tr><td>Personal data</td><td>None is collected. The browser is identified by a random key stored on the device, and PageWatt's servers receive only a hash of it.</td></tr>
           </tbody>
@@ -58,7 +58,7 @@
         <li><b>Consent per site.</b> The answer applies only to the site where it was given. A refusal is remembered until the reader changes it.</li>
         <li><b>Scope of consent.</b> The banner names the site's own jobs and, if the site allows it, work for other sites or buyers. Consent covers only what was named, and the reader is asked again before anything else runs.</li>
         <li><b>Pause and stop.</b> Both buttons are on the meter. After Stop, the site does not ask again.</li>
-        <li><b>Visibility.</b> Work runs only in a visible tab. It does not run on a phone unless the reader enables it.</li>
+        <li><b>Visibility.</b> Work runs only in a visible tab. On phones and tablets it uses at most 10% of the GPU by default, slows down when the device gets warm, and downloads at most 50 MB per AI model on mobile data (see <a href="/docs/devices/">Phones, tablets and laptops</a>).</li>
         <li><b>Contribution page.</b> The page is private by default. A public link can be made private again by anyone who holds one of its keys.</li>
       </ul>
     </div>

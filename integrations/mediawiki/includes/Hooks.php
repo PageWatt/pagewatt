@@ -85,6 +85,12 @@ class Hooks {
 			'data-site' => $config->get( 'PageWattSiteId' ),
 			'data-name' => $config->get( 'Sitename' ),
 			'data-cap' => (string)$cap,
+			// Devices (pagewatt.com/docs/devices/): computers on battery, phones and tablets, mobile data.
+			'data-cap-battery' => (string)max( 5, min( 100, (int)$config->get( 'PageWattCapBattery' ) ) ),
+			'data-battery' => $config->get( 'PageWattBattery' ) ? 'on' : 'off',
+			'data-mobile' => in_array( $config->get( 'PageWattMobile' ), [ 'on', 'charging', 'off' ], true ) ? $config->get( 'PageWattMobile' ) : 'on',
+			'data-cap-mobile' => (string)max( 5, min( 30, (int)$config->get( 'PageWattCapMobile' ) ) ),
+			'data-mobile-data' => $config->get( 'PageWattMobileData' ) ? 'on' : 'off',
 			'data-api' => rtrim( $config->get( 'PageWattApi' ), '/' ),
 			'defer' => true,
 		] ) );

@@ -4,7 +4,7 @@ Tags: search, semantic search, ai, webgpu, privacy
 Requires at least: 6.3
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: Apache-2.0
 License URI: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -43,6 +43,10 @@ These servers receive the IP address of the reader, as any web server does. Term
 
 No. The script shows a request, and computation starts only after the reader accepts. The choice can be changed at any time.
 
+= Does it run on phones and tablets? =
+
+Yes, by default, with at most 10% of the GPU and only on devices with WebGPU. On battery, work stops when the charge falls below 50%, and on mobile data each AI model may download at most 50 MB. A computer on battery uses at most 15%. Each of these can be changed in the settings, and a reader can choose "Only while charging" or "Only on Wi-Fi" in the meter. When a browser cannot report the battery or the connection, work runs.
+
 = Does it work with a page cache? =
 
 Yes. The script tag is the same for every visitor.
@@ -52,6 +56,9 @@ Yes. The script tag is the same for every visitor.
 No. PageWatt processes only content that anyone can read.
 
 == Changelog ==
+
+= 0.2.0 =
+* Settings for computers on battery, phones and tablets, and mobile data. Phones and tablets lend at most 10% by default.
 
 = 0.1.0 =
 * First version.

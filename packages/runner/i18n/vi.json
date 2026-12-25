@@ -46,5 +46,17 @@
  "wipeConfirm": "Dừng PageWatt và xóa mọi thứ nó đã lưu trong trình duyệt này cho trang này (lựa chọn của bạn, khóa người đóng góp ngẫu nhiên, các mô hình AI đã tải)? Các trang khác vẫn giữ bản sao của họ cho đến khi bạn xóa ở đó.",
  "wiped": "PageWatt đã dừng và dữ liệu của nó cho trang này đã bị xóa.",
  "minimize": "Thu nhỏ",
- "limit": "Giới hạn của bạn"
+ "limit": "Giới hạn của bạn",
+ "leadMobile": "Thay vì hiển thị quảng cáo, trang này có thể mượn một phần nhỏ chip đồ họa của thiết bị của bạn trong lúc bạn đọc.",
+ "plainMobile": "Trang này có thể mượn một phần nhỏ chip đồ họa của thiết bị của bạn trong lúc bạn đọc.",
+ "rules": {
+  "battery": "Khi dùng pin, nó dùng tối đa {cap}% và dừng khi pin xuống dưới {level}%.",
+  "batteryOff": "Nó tạm dừng khi máy tính này chạy bằng pin.",
+  "mobileBattery": "Trên điện thoại hoặc máy tính bảng này, nó dừng khi pin xuống dưới {level}%.",
+  "mobileCharging": "Trên điện thoại hoặc máy tính bảng này, nó chỉ chạy khi thiết bị đang sạc.",
+  "mobileData": "Khi dùng dữ liệu di động, nó tải tối đa {mb} MB cho mỗi mô hình.",
+  "mobileDataOff": "Nó tạm dừng khi dùng dữ liệu di động."
+ },
+ "onlyCharging": "Chỉ khi đang sạc",
+ "onlyWifi": "Chỉ khi dùng Wi-Fi"
 }
