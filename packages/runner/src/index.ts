@@ -118,10 +118,15 @@ const consentScope = (answer: string | null): Set<Scope> | null =>
  * A lease is ~5 s of work; it runs in about 4 sandbox calls, so pause, hidden tab and the cap
  * take effect within a second or two.
  */
-const CALLS_PER_LEASE = 4;
 const MAX_CHUNK = 8;
-/** Work waits while the reader scrolls or touches the page, and for this long after: on phones and laptops the GPU
- *  that runs the work also draws the page, and a burst of work during a scroll makes the page freeze, then jump. */
+/**
+ * Smooth pages (SPEC §11). On phones and most laptops the GPU that runs the work also draws the page, and a long
+ * burst of work during a scroll makes the page freeze, then jump. Each call to the GPU is therefore sized from the
+ * measured speed to last about BURST_MS (BURST_IDLE_MS on computers while the reader is not interacting), then the
+ * cap's rest follows. A task too long to fit in a short burst (a transcription window, a generated text) waits until
+ * the reader has not scrolled, touched or typed for QUIET_AFTER_INPUT_MS.
+ */
+const BURST_MS = 30, BURST_IDLE_MS = 80;
 const QUIET_AFTER_INPUT_MS = 1500;
 /**
  * A task that takes longer than this (seconds of work, like the platform's lease) is stopped, and the
@@ -209,9 +214,24 @@ export class Runner {
     for (const type of ['scroll', 'wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) addEventListener(type, busy, { passive: true, capture: true });
   }
 
+  private get interacting() { return performance.now() < this.inputUntil; }
+
   /** Waits while the reader interacts with the page. */
   private async quiet() {
-    while (this.canWork && performance.now() < this.inputUntil) await sleep(Math.max(50, this.inputUntil - performance.now()));
+    while (this.canWork && this.interacting) await sleep(Math.max(50, this.inputUntil - performance.now()));
+  }
+
+  /**
+   * How many tasks the next GPU call takes: as many as fit in one short burst at the measured speed (tasks per busy
+   * second), at least one. Returns 0 when one task is too long for a short burst while the reader interacts.
+   */
+  private burst(rateKey: string, left: number): number {
+    const rate = (JSON.parse(store.get('rates') ?? '{}') as Record<string, number>)[rateKey];
+    const ms = this.device.mobile || this.interacting ? BURST_MS : BURST_IDLE_MS;
+    if (!rate) return this.interacting ? 0 : 1; // unknown speed: one task, while the reader is still
+    const n = Math.floor(rate * ms / 1000);
+    if (n < 1) return this.interacting ? 0 : 1;
+    return Math.min(n, MAX_CHUNK, left);
   }
 
   constructor(private opt: RunnerOptions) {
@@ -555,18 +575,20 @@ export class Runner {
     const results: SubmitRequest['results'] = [];
     let busy = 0;
     const rateKey = leaseRateKey(job.model.sha256, backend);
-    // Phones and tablets: one task per call, so that each burst of GPU work stays short and the page keeps scrolling smoothly.
-    const size = this.device.mobile ? 1 : Math.min(MAX_CHUNK, Math.ceil(tasks.length / CALLS_PER_LEASE));
     this.watchInput();
-    for (let i = 0; i < tasks.length; i += size) {
+    for (let i = 0; i < tasks.length;) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
+      // Short bursts keep the page smooth (see BURST_MS); a task too long for one waits for the reader to pause.
+      const size = this.burst(rateKey, tasks.length - i);
+      if (!size) { await this.quiet(); continue; }
       const chunk = tasks.slice(i, i + size);
+      i += size;
       const doing = level === 'private-fleet' ? `Private work for your organization: ${describeJob(job)}` : lease.mode === 'exchange' ? `Helping another site: ${describeJob(job)}`
         : lease.mode === 'market' ? `Working for a buyer: ${describeJob(job)}` : lease.mode === 'math' ? 'Donated to math research: testing possible factors of Mersenne numbers for GIMPS' : `Working: ${describeJob(job)}`;
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · this site may be paid' : lease.mode === 'math' ? ' · nobody is paid' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
-      await this.quiet();
+      if (this.burst(rateKey, size) === 0) await this.quiet(); // the reader started scrolling while inputs were prepared
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const t0 = performance.now();
       if (this.round.busy) this.use = this.round.busy * 1000 / (t0 - this.round.at);
@@ -587,7 +609,7 @@ export class Runner {
         results.push({ id, output: fleet && level === 'private-fleet' ? await fleet.output(job, id, o.output) : o.output });
       }
       this.learnRate(rateKey, chunk.length / Math.max(r.busySeconds, 0.001));
-      if (this.device.mobile && r.busySeconds > 0.05) await this.heatGuard(rateKey, chunk.length / r.busySeconds);
+      if (this.device.mobile && r.busySeconds > 0.01) await this.heatGuard(rateKey, chunk.length / r.busySeconds);
       // The cap: rest so that work is at most cap% of the time.
       if (this.canWork) {
         this.status('resting', `Resting (${cap}% cap)`, this.doneText(this.done + results.length), false);
