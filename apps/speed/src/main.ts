@@ -43,7 +43,7 @@ function animate() {
 requestAnimationFrame(animate);
 
 interface Point { t: number; units: number; busy: number }
-let result: null | { cls: Cls; os: string; browser: string; gpu: string; f16: boolean; speed: number; sustained: number; seconds: number } = null;
+let result: null | { at: number; cls: Cls; os: string; browser: string; gpu: string; f16: boolean; speed: number; sustained: number; seconds: number } = null;
 
 async function start() {
   const start = btn('start');
@@ -107,7 +107,8 @@ async function start() {
   const firstMin = points.filter(p => p.t <= 60_000), lastMin = points.filter(p => p.t >= points.at(-1)!.t - 60_000);
   const speed = rate(firstMin.length ? firstMin : points), sustained = rate(lastMin);
   target = sustained;
-  result = { ...d, gpu, f16, speed, sustained, seconds };
+  result = { at: Date.now(), ...d, gpu, f16, speed, sustained, seconds };
+  keep(result, false);
   status(stopped || (hiddenMs > 5000 ? `Done. The tab was hidden for ${Math.round(hiddenMs / 1000)} seconds; browsers may slow down hidden tabs, especially on phones.` : 'Done.'));
   $('first').textContent = `${fmt(speed)}×`;
   $('last').textContent = `${fmt(sustained)}×${sustained < speed * 0.85 ? ' (slower when warm)' : ''}`;
@@ -125,6 +126,7 @@ async function send() {
   btn('send').disabled = true;
   const r = await fetch(`${API}/v1/speed`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ class: result.cls, os: result.os, browser: result.browser, gpu: result.gpu, f16: result.f16, speed: result.speed, sustained: result.sustained, seconds: result.seconds }) }).catch(() => null);
   $('sent').textContent = r?.ok ? 'Sent. Thank you.' : `Not sent${r ? ` (${(await r.json().catch(() => ({}))).error ?? r.status})` : ''}.`;
+  if (r?.ok) keep(result, true);
   if (!r?.ok) btn('send').disabled = false;
 }
 
@@ -134,20 +136,29 @@ function copy() {
   void navigator.clipboard.writeText(text).then(() => { $('sent').textContent = 'Copied.'; });
 }
 
-async function summary() {
-  const s = await fetch(`${API}/v1/speed`).then(r => r.ok ? r.json() : null).catch(() => null) as null | { results: number; classes: Array<{ class: string; results: number; speed: number | null; sustained: number | null }>; gpus: Array<{ gpu: string; class: string; results: number; speed: number | null; sustained: number | null }> };
-  const el = $('summary');
-  if (!s) { el.innerHTML = '<p class="muted small">The results are unavailable right now.</p>'; return; }
-  if (!s.results) { el.innerHTML = '<p class="muted small">No result has been sent yet.</p>'; return; }
+/** This browser's own results, kept in localStorage only: they are never listed publicly. */
+const KEY = 'pagewatt-speed-results';
+type Saved = { at: number; speed: number; sustained: number; seconds: number; gpu: string; sent: boolean };
+const saved = (): Saved[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Saved[]; } catch { return []; } };
+function keep(r: NonNullable<typeof result>, sent: boolean) {
+  const list = saved();
+  const last = list[0];
+  if (last && last.at === r.at) last.sent = last.sent || sent; else list.unshift({ at: r.at, speed: r.speed, sustained: r.sustained, seconds: r.seconds, gpu: r.gpu, sent });
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 50))); } catch { /* storage full or blocked: nothing kept */ }
+  summary();
+}
+
+function summary() {
+  const el = $('summary'), list = saved();
+  if (!list.length) { el.innerHTML = '<p class="muted small">No test has been run in this browser yet.</p>'; return; }
   const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-  const x = (v: number | null) => v === null ? '–' : `${fmt(v)}×`;
-  const table = (head: string[], rows: string[][]) => `<div class="table-wrap"><table><thead><tr>${head.map((h, k) => `<th${k ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${k ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  el.innerHTML = `<p class="small muted">Medians of ${s.results.toLocaleString('en-US')} results.</p>`
-    + table(['Device', 'Results', 'First minute', 'Last minute'], s.classes.filter(c => c.results).map(c => [CLASS_NAMES[c.class] ?? c.class, String(c.results), x(c.speed), x(c.sustained)]))
-    + table(['Graphics processor', 'Results', 'First minute', 'Last minute'], s.gpus.map(g => [`${esc(g.gpu)} <span class="muted">(${(CLASS_NAMES[g.class] ?? g.class).toLowerCase()})</span>`, String(g.results), x(g.speed), x(g.sustained)]));
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Date</th><th class="num">First minute</th><th class="num">Last minute</th><th class="num">Length</th><th>Sent</th></tr></thead><tbody>${list.map(r =>
+    `<tr><td>${new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}<br><span class="muted small">${esc(r.gpu)}</span></td><td class="num">${fmt(r.speed)}×</td><td class="num">${fmt(r.sustained)}×</td><td class="num">${Math.round(r.seconds)} s</td><td>${r.sent ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small"><button data-a="forget">Delete these results from this browser</button></p>`;
+  el.querySelector<HTMLButtonElement>('[data-a="forget"]')!.onclick = () => { localStorage.removeItem(KEY); summary(); };
 }
 
 btn('start').addEventListener('click', () => void start());
 btn('send').addEventListener('click', () => void send());
 btn('copy').addEventListener('click', copy);
-void summary();
+summary();

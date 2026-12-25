@@ -1,7 +1,8 @@
 // The speed test (bench.pagewatt.com): a visitor measures their GPU on the embed model and may send the result.
 // Nothing identifies the sender: device class, OS and browser names, the GPU as WebGPU names it, and two speeds.
-//   POST /v1/speed   {class, os, browser, gpu, f16, speed, sustained, seconds}
-//   GET  /v1/speed   medians per device class and per GPU (cached 10 minutes)
+//   POST /v1/speed         {class, os, browser, gpu, f16, speed, sustained, seconds}
+//   GET  /v1/admin/speed   medians per device class and per GPU, and the latest results (admin console only;
+//                          each visitor sees only the results kept in their own browser)
 
 import type { Db } from './db.ts';
 import { body, fail, json } from './http.ts';
@@ -15,8 +16,7 @@ const text = (v: unknown, max: number) => typeof v === 'string' ? v.replace(/[^\
 const num = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
 
 export async function speedRoute(req: Request, db: Db, now = Date.now()): Promise<Response> {
-  if (req.method === 'GET') return json(await speedSummary(db), 200, { 'cache-control': 'public, max-age=600' });
-  if (req.method !== 'POST') return fail(405, 'GET or POST');
+  if (req.method !== 'POST') return fail(405, 'POST only');
   const r = await body<Record<string, unknown>>(req);
   const cls = CLASSES.find(c => c === r?.class);
   const speed = num(r?.speed, 0.001, 100), sustained = num(r?.sustained, 0.001, 100), seconds = num(r?.seconds, 20, 3600);
@@ -39,6 +39,7 @@ export interface SpeedSummary {
   results: number;
   classes: Array<{ class: string; results: number; speed: number | null; sustained: number | null }>;
   gpus: Array<{ gpu: string; class: string; results: number; speed: number | null; sustained: number | null }>;
+  latest: Array<{ created: number; class: string; os: string; browser: string; gpu: string; f16: number; speed: number; sustained: number; seconds: number }>;
 }
 
 export async function speedSummary(db: Db): Promise<SpeedSummary> {
@@ -54,6 +55,7 @@ export async function speedSummary(db: Db): Promise<SpeedSummary> {
     results: rows.length,
     classes: CLASSES.map(c => ({ class: c, ...sum(rows.filter(r => r.class === c)) })),
     gpus: [...group(r => `${r.class}|${r.gpu}`).entries()].map(([k, rs]) => ({ gpu: k.split('|')[1]!, class: k.split('|')[0]!, ...sum(rs) }))
-      .sort((a, b) => b.results - a.results).slice(0, 40)
+      .sort((a, b) => b.results - a.results).slice(0, 40),
+    latest: await db.all<SpeedSummary['latest'][number]>('SELECT created, class, os, browser, gpu, f16, speed, sustained, seconds FROM speed_results ORDER BY created DESC LIMIT 200').catch(() => [])
   };
 }

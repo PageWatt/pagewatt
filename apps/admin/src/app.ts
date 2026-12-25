@@ -236,11 +236,12 @@ const ICONS: Record<string, string> = {
   alerts: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
   messages: '<path d="M3 6h18v12H3z"/><path d="M3 7l9 7 9-7"/>',
   audit: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/>',
-  history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>'
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>',
+  speed: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>'
 };
 const NAV: Array<[string, Array<[string, string]>]> = [
   ['Monitor', [['overview', 'Overview'], ['growth', 'Growth'], ['network', 'Network'], ['work', 'Work & quality'], ['market', 'Market'], ['money', 'Money']]],
-  ['Directory', [['users', 'Users'], ['orgs', 'Organizations'], ['devices', 'Devices'], ['sites', 'Websites'], ['demos', 'Demo sites']]],
+  ['Directory', [['users', 'Users'], ['orgs', 'Organizations'], ['devices', 'Devices'], ['speed', 'Speed tests'], ['sites', 'Websites'], ['demos', 'Demo sites']]],
   ['Operate', [['review', 'Review queue'], ['messages', 'Messages'], ['controls', 'Controls'], ['alerts', 'Alerts']]],
   ['Records', [['audit', 'Audit log'], ['history', 'History']]]
 ];
@@ -318,6 +319,7 @@ async function route() {
     else if (p === 'money') await moneyPage();
     else if (p === 'review') await reviewPage();
     else if (p === 'messages') await messagesPage();
+    else if (p === 'speed') await speedPage();
     else if (p === 'sites' && arg) await sitePage(decodeURIComponent(arg));
     else if (p === 'sites') await listPage('sites');
     else if (p === 'demos') await demosPage();
@@ -978,6 +980,18 @@ async function alertsPage() {
   $app.innerHTML = `${head('Alerts', 'Computed when you open this page: switches, review queue, market activity, receipts, ledger balance and verification on the busiest sites. These alerts are not emailed. The monthly budget, and new accounts, websites and first orders, are.', { at: a.at })}
     ${panel(`${(a.alerts as Any[]).length} alert${(a.alerts as Any[]).length === 1 ? '' : 's'}`, (a.alerts as Any[]).length ? (a.alerts as Any[]).map(alertRow).join('') : empty('All clear', 'Nothing needs attention.'), { flush: true,
       foot: 'Verification alerts use the queue health read on Work & quality (at most every 10 minutes): open it to refresh them.' })}`;
+}
+
+// ---- Speed tests (bench.pagewatt.com, platform speed.ts) ----
+
+async function speedPage() {
+  const s = await api('GET', '/speed') as { results: number; classes: Any[]; gpus: Any[]; latest: Any[] };
+  const x = (v: number | null) => v == null ? '–' : `${v.toFixed(2)}×`;
+  const name: Record<string, string> = { computer: 'Computer', phone: 'Phone', tablet: 'Tablet' };
+  $app.innerHTML = `${head('Speed tests', 'Results sent from the GPU speed test at <a href="https://bench.pagewatt.com/" target="_blank" rel="noopener">bench.pagewatt.com</a>, as a multiple of the reference laptop at full GPU (first and last minute). Only this console lists them; each visitor sees the results kept in their own browser.', { at: Date.now() })}
+    ${panel('By device type', table(['Device', 'Results', 'First minute (median)', 'Last minute (median)'], s.classes.map(c => [esc(name[c.class] ?? c.class), String(c.results), x(c.speed), x(c.sustained)]), ['No result']), { flush: true })}
+    ${panel('By graphics processor', table(['GPU', 'Device', 'Results', 'First minute', 'Last minute'], s.gpus.map(g => [esc(g.gpu), esc(name[g.class] ?? g.class), String(g.results), x(g.speed), x(g.sustained)]), ['No result']), { flush: true })}
+    ${panel('Latest results', table(['Sent', 'Device', 'System', 'GPU', 'First minute', 'Last minute', 'Length'], s.latest.map(r => [when(r.created), esc(name[r.class] ?? r.class), esc(`${r.os}, ${r.browser}`), esc(r.gpu) + (r.f16 ? ' <span class="sub">shader-f16</span>' : ''), x(r.speed), x(r.sustained), `${Math.round(r.seconds / 60 * 10) / 10} min`]), ['No result']), { flush: true })}`;
 }
 
 // ---- Private requests (contact.ts) ----

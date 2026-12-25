@@ -35,6 +35,7 @@ import { AdminLists, LISTS, type ListName } from './admin-lists.ts';
 import { AdminDb, addDays, dayOf, toCsv } from './admin-db.ts';
 import { buyRoutes } from './buy.ts';
 import { contactAdmin, openMessages } from './contact.ts';
+import { speedSummary } from './speed.ts';
 import { d1 } from './db.ts';
 import { Direct } from './direct.ts';
 import { isDirect } from './direct-routes.ts';
@@ -197,6 +198,7 @@ export async function adminRoutes(req: Request, env: Env, parts: string[]): Prom
 
   if (req.method === 'GET') {
     if (what === 'contact' && !p3) return contactAdmin(req, env, d1(env.DB), parts, {}, async () => {});
+    if (what === 'speed' && !p3) return json(await speedSummary(d1(env.DB)));
     if (what === 'house' && !p3) return houseRoutes(req, env, d1(env.DB), parts, {}, async () => {});
     if (what === 'overview' && !p3) {
       const [today, contributors, sw, book, paused, review] = await Promise.all([
