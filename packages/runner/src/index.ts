@@ -120,6 +120,9 @@ const consentScope = (answer: string | null): Set<Scope> | null =>
  */
 const CALLS_PER_LEASE = 4;
 const MAX_CHUNK = 8;
+/** Work waits while the reader scrolls or touches the page, and for this long after: on phones and laptops the GPU
+ *  that runs the work also draws the page, and a burst of work during a scroll makes the page freeze, then jump. */
+const QUIET_AFTER_INPUT_MS = 1500;
 /**
  * A task that takes longer than this (seconds of work, like the platform's lease) is stopped, and the
  * model's rate is recorded as that slow: the platform then never gives this device that model again
@@ -194,6 +197,22 @@ export class Runner {
   private power: Power | null = null;
   private extCap = 100;
   private heat = 1;
+  /** Until when work waits because the reader is scrolling or touching the page (performance.now() time). */
+  private inputUntil = 0;
+  private watchingInput = false;
+
+  /** Listens (passively) for scrolling and touches, so that work never competes with them for the GPU. */
+  private watchInput() {
+    if (this.watchingInput || typeof addEventListener !== 'function') return;
+    this.watchingInput = true;
+    const busy = () => { this.inputUntil = performance.now() + QUIET_AFTER_INPUT_MS; };
+    for (const type of ['scroll', 'wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) addEventListener(type, busy, { passive: true, capture: true });
+  }
+
+  /** Waits while the reader interacts with the page. */
+  private async quiet() {
+    while (this.canWork && performance.now() < this.inputUntil) await sleep(Math.max(50, this.inputUntil - performance.now()));
+  }
 
   constructor(private opt: RunnerOptions) {
     this.policy = opt.devices ?? null;
@@ -536,7 +555,9 @@ export class Runner {
     const results: SubmitRequest['results'] = [];
     let busy = 0;
     const rateKey = leaseRateKey(job.model.sha256, backend);
-    const size = Math.min(MAX_CHUNK, Math.ceil(tasks.length / CALLS_PER_LEASE));
+    // Phones and tablets: one task per call, so that each burst of GPU work stays short and the page keeps scrolling smoothly.
+    const size = this.device.mobile ? 1 : Math.min(MAX_CHUNK, Math.ceil(tasks.length / CALLS_PER_LEASE));
+    this.watchInput();
     for (let i = 0; i < tasks.length; i += size) {
       if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const chunk = tasks.slice(i, i + size);
@@ -545,6 +566,8 @@ export class Runner {
       const note = lease.mode === 'exchange' ? ' · earns this site credits' : lease.mode === 'market' ? ' · this site may be paid' : lease.mode === 'math' ? ' · nobody is paid' : '';
       this.status('working', doing, `Up to ${cap}% of your ${where}${note} · ${this.done} tasks done`, true);
       const inputs = await Promise.all(chunk.map(t => this.prepare(job, t.input)));
+      await this.quiet();
+      if (!this.canWork || Date.now() > lease.expires - 15_000) break;
       const t0 = performance.now();
       if (this.round.busy) this.use = this.round.busy * 1000 / (t0 - this.round.at);
       this.round = { at: t0, busy: 0 };
