@@ -71,6 +71,9 @@ export function start() {
     set('freeSold', usd(a.sold));
     set('freeSoldNote', `${num(a.soldHours, 1)} reference hours, or ${num(a.credits)} credits through the exchange.`);
     set('freeLenders', num(a.lenders));
+    // Phones and tablets: their speed is an estimate (0.25× to 1× the reference GPU) until measured in the bench.
+    const lo = compare({ ...i, mobileSpeed: 0.25 }).all.total, hi = compare({ ...i, mobileSpeed: 1 }).all.total;
+    set('mobileRange', lendersOf(i).mobile > 0 ? `Over that range, PageWatt's monthly total for a site without ads would be between ${usd(lo)} and ${usd(hi)} with the other values above, against ${usd(a.total)} at the speed entered.` : '');
     set('freeLendersNote', `${num(r.lendShare * 100, 1)}% of visits: with WebGPU, and whose reader agrees. ${num(lendersOf(i).mobile)} of them on phones and tablets.`);
 
     // A site with ads: only the visitors who block them are offered PageWatt.
