@@ -88,20 +88,30 @@ function columns(f: Frame, title: string, series: Series[], format: (max: number
   return figure(f, title, say(all), legend, top, format(most), plot, note);
 }
 
+/**
+ * The average price of a period, weighted by the work done, over the hours with trades only: hours without a trade
+ * and work recorded at a price of zero are left out, so quiet hours do not pull it down. Null without any trade.
+ */
+export function tradedAverage(points: Array<Pick<Point, 'referenceSeconds' | 'usd'>>): number | null {
+  const traded = points.filter(p => p.referenceSeconds > 0 && p.usd > 0);
+  const seconds = traded.reduce((s, p) => s + p.referenceSeconds, 0);
+  return seconds > 0 ? traded.reduce((s, p) => s + p.usd, 0) / seconds * 3600 : null;
+}
+
 /** The highest, average and lowest price per period, each a line. A marker shows under the pointer, or for a single period. */
 function price(f: Frame): string {
   const pts = f.h.points, top = niceTop(Math.max(...pts.map(p => p.maxUsdPerHour))), last = pts.at(-1)!;
   const lines = [['Maximum', '--chart-2', (p: Point) => p.maxUsdPerHour], ['Minimum', '--chart-3', (p: Point) => p.minUsdPerHour], ['Average', '--chart-1', (p: Point) => p.usdPerHour]] as const;
   const shown = [lines[0], lines[2], lines[1]]; // from top to bottom; the average is drawn last, over the others
   const x = (p: Point) => (index(f, p) + .5) / f.n * 100, y = (v: number) => ((1 - v / top) * 100).toFixed(2);
-  const average = pts.reduce((s, p) => s + p.usd, 0) / pts.reduce((s, p) => s + p.referenceSeconds, 0) * 3600;
+  const average = tradedAverage(pts) ?? 0;
   const key = (color: string) => `<i class="key line-key" style="background:var(${color})"></i>`;
   const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${pts.length > 1 ? lines.map(([, color, v]) => `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(2)},${y(v(p))}`).join(' ')}" class="line" style="stroke:var(${color})"/>`).join('') : ''}
     <line x1="${x(last).toFixed(2)}" x2="100" y1="${y(last.usdPerHour)}" y2="${y(last.usdPerHour)}" class="proj"/></svg>`;
   const slots = pts.map(p => slot(f, p, lines.map(([, color, v]) => `<i class="dot${pts.length === 1 ? ' alone' : ''}" style="top:${y(v(p))}%;background:var(${color})"></i>`).join(''),
     shown.map(([name, color, v]) => `${key(color)}${name}: ${usd(v(p))}<br>`).join('') + `<small>${timeUnit(p.referenceSeconds)(p.referenceSeconds)} of work</small>`)).join('');
   return figure(f, 'Price per reference hour', `${usd(average)} on average`, `<ul class="chart-legend">${shown.map(([name, color]) => `<li>${key(color)}${name}</li>`).join('')}</ul>`,
-    top, v => usd(v), svg + slots, 'Prices of all markets in each period. The average is weighted by the work done.');
+    top, v => usd(v), svg + slots, 'Prices of all markets in each period. The average is weighted by the work done and counts only periods with trades.');
 }
 
 /**
@@ -109,8 +119,8 @@ function price(f: Frame): string {
  * fell) and the highest and lowest (the line). Periods from before candles were recorded show their range and average
  * in gray. A dashed line marks the price of the last completed lease. The scale starts near the lowest price shown.
  */
-function candleChart(h: MarketHistory, now: number): string {
-  const cs = h.candles!, step = h.candleSeconds! * 1000, last = h.lastUsdPerHour ?? null;
+function candleChart(h: MarketHistory, now: number, range: Range): string {
+  const cs = h.candles!, step = h.candleSeconds! * 1000, last = h.lastUsdPerHour ?? null, avg = tradedAverage(h.points);
   const f: Frame = { h, step, n: Math.max(1, Math.floor((now - h.from) / step) + 1) };
   const covered = (p: Point) => cs.some(c => c.at >= p.at && c.at < p.at + h.stepSeconds * 1000);
   const old = h.points.filter(p => !covered(p));
@@ -148,13 +158,13 @@ function candleChart(h: MarketHistory, now: number): string {
   const lastLine = last === null ? '' : `<i class="last-price" style="bottom:${pct(last)}%"><span>${usd(last)}</span></i>`;
   const ticks = [lo, (lo + hi) / 2, hi], dates = [0, 1, 2, 3].map(k => Math.round(k * (f.n - 1) / 3));
   const key = (cls: string) => `<i class="key candle-key ${cls}"></i>`;
-  return `<figure class="chart-box wide"><figcaption><h3>Price per reference hour</h3><span class="chart-total">${last === null ? '' : `Last ${usd(last)}`}</span></figcaption>
+  return `<figure class="chart-box wide"><figcaption><h3>Price per reference hour</h3><span class="chart-total">${[last === null ? '' : `Last ${usd(last)}`, avg === null ? '' : `average ${usd(avg)} ${RANGES[range][1]}`].filter(Boolean).join(' · ')}</span></figcaption>
     <ul class="chart-legend"><li>${key('up')}Rose</li><li>${key('down')}Fell</li><li>${key('none')}No trade</li><li>${key('last')}Last price</li>${old.length ? `<li>${key('range')}Before candles</li>` : ''}</ul>
     <div class="chart candles" aria-hidden="true">
       <div class="chart-y">${ticks.map(v => `<span style="top:${100 - y(v)}%">${usd(v)}</span>`).join('')}</div>
       <div class="chart-plot">${ticks.map(v => `<i class="rule" style="top:${100 - y(v)}%"></i>`).join('')}${ranges}${quiet.join('')}${candles}${lastLine}</div>
       <div class="chart-x">${dates.map((i, k) => `<span class="${k === 3 ? 'end' : k ? '' : 'start'}" style="left:${k === 3 ? 100 : k ? (i + .5) / f.n * 100 : 0}%">${when(f, h.from + i * step, false)}</span>`).join('')}</div>
-    </div><p class="small muted chart-note">${step < 3_600_000 ? `One candle per ${step / 60_000} minutes` : step < DAY ? `One candle per ${step / 3_600_000} hours` : step === DAY ? 'One candle per day' : 'One candle per period'}: the price of the first and last completed lease (body), the highest and lowest (line). Candles are recorded since 22 December 2026.</p></figure>`;
+    </div><p class="small muted chart-note">${step < 3_600_000 ? `One candle per ${step / 60_000} minutes` : step < DAY ? `One candle per ${step / 3_600_000} hours` : step === DAY ? 'One candle per day' : 'One candle per period'}: the price of the first and last completed lease (body), the highest and lowest (line). The average is weighted by the work done and counts only the hours with trades. Candles are recorded since 22 December 2026.</p></figure>`;
 }
 
 function charts(h: MarketHistory, range: Range, now = Date.now()): string {
@@ -165,7 +175,7 @@ function charts(h: MarketHistory, range: Range, now = Date.now()): string {
   const byTask: Series[] = [...TASKS.map(([id, name], i) => ({ name, color: `--chart-${i + 1}`, value: (p: Point) => p.tasks[id] ?? 0 })), { name: 'Other', color: '--pw-text-muted', value: other }];
   const byDevice: Series[] = [{ name: 'Connected computers', color: '--chart-7', value: p => p.computers }, { name: 'Readers of sites', color: '--chart-6', value: p => p.readers }];
   const time = (s: number) => (s > 0 ? timeUnit(s)(s) : '–'), used = [...byTask.filter(s => h.points.some(p => s.value(p) > 0)), ...byDevice];
-  return `<div class="chart-grid">${h.candles?.length ? candleChart(h, now) : price(f)}
+  return `<div class="chart-grid">${h.candles?.length ? candleChart(h, now, range) : price(f)}
     ${columns(f, 'Value of trades', [{ name: 'Value', color: '--pw-accent', value: p => p.usd }], () => money, 'Accepted work multiplied by its price.')}
     ${columns(f, 'Work by type', byTask, timeUnit, 'Accepted work, in time of the reference device.')}
     ${columns(f, 'Work by kind of device', byDevice, timeUnit, 'Computers are connected by their owners. Readers lend while they read a page.')}</div>
