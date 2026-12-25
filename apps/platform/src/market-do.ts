@@ -12,7 +12,8 @@ import type { Sql } from './queue.ts';
 import { refreshSpeeds } from './models.ts';
 
 /** What a bid's job runs, kept with the bid for consent banners and market pages. */
-export interface BidInfo { runtime: JobSpec['runtime']; task: string; preset?: JobSpec['preset']; model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] } }
+export interface BidInfo { runtime: JobSpec['runtime']; task: string; preset?: JobSpec['preset']; model: { id: string; sha256: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
+  /** The job takes computers only (no phones or tablets). */ devices?: 'computers' }
 export interface OpenBid { bid: string; site: string; job: string; market: string; info: BidInfo | null }
 
 export class MarketDO extends DurableObject<Env> {

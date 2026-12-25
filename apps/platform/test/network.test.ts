@@ -19,5 +19,9 @@ describe('network impact', () => {
     expect(n.days.at(-1)).toMatchObject({ day, own: 10, exchange: 5 });
     expect(n.contributors.last30Days).toBe(1);
     expect(JSON.stringify(n)).not.toMatch(/"site":"[abc]"|k1/);
+    expect(n.devices).toBeNull(); // nothing counted by device yet
+    raw.prepare('INSERT INTO device_work (day, class, tasks, milli) VALUES (?, ?, ?, ?)').run(day, 'computer', 12, 0);
+    raw.prepare('INSERT INTO device_work (day, class, tasks, milli) VALUES (?, ?, ?, ?)').run(day, 'mobile', 3, 0);
+    expect((await networkImpact(env, Date.parse('2026-12-18T12:00:00Z'))).devices).toEqual({ since: day, computers: 12, mobile: 3 });
   });
 });

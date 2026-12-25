@@ -28,7 +28,7 @@
 <li><h3>Prepare the configuration</h3><p>In <code>apps/platform/wrangler.jsonc</code>, remove the <code>routes</code> and <code>d1_databases</code> entries.</p></li>
 <li><h3>Deploy</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>npx wrangler deploy
 npx wrangler secret put ADMIN_TOKEN</code></pre></div></li>
-<li><h3>Configure the runner</h3><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;my-site&quot; data-api=&quot;https://your-worker.workers.dev&quot; defer&gt;&lt;/script&gt;</code></pre></div></li>
+<li><h3>Configure the runner</h3><div class="code"><div class="code__head"><span>html</span></div><pre><code>&lt;script src=&quot;https://cdn.pagewatt.com/runner.js&quot; data-site=&quot;my-site&quot; data-api=&quot;https://your-worker.workers.dev&quot; defer&gt;&lt;/script&gt;</code></pre></div><p>A copy of the runner served from another address needs the worker file of the same build (<code>worker-</code> followed by the first 16 hexadecimal digits of its SHA-256, as written by <code>apps/cdn/build.ts</code>) in the same folder as <code>runner.js</code>. The runner loads it when work starts and runs it only if its SHA-256 matches the hash built into <code>runner.js</code>.</p></li>
 <li><h3>Create jobs</h3><div class="code"><div class="code__head"><span>sh</span></div><pre><code>curl -X POST https://your-worker.workers.dev/v1/sites/my-site/jobs/from-sitemap \
   -H &quot;Authorization: Bearer $ADMIN_TOKEN&quot; -H &quot;content-type: application/json&quot; \
   -d &#x27;{&quot;sitemap&quot;: &quot;https://example.org/sitemap.xml&quot;}&#x27;</code></pre></div></li>

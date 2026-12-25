@@ -16,6 +16,7 @@ import { Runner } from './index.ts';
 import { CLASS, hasCookie } from './lend.ts';
 import { parseConfig } from './style.ts';
 import { UI } from './ui.ts';
+import { setWorkerUrl } from './worker-source.ts';
 
 const script = document.currentScript as HTMLScriptElement | null;
 const d = script?.dataset ?? {};
@@ -24,6 +25,7 @@ const site = d.site;
 if (hasCookie(document.cookie)) document.documentElement.classList.add(CLASS);
 
 if (script?.src) UI.base = new URL('.', script.src).href; // translations: i18n/<lang>.json next to runner.js
+if (script?.src) setWorkerUrl(script.src); // the sandbox: worker-<hash>.js next to runner.js, checked by hash
 if (!site) console.warn('PageWatt: add data-site="<your site id>" to the runner script tag.');
 else {
   const runner = new Runner({

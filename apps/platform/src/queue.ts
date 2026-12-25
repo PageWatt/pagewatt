@@ -5,7 +5,7 @@
 import { noChecks, type Checks, type ResultKind } from './checks.ts';
 import {
   PASSAGE_WORDS, chunkParagraphs, taskPrice, taskUnits, hasMeasuredSpeed, speedUnit, type ReferenceSpeed,
-  DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize,
+  DEFAULT_MAX_OUTPUT, DEFAULT_TOLERANCE, SAME_BACKEND_ONLY, checkModelHash, isRunaway, fitsDevice, leaseRateKey, leaseSize, LEASE_TARGET_SECONDS, MOBILE_LEASE_SECONDS,
   sameResult, sha256Hex, taskInfo, validateJob, outputKind, generateParams, checkGenerated, sameGenerated, encodeGenerateInput,
   imagesOfPage, isPublicUrl, textMetric, SKIPPED, canLease, fleetInputProblems, fleetOutputOk, fragmentInputProblems, levelOf, isFheJob, fheSpec,
   variants, consensus, outliers,
@@ -118,7 +118,9 @@ const ADDED_COLUMNS = ['ALTER TABLE jobs ADD COLUMN meta TEXT', 'ALTER TABLE tas
   // Model ladder without crowd voting: a duplicate check compares two results of the same model (the first result's).
   'ALTER TABLE tasks ADD COLUMN variant_lock INTEGER',
   // When a job ended (done, cancelled or failed), and when its owners were told that its results will be erased.
-  'ALTER TABLE jobs ADD COLUMN ended INTEGER', 'ALTER TABLE jobs ADD COLUMN warned INTEGER'];
+  'ALTER TABLE jobs ADD COLUMN ended INTEGER', 'ALTER TABLE jobs ADD COLUMN warned INTEGER',
+  // 1: leased to a phone or tablet (SPEC §11), for the desktop/mobile split of the stats page.
+  'ALTER TABLE leases ADD COLUMN mobile INTEGER NOT NULL DEFAULT 0'];
 
 /** Results of a finished job are erased this long after it ended, unless they are in use (Queue.retention). */
 export const RESULT_DAYS = 90;
@@ -141,6 +143,8 @@ export interface Settlement {
   contributor: string; busySeconds: number; visit: boolean;
   /** Leased to an enrolled private-fleet device working outside its fleet. */
   device: boolean;
+  /** Leased to a phone or tablet. */
+  mobile: boolean;
   /** Work units done, for models without a measured speed (their estimate grows from these, SPEC §5.1). */
   sample?: { model: string; label: string; unit: ReferenceSpeed['unit']; units: number };
   /** What each result was for: useful, a copy, a test or refused (checks.ts). */
@@ -182,7 +186,7 @@ interface TaskRow {
   state: string; lease: string | null; backend_lock: string | null; result: string | null; verified: number; disputes: number;
 }
 interface JobRow { id: string; spec: string; state: JobStatus['state']; created?: number; meta?: string | null }
-interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number; variant: number; device: number }
+interface LeaseRow { id: string; contributor: string; job: string; backend: Backend; tasks: string; expires: number; closed: number; via: string | null; mode: LeaseMode; cost: number; variant: number; device: number; mobile: number }
 
 /**
  * The model a device should run for a job: among the main model and its alternates that fit the
@@ -685,13 +689,14 @@ export class Queue {
   }
 
   /** What runs on this site now, for the consent banner. Public. */
-  info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number;
+  info(): Array<{ id: string; name: string; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; tasks: number; done: number; devices?: 'computers';
     alternates?: Array<{ model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }> }> {
     return this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`).flatMap(row => {
       const spec = JSON.parse(row.spec) as JobSpec;
       if (spec.modes && !spec.modes.includes('own')) return []; // sold through the market only: not this site's own work
       const st = this.status(row.id)!;
       return { id: row.id, name: spec.name, task: spec.task, preset: spec.preset, model: spec.model.id, dtype: spec.model.dtype, bytes: spec.model.bytes, tasks: st.tasks, done: st.done,
+        ...(spec.devices === 'computers' ? { devices: 'computers' as const } : {}),
         ...(spec.alternates?.length ? { alternates: spec.alternates.map(a => ({ model: a.model.id, dtype: a.model.dtype, bytes: a.model.bytes })) } : {}) };
     });
   }
@@ -709,6 +714,7 @@ export class Queue {
     this.expireLeases();
 
     const jobs = this.sql.exec<JobRow>(`SELECT id, spec, state FROM jobs WHERE state = 'active' ORDER BY priority, created`);
+    const target = req.device.mobile ? MOBILE_LEASE_SECONDS : LEASE_TARGET_SECONDS;
     for (const row of jobs) {
       const spec = JSON.parse(row.spec) as JobSpec;
       // The privacy lease filter (SPEC §6.5): private-fleet work only to a device proven to be in this queue's organization.
@@ -718,6 +724,8 @@ export class Queue {
       // Fleet devices and capacity providers selling idle time take open-level work only.
       if (outside?.mode === 'market' && outside.openOnly && levelOf(spec) !== 'open') continue;
       if (outside?.mode === 'market' && row.id !== outside.job) continue;
+      // Jobs limited to computers (SPEC §11) skip phones and tablets.
+      if (spec.devices === 'computers' && req.device.mobile) continue;
       // Donated math work (spec math.ts): only jobs open to it, and those jobs only to it.
       if (outside && (outside.mode === 'math') !== !!spec.modes?.includes('math')) continue;
       if (outside && 'ownOnly' in outside && outside.ownOnly && spec.modes && !spec.modes.includes('own')) continue;
@@ -745,14 +753,14 @@ export class Queue {
         let pick = ranked[0]!, work: Array<{ id: string; input: string }> = [];
         if (crowdOf(spec) > 1) {
           for (const v of ranked.slice(0, 3)) {
-            work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)]), true);
+            work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)], target), true);
             if (work.length) { pick = v; break; }
           }
         }
         // Otherwise the best model it fits that has work: duplicate checks wait for a second result of the
         // same model (variant_lock), so a device may serve a lower rung of the ladder when the top one has none.
         if (!work.length) for (const v of ranked) {
-          work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)]), false);
+          work = queued(v.index, leaseSize(req.rates?.[leaseRateKey(v.job.model.sha256, backend)], target), false);
           if (work.length) { pick = v; break; }
         }
         const run = pick.job;
@@ -783,8 +791,8 @@ export class Queue {
         const lease = crypto.randomUUID();
         const expires = this.now() + LEASE_TTL_SECONDS * 1000;
         for (const t of work) this.sql.exec(`UPDATE tasks SET state = 'leased', lease = ?, lease_expires = ? WHERE id = ?`, lease, expires, t.id);
-        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost, variant, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost, pick.index, outside?.device ? 1 : 0);
+        this.sql.exec('INSERT INTO leases (id, contributor, job, backend, tasks, expires, via, mode, cost, variant, device, mobile) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          lease, req.contributor, row.id, backend, JSON.stringify(tasks.map(t => t.id)), expires, outside?.via ?? null, outside?.mode ?? 'own', cost, pick.index, outside?.device ? 1 : 0, req.device.mobile ? 1 : 0);
         // The browser gets the job as it should run it: with the model picked for it.
         return { lease, expires, job: run, backend, tasks, mode: outside?.mode ?? 'own', ...(outside?.mode === 'market' ? { cost } : {}) };
       }
@@ -892,7 +900,7 @@ export class Queue {
     if (lease.mode === 'market') worth = Math.min(worth, lease.cost);
     this.finishJobIfDone(lease.job);
     const busySeconds = Math.min(Math.max(Number(req.busySeconds) || 0, 0), LEASE_TTL_SECONDS);
-    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true, device: !!lease.device, checks };
+    const settlement: Settlement = { mode: lease.mode, via: lease.via, job: lease.job, milli: worth, tasks: workDone, contributor: lease.contributor, busySeconds, visit: req.visit === true, device: !!lease.device, mobile: !!lease.mobile, checks };
     if (workDone > 0 && !hasMeasuredSpeed(spec)) settlement.sample = { model: spec.model.sha256, label: spec.model.id, unit: speedUnit(spec), units };
     return { accepted, rejected, settlement };
   }

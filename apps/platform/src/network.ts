@@ -9,7 +9,7 @@
 import type { Env } from './http.ts';
 import { json } from './http.ts';
 import { checksSince, type ChecksSummary } from './checks.ts';
-import { d1 } from './db.ts';
+import { d1, type Db } from './db.ts';
 
 /**
  * Capacity kinds counted once each. "earned" mirrors "bought" and "sold" mirrors "market" (the same work,
@@ -31,6 +31,8 @@ export interface NetworkImpact {
   sites: { contributing30Days: number };
   /** What the results of the last 30 days were for: useful, copies, tests, refused (checks.ts). Null before any was counted. */
   checks: ChecksSummary | null;
+  /** Tasks of the last 30 days by kind of device (migration 0021, counted since 25 Dec 2026). Null before any was counted. */
+  devices: { since: string; computers: number; mobile: number } | null;
 }
 
 export async function networkImpact(env: Env, now = Date.now()): Promise<NetworkImpact> {
@@ -69,15 +71,24 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
     days,
     contributors: { last30Days: contributors?.n ?? 0 },
     sites: { contributing30Days: sites?.n ?? 0 },
-    checks: db ? await checksSince(db, since) : null
+    checks: db ? await checksSince(db, since) : null,
+    devices: db ? await devicesSince(db, since) : null
   };
+}
+
+async function devicesSince(db: Db, since: string): Promise<NetworkImpact['devices']> {
+  const rows = await db.all<{ class: string; tasks: number; first: string }>(
+    'SELECT class, SUM(tasks) AS tasks, MIN(day) AS first FROM device_work WHERE day >= ? GROUP BY class', since).catch(() => []);
+  if (!rows.length) return null;
+  const n = (c: string) => rows.find(r => r.class === c)?.tasks ?? 0;
+  return { since: rows.map(r => r.first).sort()[0]!, computers: n('computer'), mobile: n('mobile') };
 }
 
 /** GET /v1/network, cached at the edge. */
 export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   // The cache key names the answer's shape: bump it when fields change, so no copy of an older shape is served.
-  const key = new Request(new URL('/v1/network?shape=8', req.url).toString(), { method: 'GET' });
+  const key = new Request(new URL('/v1/network?shape=9', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
   const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });

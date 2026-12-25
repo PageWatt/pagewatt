@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { compare, DEFAULTS, PER_REFERENCE_HOUR } from '../src/economics-model.ts';
+import { compare, DEFAULTS as D, PER_REFERENCE_HOUR } from '../src/economics-model.ts';
+
+/** The hand-worked cases below count computers only (40% of visits); phones and tablets have their own test. */
+const DEFAULTS = { ...D, desktop: 0.4, mobileWebgpu: 0 };
 
 describe('advertising and PageWatt compared', () => {
   it('works out the defaults by hand', () => {
@@ -25,6 +28,18 @@ describe('advertising and PageWatt compared', () => {
     expect(compare({ ...DEFAULTS, consent: 0 }).pagewatt).toBe(0);
     expect(compare({ ...DEFAULTS, slots: 0 }).adsOnly).toBe(0);
     expect(compare({ ...DEFAULTS, visits: 0 }).per1000.ads).toBe(0);
+  });
+});
+
+describe('phones and tablets', () => {
+  it('add lending visits at their own cap, speed and power, by hand', () => {
+    const r = compare(D); // 39% of 50,000 visits from computers, 61% from phones and tablets
+    const computer = 50_000 * 0.39 * 0.84 * 0.1, mobile = 50_000 * 0.61 * 0.7 * 0.1; // 1,638 + 2,135
+    expect(r.lenders).toBeCloseTo(computer + mobile);
+    expect(r.referenceHours).toBeCloseTo(computer * 3 / 60 * 0.3 + mobile * 3 / 60 * 0.1 * 0.5); // 24.57 + 5.34
+    expect(r.co2.pagewattMonth).toBeCloseTo((computer * 5 + mobile * 1) * 3 / 60 / 1000 * 458);
+    expect(r.blockers.referenceHours).toBeCloseTo(r.referenceHours * 0.3);
+    expect(compare({ ...D, mobileWebgpu: 0 }).referenceHours).toBeCloseTo(computer * 3 / 60 * 0.3);
   });
 });
 

@@ -148,6 +148,7 @@ function newOrderCard(esc: Ui['esc'], presets: any[]) {
           <label>Budget $ <input type="number" name="budget" step="any" min="0" required class="w-budget"></label>
           <label>Deadline <input type="date" name="deadline"></label>
         </div>
+        <label class="small"><input type="checkbox" name="computers"> Computers only: phones and tablets do not take this order's tasks (they lend at most 10% of their GPU and stop on low battery).</label>
         <div class="row"><label>Your signing key file <input type="file" name="key" accept=".json,application/json" required></label></div>
         <p class="small muted">The <code>pagewatt-buyer-key-….json</code> file your browser saved when you clicked <b>Create a key</b> (see Signing keys below). The order is signed in your browser, and the file is not uploaded.</p>
         <button class="primary">Sign and send</button>
@@ -227,7 +228,7 @@ function wireNewOrder(ui: Ui, presets: any[]) {
       const deadline = el('deadline').value;
       const order: BuyOrder = {
         v: 1, kid: key.kid ?? await keyId(key.privateJwk.x), created: new Date().toISOString(),
-        job: promptJob(composer, isPrompt(), model && !isPrompt() ? { ...p.job, runtime: model.runtime, model: model.model } : p.job, el('name').value, origins),
+        job: { ...promptJob(composer, isPrompt(), model && !isPrompt() ? { ...p.job, runtime: model.runtime, model: model.model } : p.job, el('name').value, origins), ...(el('computers').checked ? { devices: 'computers' as const } : {}) },
         inputs,
         bid: { usdPerUnit: Number(el('price').value), ...(el('minprice').value ? { minUsdPerUnit: Number(el('minprice').value) } : {}), budgetUsd: Number(el('budget').value), ...(deadline ? { deadline: new Date(deadline + 'T23:59:59').toISOString() } : {}) }
       };

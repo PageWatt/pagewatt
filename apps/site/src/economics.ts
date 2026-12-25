@@ -1,9 +1,9 @@
 // /economics/: what PageWatt brings a website, in the cases where it fits (a site without ads; the visitors who block a
-// site's ads; a site's own AI work), and the full comparison with advertising. Only visits from computers are counted:
-// phones and tablets lend since 25 Dec 2026 but their speed is not measured yet, so the figures are a lower bound. Every figure is
+// site's ads; a site's own AI work), and the full comparison with advertising. Visits from computers and from phones
+// and tablets are counted, each with its own cap and speed (the speed of phones is an assumption until it is measured). Every figure is
 // recomputed from the inputs on the page (economics-model.ts); the market price is read live from api.pagewatt.com until
 // the reader changes it.
-import { compare, DEFAULTS, type Inputs, type OwnWork } from './economics-model.ts';
+import { compare, DEFAULTS, lendersOf, type Inputs, type OwnWork } from './economics-model.ts';
 
 const API = 'https://api.pagewatt.com';
 const TIERS = [10_000, 100_000, 1_000_000];
@@ -22,7 +22,7 @@ const usd = (n: number) => {
   return '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 };
 const num = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
-const PERCENT = ['webgpu', 'consent', 'adblock', 'cap', 'busy'];
+const PERCENT = ['webgpu', 'consent', 'adblock', 'cap', 'busy', 'desktop', 'mobileWebgpu', 'mobileCap'];
 
 export function start() {
   const form = document.querySelector<HTMLFormElement>('[data-econ]');
@@ -37,7 +37,8 @@ export function start() {
     const own = (field('own')?.value ?? 'none') as OwnWork;
     return {
       visits: val('visits'), pages: val('pages'), minutes: val('minutes'),
-      desktop: 1, // the visits entered are visits from computers
+      desktop: val('desktop') / 100,
+      mobileWebgpu: val('mobileWebgpu') / 100, mobileCap: val('mobileCap') / 100, mobileSpeed: val('mobileSpeed'), mobileWatts: val('mobileWatts'),
       webgpu: val('webgpu') / 100, consent: val('consent') / 100, adblock: val('adblock') / 100,
       slots: val('slots'), cpm: val('cpm'),
       cap: val('cap') / 100, speed: val('speed'), busy: val('busy') / 100, price: val('price'),
@@ -60,7 +61,7 @@ export function start() {
     document.querySelectorAll<HTMLElement>('[data-show]').forEach(el => { el.hidden = el.dataset.show !== view; });
     form.querySelectorAll<HTMLElement>('[data-own-only]').forEach(el => { el.hidden = i.own === 'none'; });
     set('ownUnit', own.unit);
-    set('basis', `Figures per month for ${num(i.visits)} visits from computers, ${num(i.pages, 1)} pages and ${num(i.minutes, 1)} minutes per visit, ${num(i.consent * 100)}% of readers agreeing to lend, and the other assumptions below.`);
+    set('basis', `Figures per month for ${num(i.visits)} visits (${num(i.desktop * 100)}% from computers), ${num(i.pages, 1)} pages and ${num(i.minutes, 1)} minutes per visit, ${num(i.consent * 100)}% of readers agreeing to lend, and the other assumptions below.`);
 
     // A site without ads: every visitor can be offered PageWatt.
     const a = r.all;
@@ -70,14 +71,14 @@ export function start() {
     set('freeSold', usd(a.sold));
     set('freeSoldNote', `${num(a.soldHours, 1)} reference hours, or ${num(a.credits)} credits through the exchange.`);
     set('freeLenders', num(a.lenders));
-    set('freeLendersNote', `${num(r.lendShare * 100, 1)}% of visits from computers: with WebGPU, and whose reader agrees.`);
+    set('freeLendersNote', `${num(r.lendShare * 100, 1)}% of visits: with WebGPU, and whose reader agrees. ${num(lendersOf(i).mobile)} of them on phones and tablets.`);
 
     // A site with ads: only the visitors who block them are offered PageWatt.
     const b = r.blockers;
     set('addTotal', '+' + usd(b.total));
     set('blocked', num(r.blockedVisits));
     set('ads', usd(r.adsOnly));
-    set('adsNote', `${num(i.slots)} ad slot${i.slots === 1 ? '' : 's'} per page, ${num(r.views)} page views from computers, ${num(i.adblock * 100)}% blocked.`);
+    set('adsNote', `${num(i.slots)} ad slot${i.slots === 1 ? '' : 's'} per page, ${num(r.views)} page views, ${num(i.adblock * 100)}% blocked.`);
     set('ratio', r.perAdVisit > 0 ? `${num(r.perLendingVisit / r.perAdVisit * 100)}%` : '–');
 
     html('bars', view === 'free'
@@ -100,13 +101,13 @@ export function start() {
     const name = (v: number) => v < 0 ? 'Per 1,000 visits' : `${num(v)} visits`;
     const tr = (v: number, cells: string[]) => `<tr${v < 0 ? ' class="econ-total"' : ''}><th scope="row">${name(v)}</th>${cells.map(c => `<td class="num">${c}</td>`).join('')}</tr>`;
     if (view === 'free') {
-      html('tierHead', '<tr><th>Visits from computers per month</th><th class="num">Lending visits</th><th class="num">Reference hours</th><th class="num">Own work</th><th class="num">Sold</th><th class="num">Total</th></tr>');
+      html('tierHead', '<tr><th>Visits per month</th><th class="num">Lending visits</th><th class="num">Reference hours</th><th class="num">Own work</th><th class="num">Sold</th><th class="num">Total</th></tr>');
       html('tiers', rows.map(({ v, t }) => {
         const c = v < 0 ? { lenders: per(t.all.lenders), referenceHours: per(t.all.referenceHours), ownValue: per(t.all.ownValue), sold: per(t.all.sold), total: per(t.all.total) } : t.all;
         return tr(v, [num(c.lenders), num(c.referenceHours, 1), usd(c.ownValue), usd(c.sold), usd(c.total)]);
       }).join(''));
     } else {
-      html('tierHead', '<tr><th>Visits from computers per month</th><th class="num">Ads today</th><th class="num">Added by PageWatt</th><th class="num">Total</th><th class="num">Change</th></tr>');
+      html('tierHead', '<tr><th>Visits per month</th><th class="num">Ads today</th><th class="num">Added by PageWatt</th><th class="num">Total</th><th class="num">Change</th></tr>');
       html('tiers', rows.map(({ v, t }) => {
         const ads = v < 0 ? per(t.adsOnly) : t.adsOnly, add = v < 0 ? per(t.blockers.total) : t.blockers.total;
         return tr(v, [usd(ads), '+' + usd(add), usd(ads + add), ads > 0 ? `+${num(add / ads * 100, 1)}%` : '–']);
@@ -136,7 +137,7 @@ export function start() {
     for (const [k, v] of Object.entries(DEFAULTS)) {
       const f = field(k);
       if (!f || k === 'price' || k === 'own') continue;
-      f.value = k === 'visits' ? '20000' : PERCENT.includes(k) ? String(Math.round((v as number) * 100)) : String(v);
+      f.value = PERCENT.includes(k) ? String(Math.round((v as number) * 100)) : String(v);
     }
     update();
   });

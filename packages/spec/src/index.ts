@@ -74,6 +74,8 @@ export interface JobSpec {
   modes?: Array<'own' | 'exchange' | 'speedrun' | 'market' | 'math'>;
   /** Privacy level (SPEC §6.5). Default "open": public content, any consenting visitor. */
   privacy?: PrivacyLevel;
+  /** Which devices may take the job's tasks: "all" (default) or "computers" (no phones or tablets, SPEC §11). */
+  devices?: 'all' | 'computers';
   /** Fragmented jobs only: the fragment format of the inputs. */
   fragment?: FragmentFormat;
   /** Private-fleet jobs only: how inputs and results travel (e2e or hybrid). */
@@ -330,7 +332,7 @@ export function validateJob(input: unknown): ValidationResult {
     return { ok: r.errors.length === 0, errors: r.errors };
   }
 
-  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'alternates', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment', 'fleet']);
+  const allowed = new Set(['spec', 'name', 'runtime', 'task', 'preset', 'model', 'alternates', 'source', 'chunking', 'params', 'output', 'verification', 'priority', 'modes', 'visibility', 'privacy', 'fragment', 'fleet', 'devices']);
   for (const k of Object.keys(j)) if (!allowed.has(k)) errors.push(`unknown field "${k}"`);
 
   if (j.spec !== SPEC_VERSION) errors.push(`spec: must be "${SPEC_VERSION}"`);
@@ -458,6 +460,7 @@ export function validateJob(input: unknown): ValidationResult {
     if (!Array.isArray(j.modes) || j.modes.some(x => !ok.includes(String(x)))) errors.push(`modes: any of ${ok.join(', ')}`);
   }
   errors.push(...privacyProblems(j));
+  if (j.devices !== undefined && j.devices !== 'all' && j.devices !== 'computers') errors.push('devices: "all" or "computers"');
   if (levelOf(j) === 'fragmented' && task && task.input !== 'text') errors.push('privacy: fragmented jobs need a text-input task');
 
   return { ok: errors.length === 0, errors };

@@ -39,7 +39,8 @@ type LedgerItem =
   | { op: 'record'; site: string; kind: 'own' | 'earned' | 'bought' | 'donated' | 'platform' | 'sold' | 'market' | 'math'; milli: number; tasks: number }
   | { op: 'contribution'; who: string; site: string; mode: string; tasks: number; milli: number; busyMs: number; visits: number; fleet?: boolean }
   | { op: 'device'; contributor: string; tasks: number; milli: number; busyMs: number }
-  | { op: 'checks'; day: string; checks: Checks };
+  | { op: 'checks'; day: string; checks: Checks }
+  | { op: 'devclass'; day: string; mobile: boolean; tasks: number; milli: number };
 
 export class SiteQueue extends DurableObject<SiteEnv> {
   private queue: Queue;
@@ -197,6 +198,7 @@ export class SiteQueue extends DurableObject<SiteEnv> {
     const fleet = s.device || /^fleet-[0-9a-f]{16}$/.test(site);
     items.push({ op: 'contribution', who: await whoOf(s.contributor), site, mode: s.mode, tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000), visits: s.visit ? 1 : 0, fleet });
     if (fleet && s.tasks > 0) items.push({ op: 'device', contributor: await sha256(s.contributor), tasks: s.tasks, milli: s.milli, busyMs: Math.round(s.busySeconds * 1000) });
+    if (s.tasks > 0) items.push({ op: 'devclass', day: new Date().toISOString().slice(0, 10), mobile: s.mobile, tasks: s.tasks, milli: s.milli });
     if (s.tasks === 0) { /* a visit with no accepted work: impact only */ }
     else if (s.mode === 'own' || !s.via) items.push({ op: 'record', site, kind: 'own', milli: s.milli, tasks: s.tasks });
     else if (s.mode === 'exchange') {
@@ -218,6 +220,8 @@ export class SiteQueue extends DurableObject<SiteEnv> {
       if (item.op === 'record') await this.ledger.record(item.site, item.kind, item.milli, item.tasks);
       else if (item.op === 'contribution') await this.contributors?.add(item);
       else if (item.op === 'checks') await addChecks(d1(this.env.DB!), item.day, item.checks);
+      else if (item.op === 'devclass') await d1(this.env.DB!).run(`INSERT INTO device_work (day, class, tasks, milli) VALUES (?, ?, ?, ?)
+        ON CONFLICT (day, class) DO UPDATE SET tasks = tasks + excluded.tasks, milli = milli + excluded.milli`, item.day, item.mobile ? 'mobile' : 'computer', item.tasks, Math.round(item.milli));
       else if (item.op === 'device') await this.contributors?.addDevice(item);
       else if (!(await this.ledger.transfer(item.from, item.to, item.milli, item.kind, item.memo))) throw new Error('not covered');
       return true;

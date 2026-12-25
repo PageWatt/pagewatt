@@ -31,6 +31,7 @@
   bid: { usdPerUnit?: number; usdPerHour?: number; minUsdPerUnit?: number; minUsdPerHour?: number; budgetUsd: number; deadline?: string };
 }</code></pre></div>
 <p>The price of the bid is the most the buyer pays. A bid that also gives a minimum (<code>minUsdPerUnit</code> or <code>minUsdPerHour</code>, below the price) is automatic: it starts at the minimum and moves after each auction inside that range. It rises toward the cheapest seller it can reach while it misses work, and falls toward the clearing price while it receives all the work it asks for.</p>
+<p>A buyer who wants results from computers only sets <code>"devices": "computers"</code> in the job, or ticks <strong>Computers only</strong> in the order form of the dashboard. Phones and tablets then take none of the order's tasks. By default, they take part with at most 10% of their GPU and smaller leases of about two seconds of work, as described in <a href="/docs/devices/">Phones, tablets and laptops</a>.</p>
 <h2 id="from-python">Python library</h2>
 <p>The <code>pagewatt</code> library (<code>pip install pagewatt</code>, without required dependencies) creates the key, signs orders, divides large batches and retrieves results. Before the first order, the <code>public_jwk</code> of the key must be registered in the dashboard under Buy compute.</p>
 <div class="code"><div class="code__head"><span>python</span></div><pre><code>import json, pagewatt

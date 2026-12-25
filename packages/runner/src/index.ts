@@ -101,10 +101,12 @@ export interface RunnerView {
 
 type Build = { model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] };
 interface SiteJob extends Build { id: string; name: string; task: string; preset?: string; tasks: number; done: number; alternates?: Build[];
+  /** "computers": the job leaves phones and tablets out. */
+  devices?: 'computers';
   /** Set when the work belongs to another site (PageWatt's own website helping its demo sites): that site's host name. */
   for?: string }
 /** Work the site's idle capacity may go to: other sites' jobs (exchange) or buyers' jobs (market). */
-interface OtherWork { kind: 'exchange' | 'market' | 'math'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes'] }
+interface OtherWork { kind: 'exchange' | 'market' | 'math'; task: string; preset?: string; model: string; dtype: JobSpec['model']['dtype']; bytes: JobSpec['model']['bytes']; devices?: 'computers' }
 export type Scope = 'own' | 'exchange' | 'platform' | 'market' | 'math';
 
 /** Stored consent: "yes:own,exchange" (what the visitor was told about), or legacy "yes" (own only). Unknown scopes are ignored. */
@@ -364,6 +366,7 @@ export class Runner {
     for (const job of jobs) {
       if (job.done >= job.tasks) continue;
       if (job.task === 'linear-score' && !this.device.fhe) continue; // encrypted job: this browser can't run the FHE runtime
+      if (job.devices === 'computers' && this.device.mobile) continue; // the job leaves phones and tablets out
       for (const backend of this.device.backends) {
         this.device.cachedModels = cachedModels();
         // Any model of the job's ladder that fits will do: the platform picks which (SPEC §10.4).
@@ -503,7 +506,7 @@ export class Runner {
   private leaseRequest(): LeaseRequest {
     return {
       site: this.opt.site, contributor: this.key,
-      device: { backends: this.device.backends, cap: Math.max(1, Math.round(this.cap * this.heat)), downloadBudgetMB: this.device.downloadBudgetMB, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
+      device: { backends: this.device.backends, mobile: this.device.mobile, cap: Math.max(1, Math.round(this.cap * this.heat)), downloadBudgetMB: this.device.downloadBudgetMB, memoryGB: this.device.memoryGB, shaderF16: this.device.shaderF16, fhe: this.device.fhe, cachedModels: cachedModels(), gpuMaxBufferMB: this.device.gpuMaxBufferMB, crossOriginIsolated: this.device.crossOriginIsolated, largeModels: this.device.largeModels },
       rates: JSON.parse(store.get('rates') ?? '{}'),
       accept: [...this.scope].filter((k): k is 'exchange' | 'platform' | 'market' | 'math' => k !== 'own')
     };

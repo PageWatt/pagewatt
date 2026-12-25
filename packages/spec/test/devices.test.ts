@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_POLICY, mayRun, parsePolicy, type DeviceState } from '../src/devices.ts';
+import { validateJob } from '../src/index.ts';
 
 const desk: DeviceState = { class: 'desktop', charging: null, level: null, network: null, saveData: false };
 const phone: DeviceState = { class: 'mobile', charging: null, level: null, network: null, saveData: false };
@@ -41,5 +42,12 @@ describe('device rules', () => {
     expect(p).toMatchObject({ mobile: 'charging', battery: false, mobileData: false, mobileDataMB: 20, minBattery: { desktop: 30, mobile: 50 } });
     expect(parsePolicy({ cap: '10' }).caps).toEqual({ plugged: 10, battery: 10, mobile: 10 });
     expect(parsePolicy({ mobile: 'sometimes' }).mobile).toBe('on');
+  });
+  it('a job may leave phones and tablets out', () => {
+    const job = { spec: 'pagewatt/job@0.2', name: 'x', runtime: 'transformers.js@3', task: 'feature-extraction', preset: 'embed',
+      model: { id: 'Xenova/all-MiniLM-L6-v2', source: 'hf', revision: 'main', files: {}, sha256: 'a'.repeat(64), dtype: { webgpu: 'fp32' }, bytes: { webgpu: 1 } },
+      source: { type: 'upload', object: 'x' }, output: { kind: 'embedding' }, verification: { duplicate_rate: 0.05, known_answer_rate: 0.02 }, visibility: 'public-content-only' };
+    expect(validateJob({ ...job, devices: 'phones' }).errors).toContain('devices: "all" or "computers"');
+    expect(validateJob({ ...job, devices: 'computers' }).errors).not.toContain('devices: "all" or "computers"');
   });
 });

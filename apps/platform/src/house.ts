@@ -47,7 +47,7 @@ export function houseBidCheck(r: HouseBidRequest | null, spec: JobSpec | null, s
   if (status.state !== 'active' && status.state !== 'done') return { status: 409, error: `The job is ${status.state}: give a running or finished job.` };
   if (typeof r.usdPerHour !== 'number' || !(r.usdPerHour > 0) || r.usdPerHour > MAX_USD_PER_HOUR) return { status: 400, error: `usdPerHour: above 0 and at most ${MAX_USD_PER_HOUR} (per reference hour)` };
   if (typeof r.dailyUsd !== 'number' || !(r.dailyUsd >= 0.001) || r.dailyUsd > HOUSE_DAILY_MAX_USD) return { status: 400, error: `dailyUsd: from 0.001 to ${HOUSE_DAILY_MAX_USD}` };
-  const info: BidInfo = { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
+  const info: BidInfo = { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes }, ...(spec.devices === 'computers' ? { devices: 'computers' as const } : {}) };
   return { price: Math.round(r.usdPerHour * 1e6), daily: Math.round(r.dailyUsd * 1e9), info, market: marketId(spec), repeat: status.state === 'done' };
 }
 

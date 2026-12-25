@@ -55,7 +55,7 @@ const isAdmin = async (req: Request, env: Env) =>
   !!env.ADMIN_TOKEN && (await sameSecret((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''), env.ADMIN_TOKEN));
 
 /** What the market sees of an order's job. */
-const bidInfo = (spec: JobSpec) => ({ runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } });
+const bidInfo = (spec: JobSpec) => ({ runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes }, ...(spec.devices === 'computers' ? { devices: 'computers' as const } : {}) });
 
 async function placeBid(env: Env, o: OrderRow, buyer: Buyer): Promise<string | null> {
   const spec = await queue(env, buyer.site).spec(o.job);

@@ -9,6 +9,8 @@ import { dtypeOfFile } from './pin.ts';
 
 /** Seconds of busy work one lease should take on the device it goes to. Short: a closed tab loses little. */
 export const LEASE_TARGET_SECONDS = 5;
+/** Phones and tablets get shorter leases: less work lost when the device is unplugged or the tab is left (SPEC §11). */
+export const MOBILE_LEASE_SECONDS = 2;
 /** Most tasks in one lease, however fast the device. */
 export const LEASE_MAX_TASKS = 32;
 /** Default download budget for one model on one site (browsers re-download per site). 320 MB fits

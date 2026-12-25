@@ -12,6 +12,19 @@ interface Network {
   contributors: { last30Days: number };
   sites: { contributing30Days: number };
   checks?: { since: string; results: number; freshShare: number; kinds: Record<string, { results: number; share: number }> } | null;
+  /** Tasks of the last 30 days by kind of device (counted since 25 Dec 2026). */
+  devices?: { since: string; computers: number; mobile: number } | null;
+}
+
+/** The desktop/mobile split: computers, and phones and tablets. */
+function devices(d: Network['devices']) {
+  const body = $('[data-devices]'), note = $('[data-devices-note]');
+  if (!body) return;
+  const all = d ? d.computers + d.mobile : 0;
+  const share = (n: number) => all ? `${Math.round(n * 1000 / all) / 10}%` : '–';
+  body.innerHTML = [['Computers', d?.computers ?? 0], ['Phones and tablets', d?.mobile ?? 0]]
+    .map(([name, n]) => `<tr><td>${name}</td><td class="num">${fmt(n as number)}</td><td class="num">${share(n as number)}</td></tr>`).join('');
+  if (note && d) note.innerHTML = `Counted since ${label(d.since)}. Phones and tablets lend at most 10% of their GPU by default (<a href="/docs/devices/">Phones, tablets and laptops</a>).`;
 }
 
 const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [
@@ -85,6 +98,7 @@ export async function start() {
     const n = await r.json() as Network;
     render(n);
     checks(n.checks);
+    devices(n.devices);
     if (status) status.textContent = `Live from api.pagewatt.com, ${new Date(n.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
   } catch (e) {
     console.error('PageWatt impact:', e);

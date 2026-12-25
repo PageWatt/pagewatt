@@ -147,6 +147,21 @@ describe('fractional leases', () => {
     expect(fast.lease && fast.tasks).toHaveLength(32);
   });
 
+  it('phones and tablets get shorter leases, and no jobs limited to computers', async () => {
+    const { q } = setup();
+    const spec = example('embed-minilm');
+    const rates = { [`${spec.model.sha256}|webgpu`]: 11.3 };
+    const phone = (who: string): LeaseRequest => ({ ...laptop(who), device: { ...laptop(who).device, mobile: true, cap: 10 }, rates });
+    await q.createJob({ spec, inputs: inputs(100) });
+    const l = q.lease(phone('p1'));
+    expect(l.lease && l.tasks).toHaveLength(22); // 2 s of work instead of 5 (32, the most per lease)
+    const { q: q2 } = setup();
+    await q2.createJob({ spec: { ...spec, devices: 'computers' }, inputs: inputs(10) });
+    expect(q2.lease(phone('p2')).lease).toBeNull();
+    expect(q2.lease(laptop('c1')).lease).not.toBeNull();
+    expect(q2.info()[0]).toMatchObject({ devices: 'computers' });
+  });
+
   it('never sends a model the device cannot hold (NLLB to the laptop)', async () => {
     const { q } = setup();
     await q.createJob({ spec: example('translate-nllb-en-fr'), inputs: inputs(5) });

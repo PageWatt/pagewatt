@@ -48,7 +48,7 @@ export function speedrunBid(site: string, jobId: string, r: SpeedrunRequest | nu
   if (typeof r.budgetUsd !== 'number' || !(r.budgetUsd >= 0.01) || r.budgetUsd > SPEEDRUN_LIMIT_USD) return { status: 400, error: `budgetUsd: from 0.01 to ${SPEEDRUN_LIMIT_USD}` };
   const deadline = r.deadline ? Date.parse(r.deadline) : null;
   if (deadline !== null && !(deadline > now)) return { status: 400, error: 'deadline: a future date (ISO 8601)' };
-  const info: BidInfo = { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes } };
+  const info: BidInfo = { runtime: spec.runtime, task: spec.task, preset: spec.preset, model: { id: spec.model.id, sha256: spec.model.sha256, dtype: spec.model.dtype, bytes: spec.model.bytes }, ...(spec.devices === 'computers' ? { devices: 'computers' as const } : {}) };
   return { bid: { owner: `site:${site}`, site, job: jobId, market: marketId(spec), price, budget: Math.round(r.budgetUsd * 1e9), deadline, info } };
 }
 

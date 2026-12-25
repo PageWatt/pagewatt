@@ -535,7 +535,7 @@ export default {
           const i = w.info;
           if (!i || seen.has(`market|${i.model.sha256}`)) continue;
           seen.add(`market|${i.model.sha256}`);
-          other.push({ kind: 'market', task: i.task, preset: i.preset, model: i.model.id, dtype: i.model.dtype, bytes: i.model.bytes });
+          other.push({ kind: 'market', task: i.task, preset: i.preset, model: i.model.id, dtype: i.model.dtype, bytes: i.model.bytes, ...(i.devices ? { devices: i.devices } : {}) });
         }
       }
       // Donated math work, when the owner chose it: the banner must say so before any of it runs.

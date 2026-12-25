@@ -15,6 +15,8 @@ export interface LeaseRequest {
     backends: Backend[];
     /** Usage cap in percent (rests between tasks). */
     cap: number;
+    /** A phone or tablet (SPEC §11): smaller leases, and no jobs limited to computers. */
+    mobile?: boolean;
   };
   /** Measured busy speed (tasks per second of work) per model sha256 and backend, e.g. { "<sha>|webgpu": 11.3 }. */
   rates?: Record<string, number>;
