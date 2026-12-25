@@ -44,7 +44,15 @@ else {
   // Page controls, e.g. a "Lend compute" link in the footer: PageWatt.start() / PageWatt.stop().
   // PageWatt.state(): { lending, since, mode }, for sites that hide ads while the visitor lends.
   // PageWatt.wipe(): stops and removes all PageWatt data for this site; resolves to { removed, freedBytes }.
-  (window as any).PageWatt = { start: () => void runner.start(), stop: () => runner.stop(), state: () => runner.lendState(), wipe: () => runner.wipe() };
+  // PageWatt.ask() shows the banner again, even after "No thanks" or Stop; links with class pagewatt-lend do the same.
+  (window as any).PageWatt = { start: () => void runner.start(), ask: () => void runner.ask(), stop: () => runner.stop(), state: () => runner.lendState(), wipe: () => runner.wipe() };
+  document.addEventListener('click', e => {
+    const a = (e.target as Element | null)?.closest?.('.pagewatt-lend');
+    if (!a) return;
+    e.preventDefault();
+    e.stopImmediatePropagation(); // older plugin snippets also call PageWatt.start() on these links: the banner asks first
+    void runner.ask();
+  }, true);
   const go = () => void runner.init();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 }

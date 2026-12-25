@@ -60,6 +60,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--f); outline-off
 .pill .tog { flex: 1; }
 .pill span + span:not(:empty)::before { content: "· "; }
 .pill i { display: none; font-style: normal; } .open .pill i { display: inline; }
+@media (hover: none) { .pill [data-a=stop] i { display: inline; } } /* no tooltip on touch screens: the word shows */
 .tuck .pill > :not(.tog), .tuck .pill span { display: none; }
 .card.tucked { right: 0; border-radius: 8px 0 0 8px; } .card.bl.tucked { right: auto; left: 0; border-radius: 0 8px 8px 0; }
 @media (pointer: coarse) { .pill button { min-height: 40px; min-width: 40px; justify-content: center; } }
@@ -305,7 +306,7 @@ const EN: Words = {
   yes: { lend: 'Lend compute', 'lend-ads': 'Lend compute, hide ads', support: 'Support with compute' },
   no: { no: 'No thanks', later: 'Not now', ads: 'No, show ads' },
   model: 'Model', fine: 'Only public content is processed. Powered by PageWatt.', privacy: 'Privacy',
-  pause: 'Pause', resume: 'Resume', stop: 'Stop', stopTitle: "Stop and don't ask again on this site",
+  pause: 'Pause', resume: 'Resume', stop: 'Stop', stopTitle: 'Stop lending on this site',
   impact: 'Impact', impactTitle: 'What your lent compute did (private page, no account)',
   manage: 'Manage downloads', wipe: 'Remove PageWatt data from this site',
   wipeConfirm: 'Stop PageWatt and remove everything it stored in this browser for this site (your choice, the random contributor key, downloaded AI models)? Other sites keep their own copy until you remove it there.',

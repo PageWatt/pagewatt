@@ -283,6 +283,17 @@ export class Runner {
   private ext: Extension | null = null;
   private global = false;
 
+  /**
+   * Shows the banner again, even after "No thanks" or Stop: what a "Lend compute" link on the page does
+   * (class pagewatt-lend, or window.PageWatt.ask()). Lending already in progress just shows its meter.
+   */
+  async ask() {
+    if (this.lendState().lending && !this.stopped) return;
+    if (store.get('consent')?.startsWith('no:')) store.set('consent', '');
+    this.stopped = false;
+    await this.init();
+  }
+
   /** Shows the banner if there is work for this device and the visitor hasn't answered yet. */
   async init() {
     await this.prepareDevice();
@@ -292,6 +303,8 @@ export class Runner {
     this.setLending(capable && !!(consentScope(store.get('consent')) || store.get('global')), true);
     emit(document, 'ready', this.lendState());
     if (!capable) return; // a device that can't lend (or that the site leaves out) doesn't count as lending
+    // Before 25 Dec 2026, Stop stored a refusal dated in the far future ("never ask again"): it now counts as from today.
+    if (store.get('consent')?.startsWith('no:') && Number(store.get('consent')!.slice(3)) > Date.now()) store.set('consent', `no:${Date.now()}`);
     const answer = store.get('consent');
     if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
     const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
@@ -466,9 +479,10 @@ export class Runner {
     void this.loop();
   }
 
-  /** Stops everything at once and remembers the choice. */
+  /** Stops everything at once and remembers the choice like "No thanks": the banner asks again after DECLINE_DAYS,
+   *  and a "Lend compute" link on the page (ask()) reopens it at any time. */
   stop() {
-    store.set('consent', `no:${Number.MAX_SAFE_INTEGER}`); // "don't ask again": never expires, unlike "No thanks"
+    store.set('consent', `no:${Date.now()}`);
     store.set('global', '');
     this.global = false;
     this.halt();

@@ -82,7 +82,7 @@ function enqueue_runner(): void {
 	wp_enqueue_script( 'pagewatt-runner', cdn() . '/runner.js', array(), null, array( 'strategy' => 'defer' ) ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 	wp_add_inline_script(
 		'pagewatt-runner',
-		'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".pagewatt-lend");if(a){e.preventDefault();if(window.PageWatt)window.PageWatt.start();}});',
+		'document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".pagewatt-lend");if(a){e.preventDefault();if(window.PageWatt)(window.PageWatt.ask||window.PageWatt.start)();}});',
 		'before'
 	);
 }
