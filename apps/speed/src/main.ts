@@ -71,9 +71,18 @@ async function start() {
   const points: Point[] = [];
   const texts = TEXT_CORPUS.long;
   const t0 = performance.now();
-  let i = 0, warm = false, stopped = '';
-  const onHide = () => { if (document.hidden) stopped = 'The test stopped because the tab was hidden.'; };
-  document.addEventListener('visibilitychange', onHide);
+  let i = 0, warm = false, stopped = '', hiddenMs = 0, hiddenAt = document.hidden ? performance.now() : 0;
+  // The test keeps running in a hidden tab (it is a test the visitor started, not lending), but the screen is kept
+  // on where the browser allows it, since phones slow down or freeze pages when the screen locks.
+  type Lock = { release(): Promise<void> };
+  let lock: Lock | null = null;
+  const wake = async () => { lock = await (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<Lock> } }).wakeLock?.request('screen').catch(() => null) ?? null; };
+  const onVisibility = () => {
+    if (document.hidden) hiddenAt = performance.now();
+    else { if (hiddenAt) hiddenMs += performance.now() - hiddenAt; hiddenAt = 0; void wake(); }
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  void wake();
   while (performance.now() - t0 < duration && !stopped) {
     const batch = Array.from({ length: BATCH }, () => texts[i++ % texts.length]!);
     const r = await sandbox.run(batch).catch((e: Error) => { stopped = `The test stopped: ${e.message}`; return null; });
@@ -86,7 +95,9 @@ async function start() {
     const left = Math.max(0, Math.ceil((duration - (performance.now() - t0)) / 1000));
     status(`Measuring… ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
   }
-  document.removeEventListener('visibilitychange', onHide);
+  document.removeEventListener('visibilitychange', onVisibility);
+  if (hiddenAt) hiddenMs += performance.now() - hiddenAt;
+  void (lock as Lock | null)?.release().catch(() => {});
   sandbox.kill();
   start.disabled = false;
   start.textContent = 'Test again';
@@ -97,7 +108,7 @@ async function start() {
   const speed = rate(firstMin.length ? firstMin : points), sustained = rate(lastMin);
   target = sustained;
   result = { ...d, gpu, f16, speed, sustained, seconds };
-  status(stopped || 'Done.');
+  status(stopped || (hiddenMs > 5000 ? `Done. The tab was hidden for ${Math.round(hiddenMs / 1000)} seconds; browsers may slow down hidden tabs, especially on phones.` : 'Done.'));
   $('first').textContent = `${fmt(speed)}×`;
   $('last').textContent = `${fmt(sustained)}×${sustained < speed * 0.85 ? ' (slower when warm)' : ''}`;
   $('device').textContent = `${CLASS_NAMES[d.cls]}, ${d.os}, ${d.browser}`;
