@@ -427,6 +427,11 @@ async function sitePage(id: string) {
       ${may('jobs.manage') ? `<form class="row" id="hook"><input type="url" name="url" placeholder="https://example.com/hooks/pagewatt" required><button>${site.webhook.url ? 'Replace' : 'Set webhook'}</button></form>` : ''}
       <div id="hook-msg"></div>
     </div>` : ''}
+    ${may('site.manage') ? `<div class="card">
+      <h2>Ask every reader again</h2>
+      <p class="muted small">Forgets every reader's answer to the banner, whether they agreed to lend or chose No thanks or Stop, so that each reader sees the banner again as on a first visit. Use it after a wrong setting or a change that readers should hear about. Readers who agreed stop lending until they agree again. Readers who refused see the banner again within a day.</p>
+      <button id="consent-reset">Ask every reader again</button> <span class="small muted" id="consent-reset-msg"></span>
+    </div>` : ''}
     ${site.shared ? '' : may('site.manage') ? `<div class="card">
       <h2>Remove this site</h2>
       <p class="muted small">Deletes the site, its API keys, its shares and verification. Readers' browsers stop getting work for it.</p>
@@ -568,6 +573,10 @@ async function sitePage(id: string) {
     msg('hook-msg', 'status' in r ? `<div class="notice">Your endpoint answered HTTP ${esc(r.status)}.</div>` : `<div class="error">${esc(r.error)}</div>`);
   });
   on('#hook-del', 'click', async () => { await api('DELETE', `/me/sites/${id}/webhook`); void route(); });
+  on('#consent-reset', 'click', async () => {
+    if (!(await confirmDialog(ui(), `Ask every reader of ${esc(site.domain)} again?`, 'Every answer to the banner is forgotten, including agreements to lend. Each reader sees the banner again as on a first visit, and nobody lends until they agree again. This cannot be undone.', 'Ask every reader again'))) return;
+    try { await api('POST', `/me/sites/${id}/consent-reset`, {}); msg('consent-reset-msg', 'Done. Readers see the banner again on their next page.'); } catch (e) { err('consent-reset-msg')(e); }
+  });
   on('#remove', 'click', async () => {
     if (!(await confirmDialog(ui(), `Remove ${esc(site.domain)}?`, 'The site, its API keys, its shares with other organizations and its verification are deleted. Readers\' browsers stop getting work for it.', 'Remove site'))) return;
     await api('DELETE', `/me/sites/${id}`); go('/sites');

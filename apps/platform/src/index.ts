@@ -142,6 +142,16 @@ async function idleChoice(owners: Owners | null, site: string): Promise<IdleChoi
   return choice;
 }
 const mathOn = (env: Env) => env.MATH_DONATION === 'on';
+
+/** When the site's owner last asked every reader again (ms, 0 never): the runner forgets older answers. */
+const resetCache = new Map<string, { at: number; until: number }>();
+async function consentReset(owners: Owners | null, site: string): Promise<number> {
+  const hit = resetCache.get(site);
+  if (hit && hit.until > Date.now()) return hit.at;
+  const at = (owners ? (await owners.verifiedSite(site))?.consent_reset : 0) ?? 0;
+  resetCache.set(site, { at, until: Date.now() + 60_000 });
+  return at;
+}
 const MATH_LATER = "Donating to math research is not available yet: it starts once the Great Internet Mersenne Prime Search accepts PageWatt's trial-factoring program.";
 const kindsFor = (choice: IdleChoice): Array<'exchange'> => (choice === 'bank' ? ['exchange'] : []);
 
@@ -328,6 +338,7 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
     const ledger = new Ledger(d1(env.DB));
     return json({
       idle: site.idle ?? 'bank',
+      consentReset: site.consent_reset || null,
       mathAvailable: mathOn(env),
       balance: await ledger.balance(siteAccount(site.id)),
       days: await ledger.capacity(site.id, 14),
@@ -351,6 +362,16 @@ async function handleMe(req: Request, env: Env, owners: Owners, parts: string[])
     return json({ ok: true, usdPerHour: reserve, auto: input?.auto ?? null });
   }
   if (what === 'receipts' && req.method === 'GET') return json({ receipts: await marketDO(env).sellerReceipts(site.id) });
+
+  // "Ask every reader again": answers given before now are forgotten, and every reader sees the banner as on a first visit.
+  if (what === 'consent-reset' && req.method === 'POST') {
+    const no = need('site.manage'); if (no) return no;
+    const at = Date.now();
+    await owners.resetConsent(site.id, at);
+    resetCache.delete(site.id);
+    await audit(env, req, me, 'site.consent-reset', site.domain, 'every reader is asked again');
+    return json({ ok: true, consentReset: at });
+  }
 
   if (what === 'idle' && req.method === 'PUT') {
     const no = need('site.manage'); if (no) return no;
@@ -550,7 +571,8 @@ export default {
       const jobs = helps
         ? (await Promise.all(helps.map(async h => (await queue(env, h).info()).map(j => ({ ...j, for: new URL(OWN_PAGES[h]!.url).hostname }))))).flat()
         : await s.info();
-      return json({ jobs, elsewhere: other });
+      const reset = await consentReset(owners, siteId).catch(() => 0);
+      return json({ jobs, elsewhere: other, ...(reset ? { consentReset: reset } : {}) });
     }
     // Encrypted jobs' evaluation keys (SPEC §6.6). Public by nature (rotation keys, no decryption), content-addressed.
     if (req.method === 'GET' && parts.length === 5 && parts[3] === 'fhe-keys') {

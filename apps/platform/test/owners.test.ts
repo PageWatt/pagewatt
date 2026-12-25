@@ -164,6 +164,9 @@ describe('owners', () => {
     expect(await o.verifiedSite(site.id)).toBeNull();
     await o.markVerified(site);
     expect((await o.verifiedSite(site.id))?.domain).toBe('www.tales.example');
+    expect((await o.verifiedSite(site.id))?.consent_reset).toBe(0); // nobody has been asked again yet
+    await o.resetConsent(site.id, 1_798_000_000_000);
+    expect((await o.verifiedSite(site.id))?.consent_reset).toBe(1_798_000_000_000);
 
     const bob = await o.ownerFor('bob@example.org');
     expect(await o.addSite(bob.id, 'www.tales.example')).toEqual({ error: expect.stringMatching(/already verified/) });

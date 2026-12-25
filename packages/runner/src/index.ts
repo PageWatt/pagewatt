@@ -305,9 +305,19 @@ export class Runner {
     if (!capable) return; // a device that can't lend (or that the site leaves out) doesn't count as lending
     // Before 25 Dec 2026, Stop stored a refusal dated in the far future ("never ask again"): it now counts as from today.
     if (store.get('consent')?.startsWith('no:') && Number(store.get('consent')!.slice(3)) > Date.now()) store.set('consent', `no:${Date.now()}`);
+    // A reader who said no makes no request to the platform, except one a day to learn whether the site's owner
+    // asked every reader again (consentReset).
+    const declined = (a: string | null) => !!a?.startsWith('no:') && Date.now() - Number(a.slice(3)) < DECLINE_DAYS * 864e5;
+    if (declined(store.get('consent')) && Date.now() - (Number(store.get('resetChecked')) || 0) < 864e5) return;
+    const { jobs, elsewhere, consentReset } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[], consentReset: 0 }));
+    store.set('resetChecked', String(Date.now()));
+    // The owner asked every reader again: an answer given before that is forgotten, as on a first visit.
+    if (consentReset && (Number(store.get('answered')) || 0) < consentReset && store.get('consent')) {
+      store.set('consent', ''); store.set('answered', '');
+      this.setLending(false);
+    }
     const answer = store.get('consent');
-    if (answer?.startsWith('no:') && Date.now() - Number(answer.slice(3)) < DECLINE_DAYS * 864e5) return;
-    const { jobs, elsewhere } = await this.siteJobs().catch(() => ({ jobs: [] as SiteJob[], elsewhere: [] as OtherWork[] }));
+    if (declined(answer)) return;
     const fitting = [...this.fitting(jobs), ...this.fitting(elsewhere.map(e => ({ ...e, id: '', name: e.kind, tasks: 1, done: 0 })))];
     if (fitting.length === 0) return; // nothing this device could do: don't ask
     // The visitor must have been told about every kind of work that may run.
@@ -335,7 +345,7 @@ export class Runner {
     const extra = { exchange: needed.has('exchange'), market: needed.has('market'), math: needed.has('math'), models: [...new Set(other.map(f => f.job.model))], downloadMB: Math.max(0, ...other.map(mb)) };
     const first = this.policy ? (this.device.mobile ? this.cap : Math.min(this.policy.caps.plugged, this.extCap)) : this.capFor(backend);
     const yes = await this.ui.askConsent(this.opt.siteName ?? location.hostname, backend === 'webgpu' ? 'GPU' : 'CPU', backend === 'wasm' ? Math.min(first, 30) : first, summary, extra, { rules: this.deviceRules(), mobile: this.device.mobile });
-    store.set('consent', yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
+    this.answer(yes ? `yes:${[...needed].join(',')}` : `no:${Date.now()}`);
     if (yes) { this.scope = needed; void this.start(); } else { this.setLending(false); this.ui.hide(); }
   }
 
@@ -406,11 +416,14 @@ export class Runner {
   /** The most the visitor's limit can be set to: the site's cap (the CPU fallback is held at 30% whatever the setting). */
   private get maxLimit() { return this.cap; }
 
-  private async siteJobs(): Promise<{ jobs: SiteJob[]; elsewhere: OtherWork[] }> {
+  /** Stores the reader's answer and when it was given (a site's "ask every reader again" forgets older answers). */
+  private answer(value: string) { store.set('consent', value); store.set('answered', String(Date.now())); }
+
+  private async siteJobs(): Promise<{ jobs: SiteJob[]; elsewhere: OtherWork[]; consentReset: number }> {
     const r = await fetch(`${this.opt.api}/v1/sites/${encodeURIComponent(this.opt.site)}/info`, { credentials: 'omit' });
     if (!r.ok) throw new Error(`info ${r.status}`);
-    const data = await r.json() as { jobs: SiteJob[]; elsewhere?: OtherWork[] };
-    return { jobs: data.jobs, elsewhere: data.elsewhere ?? [] };
+    const data = await r.json() as { jobs: SiteJob[]; elsewhere?: OtherWork[]; consentReset?: number };
+    return { jobs: data.jobs, elsewhere: data.elsewhere ?? [], consentReset: data.consentReset ?? 0 };
   }
 
   private fitting(jobs: SiteJob[]) {
@@ -434,9 +447,9 @@ export class Runner {
    * opt-in screen passes the kinds of work it told the contributor about.
    */
   async start(scope?: Scope[]) {
-    if (scope) store.set('consent', `yes:${scope.join(',')}`);
+    if (scope) this.answer(`yes:${scope.join(',')}`);
     const given = consentScope(store.get('consent'));
-    if (this.global) { /* the scope is the extension's */ } else if (given) this.scope = given; else store.set('consent', `yes:${[...this.scope].join(',')}`);
+    if (this.global) { /* the scope is the extension's */ } else if (given) this.scope = given; else this.answer(`yes:${[...this.scope].join(',')}`);
     this.stopped = false;
     await this.prepareDevice();
     this.setLending(true);
@@ -482,7 +495,7 @@ export class Runner {
   /** Stops everything at once and remembers the choice like "No thanks": the banner asks again after DECLINE_DAYS,
    *  and a "Lend compute" link on the page (ask()) reopens it at any time. */
   stop() {
-    store.set('consent', `no:${Date.now()}`);
+    this.answer(`no:${Date.now()}`);
     store.set('global', '');
     this.global = false;
     this.halt();
