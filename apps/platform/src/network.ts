@@ -32,7 +32,11 @@ export interface NetworkImpact {
   /** What the results of the last 30 days were for: useful, copies, tests, refused (checks.ts). Null before any was counted. */
   checks: ChecksSummary | null;
   /** Tasks of the last 30 days by kind of device (migration 0021, counted since 25 Dec 2026). Null before any was counted. */
-  devices: { since: string; computers: number; mobile: number } | null;
+  devices: {
+    since: string; computers: number; mobile: number;
+    /** Real-world speed: reference seconds of work per busy second (× the reference laptop at full GPU), null until 60 busy seconds. */
+    speed: { computers: number | null; mobile: number | null };
+  } | null;
 }
 
 export async function networkImpact(env: Env, now = Date.now()): Promise<NetworkImpact> {
@@ -76,19 +80,24 @@ export async function networkImpact(env: Env, now = Date.now()): Promise<Network
   };
 }
 
+/** Busy time is recorded from this day (migration 0022): earlier rows have work but no busy time. */
+const SPEED_SINCE = '2026-12-26';
+
 async function devicesSince(db: Db, since: string): Promise<NetworkImpact['devices']> {
-  const rows = await db.all<{ class: string; tasks: number; first: string }>(
-    'SELECT class, SUM(tasks) AS tasks, MIN(day) AS first FROM device_work WHERE day >= ? GROUP BY class', since).catch(() => []);
+  const rows = await db.all<{ class: string; tasks: number; first: string; milli: number; busy: number }>(
+    'SELECT class, SUM(tasks) AS tasks, MIN(day) AS first, SUM(CASE WHEN day >= ? THEN milli ELSE 0 END) AS milli, SUM(CASE WHEN day >= ? THEN busy_ms ELSE 0 END) AS busy FROM device_work WHERE day >= ? GROUP BY class', SPEED_SINCE, SPEED_SINCE, since).catch(() => []);
   if (!rows.length) return null;
-  const n = (c: string) => rows.find(r => r.class === c)?.tasks ?? 0;
-  return { since: rows.map(r => r.first).sort()[0]!, computers: n('computer'), mobile: n('mobile') };
+  const row = (c: string) => rows.find(r => r.class === c);
+  const speed = (c: string) => { const r = row(c); return r && r.busy >= 60_000 ? Math.round(r.milli / r.busy * 1000) / 1000 : null; };
+  return { since: rows.map(r => r.first).sort()[0]!, computers: row('computer')?.tasks ?? 0, mobile: row('mobile')?.tasks ?? 0,
+    speed: { computers: speed('computer'), mobile: speed('mobile') } };
 }
 
 /** GET /v1/network, cached at the edge. */
 export async function networkRoute(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const cache = typeof caches !== 'undefined' ? (caches as unknown as { default: Cache }).default : null;
   // The cache key names the answer's shape: bump it when fields change, so no copy of an older shape is served.
-  const key = new Request(new URL('/v1/network?shape=9', req.url).toString(), { method: 'GET' });
+  const key = new Request(new URL('/v1/network?shape=10', req.url).toString(), { method: 'GET' });
   const hit = await cache?.match(key);
   if (hit) return hit;
   const res = json(await networkImpact(env), 200, { 'cache-control': `public, max-age=60, s-maxage=${TTL}` });

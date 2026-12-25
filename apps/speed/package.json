@@ -1,0 +1,11 @@
+{
+  "name": "@pagewatt/speed",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "GPU speed test for any device (bench.pagewatt.com).",
+  "type": "module",
+  "dependencies": { "@pagewatt/design": "workspace:*", "@pagewatt/runner": "workspace:*", "@pagewatt/spec": "workspace:*" },
+  "scripts": { "build": "vite build", "typecheck": "tsc -p .", "deploy": "vite build && wrangler deploy" },
+  "devDependencies": { "vite": "^8.0.0" }
+}

@@ -1,0 +1,8 @@
+// bench.pagewatt.com: the GPU speed test, static files only. Results go to api.pagewatt.com/v1/speed.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "pagewatt-speed",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "bench.pagewatt.com", "custom_domain": true }],
+  "assets": { "directory": "./dist" }
+}

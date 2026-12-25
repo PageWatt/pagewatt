@@ -38,7 +38,7 @@ export async function detectDevice(): Promise<Device> {
  * Phones and tablets. Android tablets report userAgentData.mobile = false and iPads ask for desktop pages
  * (a "Macintosh" user agent with a touch screen), so both are checked as well.
  */
-function isMobile(nav: Navigator & { userAgentData?: { mobile?: boolean; platform?: string } }): boolean {
+export function isMobile(nav: Navigator & { userAgentData?: { mobile?: boolean; platform?: string } }): boolean {
   const ua = navigator.userAgent;
   if (nav.userAgentData?.mobile || nav.userAgentData?.platform === 'Android') return true;
   if (/Android|iPhone|iPad|iPod|Mobi/i.test(ua)) return true;

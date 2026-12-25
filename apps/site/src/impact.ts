@@ -13,7 +13,7 @@ interface Network {
   sites: { contributing30Days: number };
   checks?: { since: string; results: number; freshShare: number; kinds: Record<string, { results: number; share: number }> } | null;
   /** Tasks of the last 30 days by kind of device (counted since 25 Dec 2026). */
-  devices?: { since: string; computers: number; mobile: number } | null;
+  devices?: { since: string; computers: number; mobile: number; speed?: { computers: number | null; mobile: number | null } } | null;
 }
 
 /** The desktop/mobile split: computers, and phones and tablets. */
@@ -22,9 +22,10 @@ function devices(d: Network['devices']) {
   if (!body) return;
   const all = d ? d.computers + d.mobile : 0;
   const share = (n: number) => all ? `${Math.round(n * 1000 / all) / 10}%` : '–';
-  body.innerHTML = [['Computers', d?.computers ?? 0], ['Phones and tablets', d?.mobile ?? 0]]
-    .map(([name, n]) => `<tr><td>${name}</td><td class="num">${fmt(n as number)}</td><td class="num">${share(n as number)}</td></tr>`).join('');
-  if (note && d) note.innerHTML = `Counted since ${label(d.since)}. Phones and tablets lend at most 10% of their GPU by default (<a href="/docs/devices/">Phones, tablets and laptops</a>).`;
+  const speed = (v: number | null | undefined) => v == null ? '–' : `${fmt(v, 2)}×`;
+  body.innerHTML = ([['Computers', d?.computers ?? 0, d?.speed?.computers], ['Phones and tablets', d?.mobile ?? 0, d?.speed?.mobile]] as Array<[string, number, number | null | undefined]>)
+    .map(([name, n, v]) => `<tr><td>${name}</td><td class="num">${fmt(n)}</td><td class="num">${share(n)}</td><td class="num">${speed(v)}</td></tr>`).join('');
+  if (note && d) note.innerHTML = `Counted since ${label(d.since)}. Phones and tablets lend at most 10% of their GPU by default (<a href="/docs/devices/">Phones, tablets and laptops</a>). The speed is the work done per second of GPU work, compared with the reference laptop at full speed, shown once a minute of work has been counted; the <a href="https://bench.pagewatt.com/">GPU speed test</a> measures a single device.`;
 }
 
 const PURPOSES: Array<[keyof Omit<Day, 'day'>, string, string]> = [

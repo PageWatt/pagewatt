@@ -1,0 +1,22 @@
+/* Speed test page: shared PageWatt tokens, theme switch and app components (packages/design). */
+@import '@pagewatt/design/tokens.css';
+@import '@pagewatt/design/theme-switch.css';
+@import '@pagewatt/design/app.css';
+
+.topbar { justify-content: space-between; }
+main.speed { max-width: 46rem; }
+.speed__dial { text-align: center; padding: var(--pw-space-12) 0 var(--pw-space-8); }
+.speed__value { font-size: clamp(5rem, 22vw, 9rem); font-weight: var(--pw-weight-semibold); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.speed__unit { font-size: 0.4em; color: var(--pw-text-muted); margin-left: 0.1em; }
+.speed__label { color: var(--pw-text-muted); margin-top: var(--pw-space-2); }
+.speed__bar { height: 6px; max-width: 22rem; margin: var(--pw-space-6) auto var(--pw-space-4); border-radius: 3px; background: var(--pw-border); overflow: hidden; }
+.speed__bar i { display: block; height: 100%; width: 0; background: var(--pw-accent, #2563eb); border-radius: 3px; }
+.speed__status { min-height: 1.5em; }
+.speed__actions { display: flex; gap: var(--pw-space-3); align-items: center; justify-content: center; flex-wrap: wrap; margin-top: var(--pw-space-4); }
+.speed__result { border: 1px solid var(--pw-border); border-radius: var(--pw-radius-lg); padding: var(--pw-space-6); background: var(--pw-surface); }
+.speed__result .speed__actions { justify-content: flex-start; }
+.speed__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pw-space-4); margin: 0 0 var(--pw-space-4); }
+.speed__facts dt { font-size: var(--pw-text-xs); text-transform: uppercase; letter-spacing: var(--pw-tracking-caps); color: var(--pw-text-muted); }
+.speed__facts dd { margin: 0; font-weight: var(--pw-weight-semibold); overflow-wrap: anywhere; }
+.speed section { margin-top: var(--pw-space-8); }
+@media (max-width: 520px) { .speed__facts { grid-template-columns: 1fr; } }

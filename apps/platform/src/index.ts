@@ -74,6 +74,7 @@ import { validWebhookUrl } from './webhook.ts';
 import { fleetDeviceRoutes, fleetMemberRoutes } from './fleet.ts';
 import { liveSources, overview } from './overview.ts';
 import { contactRoute } from './contact.ts';
+import { speedRoute } from './speed.ts';
 import { sendNews } from './news.ts';
 import { retentionRun } from './retention.ts';
 import { projectStats } from './project-stats.ts';
@@ -477,6 +478,7 @@ export default {
     }
 
     if (parts[1] === 'contact' && parts.length === 2 && env.DB) return contactRoute(req, d1(env.DB));
+    if (parts[1] === 'speed' && parts.length === 2 && env.DB) return speedRoute(req, d1(env.DB)); // speed test results (bench.pagewatt.com)
 
     // ---- Accounts ----
     if (parts[1] === 'auth') {
